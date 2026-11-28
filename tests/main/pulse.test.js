@@ -1,4 +1,4 @@
-// US-0418 FR2, FR7, FR9: the Pulse store (agents, file marks, 15 minutes of touches).
+// US-0418 FR2, FR7, FR9; US-0420 FR3–FR4: Pulse store with session attribution.
 import { describe, expect, it } from 'vitest';
 import { createPulseHub, createPulseStore, FADE_MS, GROUP_LIMIT, HISTORY_MS, UNATTRIBUTED, wirePulse } from '../../src/main/pulse.js';
 
@@ -12,14 +12,14 @@ describe('createPulseStore', () => {
     const snap = store.snapshot(T0);
     expect(snap.files).toEqual([{ path: 'src/a.js', kind: 'read', weight: 1, deleted: false, lastAt: T0, agents: ['s1'] }]);
     expect(snap.agents.map((a) => a.id)).toEqual(['s1', UNATTRIBUTED]);
-    expect(snap.touches).toEqual([{ agent: 's1', path: 'src/a.js', kind: 'read', at: T0 }]);
+    expect(snap.touches).toEqual([{ agent: 's1', harness: null, intentId: null, path: 'src/a.js', kind: 'read', at: T0 }]);
   });
 
   it('credits a touch with no agent to Unattributed, which is always on the ring (FR2.3)', () => {
     const store = createPulseStore();
-    expect(store.snapshot(T0).agents).toEqual([{ id: UNATTRIBUTED, label: null, group: null, active: false, count: 0 }]);
+    expect(store.snapshot(T0).agents).toEqual([{ id: UNATTRIBUTED, label: null, group: null, harness: null, intentId: null, active: false, count: 0 }]);
     store.add({ agent: null, path: 'b.md', kind: 'write', at: T0 });
-    expect(store.snapshot(T0).agents).toEqual([{ id: UNATTRIBUTED, label: null, group: null, active: false, count: 1 }]);
+    expect(store.snapshot(T0).agents).toEqual([{ id: UNATTRIBUTED, label: null, group: null, harness: null, intentId: null, active: false, count: 1 }]);
   });
 
   it('fades a file mark over 10 minutes with no action on it (FR7.1)', () => {
@@ -44,6 +44,32 @@ describe('createPulseStore', () => {
     expect(store.snapshot(T0 + HISTORY_MS + 1).touches.map((t) => t.path)).toEqual(['b.js']);
   });
 
+  it('preserves session intent and harness for each touch and each file attribution', () => {
+    const store = createPulseStore();
+    const claude = { id: 'main:s1', label: 'Main', group: 's1', harness: 'claude', intentId: 'intent-a' };
+    const opencode = { id: 'agent:s1:a1', label: 'Explore', group: 's1', harness: 'opencode', intentId: 'intent-a' };
+    store.add({ agent: claude, path: 'src/a.js', kind: 'read', at: T0 });
+    store.add({ agent: opencode, path: 'src/b.js', kind: 'write', at: T0 + 1 });
+    const snapshot = store.snapshot(T0 + 1);
+    expect(snapshot.touches).toMatchObject([
+      { harness: 'claude', intentId: 'intent-a' },
+      { harness: 'opencode', intentId: 'intent-a' }
+    ]);
+    expect(snapshot.agents.filter((a) => a.id !== UNATTRIBUTED).map((a) => a.harness)).toEqual(['claude', 'opencode']);
+  });
+
+  it('exposes harness and intent for working agents before their first file touch', () => {
+    const store = createPulseStore();
+    store.setAgents([{ id: 'main:s1', label: 'Main', group: 's1', harness: 'opencode', intentId: 'intent-b' }]);
+    expect(store.snapshot(T0).agents[0]).toMatchObject({ harness: 'opencode', intentId: 'intent-b', active: true });
+  });
+
+  it('keeps missing harness attribution visible as unknown rather than dropping the touch', () => {
+    const store = createPulseStore();
+    store.add({ agent: { id: 'main:legacy', label: 'Main', group: 'legacy', harness: null, intentId: null }, path: 'old.js', kind: 'read', at: T0 });
+    expect(store.snapshot(T0).touches).toMatchObject([{ harness: null, intentId: null, path: 'old.js' }]);
+  });
+
   it('groups files by folder past the limit (FR7.2)', () => {
     const store = createPulseStore();
     for (let i = 0; i <= GROUP_LIMIT; i++) store.add({ agent: null, path: `d${i % 3}/f${i}.js`, kind: 'read', at: T0 });
@@ -65,7 +91,7 @@ describe('createPulseStore', () => {
   it('shows working agents as active and refuses an unknown action (FR2.2)', () => {
     const store = createPulseStore();
     store.setAgents([dev]);
-    expect(store.snapshot(T0).agents[0]).toEqual({ ...dev, active: true, count: 0 });
+    expect(store.snapshot(T0).agents[0]).toEqual({ ...dev, harness: null, intentId: null, active: true, count: 0 });
     store.setAgents([]);
     expect(store.snapshot(T0).agents.map((a) => a.id)).toEqual([UNATTRIBUTED]);
     expect(() => store.add({ agent: dev, path: 'a.js', kind: 'rename', at: T0 })).toThrow(/kind/);
@@ -103,8 +129,30 @@ describe('wirePulse', () => {
     events.touch({ projectId: 'p1', sessionId: 's1', agentId: 'a7', agentType: 'Explore', name: 'toolStart', tool: 'Read', toolId: 't1', paths, atMs: T0 });
     events.touch({ projectId: 'p1', sessionId: 's1', agentId: null, agentType: null, name: 'toolEnd', tool: 'Read', toolId: 't1', paths: null, atMs: T0 + 5 });
     expect(hub.calls).toEqual([
-      ['touch', { projectId: 'p1', agent: { id: 'agent:s1:a7', label: 'Explore', group: 's1' }, tool: 'Read', toolId: 't1', paths, phase: 'start', at: T0 }],
-      ['touch', { projectId: 'p1', agent: { id: 'main:s1', label: null, group: 's1' }, tool: 'Read', toolId: 't1', paths: null, phase: 'end', at: T0 + 5 }]
+      [
+        'touch',
+        {
+          projectId: 'p1',
+          agent: { id: 'agent:s1:a7', label: 'Explore', group: 's1', harness: null, intentId: null },
+          tool: 'Read',
+          toolId: 't1',
+          paths,
+          phase: 'start',
+          at: T0
+        }
+      ],
+      [
+        'touch',
+        {
+          projectId: 'p1',
+          agent: { id: 'main:s1', label: null, group: 's1', harness: null, intentId: null },
+          tool: 'Read',
+          toolId: 't1',
+          paths: null,
+          phase: 'end',
+          at: T0 + 5
+        }
+      ]
     ]);
   });
 
@@ -123,8 +171,8 @@ describe('wirePulse', () => {
         'setAgents',
         'p1',
         [
-          { id: 'main:s1', label: null, group: 's1' },
-          { id: 'agent:s1:a7', label: 'Explore', group: 's1' }
+          { id: 'main:s1', label: null, group: 's1', harness: null, intentId: null },
+          { id: 'agent:s1:a7', label: 'Explore', group: 's1', harness: null, intentId: null }
         ]
       ],
       ['setActive', 'p1', '/p'],
@@ -139,7 +187,7 @@ describe('wirePulse', () => {
     wirePulse({ events, hub, rootOf: () => '/p' });
     events.activity({ projectId: 'p1', rows: [row({ state: 'waiting' })] });
     expect(hub.calls).toEqual([
-      ['setAgents', 'p1', [{ id: 'main:s1', label: null, group: 's1' }]],
+      ['setAgents', 'p1', [{ id: 'main:s1', label: null, group: 's1', harness: null, intentId: null }]],
       ['setActive', 'p1', null]
     ]);
   });

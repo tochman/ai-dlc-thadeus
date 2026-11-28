@@ -1,4 +1,4 @@
-// US-0418 FR1, FR7, FR8, FR9, NFR3: the Pulse project view. The vendored pretty-events ring draws our agents and files
+// US-0418 FR1, FR7, FR8, FR9, NFR3; US-0420 FR1–FR4: project-wide Astrometrics with intent focus and harness attribution. The vendored pretty-events ring draws our agents and files
 // on a canvas inside the LCARS diagonal frame (FR1); hovering a file or an agent names it with its last actions, as a
 // canvas callout and as text for screen readers (FR8.1); clicking a file opens it in the editor (FR8.2); the arm shows
 // the readouts and fifteen one-minute bars of reads, writes and deletes (FR9). With reduced motion the canvas is drawn
@@ -11,6 +11,7 @@ import { useEditor } from './editor/EditorContext.jsx';
 import { buildScene, clampTilt, drawFrame, fitRing, hitTest, isOnRing, lcarsTheme, readouts, ringKey } from './pulse/scene.js';
 import { createRing } from './pulse/vendor/components/ring.js';
 import { createRandom } from './pulse/vendor/core/random.js';
+import { HARNESSES } from '../shared/harnesses.js';
 
 // The size before the frame is measured (and in jsdom, which has no layout).
 const START = { w: 1080, h: 720 };
@@ -54,13 +55,14 @@ function Bars({ bars }) {
   );
 }
 
-export default function PulseView({ projectId, onBack }) {
+export default function PulseView({ projectId, onBack, intents = [] }) {
   const { t } = useTranslation();
   const editor = useEditor();
   const [snap, setSnap] = useState(null);
   const [error, setError] = useState(null);
   const [hover, setHover] = useState(null);
   const [tilt, setTilt] = useState({ yaw: 0, pitch: 0 });
+  const [focusKey, setFocusKey] = useState('');
   const dragRef = useRef(null);
   const suppressClickRef = useRef(false);
   const canvasRef = useRef(null);
@@ -71,7 +73,12 @@ export default function PulseView({ projectId, onBack }) {
   const geo = useMemo(() => fitRing(size.w, size.h), [size]);
   const entering = useEntrance(`pulse:${projectId}`);
   // US-0418 step 15: the main session has no agent type; name it, so "other" stays for changes no one can be tied to.
-  const name = useCallback((a) => a.label ?? t(a.id.startsWith('main:') ? 'pulse.main' : 'pulse.unattributed'), [t]);
+  const harnessName = useCallback((id) => HARNESSES.find((h) => h.id === id)?.label ?? t('pulse.unknownHarness'), [t]);
+  const harnessTag = useCallback((id) => ({ claude: 'CLD', opencode: 'OPN', codex: 'CDX', kiro: 'KRO', cursor: 'CUR', copilot: 'CPL' })[id] ?? 'UNK', []);
+  const name = useCallback(
+    (a) => `${a.label ?? t(a.id.startsWith('main:') ? 'pulse.main' : 'pulse.unattributed')} · ${harnessName(a.harness)} [${harnessTag(a.harness)}]`,
+    [t, harnessName, harnessTag]
+  );
   const kind = useCallback((k) => t(`pulse.kind.${k}`), [t]);
 
   useEffect(() => {
@@ -87,7 +94,32 @@ export default function PulseView({ projectId, onBack }) {
     };
   }, [projectId, t]);
 
-  const scene = useMemo(() => snap && buildScene(snap, { name }), [snap, name]);
+  const focusOptions = useMemo(() => {
+    if (!snap) return [];
+    const options = new Map();
+    for (const agent of snap.agents) {
+      if (agent.id === 'unattributed') continue;
+      if (agent.intentId)
+        options.set(`intent:${agent.intentId}`, {
+          value: `intent:${agent.intentId}`,
+          label: intents.find((i) => i.dirName === agent.intentId)?.slug ?? agent.intentId
+        });
+      else if (agent.group) options.set(`free:${agent.group}`, { value: `free:${agent.group}`, label: t('pulse.freeSessionGroup', { session: agent.group }) });
+    }
+    return [...options.values()];
+  }, [snap, intents, t]);
+  const focusedSnap = useMemo(() => {
+    if (!snap || !focusKey) return snap;
+    const [kind, id] = focusKey.split(':', 2);
+    const agents = snap.agents.filter(
+      (agent) => agent.id !== 'unattributed' && (kind === 'intent' ? agent.intentId === id : agent.intentId == null && agent.group === id)
+    );
+    const ids = new Set(agents.map((a) => a.id));
+    const touches = snap.touches.filter((touch) => ids.has(touch.agent));
+    const files = snap.files.filter((file) => file.agents.some((agentId) => ids.has(agentId)));
+    return { ...snap, agents, files, touches };
+  }, [snap, focusKey]);
+  const scene = useMemo(() => focusedSnap && buildScene(focusedSnap, { name }), [focusedSnap, name]);
   const themes = useMemo(() => {
     const style = getComputedStyle(document.documentElement);
     return lcarsTheme((v) => style.getPropertyValue(v));
@@ -95,27 +127,27 @@ export default function PulseView({ projectId, onBack }) {
 
   // FR8.1: the hovered thing's name and its last actions, newest first.
   const tip = useMemo(() => {
-    if (!hover || !snap) return null;
-    const agentName = new Map(snap.agents.map((a) => [a.id, name(a)]));
+    if (!hover || !focusedSnap) return null;
+    const agentName = new Map(focusedSnap.agents.map((a) => [a.id, name(a)]));
     if (hover.file) {
       const f = hover.file;
       const own = (x) => keyOf(x) === f.key || (f.folder && x.path?.startsWith(`${f.path}/`));
       const title = f.outside ? t('pulse.outside') : f.folder ? t('pulse.folder', { path: f.path, n: f.count ?? 0 }) : f.path;
-      const lines = snap.touches
+      const lines = focusedSnap.touches
         .filter(own)
         .slice(-TIP_LINES)
         .reverse()
-        .map((x) => `${kind(x.kind)} · ${agentName.get(x.agent)}`);
+        .map((x) => `${kind(x.kind)} · ${harnessName(x.harness)} [${harnessTag(x.harness)}] · ${agentName.get(x.agent) ?? t('pulse.unknownHarness')}`);
       return { angle: f.angle, title, lines, alert: f.deleted };
     }
     const { word } = hover;
-    const lines = snap.touches
+    const lines = focusedSnap.touches
       .filter((x) => word.ids.includes(x.agent))
       .slice(-TIP_LINES)
       .reverse()
       .map((x) => `${kind(x.kind)} · ${x.outside ? t('pulse.outside') : x.path}`);
     return { at: [word.x, word.y], title: word.name, lines };
-  }, [hover, snap, name, kind, t]);
+  }, [hover, focusedSnap, name, kind, harnessName, harnessTag, t]);
 
   // Step 10: follow the frame's content size. A frame with no height yet gets a 3:2 canvas.
   // ponytail: canvas pixels are CSS pixels, so it is soft on retina screens; scale by devicePixelRatio if that shows.
@@ -247,8 +279,8 @@ export default function PulseView({ projectId, onBack }) {
     if (f && !f.outside && !f.deleted && !f.folder) editor?.open(f.path);
   };
 
-  const r = snap && readouts(snap, Date.now(), name);
-  const working = Boolean(snap?.agents.some((a) => a.active));
+  const r = focusedSnap && readouts(focusedSnap, Date.now(), name);
+  const working = Boolean(focusedSnap?.agents.some((a) => a.active));
   const frameReadouts = r
     ? [
         { k: t('pulse.readout.rate'), v: <span data-testid="pulse-readout-rate">{r.perMinute}</span>, tone: 'steel', strip: 'live' },
@@ -256,8 +288,8 @@ export default function PulseView({ projectId, onBack }) {
         { k: t('pulse.readout.busiest'), v: <span data-testid="pulse-readout-busiest">{r.busiest ?? t('pulse.none')}</span>, tone: 'deep' }
       ]
     : [];
-  const empty = snap && snap.files.length === 0 && snap.touches.length === 0;
-  const hasTouches = Boolean(snap?.touches.length);
+  const empty = focusedSnap && focusedSnap.files.length === 0 && focusedSnap.touches.length === 0;
+  const hasTouches = Boolean(focusedSnap?.touches.length);
 
   return (
     <section className={`pulse-view${entering ? ' is-entering' : ''}`} data-testid="pulse-view" onKeyDown={(e) => e.key === 'Escape' && onBack?.()}>
@@ -283,6 +315,19 @@ export default function PulseView({ projectId, onBack }) {
         {!snap && !error && <p className="muted">{t('pulse.loading')}</p>}
         {snap && (
           <>
+            <div className="pulse-controls">
+              <label className="field">
+                <span className="field-label">{t('pulse.focus')}</span>
+                <select className="lcars-select" value={focusKey} onChange={(e) => setFocusKey(e.target.value)} data-testid="pulse-focus-select">
+                  <option value="">{t('pulse.allActivity')}</option>
+                  {focusOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
             <div className="pulse-stage" ref={stageRef}>
               <canvas
                 ref={canvasRef}
@@ -290,7 +335,7 @@ export default function PulseView({ projectId, onBack }) {
                 width={geo.w}
                 height={geo.h}
                 role="img"
-                aria-label={t('pulse.canvas', { agents: snap.agents.length, files: snap.files.length })}
+                aria-label={t('pulse.canvas', { agents: focusedSnap.agents.length, files: focusedSnap.files.length })}
                 data-testid="pulse-canvas"
                 onPointerDown={onPointerDown}
                 onPointerMove={onPointerMove}
@@ -315,6 +360,18 @@ export default function PulseView({ projectId, onBack }) {
             <p className="sr-only" aria-live="polite" data-testid="pulse-tooltip">
               {tip ? [tip.title, ...tip.lines].join(' · ') : ''}
             </p>
+            <div className="pulse-harness-legend" data-testid="pulse-harness-legend" aria-label={t('pulse.harnessLegend')}>
+              {HARNESSES.map((h) => (
+                <span className={`pulse-harness pulse-harness--${h.id}`} key={h.id}>
+                  <i>{harnessTag(h.id)}</i>
+                  {h.label}
+                </span>
+              ))}
+              <span className="pulse-harness pulse-harness--unknown">
+                <i>UNK</i>
+                {t('pulse.unknownHarness')}
+              </span>
+            </div>
           </>
         )}
         {/* US-0419: the bars are a footer readout, under the canvas, where the terminal cannot hide them. */}

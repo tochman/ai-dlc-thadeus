@@ -425,6 +425,13 @@
   },
   "pulse": {
     "open": "Astrometrics ›",
+    "sessionIntent": "Agent session intent",
+    "freeSession": "Free session",
+    "focus": "Activity focus",
+    "allActivity": "All project activity",
+    "freeSessionGroup": "Free session {session}",
+    "harnessLegend": "Harness legend",
+    "unknownHarness": "Unknown",
     "title": "Astrometrics",
     "meta": "What the agents touch, live",
     "loading": "Listening for the agents…",

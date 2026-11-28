@@ -1,4 +1,4 @@
-// US-0214 FR2, FR3, NFR2: the activity model behind Agent progress. Pure: activity events (the adapters' `activity`
+// US-0214 FR2, FR3, NFR2; US-0420 FR2–FR4: retain session intent context alongside harness attribution. The activity model behind Agent progress. Pure: activity events (the adapters' `activity`
 // output, harness-neutral) go in through reduceActivity; activityRows gives one row per main chat (one per agent tab)
 // and one per dispatched agent under it, each with one state and when it entered that state. Only the fields named
 // here are ever copied, so no agent text can reach a row: tool names, states, reasons and error types only (NFR2).
@@ -109,7 +109,7 @@ export function reduceActivity(state, ev) {
   const old = state.sessions[ev.sessionId];
   const session = old
     ? structuredClone(old)
-    : { tabId: ev.tabId ?? null, harness: ev.harness ?? null, main: newRow(ev.atMs), agents: {}, children: [], tasks: [] };
+    : { tabId: ev.tabId ?? null, harness: ev.harness ?? null, intentId: ev.intentId ?? null, main: newRow(ev.atMs), agents: {}, children: [], tasks: [] };
   trackTasks(session, ev);
   if (ev.name === 'agentStart' && ev.agentId) {
     if (ev.ref && !session.children.includes(ev.agentId)) session.children.push(ev.agentId); // opencode parentID
@@ -178,7 +178,7 @@ function view(row, extra, nowMs, waitsOn = null) {
  */
 export function activityRows(state, nowMs = Date.now()) {
   return Object.entries(state.sessions).flatMap(([sessionId, s]) => {
-    const base = { sessionId, tabId: s.tabId, harness: s.harness };
+    const base = { sessionId, tabId: s.tabId, harness: s.harness, intentId: s.intentId ?? null };
     const key = `main:${sessionId}`;
     const sorted = Object.values(s.agents).sort((a, b) => a.startedMs - b.startedMs);
     const agents = sorted

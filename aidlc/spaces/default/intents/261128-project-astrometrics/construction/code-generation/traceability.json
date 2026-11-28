@@ -1,0 +1,12 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": ["FR1", "FR2", "FR3", "FR4", "NFR1", "NFR2"],
+  "coverage": [
+    { "id": "FR1", "status": "OK", "target": "src/renderer/App.jsx" },
+    { "id": "FR2", "status": "OK", "target": "src/main/agentIpc.js" },
+    { "id": "FR3", "status": "OK", "target": "src/renderer/PulseView.jsx" },
+    { "id": "FR4", "status": "OK", "target": "src/renderer/PulseView.jsx" },
+    { "id": "NFR1", "status": "OK", "target": "src/shared/locales/en.json" },
+    { "id": "NFR2", "status": "OK", "target": "package.json" }
+  ]
+}

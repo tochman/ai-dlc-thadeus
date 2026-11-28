@@ -1,4 +1,4 @@
-// IPC surface for the renderer. Every handler validates its projectId and routes
+// US-0420 FR2: validate the selected intent and pass its stable ID into agent-session creation. IPC surface for the renderer. Every handler validates its projectId and routes
 // file paths through projectAccess, so nothing outside an opened root is reachable.
 import { BrowserWindow, app, dialog, ipcMain, net, shell } from 'electron';
 import { randomUUID } from 'node:crypto';
@@ -571,7 +571,19 @@ function agentWiring() {
     const win = p && !p.sender.isDestroyed() ? BrowserWindow.fromWebContents(p.sender) : null;
     notifyEvent(ev, { settings: settingsNow(), win, activeProjectId, projectName: p ? path.basename(p.root) : '', timing });
   });
-  agent = createAgentIpc({ channel, store, timing, hooksCurrent, senders: () => new Set([...projects.values()].map((p) => p.sender)) });
+  agent = createAgentIpc({
+    channel,
+    store,
+    timing,
+    hooksCurrent,
+    senders: () => new Set([...projects.values()].map((p) => p.sender)),
+    validateIntent: async (projectId, intentId) => {
+      if (intentId === null) return true;
+      const p = projects.get(projectId);
+      if (!p?.space) return false;
+      return (await spaceIntents(p)).some((intent) => intent.dirName === intentId);
+    }
+  });
   // US-0213: the session handoff. Transcripts are read only under ~/.claude/projects (FR1.1); nothing is written in the
   // project, only compact.txt in the app's own session folder (NFR1).
   handoff = createHandoffController({
@@ -1844,7 +1856,7 @@ const handlers = {
   // An agent tab with current hooks also gets its channel session (US-0506 u1 RD5); agentIpc decides.
   // US-0806 NFR1: an agent tab's command is the one saved for its harness, read here; the tab never sends one. Before it
   // starts, one `command -v` checks its first word; a missing one starts nothing and answers { notFound } (FR4.1, NFR3).
-  'pty:spawn': async (event, { projectId, kind, harness, cols, rows }) => {
+  'pty:spawn': async (event, { projectId, kind, harness, intentId = null, cols, rows }) => {
     const { toolPaths } = await getSettings();
     const p = project(projectId);
     const root = p.root;
@@ -1857,7 +1869,7 @@ const handlers = {
       p.agentTabs.add(harness); // BR7.15: a harness with an agent tab in this run is used
       installer?.refresh(projectId).catch((err) => console.error('[agent-hooks] status failed:', err.code ?? err.message));
     }
-    return agentWiring().spawn({ projectId, root, kind, harness }, (extra) =>
+    return agentWiring().spawn({ projectId, root, kind, harness, intentId }, (extra) =>
       spawnSession({ projectId, root, kind, harness, command, cols, rows, toolPaths, sender: event.sender, autoCompactWindow, ...extra })
     );
   },

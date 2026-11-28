@@ -1,3 +1,4 @@
+// US-0420 FR2: the terminal intent selector binds association to newly spawned agent sessions.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
@@ -119,6 +120,20 @@ describe('TerminalPanel', () => {
     await waitFor(() => expect(screen.getByTestId('terminal-panel-name-agent').textContent).toBe('Claude'));
     expect(window.bridge.ptyKill).toHaveBeenCalledWith('pty-agent'); // the opencode session is closed
     expect(window.bridge.ptySpawn).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'agent', harness: 'claude' }));
+  });
+
+  it('offers project intents and sends the selected intent with a restarted agent session', async () => {
+    await renderPanel(undefined, {
+      intents: [
+        { dirName: 'intent-a', slug: 'Astro' },
+        { dirName: 'intent-b', slug: 'Other' }
+      ]
+    });
+    const select = screen.getByTestId('terminal-panel-intent-select');
+    expect(select.value).toBe('');
+    expect(select.options[0].textContent).toBe('Fri session');
+    fireEvent.change(select, { target: { value: 'intent-a' } });
+    await waitFor(() => expect(window.bridge.ptySpawn).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'agent', intentId: 'intent-a' })));
   });
 
   it('puts the quick commands select inside the dark segment of the bar above the terminal, at its placeholder (FR4.1)', async () => {
