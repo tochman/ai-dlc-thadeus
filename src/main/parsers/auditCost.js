@@ -6,6 +6,12 @@ import { repriceMap } from '../reprice.js';
 
 const SHARD = /^(.+)-([^-]+)\.md$/;
 const SCALE = { k: 1e3, M: 1e6, B: 1e9 };
+const isHarnessSwitch = (event) =>
+  event?.event === 'HARNESS_SWITCHED' ||
+  (!event?.event &&
+    String(event?.title ?? '')
+      .trim()
+      .toLowerCase() === 'harness switched');
 
 /** "44408", "44.4k" and "15.4M" as numbers; anything else is NaN. The audit rounds its per-model counts (assumption). */
 function amount(text) {
@@ -69,13 +75,21 @@ function rowNode(stage, f) {
  */
 export function stageRollups(events) {
   const last = new Map();
+  const switches = (events ?? []).filter(isHarnessSwitch);
+  const initial = switches.find((e) => e.fields?.['Source Harness'] && e.fields?.['Destination Harness'])?.fields?.['Source Harness'] ?? null;
+  let harness = initial;
   for (const e of events ?? []) {
+    if (isHarnessSwitch(e)) {
+      const destination = e.fields?.['Destination Harness'];
+      if (destination) harness = destination;
+      continue;
+    }
     const stage = e.fields?.Stage;
     if (e.event !== 'STAGE_COMPLETED' || !stage) continue;
     const node = rowNode(stage, e.fields);
     if (!node) continue;
     const unit = e.fields.Unit || null;
-    last.set(`${e.source}\n${stage}\n${unit ?? ''}`, { source: e.source, stage, unit, node });
+    last.set(`${e.source}\n${stage}\n${unit ?? ''}`, { source: e.source, stage, unit, harness, node });
   }
   return [...last.values()];
 }
@@ -102,24 +116,33 @@ export function mergeIntentCosts({ ledgerNode, local, shards = [], snapshots = [
   const own = local ? shards.find((s) => s.cloneId === local.cloneId) : null;
   const parts = [];
   if (ledgerNode) parts.push({ host: local?.host ?? own?.host ?? null, local: true, source: 'ledger', node: ledgerNode });
-  else if (own) parts.push({ host: own.host, local: true, source: 'audit', node: own.node });
+  else if (own) parts.push({ host: own.host, local: true, source: 'audit', node: own.node, harnesses: own.harnesses ?? [] });
   // US-0058 FR1: this machine's opencode work, read from opencode.db; the ledger never holds it, so it is added.
-  if (opencode) parts.push({ host: local?.host ?? own?.host ?? null, local: true, source: 'opencode', node: opencode });
+  if (opencode)
+    parts.push({ host: local?.host ?? own?.host ?? null, local: true, source: 'opencode', node: opencode, harnesses: [{ name: 'opencode', node: opencode }] });
 
   const others = new Map(); // cloneId -> part; a snapshot is offered first, so a tie keeps it
   const offer = (s, source) => {
     if (local && s.cloneId === local.cloneId) return;
     const cur = others.get(s.cloneId);
-    if (!cur || usd(s.node) > usd(cur.node)) others.set(s.cloneId, { host: s.host, local: false, source, node: s.node });
+    if (!cur || usd(s.node) > usd(cur.node)) others.set(s.cloneId, { host: s.host, local: false, source, node: s.node, harnesses: s.harnesses ?? [] });
   };
   snapshots.forEach((s) => offer(s, 'snapshot'));
   shards.forEach((s) => offer(s, 'audit'));
   parts.push(...[...others.values()].sort((a, b) => (a.host < b.host ? -1 : a.host > b.host ? 1 : 0)));
   if (parts.length === 0) return null;
 
+  const byHarness = new Map();
+  for (const part of parts) {
+    for (const contribution of part.harnesses ?? []) {
+      byHarness.set(contribution.name, addTree(byHarness.get(contribution.name), contribution.node));
+    }
+  }
+
   return {
     node: parts.map((p) => p.node).reduce(addTree),
     extra: parts.filter((p) => p.source !== 'ledger').reduce((sum, p) => addTree(sum, p.node), null),
+    harnesses: [...byHarness].map(([name, node]) => ({ name, node })),
     // US-0211 FR3.2: each machine's current-price figure, from its own stored tokens, when a rate table is passed.
     machines: parts.map(({ host, local: isLocal, source, node }) => ({
       host,
@@ -138,6 +161,20 @@ export function mergeIntentCosts({ ledgerNode, local, shards = [], snapshots = [
  */
 export function shardCosts(events) {
   const perShard = new Map();
-  for (const r of stageRollups(events)) perShard.set(r.source, addTree(perShard.get(r.source), r.node));
-  return [...perShard].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([source, node]) => ({ source, ...shardName(source), node }));
+  const perHarness = new Map();
+  for (const r of stageRollups(events)) {
+    perShard.set(r.source, addTree(perShard.get(r.source), r.node));
+    if (r.harness) {
+      const key = `${r.source}\n${r.harness}`;
+      perHarness.set(key, { source: r.source, name: r.harness, node: addTree(perHarness.get(key)?.node, r.node) });
+    }
+  }
+  return [...perShard]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([source, node]) => ({
+      source,
+      ...shardName(source),
+      node,
+      harnesses: [...perHarness.values()].filter((h) => h.source === source).map(({ name, node: harnessNode }) => ({ name, node: harnessNode }))
+    }));
 }

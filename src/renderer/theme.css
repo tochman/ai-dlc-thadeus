@@ -1195,6 +1195,8 @@ button.lcars-nb:hover:not(:disabled), a.lcars-nb:hover { filter: brightness(1.15
 
 /* Workflow control (EPIC-05): Fortsätt is the light primary block, pill-ended on the left (US-0417: no amber); the step is in the progress row (US-0037 FR3.4). */
 .resume { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.resume-harness { display: inline-flex; align-items: center; gap: 8px; color: var(--steel); font-size: 12px; }
+.resume-harness .lcars-select { max-width: 230px; }
 /* US-0417: Resume is a primary pill (.lcars-pill--primary); these only keep its label on one line. */
 .resume-main { white-space: nowrap; }
 /* Waiting while an agent runs the work (US-0007, US-0009): greyed like every other disabled block. aria-disabled keeps

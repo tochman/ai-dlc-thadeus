@@ -112,6 +112,7 @@ export default function App() {
   const [agentEvents, setAgentEvents] = useState({}); // projectId -> AgentEvent[] from main, hook and audit (US-0506 C4)
   const [popupOpen, setPopupOpen] = useState(false);
   const [popupFocus, setPopupFocus] = useState(null); // {id} named by a clicked notification (FR3.2)
+  const [focusIntentRequest, setFocusIntentRequest] = useState(null); // parked intent opened from its project's agent dialog (US-0807)
   // ponytail: one notice at a time and no app-wide toast component (US-0506 u2 K11); replace it with u5's notice if
   // one is built, or queue notices if two can ever arrive within NOTICE_MS.
   const [notice, setNotice] = useState(null);
@@ -350,6 +351,14 @@ export default function App() {
     return new Promise((reply) =>
       setTerminalCommand((c) => ({ seq: (c?.seq ?? 0) + 1, action: 'handoff', projectId: event.projectId, event, choice, onWaiting, reply }))
     );
+  }
+  function openParkedIntent(_event, intent) {
+    const projectId = _event.projectId;
+    if (!projectId || !intent?.dirName) return;
+    setActiveId(projectId);
+    setUiOf(projectId, { view: 'intents' });
+    setFocusIntentRequest((previous) => ({ projectId, dirName: intent.dirName, requestId: (previous?.requestId ?? 0) + 1 }));
+    closePopup();
   }
   /** The popup's answer: `text` goes to that project's agent tab without switching views. Resolves {ok, error}. */
   function sendAnswer(q, answer) {
@@ -808,6 +817,7 @@ export default function App() {
                 onView={(v, extra) => setUiOf(tab.projectId, { view: v, ...extra })}
                 onMeta={reportMeta}
                 terminalCommand={terminalCommand}
+                focusIntentRequest={focusIntentRequest}
                 editRequest={editRequest}
                 onOpenReply={openReply}
                 onOpenTools={openToolSettings}
@@ -842,6 +852,8 @@ export default function App() {
         showProject={tabs.length > 1} // US-0046: name the project on each page when several are open
         onAuditSend={sendAnswer}
         onHandoff={sendHandoff}
+        parkedIntentsOf={(projectId) => meta[projectId]?.parkedIntents ?? []}
+        onResumeIntent={openParkedIntent}
         onOpenTerminal={answerInAgent}
         onClose={closePopup}
         onNotice={setNotice}

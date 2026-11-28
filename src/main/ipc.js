@@ -74,7 +74,7 @@ import { runFixed } from './exec.js';
 import { park, readParkStatus, unpark, withParkStatus } from './intentPark.js';
 import { archiveIntents, unarchiveIntent } from './intentArchive.js'; // US-0513
 import { beforeArchive, commitArchive } from './archiveCommit.js'; // US-0513
-import { isArchived, isFinished, workBlock } from '../shared/intentArchive.js';
+import { ELSEWHERE_MS, isArchived, isFinished, workBlock } from '../shared/intentArchive.js';
 import { NAMES_PATH, setIntentName } from './intentNames.js';
 import { DELIVERY_DEFAULT } from './parsers/releases.js';
 import { getSetupInfo, runSetup } from './setup.js';
@@ -84,7 +84,7 @@ import { detectHarnesses } from './harness.js';
 import { TOOL_IDS, getTools, setToolPaths, validateTool } from './tools.js';
 import { checkSignIn } from './signIn.js'; // US-0804
 import { checkProgram, errorText as checkError, programCommand, projectCommand, projectPlan } from './aidlcUpdate.js';
-import { setupHarness } from '../shared/harnesses.js';
+import { harnessResumeCommand, selectableHarness, setupHarness } from '../shared/harnesses.js';
 import { PLANNING_BRANCH_DEFAULT, PLANNING_PUSH_DEFAULT, getProjectSettings, getSettings, setProjectSettings, setSettings, settingsNow } from './settings.js';
 import { watchFiles, watchForAidlc, watchIntents, watchOpenFiles, watchProjectFiles } from './watcher.js';
 import { createPulseHub, wirePulse } from './pulse.js'; // US-0418
@@ -1086,11 +1086,30 @@ const handlers = {
     await refreshParkStatus(projectId);
     return res;
   },
-  'intents:unpark': async (_event, projectId, dirName) => {
+  'intents:unpark': async (_event, projectId, dirName, destinationHarness, reportedSourceHarness) => {
     const p = project(projectId);
     const { intents } = await loadIntentList(p.root, p.space, []);
     const known = intents.filter((i) => !i.missingOnDisk).map((i) => i.dirName);
-    const res = await unpark(p.root, dirName, { activeDirName: intents.find((i) => i.active)?.dirName ?? null, known });
+    const activeIntent = intents.find((i) => i.active) ?? null;
+    const destination = selectableHarness(destinationHarness);
+    const configured = (await p.harnesses).some((h) => h.id === destinationHarness && h.installed);
+    const projectSettings = await getProjectSettings(p.root);
+    const resumeCommand = destination && configured ? harnessResumeCommand(destinationHarness, projectSettings.resumeCommands?.[destinationHarness]) : null;
+    const sourceHarness = activeIntent?.latestHarnessSwitch?.destination ?? (selectableHarness(reportedSourceHarness) ? reportedSourceHarness : null);
+    const sourceWorking = Boolean(
+      (activeIntent?.status === 'in-flight' && !activeIntent.parked && hasAgentSession(projectId)) ||
+      (activeIntent?.status === 'in-flight' && !activeIntent.parked && Date.now() - (activeIntent.activityAt ?? 0) < ELSEWHERE_MS)
+    );
+    const target = intents.find((i) => i.dirName === dirName);
+    const res = await unpark(p.root, dirName, {
+      activeDirName: activeIntent?.dirName ?? null,
+      known,
+      parked: target?.parked === true,
+      resumeCommand,
+      sourceWorking,
+      sourceHarness,
+      destinationHarness: destination && configured ? destinationHarness : null
+    });
     await refreshParkStatus(projectId);
     return res;
   },

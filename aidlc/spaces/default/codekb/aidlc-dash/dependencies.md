@@ -59,6 +59,10 @@ Text fallback:
 - `IntentDetail` → `Pipeline`, `Timeline`, `BoltDag`, `ArtifactReader`, `CostTab`, `VelocityView`, `StoryComments`, `ResumeButton`, `TokenView`, `TokenDetail` → `AgentProgress`.
 - `Lcars.jsx` → `Tooltip.jsx` → `tooltipPlacement.js`.
 
+## US-0807 Focused Dependency Path
+
+`ResumeButton.jsx` → `TerminalContext`/`window.bridge` → `ipc.js` `intents:unpark` → `intentPark.js` (service delegated by main); `projectService.js` uses `parkedFromAudit` to project parked state into intent rows. `ResumeButton.jsx` → `shared/harnesses.js` resolves the AI-DLC command for the selected terminal harness. These are focused wiring findings; `TerminalContext` and `intentPark.js` are referenced but were outside the scan's deep-read paths.
+
 ## External Integrations
 
 | Integration | Direction | Module |

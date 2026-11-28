@@ -86,21 +86,22 @@ describe('readOpencodeMessages (US-0058 FR1, NFR1)', () => {
     const file = path.join(dir, 'opencode.db');
     const db = new DatabaseSync(file);
     db.exec(
-      'CREATE TABLE session_v2 (id TEXT, directory TEXT, parent_id TEXT, agent TEXT); CREATE TABLE part (id TEXT, session_id TEXT, type TEXT, data TEXT); CREATE TABLE session_message (id TEXT, session_id TEXT, type TEXT, data TEXT)'
+      'CREATE TABLE session_v2 (id TEXT, directory TEXT, parent_id TEXT, agent TEXT); CREATE TABLE part (id TEXT, session_id TEXT, data TEXT); CREATE TABLE session_message (id TEXT, session_id TEXT, type TEXT, data TEXT)'
     );
     db.exec("INSERT INTO session_v2 VALUES ('s1', '/p', NULL, 'build'), ('s2', '/other', NULL, 'other')");
-    const ins = db.prepare('INSERT INTO part VALUES (?, ?, ?, ?)');
+    const ins = db.prepare('INSERT INTO part VALUES (?, ?, ?)');
     ins.run(
       'call',
       's1',
-      'tool',
       JSON.stringify({
+        type: 'tool',
         tool: 'read',
         callID: 'call',
         state: { status: 'completed', time: { start: 10, end: 20 }, input: { filePath: '/p/a.js', text: 'private' } }
       })
     );
-    ins.run('other', 's2', 'tool', JSON.stringify({ tool: 'read', state: { status: 'completed', time: { start: 1, end: 2 }, input: {} } }));
+    ins.run('other', 's2', JSON.stringify({ type: 'tool', tool: 'read', state: { status: 'completed', time: { start: 1, end: 2 }, input: {} } }));
+    ins.run('message', 's1', JSON.stringify({ type: 'text', text: 'not a tool call' }));
     db.prepare('INSERT INTO session_message VALUES (?, ?, ?, ?)').run(
       'm1',
       's1',

@@ -654,5 +654,13 @@
     "scope": "quick-fix",
     "status": "complete",
     "request": "31e1772d"
+  },
+  {
+    "uuid": "01a221bd-0ae8-77cb-bc70-6834046bc502",
+    "slug": "harness-handoff",
+    "dirName": "261128-harness-handoff",
+    "scope": "express",
+    "status": "complete",
+    "request": "714c533f"
   }
 ]

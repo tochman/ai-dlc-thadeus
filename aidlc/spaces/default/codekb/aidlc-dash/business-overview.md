@@ -44,6 +44,10 @@ The intent is `spec-kit-framework` (classic, for v0.3.0). It lets a project foll
 
 The shared shell stays the same for both frameworks: the terminal, dialogs and hooks, the editor, git, the Features view and project settings. Today every AI-DLC assumption hangs on one boolean, `detection.isAidlc`. Where it is read and what a switch must touch is in `architecture.md` ("Where AI-DLC is assumed today") and `code-quality-assessment.md` ("Brownfield Notes for EPIC-14").
 
+## US-0807: Cross-harness resume and handoff (current intent)
+
+The app's existing resume surface includes parked-intent state and a stage-aware label. The renderer routes resume through the currently active agent terminal and its harness command; main exposes park/unpark IPC operations. The scanned UI does not itself establish or display which harness parked or resumed an intent. See `architecture.md` and `api-documentation.md` for the bounded code path. This finding is based on the focused US-0807 scan, not a full re-verification of the product.
+
 ## Previous Intents
 
 - **US-0608** (every planning change kept until it is pushed, EPIC-06): landed. `features:planningChanged` and `features:resolvePlanning` are now in the bridge. The notes in `architecture.md` and `code-quality-assessment.md` are from `39a3dbf` and were not re-verified.

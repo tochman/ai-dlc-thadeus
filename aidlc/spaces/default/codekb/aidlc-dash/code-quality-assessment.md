@@ -2,6 +2,10 @@
 
 ## Tests
 
+### US-0807 Focused Scan Limits
+
+The scan inspected the `tests/main/` and `tests/renderer/` directory contents only. It ran no tests, builds, or application programs, and opened no test files. Test coverage, CI, lint, and formatting notes below are retained from earlier scans and were not re-verified for this intent.
+
 - **Runner**: vitest 5.1.0 with three projects. `main` runs in node (`tests/main/**/*.test.js`). `scripts` runs the timed hook-script tests. `renderer` runs in jsdom with Swedish i18n (`tests/renderer/**/*.test.jsx`).
 - **Size**: 85 entries in `tests/main` and 50 in `tests/renderer` at `2b5d6a4`. No tests were run in this scan.
 - **Coverage**: v8, with an 80% line floor across `src/**` (`vitest.config.mjs`). CI runs `npx vitest run tests/ --coverage`.

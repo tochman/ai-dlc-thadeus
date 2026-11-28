@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { mergeAudits } from '../../src/main/parsers/audit.js';
-import { shardCosts, stageRollups } from '../../src/main/parsers/auditCost.js';
+import { mergeIntentCosts, shardCosts, stageRollups } from '../../src/main/parsers/auditCost.js';
 
 const FIX = path.join(process.cwd(), 'tests/fixtures/cost');
 const shard = (file, source = file) => ({ source, text: readFileSync(path.join(FIX, file), 'utf8') });
@@ -59,5 +59,45 @@ describe('shardCosts (US-0209 FR1.2, NFR1)', () => {
     ]);
     expect(costs[0].node.byStage['code-generation'].totals.usd).toBe(2.5);
     expect(shardCosts([])).toEqual([]);
+  });
+});
+
+describe('harness cost attribution (US-0807 FR6)', () => {
+  it('attributes stage rollups when a harness switch is stored as the raw audit note title', () => {
+    const rawSwitchEvents = [
+      { source: 'host-1.md', timeMs: 10, event: null, title: 'Harness switched', fields: { 'Source Harness': 'claude', 'Destination Harness': 'opencode' } },
+      { source: 'host-1.md', timeMs: 20, event: 'STAGE_COMPLETED', fields: { Stage: 'continued', 'Cost USD': '4' } }
+    ];
+
+    expect(stageRollups(rawSwitchEvents).map(({ harness, node }) => [harness, node.totals.usd])).toEqual([['opencode', 4]]);
+  });
+
+  it('assigns stage rollups to the source harness before a switch and the destination afterward', () => {
+    const sourceEvents = [
+      { source: 'host-1.md', timeMs: 10, event: 'STAGE_COMPLETED', fields: { Stage: 'first', 'Cost USD': '2' } },
+      {
+        source: 'host-1.md',
+        timeMs: 20,
+        event: 'HARNESS_SWITCHED',
+        fields: { 'Source Harness': 'claude', 'Destination Harness': 'opencode' }
+      },
+      { source: 'host-1.md', timeMs: 30, event: 'STAGE_COMPLETED', fields: { Stage: 'second', 'Cost USD': '3' } }
+    ];
+    const rows = stageRollups(sourceEvents);
+
+    expect(rows.map(({ stage, harness, node }) => [stage, harness, node.totals.usd])).toEqual([
+      ['first', 'claude', 2],
+      ['second', 'opencode', 3]
+    ]);
+    expect(shardCosts(sourceEvents)[0].harnesses.map(({ name, node }) => [name, node.totals.usd])).toEqual([
+      ['claude', 2],
+      ['opencode', 3]
+    ]);
+    expect(
+      mergeIntentCosts({ ledgerNode: null, local: null, shards: shardCosts(sourceEvents) }).harnesses.map(({ name, node }) => [name, node.totals.usd])
+    ).toEqual([
+      ['claude', 2],
+      ['opencode', 3]
+    ]);
   });
 });

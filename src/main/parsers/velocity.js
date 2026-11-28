@@ -43,6 +43,12 @@ export function parseMarkerHistory(text) {
 
 const GATE_ANSWER = new Set(['GATE_APPROVED', 'GATE_REJECTED']);
 const PLAN_ANSWER = new Set(['PLAN_APPROVAL_RECORDED', 'PLAN_APPROVAL_REJECTED']);
+const isHarnessSwitch = (event) =>
+  event?.event === 'HARNESS_SWITCHED' ||
+  (!event?.event &&
+    String(event?.title ?? '')
+      .trim()
+      .toLowerCase() === 'harness switched');
 // A plan approval is asked as a plan-approval question (the audit has no PLAN_APPROVAL_REQUESTED today) and answered
 // with PLAN_APPROVAL_RECORDED (FR1.3).
 const isPlanAsk = (e) => e.event === 'PLAN_APPROVAL_REQUESTED' || (e.event === 'QUESTION_ASKED' && e.fields?.['Question Type'] === 'plan-approval');
@@ -96,8 +102,24 @@ export function intentMetrics(events, { finished: stateFinished = false } = {}) 
   let completed = null;
   let parkedAt = null;
   let parkedMs = 0;
+  const firstSwitch = list.find((e) => isHarnessSwitch(e) && e.fields?.['Source Harness'] && e.fields?.['Destination Harness']);
+  let currentHarness = firstSwitch?.fields?.['Source Harness'] ?? null;
+  let harnessParked = false;
+  let harnessLastAt = null;
+  const harnessTime = new Map();
 
   for (const e of list) {
+    if (harnessLastAt !== null && !harnessParked && currentHarness) {
+      harnessTime.set(currentHarness, (harnessTime.get(currentHarness) ?? 0) + e.timeMs - harnessLastAt);
+    }
+    harnessLastAt = e.timeMs;
+    if (isHarnessSwitch(e)) {
+      currentHarness = e.fields?.['Destination Harness'] ?? currentHarness;
+    } else if (e.event === 'WORKFLOW_PARKED') {
+      harnessParked = true;
+    } else if (e.event === 'WORKFLOW_UNPARKED') {
+      harnessParked = false;
+    }
     const stage = e.fields?.Stage;
     switch (e.event) {
       case 'WORKFLOW_STARTED':
@@ -158,6 +180,7 @@ export function intentMetrics(events, { finished: stateFinished = false } = {}) 
     totalMs,
     parkedMs,
     activeMs: totalMs === null ? null : totalMs - parkedMs,
+    harnesses: [...harnessTime].map(([name, activeMs]) => ({ name, activeMs })),
     waitingMs: sum('waitingMs'),
     reviews: sum('reviews'),
     rejections: sum('rejections'),
