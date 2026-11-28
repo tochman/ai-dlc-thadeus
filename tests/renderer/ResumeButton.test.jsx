@@ -4,7 +4,7 @@ import { HARNESSES } from '../../src/shared/harnesses.js';
 
 const CLAUDE = HARNESSES.find((h) => h.id === 'claude');
 const terminal = { state: vi.fn(() => 'idle'), type: vi.fn(), sequence: vi.fn(), harness: CLAUDE };
-vi.mock('../../src/renderer/TerminalContext.jsx', () => ({ useTerminal: () => terminal }));
+vi.mock('../../src/renderer/TerminalContext.jsx', () => ({ agentTab: (harness) => `agent:${harness.id}`, useTerminal: () => terminal }));
 // US-0513: the real shared rule; `seen` records what it is asked.
 const sharedRule = vi.hoisted(() => ({ seen: [] }));
 vi.mock('../../src/shared/intentArchive.js', async (importOriginal) => {
@@ -225,7 +225,7 @@ describe('ResumeButton on a parked intent (US-0510)', () => {
     fireEvent.click(screen.getByTestId('intent-resume'));
     expect(window.bridge.unparkIntent).toHaveBeenCalledWith('p1', '261113-workflow-control', 'claude', 'claude');
     expect(terminal.type).not.toHaveBeenCalled();
-    await waitFor(() => expect(terminal.type).toHaveBeenCalledWith('agent', '/aidlc', { submit: false }));
+    await waitFor(() => expect(terminal.type).toHaveBeenCalledWith('agent:claude', '/aidlc', { submit: false }));
     expect(terminal.sequence).not.toHaveBeenCalled(); // the unpark already made it the active intent
   });
 
@@ -247,7 +247,7 @@ describe('ResumeButton on a parked intent (US-0510)', () => {
     fireEvent.click(screen.getByTestId('intent-resume'));
     await waitFor(() => expect(window.bridge.unparkIntent).toHaveBeenCalledWith('p1', parked.dirName, 'opencode', 'claude'));
     expect(terminal.setAgent).toHaveBeenCalledWith({ harness: HARNESSES.find((harness) => harness.id === 'opencode'), extras: [] });
-    expect(terminal.type).toHaveBeenCalledWith('agent', '/aidlc', { submit: false });
+    expect(terminal.type).toHaveBeenCalledWith('agent:opencode', '/aidlc', { submit: false });
     delete terminal.setAgent;
     delete window.bridge;
   });
@@ -263,7 +263,7 @@ describe('ResumeButton on a parked intent (US-0510)', () => {
     await waitFor(() => expect(screen.getByTestId('intent-resume-harness')).toBeDefined());
     fireEvent.click(screen.getByTestId('intent-resume'));
     await waitFor(() => expect(window.bridge.unparkIntent).toHaveBeenCalledWith('p1', parked.dirName, 'codex', 'claude'));
-    expect(terminal.type).toHaveBeenCalledWith('agent', 'codex exec /aidlc', { submit: false });
+    expect(terminal.type).toHaveBeenCalledWith('agent:codex', 'codex exec /aidlc', { submit: false });
     delete terminal.setAgent;
     delete window.bridge;
   });

@@ -3,7 +3,7 @@
 // person's Enter (Q1: C).
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useTerminal } from './TerminalContext.jsx';
+import { agentTab, useTerminal } from './TerminalContext.jsx';
 import { t as translate } from '../shared/i18n.js';
 import { harnessCommand, harnessResumeCommand, selectableHarness } from '../shared/harnesses.js';
 import { ELSEWHERE_MS, workBlock } from '../shared/intentArchive.js';
@@ -148,7 +148,7 @@ export default function ResumeButton({ projectId, intent, activeDirName, activeI
       const extras = (terminal.agentTabs ?? []).map((tab) => terminal.harnessOf?.(tab)).filter((harness) => harness && harness.id !== destination);
       terminal.setAgent({ harness: selected, extras });
     }
-    return terminal.type('agent', resumeCommand, { submit: false });
+    return terminal.type(destination ? agentTab({ id: destination }) : 'agent', resumeCommand, { submit: false });
   }
 
   const label = resumeLabel(position, intent);
