@@ -1,4 +1,4 @@
-// US-0506 u1 LC6 (plan K10): the renderer-facing part of IpcRouter for agent dialogs. A factory with no Electron
+// US-0506 u1 LC6 (plan K10); US-0420 FR2: validates explicit intent association at agent-session spawn. The renderer-facing part of IpcRouter for agent dialogs. A factory with no Electron
 // import, so the wiring at spawn, exit and shutdown (RD5) and the argument checks (SD4) are tested in plain Node.
 // ipc.js only spreads `handlers` into its table, registers `listeners` with ipcMain.on, and calls spawn and shutdown.
 import { t } from '../shared/i18n.js';
@@ -44,7 +44,7 @@ function checkId(id, key = 'agentDialog.errors.unknownEvent') {
  * @param {{channel, store, timing: {on: boolean, stampFromRenderer: Function}, hooksCurrent: (root, harness) => Promise<boolean>|boolean,
  *   senders: () => Iterable<{isDestroyed: () => boolean, send: Function}>}} deps
  */
-export function createAgentIpc({ channel, store, timing, hooksCurrent, senders }) {
+export function createAgentIpc({ channel, store, timing, hooksCurrent, senders, validateIntent = async (_projectId, intentId) => intentId === null }) {
   const live = new Map(); // sessionId with a running pty -> { root, harness } (US-0506 u4 RD42)
 
   const push = (payload) => {
@@ -65,8 +65,11 @@ export function createAgentIpc({ channel, store, timing, hooksCurrent, senders }
      * installer's isCurrent, C5) gets a channel session and its three variables; every other tab spawns exactly as before.
      * @param {(extra: {env?: object, onExit?: Function}) => Promise<string>} spawnFn spawnSession with the tab's own arguments
      */
-    async spawn({ projectId, root, kind, harness }, spawnFn) {
-      if (kind !== 'agent' || !(await hooksCurrent(root, harness))) return spawnFn({});
+    async spawn({ projectId, root, kind, harness, intentId = null }, spawnFn) {
+      if (kind !== 'agent') return spawnFn({});
+      if (intentId !== null && (typeof intentId !== 'string' || !intentId || intentId.length > MAX_ID)) throw new Error('Invalid intent association');
+      if (!(await validateIntent(projectId, intentId))) throw new Error('Invalid intent association');
+      if (!(await hooksCurrent(root, harness))) return spawnFn({});
       const tabId = `agent:${harness}`;
       const { sessionId, env, waitSeconds } = await channel.openSession({ projectId, tabId, harness });
       let ptyId;
@@ -78,7 +81,7 @@ export function createAgentIpc({ channel, store, timing, hooksCurrent, senders }
       }
       channel.bindPty({ sessionId, ptyId });
       live.set(sessionId, { root, harness });
-      store.startSession({ sessionId, projectId, tabId, harness, waitSeconds });
+      store.startSession({ sessionId, projectId, tabId, harness, waitSeconds, intentId });
       return ptyId;
     },
     handlers: {

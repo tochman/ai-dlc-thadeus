@@ -1,3 +1,4 @@
+// US-0420 FR1: project-arm navigation exposes Astrometrics outside intent details.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEffect } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -225,10 +226,13 @@ describe('App shell', () => {
     expect(screen.getByTestId('arm-velocity').disabled).toBe(true);
   });
 
-  it('the main sidebar has no Pulse block; Pulse opens from the intent arm (US-0418 step 13)', async () => {
+  it('offers Astrometrics from the project arm (US-0420 FR1)', async () => {
     await renderApp({ openProjects: ['/p/aidlc-dash-a'], activeProject: '/p/aidlc-dash-a' });
     await screen.findByTestId('project-view-switch-features');
-    expect(screen.queryByTestId('arm-pulse')).toBeNull();
+    const pulse = screen.getByTestId('arm-pulse');
+    expect(pulse.textContent).toBe('Astrometrik');
+    fireEvent.click(pulse);
+    expect(screen.getByTestId('project-view-p1').dataset.view).toBe('pulse');
   });
 
   it('US-1401: a Spec Kit project shows the specs view and no Intents, Kostnad, Velocity, Planer or Github (AC1.1.2)', async () => {
@@ -248,7 +252,7 @@ describe('App shell', () => {
     for (const id of ['project-view-switch-intents', 'project-view-switch-plans', 'arm-cost', 'arm-velocity', 'arm-github']) {
       expect(screen.queryByTestId(id), id).toBeNull();
     }
-    expect(screen.queryByTestId('arm-pulse')).toBeNull(); // US-0418 step 13: Pulse lives in the intent arm
+    expect(screen.getByTestId('arm-pulse')).toBeTruthy(); // available to project frameworks, including Spec Kit
     expect(await within(screen.getByTestId('project-tabs')).findByText(t('app.featureCount', { n: 2 }))).toBeTruthy(); // US-0048 L1
     await waitFor(() => expect(window.bridge.sendMenuState).toHaveBeenLastCalledWith({ hasProject: true, framework: 'speckit', showFeatures: true }));
 

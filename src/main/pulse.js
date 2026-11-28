@@ -1,4 +1,4 @@
-// US-0418 FR2, FR7, FR9: the Pulse model. Which agent read, wrote or deleted which project file, for 15 minutes, in
+// US-0418 FR2, FR7, FR9; US-0420 FR3–FR4: Pulse activity with session context. Which agent read, wrote or deleted which project file, for 15 minutes, in
 // memory only. Paths are project-relative; a path outside the project is one `outside` mark with no path (FR5).
 import path from 'node:path';
 
@@ -20,10 +20,10 @@ export function createPulseStore() {
     add({ agent, path: rel, outside, kind, at }) {
       if (!KINDS.has(kind)) throw new Error(`pulse: unknown kind ${kind}`);
       const id = agent?.id ?? UNATTRIBUTED;
-      if (agent) known.set(id, { label: agent.label ?? null, group: agent.group ?? null });
+      if (agent) known.set(id, { label: agent.label ?? null, group: agent.group ?? null, harness: agent.harness ?? null, intentId: agent.intentId ?? null });
       const where = outside ? { outside: true } : { path: rel };
       touches = touches.filter((t) => t.at > at - HISTORY_MS);
-      touches.push({ agent: id, ...where, kind, at });
+      touches.push({ agent: id, harness: agent?.harness ?? null, intentId: agent?.intentId ?? null, ...where, kind, at });
       const key = outside ? OUTSIDE : rel;
       const prev = files.get(key);
       files.delete(key); // re-added last, so the newest touch is last
@@ -32,15 +32,15 @@ export function createPulseStore() {
     },
     /** FR2.2: the agents working now; they hold a segment even before their first touch. */
     setAgents(list) {
-      working = list.map((a) => ({ id: a.id, label: a.label ?? null, group: a.group ?? null }));
-      for (const a of working) known.set(a.id, { label: a.label, group: a.group });
+      working = list.map((a) => ({ id: a.id, label: a.label ?? null, group: a.group ?? null, harness: a.harness ?? null, intentId: a.intentId ?? null }));
+      for (const a of working) known.set(a.id, { label: a.label, group: a.group, harness: a.harness, intentId: a.intentId });
     },
     snapshot(at) {
       const recent = touches.filter((t) => t.at > at - HISTORY_MS);
       const count = (id) => recent.reduce((n, t) => n + (t.agent === id), 0);
       const ids = [...new Set([...working.map((a) => a.id), ...recent.map((t) => t.agent)])].filter((id) => id !== UNATTRIBUTED);
       const agents = ids.map((id) => ({ id, ...known.get(id), active: working.some((a) => a.id === id), count: count(id) }));
-      agents.push({ id: UNATTRIBUTED, label: null, group: null, active: false, count: count(UNATTRIBUTED) });
+      agents.push({ id: UNATTRIBUTED, label: null, group: null, harness: null, intentId: null, active: false, count: count(UNATTRIBUTED) });
       const marks = [];
       for (const f of files.values()) {
         const weight = 1 - (at - f.lastAt) / FADE_MS;
@@ -139,10 +139,12 @@ export function createPulseHub({ watch, push, intervalMs = PUSH_MS, now = Date.n
 }
 
 const WORKING = new Set(['working', 'tool', 'writing', 'thinking']); // the same states as ipc.js WORKING_STATES
-const agentOf = ({ sessionId, agentId, agentType }) => ({
+const agentOf = ({ sessionId, agentId, agentType, harness, intentId }) => ({
   id: agentId ? `agent:${sessionId}:${agentId}` : `main:${sessionId}`,
   label: agentType ?? null,
-  group: sessionId
+  group: sessionId,
+  harness: harness ?? null,
+  intentId: intentId ?? null
 });
 
 /**

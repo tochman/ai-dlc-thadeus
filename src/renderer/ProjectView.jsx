@@ -1,3 +1,4 @@
+// US-0420 FR1–FR2: project navigation owns Astrometrics and supplies its intent groups.
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import EditorPanel, { useEditorTabs } from './editor/EditorPanel.jsx';
 import FileTree from './editor/FileTree.jsx';
@@ -90,13 +91,15 @@ function AidlcProject({
   onActiveRecord,
   onCost,
   features = null,
-  delivered = null
+  delivered = null,
+  onIntentOptions
 }) {
   const { t } = useTranslation();
   const { detection, projectId } = project;
   const p = useProject(projectId, detection.activeSpace);
   const activeIntent = p.intents.find((i) => i.active) ?? null;
   const activeDirName = activeIntent?.dirName ?? null;
+  useEffect(() => onIntentOptions?.(p.intents.map(({ dirName, slug }) => ({ dirName, slug }))), [p.intents, onIntentOptions]);
 
   // The editor's "the agent may change this file too" notice needs the active intent's record (US-1001).
   // US-0043: the effects below run on their trigger only and read the latest callbacks through effect events.
@@ -394,6 +397,7 @@ function ProjectContent({
   // Feature docs (EPIC-06): the view follows the project setting and whether the overview exists (FR2.1, FR3.2).
   const { features, settings, settingsLoaded, links, ruleStatus, delivered } = useFeatures(project.projectId, onAidlc ? project.detection.activeSpace : null);
   const [cost, setCost] = useState(null); // US-1303: the intents view's project:cost result, for the Features view
+  const [intentOptions, setIntentOptions] = useState([]);
   const delivery = settings.delivery ?? DELIVERY_DEFAULT; // US-0603 FR1.1
 
   // The agent tab's harness (US-0801 FR2.2): known once the saved choice and the detection are both in.
@@ -529,6 +533,7 @@ function ProjectContent({
                 onCost={setCost}
                 features={features}
                 delivered={delivered}
+                onIntentOptions={setIntentOptions}
               />
             )}
             {/* US-1406: a project with no framework opens on the choice screen, which shows a setup when one is needed. */}
@@ -541,7 +546,7 @@ function ProjectContent({
             )}
           </div>
           {/* US-0418 FR1.1: Pulse is every framework's, so it sits beside the framework's own views. */}
-          {view === 'pulse' && <PulseView projectId={project.projectId} onBack={() => onView?.('intents')} />}
+          {view === 'pulse' && <PulseView projectId={project.projectId} intents={intentOptions} onBack={() => onView?.('intents')} />}
           {view === 'features' && (
             <FeaturesView
               projectId={project.projectId}
@@ -636,7 +641,13 @@ function ProjectContent({
         </div>
         {onAidlc && <AddHarnessDialog open={addingHarness} onClose={() => setAddingHarness(false)} setupProps={setupProps} />}
         {view !== 'pulse' && <LatestMessageStrip projectId={project.projectId} onOpenReply={onOpenReply} />}
-        <TerminalPanel projectId={project.projectId} visible={visible} onChooseHarness={() => openAgentSettings(false)} onOpenTools={onOpenTools} />
+        <TerminalPanel
+          projectId={project.projectId}
+          visible={visible}
+          intents={intentOptions}
+          onChooseHarness={() => openAgentSettings(false)}
+          onOpenTools={onOpenTools}
+        />
       </div>
     </EditorCtx.Provider>
   );

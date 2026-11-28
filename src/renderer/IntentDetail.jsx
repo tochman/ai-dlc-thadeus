@@ -1,3 +1,4 @@
+// US-0420 FR1: intent details no longer own the project-wide Astrometrics entry point.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Pipeline, { pipelineSteps } from './Pipeline.jsx';
@@ -318,9 +319,6 @@ export default function IntentDetail({
           </Block>
         )
       )}
-      <Block as="button" tone="dark" size="sm" onClick={() => onView?.('pulse')} data-testid="intent-pulse-open">
-        {t('pulse.open')}
-      </Block>
     </>
   );
 

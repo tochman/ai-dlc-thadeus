@@ -2154,6 +2154,27 @@ button.tool-row-path:hover { color: var(--steel-text); }
 .pulse-back { flex: none; min-width: 96px; height: 32px; padding: 0 18px 3px; border: 0; border-radius: 16px 0 0 16px; background: var(--steel-deep); color: var(--text); font-family: var(--font-head); font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase; }
 .pulse-back:hover { background: var(--steel); color: var(--bg); }
 .pulse-chips { align-items: center; }
+.pulse-controls { display: flex; justify-content: flex-end; margin: 4px 0 8px; }
+.pulse-controls .field { display: flex; align-items: center; gap: 10px; margin: 0; }
+.pulse-controls .field-label { color: var(--steel-text); font: 12px var(--font-head); letter-spacing: 0.08em; text-transform: uppercase; }
+.pulse-controls .lcars-select { min-width: 220px; }
+.pulse-harness-legend { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.pulse-harness { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px 4px 4px; border-left: 3px solid var(--steel); background: var(--slate-2); color: var(--text); font: 11px var(--font-head); letter-spacing: 0.05em; text-transform: uppercase; }
+.pulse-harness i { min-width: 32px; padding: 3px 4px; background: var(--steel-deep); color: var(--steel-light); font-style: normal; text-align: center; }
+.pulse-harness--claude { border-color: var(--slate-5); }
+.pulse-harness--claude i { background: var(--slate-5); color: var(--bg); }
+.pulse-harness--opencode { border-color: var(--steel); }
+.pulse-harness--opencode i { background: var(--steel); color: var(--bg); }
+.pulse-harness--codex { border-color: var(--coral); }
+.pulse-harness--codex i { background: var(--coral); color: var(--bg); }
+.pulse-harness--kiro { border-color: var(--slate-4); }
+.pulse-harness--kiro i { background: var(--slate-4); color: var(--bg); }
+.pulse-harness--cursor { border-color: var(--coral-soft); }
+.pulse-harness--cursor i { background: var(--coral-soft); color: var(--bg); }
+.pulse-harness--copilot { border-color: var(--slate-5); }
+.pulse-harness--copilot i { background: var(--slate-5); color: var(--bg); }
+.pulse-harness--unknown { border-color: var(--slate-4); }
+.pulse-harness--unknown i { background: var(--slate-4); color: var(--bg); }
 /* US-0419: the quiet ring gets an LCARS standby panel, not a line of grey text in an empty field. */
 .pulse-stage { position: relative; }
 .pulse-empty { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: min(620px, calc(100% - 48px)); padding: 20px 24px 22px; background: color-mix(in srgb, var(--slate-2) 94%, transparent); border-left: 4px solid var(--steel-deep); box-shadow: 0 12px 36px var(--bg); }
