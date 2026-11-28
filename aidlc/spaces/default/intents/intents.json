@@ -662,5 +662,13 @@
     "scope": "express",
     "status": "complete",
     "request": "714c533f"
+  },
+  {
+    "uuid": "01a223a6-308a-78a0-9985-ba737bdc0bee",
+    "slug": "rebuild-free-sessions",
+    "dirName": "261128-rebuild-free-sessions",
+    "scope": "ultra-express",
+    "status": "in-flight",
+    "request": "7d32425f"
   }
 ]
