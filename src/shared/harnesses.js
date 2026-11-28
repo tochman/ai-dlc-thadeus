@@ -113,6 +113,17 @@ export function harnessCommand(harness, suffix = '') {
   return base ? base + suffix : null;
 }
 
+/** US-0807 FR1: the configured resume invocation, or null when this destination cannot resume AI-DLC. */
+export function harnessResumeCommand(id, customCommand) {
+  const harness = selectableHarness(id);
+  if (!harness) return null;
+  if (customCommand !== undefined && customCommand !== null) {
+    const checked = checkAgentCommand(customCommand);
+    return checked.ok ? checked.command : null;
+  }
+  return harnessCommand(harness) ?? null;
+}
+
 /** US-0806 FR1.2: the harness's usual agent command (its table CLI), or null for an unknown id. */
 export function defaultAgentCommand(id) {
   return selectableHarness(id)?.cli ?? null;

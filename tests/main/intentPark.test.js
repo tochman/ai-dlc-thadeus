@@ -1,6 +1,6 @@
 // US-0510 FR4.1–FR4.6, NFR4: park and unpark through AI-DLC's own commands; AI-DLC itself never runs here.
 import { describe, expect, it, vi } from 'vitest';
-import { park, parkedFromAudit, parkedFromStatus, readParkStatus, unpark, withParkStatus } from '../../src/main/intentPark.js';
+import { latestHarnessSwitch, park, parkedFromAudit, parkedFromStatus, readParkStatus, unpark, withParkStatus } from '../../src/main/intentPark.js';
 
 const ev = (event, timeMs, fields = {}) => ({ event, timeMs, timestamp: new Date(timeMs).toISOString(), fields, source: 'host.md' });
 
@@ -26,6 +26,18 @@ describe('parkedFromAudit', () => {
     expect(parkedFromAudit(parked)).toEqual({ parked: true, stage: 'code-generation', at: 2000 });
     expect(parkedFromAudit([...parked, ev('WORKFLOW_UNPARKED', 3000)])).toEqual({ parked: false, stage: null, at: 3000 });
     expect(parkedFromAudit([])).toEqual({ parked: false, stage: null, at: null });
+  });
+});
+
+describe('latestHarnessSwitch (US-0807 FR5)', () => {
+  it('reports only the latest source/destination pair for the intent status line', () => {
+    expect(
+      latestHarnessSwitch([
+        ev('HARNESS_SWITCHED', 10, { 'Source Harness': 'claude', 'Destination Harness': 'opencode' }),
+        ev('HARNESS_SWITCHED', 20, { 'Source Harness': 'opencode', 'Destination Harness': 'codex' })
+      ])
+    ).toEqual({ source: 'opencode', destination: 'codex', at: 20 });
+    expect(latestHarnessSwitch([])).toBeNull();
   });
 });
 
@@ -71,13 +83,19 @@ describe('park', () => {
 describe('unpark', () => {
   it('on the active intent runs only aidlc engine state unpark', async () => {
     const { exec, calls } = fakeExec();
-    expect(await unpark('/p', '261120-a', { activeDirName: '261120-a', known: KNOWN, exec })).toEqual({ ok: true, switched: false });
+    expect(await unpark('/p', '261120-a', { activeDirName: '261120-a', known: KNOWN, parked: true, resumeCommand: '/aidlc', exec })).toEqual({
+      ok: true,
+      switched: false
+    });
     expect(calls).toEqual([['engine', 'state', 'unpark']]);
   });
 
   it('on another intent switches to it first, then unparks, and reports the switch (AC4.1.3)', async () => {
     const { exec, calls } = fakeExec();
-    expect(await unpark('/p', '261120-b', { activeDirName: '261120-a', known: KNOWN, exec })).toEqual({ ok: true, switched: true });
+    expect(await unpark('/p', '261120-b', { activeDirName: '261120-a', known: KNOWN, parked: true, resumeCommand: '/aidlc', exec })).toEqual({
+      ok: true,
+      switched: true
+    });
     expect(calls).toEqual([
       ['engine', 'intent', 'switch', '261120-b'],
       ['engine', 'state', 'unpark']
@@ -94,13 +112,65 @@ describe('unpark', () => {
 
   it('a failed switch stops there and changes nothing else (AC4.1.5)', async () => {
     const { exec, calls } = fakeExec(refusal('No such intent'));
-    expect(await unpark('/p', '261120-b', { activeDirName: '261120-a', known: KNOWN, exec })).toEqual({ ok: false, error: 'No such intent', switched: false });
+    expect(await unpark('/p', '261120-b', { activeDirName: '261120-a', known: KNOWN, parked: true, resumeCommand: '/aidlc', exec })).toEqual({
+      ok: false,
+      error: 'No such intent',
+      switched: false
+    });
     expect(calls).toHaveLength(1);
   });
 
   it('a failed unpark after the switch reports the switch (FR4.5)', async () => {
     const { exec, calls } = fakeExec('switched', refusal('Not parked'));
-    expect(await unpark('/p', '261120-b', { activeDirName: '261120-a', known: KNOWN, exec })).toEqual({ ok: false, error: 'Not parked', switched: true });
+    expect(await unpark('/p', '261120-b', { activeDirName: '261120-a', known: KNOWN, parked: true, resumeCommand: '/aidlc', exec })).toEqual({
+      ok: false,
+      error: 'Not parked',
+      switched: true
+    });
     expect(calls).toHaveLength(2);
+  });
+
+  it('records one source/destination audit event after a successful cross-harness resume', async () => {
+    const { exec, calls } = fakeExec();
+    const result = await unpark('/p', '261120-b', {
+      activeDirName: '261120-a',
+      known: KNOWN,
+      parked: true,
+      resumeCommand: '/aidlc',
+      sourceWorking: false,
+      sourceHarness: 'claude',
+      destinationHarness: 'opencode',
+      exec
+    });
+
+    expect(result).toMatchObject({ ok: true, switched: true });
+    expect(calls).toContainEqual(['engine', 'audit', 'append-raw', 'Harness switched', '**Source Harness**: claude\\n**Destination Harness**: opencode']);
+    expect(calls.filter((args) => args[2] === 'append-raw')).toHaveLength(1);
+  });
+
+  it('refuses an unpark unless explicitly parked and supplied a usable destination command, without changing state', async () => {
+    const { exec, calls } = fakeExec();
+    await expect(unpark('/p', '261120-a', { activeDirName: '261120-a', known: KNOWN, parked: false, resumeCommand: '/aidlc', exec })).resolves.toMatchObject({
+      ok: false
+    });
+    await expect(unpark('/p', '261120-a', { activeDirName: '261120-a', known: KNOWN, parked: true, resumeCommand: null, exec })).resolves.toMatchObject({
+      ok: false
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it('refuses cross-harness handoff while the source is working, before unpark or switch', async () => {
+    const { exec, calls } = fakeExec();
+    await expect(
+      unpark('/p', '261120-b', {
+        activeDirName: '261120-a',
+        known: KNOWN,
+        parked: true,
+        resumeCommand: '/aidlc',
+        sourceWorking: true,
+        exec
+      })
+    ).resolves.toMatchObject({ ok: false });
+    expect(calls).toEqual([]);
   });
 });

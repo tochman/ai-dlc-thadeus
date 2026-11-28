@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { intentMetrics } from '../main/parsers/velocity.js';
 import { locale } from '../shared/i18n.js';
+import { selectableHarness } from '../shared/harnesses.js';
 import Tooltip from './Tooltip.jsx';
 import { Block, DiagonalFrame, TabIn, useEntrance } from './Lcars.jsx';
 import { formatDuration, stageTitle } from './format.js';
@@ -401,6 +402,19 @@ export function IntentVelocity({ events, finished }) {
           testId="velocity-readout-reviews"
         />
       </div>
+      {m.harnesses.length > 0 && (
+        <section className="velocity-harnesses" aria-label={t('velocity.byHarness')}>
+          <h3 className="section-title">{t('velocity.byHarness')}</h3>
+          <ul>
+            {m.harnesses.map((row) => (
+              <li key={row.name} data-testid="velocity-harness-row">
+                <span>{selectableHarness(row.name)?.label ?? row.name}</span>
+                <span>{formatDuration(row.activeMs)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {!m.finished && <Unfinished />}
       <table className="cost-table">
         <caption>{t('velocity.phases')}</caption>

@@ -86,6 +86,31 @@ The PTY Manager and the agent channel are left out here (see `dependencies.md`).
 8. **Feature docs watch**: `syncFeaturesWatch` (`ipc.js:308`) watches the overview, each epic folder and `docs/releases/` with `watchFiles` (300 ms, max 800 ms). It only sends `features:changed`; nothing is recorded.
 9. **Agent progress** (US-0507, US-0214): see "Agent progress today".
 
+### US-0807 Cross-harness resume (focused scan)
+
+The resume control is rendered for an in-flight intent. It uses the terminal's resolved harness to look up the harness-specific AI-DLC command. For a parked intent, it calls the bridge's unpark operation first and types the command only after success; for an unparked intent it types directly when the intent is already active, or submits an intent switch before typing the command for another intent. The intent name is checked before it is inserted into that terminal sequence. Main's park and unpark IPC handlers delegate to the park service and refresh the project's parked status. `projectService` combines the audit-derived parked flag and parked stage with the intent list. `AgentDialog` renders harness-associated interaction events, but its scanned event pager is not the resume control.
+
+```mermaid
+sequenceDiagram
+  participant RB as ResumeButton
+  participant BR as window.bridge
+  participant IPC as IPC Router
+  participant PS as Project Service
+  participant HT as Harness Table
+  participant TERM as Agent terminal
+  RB->>PS: intent row (parked, parkedStage) and active terminal harness
+  RB->>BR: unparkIntent(projectId, dirName) when parked
+  BR->>IPC: intents:unpark
+  IPC->>IPC: unpark(root, dirName, known intents)
+  IPC->>PS: refresh parked status
+  IPC-->>RB: unpark result
+  RB->>HT: harnessCommand(terminal.harness)
+  HT-->>RB: command or null
+  RB->>TERM: type command after successful unpark
+```
+
+Text fallback: the renderer obtains parked state from project data. When resumed, it calls main to unpark the selected intent, then types the command for the active terminal harness. The scanned path does not include a harness-provenance event or a UI line naming the source and destination harness; the behavior may be implemented elsewhere and requires downstream verification.
+
 ### Where AI-DLC is assumed today (EPIC-14 area, read at `90031e2`)
 
 There is one switch: `detectProject(root)` (`projectService.js:49-58`) returns `{isAidlc, activeSpace, spaces}`. `isAidlc` is true only when `aidlc/spaces/` has a space. `project:open` returns it, and the renderer keeps it per tab as `tabs[].detection`.

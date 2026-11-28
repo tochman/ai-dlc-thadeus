@@ -271,6 +271,14 @@ The `90031e2` run (EPIC-14) re-read these components: Project Service, Project A
 
 ## Renderer (`src/renderer/`)
 
+### US-0807 Focused Components
+
+- **Project Service** (`src/main/projectService.js`): `summarizeIntent` derives `parked`, `parkedStage`, and `parkedAt` through `parkedFromAudit`; intent-list rows expose them to the UI.
+- **IPC Router** (`src/main/ipc.js`): `intents:park` and `intents:unpark` delegate to `intentPark.js`; after either operation the park status is refreshed and the renderer list is notified.
+- **ResumeButton** (`src/renderer/ResumeButton.jsx`): builds a stage-aware parked label, blocks while the agent is busy/asking/running, unparks before sending, and uses the active terminal harness's AI-DLC command.
+- **AgentDialog** (`src/renderer/AgentDialog.jsx`): pages agent hook and audit events, with harness labels for hook events; not the intent-resume controller.
+- **Harness Table** (`src/shared/harnesses.js`): maps Claude Code and opencode to `/aidlc`; other configured harness entries have no AI-DLC command. `harnessCommand` returns null without one.
+
 ### Renderer Bootstrap
 - `main.jsx`, `index.html`: fonts, theme, the language before the first render, the CSP.
 

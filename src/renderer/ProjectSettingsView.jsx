@@ -1,10 +1,10 @@
 // A project's settings in its Configuration view (EPIC-06 FR3, US-0012): one section at a time, chosen in the left arm
 // like the Settings tabs, in the same LCARS frames. Saved in the app's own settings, never in the project.
-import { useEffect, useEffectEvent, useState } from 'react';
+import { Fragment, useEffect, useEffectEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isValidFeaturesPath } from '../main/parsers/features.js';
 import { isValidRatesPath } from '../main/reprice.js';
-import { HARNESSES, defaultAgentCommand, selectableHarness } from '../shared/harnesses.js';
+import { HARNESSES, defaultAgentCommand, harnessResumeCommand, selectableHarness } from '../shared/harnesses.js';
 import { useTerminal } from './TerminalContext.jsx';
 import AgentHooksSection from './AgentHooksSection.jsx'; // US-0506 u4
 import { DELIVERY, DELIVERY_DEFAULT, PLANNING_BRANCH_DEFAULT, isValidBranchName } from '../main/parsers/releases.js';
@@ -38,6 +38,13 @@ const commandsOf = (ids, saved) => Object.fromEntries(ids.map((id) => [id, saved
 function changedCommands(form, saved) {
   const changed = Object.entries(form)
     .map(([id, text]) => [id, text.trim() && text.trim() !== defaultAgentCommand(id) ? text.trim() : null])
+    .filter(([id, want]) => want !== (saved?.[id] ?? null));
+  return changed.length ? Object.fromEntries(changed) : null;
+}
+const resumeCommandsOf = (ids, saved) => Object.fromEntries(ids.map((id) => [id, saved?.[id] ?? harnessResumeCommand(id) ?? '']));
+function changedResumeCommands(form, saved) {
+  const changed = Object.entries(form)
+    .map(([id, text]) => [id, text.trim() && text.trim() !== (harnessResumeCommand(id) ?? '') ? text.trim() : null])
     .filter(([id, want]) => want !== (saved?.[id] ?? null));
   return changed.length ? Object.fromEntries(changed) : null;
 }
@@ -247,11 +254,13 @@ function AgentSection({ projectId, settings, harness, harnesses, onAddHarness, a
   const [chosen, setChosen] = useState(harness);
   const [tabs, setTabs] = useState(savedTabs);
   const [commands, setCommands] = useState({}); // US-0806: only the fields typed in; the rest show the saved value
+  const [resumeCommands, setResumeCommands] = useState({}); // US-0807: resume invocations are distinct from launch commands
   const { save, saving, status, clear } = useSectionSave(projectId);
   const load = () => {
     setChosen(harness);
     setTabs(savedTabs);
     setCommands({});
+    setResumeCommands({});
   };
   const reset = () => {
     load();
@@ -261,11 +270,17 @@ function AgentSection({ projectId, settings, harness, harnesses, onAddHarness, a
   const loadSaved = useEffectEvent(load);
   const savedKey = savedTabs.join();
   const savedCommands = settings.agentCommands;
+  const savedResumeCommands = settings.resumeCommands;
   const commandsKey = JSON.stringify(savedCommands ?? {});
-  useEffect(() => loadSaved(), [harness, savedKey, commandsKey]);
+  const resumeCommandsKey = JSON.stringify(savedResumeCommands ?? {});
+  useEffect(() => loadSaved(), [harness, savedKey, commandsKey, resumeCommandsKey]);
   // A field for the harness being chosen and for each tab, in table order (FR1.1).
   const commandIds = HARNESSES.map((h) => h.id).filter((id) => id === chosen || (runnable.length > 1 ? tabs : []).includes(id));
   const form = { ...commandsOf(commandIds, savedCommands), ...Object.fromEntries(Object.entries(commands).filter(([id]) => commandIds.includes(id))) };
+  const resumeForm = {
+    ...resumeCommandsOf(commandIds, savedResumeCommands),
+    ...Object.fromEntries(Object.entries(resumeCommands).filter(([id]) => commandIds.includes(id)))
+  };
 
   function submit(e) {
     e.preventDefault();
@@ -274,7 +289,13 @@ function AgentSection({ projectId, settings, harness, harnesses, onAddHarness, a
     if (switching && !confirmHarnessSwitch(terminal, harness, chosen, t)) return;
     const tabsChanged = runnable.length > 1 && tabs.length > 0 && tabs.join() !== savedTabs.join();
     const agentCommands = changedCommands(form, savedCommands); // main checks them and names a refused one (FR3.2)
-    save({ ...(switching ? { harness: chosen } : {}), ...(tabsChanged ? { harnessTabs: tabs } : {}), ...(agentCommands ? { agentCommands } : {}) });
+    const customResumeCommands = changedResumeCommands(resumeForm, savedResumeCommands);
+    save({
+      ...(switching ? { harness: chosen } : {}),
+      ...(tabsChanged ? { harnessTabs: tabs } : {}),
+      ...(agentCommands ? { agentCommands } : {}),
+      ...(customResumeCommands ? { resumeCommands: customResumeCommands } : {})
+    });
   }
 
   return (
@@ -319,18 +340,32 @@ function AgentSection({ projectId, settings, harness, harnesses, onAddHarness, a
           )}
           {harness &&
             commandIds.map((id) => (
-              <label key={id} className="field">
-                <span className="field-label">{t('settings.project.agentCommandLabel', { harness: selectableHarness(id).label })}</span>
-                <input
-                  type="text"
-                  className="lcars-input"
-                  value={form[id]}
-                  onChange={(e) => setCommands((cur) => ({ ...cur, [id]: e.target.value }))}
-                  spellCheck={false}
-                  data-testid={`project-settings-agent-command-${id}`}
-                />
-                <span className="muted">{t('settings.project.agentCommandHelp')}</span>
-              </label>
+              <Fragment key={id}>
+                <label className="field">
+                  <span className="field-label">{t('settings.project.agentCommandLabel', { harness: selectableHarness(id).label })}</span>
+                  <input
+                    type="text"
+                    className="lcars-input"
+                    value={form[id]}
+                    onChange={(e) => setCommands((cur) => ({ ...cur, [id]: e.target.value }))}
+                    spellCheck={false}
+                    data-testid={`project-settings-agent-command-${id}`}
+                  />
+                  <span className="muted">{t('settings.project.agentCommandHelp')}</span>
+                </label>
+                <label className="field">
+                  <span className="field-label">{t('settings.project.resumeCommandLabel', { harness: selectableHarness(id).label })}</span>
+                  <input
+                    type="text"
+                    className="lcars-input"
+                    value={resumeForm[id]}
+                    onChange={(e) => setResumeCommands((cur) => ({ ...cur, [id]: e.target.value }))}
+                    spellCheck={false}
+                    data-testid={`project-settings-resume-command-${id}`}
+                  />
+                  <span className="muted">{t('settings.project.resumeCommandHelp')}</span>
+                </label>
+              </Fragment>
             ))}
           {onAddHarness && (
             <p className="settings-setup">

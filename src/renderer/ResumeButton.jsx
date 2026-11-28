@@ -1,11 +1,11 @@
 // "Fortsätt" for an in-flight intent (US-0501, FR2), shown for the selected intent only and enabled only while the
 // agent tab is idle. Types into the agent tab; only the intent switch is submitted, `/aidlc` itself waits for the
 // person's Enter (Q1: C).
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTerminal } from './TerminalContext.jsx';
 import { t as translate } from '../shared/i18n.js';
-import { harnessCommand } from '../shared/harnesses.js';
+import { harnessCommand, harnessResumeCommand, selectableHarness } from '../shared/harnesses.js';
 import { ELSEWHERE_MS, workBlock } from '../shared/intentArchive.js';
 import Tooltip from './Tooltip.jsx';
 import { stageTitle } from './format.js';
@@ -59,6 +59,37 @@ export default function ResumeButton({ projectId, intent, activeDirName, activeI
   const { t } = useTranslation();
   const terminal = useTerminal();
   const [message, setMessage] = useState(null);
+  const [destinations, setDestinations] = useState([]);
+  const [destination, setDestination] = useState(terminal?.harness?.id ?? '');
+  const [destinationLoading, setDestinationLoading] = useState(false);
+  useEffect(() => {
+    if (!intent?.parked || !projectId || !window.bridge?.detectHarnesses) return;
+    let current = true;
+    setDestinationLoading(true);
+    Promise.all([window.bridge.detectHarnesses(projectId), window.bridge.getProjectSettings?.(projectId) ?? Promise.resolve({})])
+      .then(([rows, settings]) => {
+        if (!current) return;
+        const configured = (rows ?? [])
+          .filter((row) => row.installed && selectableHarness(row.id))
+          .map((row) => ({
+            id: row.id,
+            label: selectableHarness(row.id).label,
+            command: harnessResumeCommand(row.id, settings?.resumeCommands?.[row.id])
+          }));
+        setDestinations(configured);
+        setDestination((previous) => (configured.some((row) => row.id === previous) ? previous : (configured[0]?.id ?? '')));
+        setDestinationLoading(false);
+      })
+      .catch(() => {
+        if (current) {
+          setDestinations([]);
+          setDestinationLoading(false);
+        }
+      });
+    return () => {
+      current = false;
+    };
+  }, [intent?.parked, projectId]);
   if (!terminal || intent?.status !== 'in-flight') return null;
   const harnessName = harnessNameOf(terminal);
   const command = harnessCommand(terminal.harness); // the harness's AI-DLC command (US-0801 FR4.1)
@@ -68,6 +99,18 @@ export default function ResumeButton({ projectId, intent, activeDirName, activeI
   // US-0510 FR4.4: a parked intent is unparked through main first, which needs the project.
   const noProject = intent.parked && !projectId ? t('intents.parked', { stage: intent.parkedStage ? stageTitle(intent.parkedStage) : '–' }) : null;
   const unavailable = missing ?? noProject ?? workingReason();
+  const chosenDestination = destinations.find((row) => row.id === destination);
+  const hasDestinationDetection = Boolean(projectId && window.bridge?.detectHarnesses);
+  const resumeCommand = chosenDestination?.command ?? (!hasDestinationDetection ? harnessResumeCommand(terminal.harness?.id) : null);
+  const parkedUnavailable = intent.parked
+    ? !projectId
+      ? noProject
+      : destinationLoading
+        ? t('terminal.checking')
+        : !resumeCommand
+          ? t('intents.resume.noCommand')
+          : null
+    : null;
 
   // A live agent session with the active intent in flight is running the work, even while it is quiet (waiting on a
   // subagent, between steps). Every Resume in the project waits: a switch typed into it is wrong too (US-0007).
@@ -77,7 +120,7 @@ export default function ResumeButton({ projectId, intent, activeDirName, activeI
 
   function resume(e) {
     e.stopPropagation();
-    if (unavailable) return undefined; // aria-disabled, not disabled, so it keeps focus and its tooltip (US-0414 FR2.4)
+    if (unavailable || parkedUnavailable) return undefined; // aria-disabled keeps focus and tooltip (US-0414 FR2.4)
     const reason = workingReason();
     if (reason) return setMessage(reason); // FR2.4
     setMessage(null);
@@ -95,12 +138,17 @@ export default function ResumeButton({ projectId, intent, activeDirName, activeI
   async function unparkThenResume() {
     let res;
     try {
-      res = await window.bridge.unparkIntent(projectId, intent.dirName);
+      res = await window.bridge.unparkIntent(projectId, intent.dirName, destination || terminal.harness?.id, terminal.harness?.id);
     } catch (err) {
       res = { ok: false, error: String(err?.message ?? err) };
     }
     if (!res?.ok) return setMessage(res?.error ?? '');
-    return terminal.type('agent', command, { submit: false });
+    if (terminal.setAgent && destination) {
+      const selected = selectableHarness(destination);
+      const extras = (terminal.agentTabs ?? []).map((tab) => terminal.harnessOf?.(tab)).filter((harness) => harness && harness.id !== destination);
+      terminal.setAgent({ harness: selected, extras });
+    }
+    return terminal.type('agent', resumeCommand, { submit: false });
   }
 
   const label = resumeLabel(position, intent);
@@ -108,9 +156,33 @@ export default function ResumeButton({ projectId, intent, activeDirName, activeI
   const main = terminal.agentTabs?.length > 1 ? t('intents.resume.inHarness', { label, harness: harnessName }) : label;
   return (
     <span className="resume">
-      <Tooltip text={unavailable}>
+      {intent.parked && destinations.length > 0 && (
+        <label className="resume-harness">
+          <span>{t('intents.resume.destination')}</span>
+          <select
+            className="lcars-select"
+            aria-label={t('intents.resume.destination')}
+            data-testid="intent-resume-harness"
+            value={destination}
+            onChange={(event) => setDestination(event.target.value)}
+          >
+            {destinations.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
+                {item.command ? '' : ` — ${t('intents.resume.noCommand')}`}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <Tooltip text={parkedUnavailable ?? unavailable}>
         {/* US-0417 (Shape rule): Resume is an action, so a pill. */}
-        <button className="resume-button lcars-pill lcars-pill--primary" onClick={resume} aria-disabled={!!unavailable} data-testid="intent-resume">
+        <button
+          className="resume-button lcars-pill lcars-pill--primary"
+          onClick={resume}
+          aria-disabled={!!unavailable || !!parkedUnavailable}
+          data-testid="intent-resume"
+        >
           <span className="resume-main">{main}</span>
         </button>
       </Tooltip>

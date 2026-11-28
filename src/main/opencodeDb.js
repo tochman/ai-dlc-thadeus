@@ -11,9 +11,9 @@ const SQL = `SELECT json_extract(m.data, '$.time.completed') AS at, json_extract
   WHERE m.type = 'assistant' AND (s.directory = ? OR s.directory LIKE ? ESCAPE '\\') AND at IS NOT NULL ORDER BY at`;
 const ACTIVITY_SESSIONS_SQL = `SELECT id, directory, parent_id, agent FROM session_v2
   WHERE directory = ? OR directory LIKE ? ESCAPE '\\'`;
-const ACTIVITY_PARTS_SQL = `SELECT p.id, p.session_id, p.type, p.data FROM part p
+const ACTIVITY_PARTS_SQL = `SELECT p.id, p.session_id, json_extract(p.data, '$.type') AS type, p.data FROM part p
   JOIN session_v2 s ON s.id = p.session_id
-  WHERE p.type = 'tool' AND (s.directory = ? OR s.directory LIKE ? ESCAPE '\\')`;
+  WHERE json_extract(p.data, '$.type') = 'tool' AND (s.directory = ? OR s.directory LIKE ? ESCAPE '\\')`;
 const ACTIVITY_MESSAGES_SQL = `SELECT m.id, m.session_id, m.data FROM session_message m
   JOIN session_v2 s ON s.id = m.session_id
   WHERE m.type = 'assistant' AND (s.directory = ? OR s.directory LIKE ? ESCAPE '\\')`;

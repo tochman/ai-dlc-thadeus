@@ -55,6 +55,10 @@ const m = vi.hoisted(() => {
       writeSnapshot: vi.fn(async () => true),
       loadPendingQuestions: vi.fn(async () => []),
       loadWorkingAgents: vi.fn(async () => []),
+      unparkIntent: vi.fn(async () => ({ ok: true, switched: false })),
+      parkIntent: vi.fn(async () => ({ ok: true })),
+      readParkStatus: vi.fn(async () => null),
+      withParkStatus: vi.fn((list) => list),
       notifyQuestions: vi.fn(),
       notifyEvent: vi.fn(),
       settingsNow: vi.fn(() => ({ replyAlerts: 'line' })),
@@ -379,6 +383,12 @@ vi.mock('../../src/main/agentIpc.js', async (importOriginal) => {
   };
 });
 vi.mock('../../src/main/intentArchive.js', () => ({ archiveIntents: m.svc.archiveIntents, unarchiveIntent: m.svc.unarchiveIntent }));
+vi.mock('../../src/main/intentPark.js', () => ({
+  park: m.svc.parkIntent,
+  readParkStatus: m.svc.readParkStatus,
+  unpark: m.svc.unparkIntent,
+  withParkStatus: m.svc.withParkStatus
+}));
 vi.mock('../../src/main/archiveCommit.js', () => ({ beforeArchive: m.svc.beforeArchive, commitArchive: m.svc.commitArchive }));
 vi.mock('../../src/main/pty.js', () => ({
   agentCommandFound: m.svc.agentCommandFound,
@@ -660,6 +670,35 @@ describe('projects', () => {
     await call('project:models', {}, projectId);
     expect(svc.getConfiguredModels).toHaveBeenCalledTimes(1);
     expect(await call('harness:detect', {}, projectId)).toEqual([{ id: 'claude', installed: true }]);
+  });
+});
+
+describe('US-0807 resume IPC boundary', () => {
+  it('passes only a configured destination and validated parked/source state into unpark', async () => {
+    svc.detectHarnesses.mockResolvedValue([
+      { id: 'claude', installed: true },
+      { id: 'opencode', installed: true }
+    ]);
+    svc.loadIntentList.mockResolvedValue({
+      intents: [
+        { dirName: '261120-source', active: true, parked: false, status: 'in-flight' },
+        { dirName: '261120-target', active: false, parked: true, parkedStage: 'code-generation', status: 'in-flight' }
+      ]
+    });
+    const { projectId } = await openProject('/work/handoff');
+    svc.getProjectSettings.mockResolvedValueOnce({ agentCommands: { opencode: 'opencode --agent' }, resumeCommands: { opencode: 'opencode --resume /aidlc' } });
+
+    await call('intents:unpark', {}, projectId, '261120-target', 'opencode', 'claude');
+
+    expect(svc.unparkIntent).toHaveBeenCalledWith('/work/handoff', '261120-target', {
+      activeDirName: '261120-source',
+      known: ['261120-source', '261120-target'],
+      parked: true,
+      resumeCommand: 'opencode --resume /aidlc',
+      sourceWorking: false,
+      sourceHarness: 'claude',
+      destinationHarness: 'opencode'
+    });
   });
 });
 

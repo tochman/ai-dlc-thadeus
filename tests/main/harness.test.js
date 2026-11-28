@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { HARNESSES, detectHarnesses, resolveHarness, selectableHarness } from '../../src/main/harness.js';
-import { checkAgentCommand, defaultAgentCommand, defaultSetupHarness, setupHarness } from '../../src/shared/harnesses.js';
+import { checkAgentCommand, defaultAgentCommand, defaultSetupHarness, harnessResumeCommand, setupHarness } from '../../src/shared/harnesses.js';
 
 const TMP = path.resolve(__dirname, '../.tmp/harness');
 
@@ -152,5 +152,15 @@ describe('the agent command per harness (US-0806 FR1.2, FR3.1, FR3.2)', () => {
     expect(checkAgentCommand(null)).toEqual({ ok: false, reason: 'empty' });
     expect(checkAgentCommand(42)).toEqual({ ok: false, reason: 'empty' });
     expect(checkAgentCommand('x'.repeat(501))).toEqual({ ok: false, reason: 'tooLong' });
+  });
+});
+
+describe('resume command selection (US-0807 FR1)', () => {
+  it('uses a configured resume command, including a validated custom command, and refuses destinations without one', () => {
+    expect(harnessResumeCommand('claude')).toBe('/aidlc');
+    expect(harnessResumeCommand('codex')).toBeNull();
+    expect(harnessResumeCommand('codex', 'codex exec /aidlc')).toBe('codex exec /aidlc');
+    expect(harnessResumeCommand('codex', 'codex; exit')).toBeNull();
+    expect(harnessResumeCommand('unknown', 'run')).toBeNull();
   });
 });

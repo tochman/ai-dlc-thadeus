@@ -223,10 +223,49 @@ describe('ResumeButton on a parked intent (US-0510)', () => {
     render(<ResumeButton projectId="p1" intent={{ ...parked, active: false }} activeDirName="261112-other" activeIntent={other} />);
     expect(unavailable(screen.getByTestId('intent-resume'))).toBe(false);
     fireEvent.click(screen.getByTestId('intent-resume'));
-    expect(window.bridge.unparkIntent).toHaveBeenCalledWith('p1', '261113-workflow-control');
+    expect(window.bridge.unparkIntent).toHaveBeenCalledWith('p1', '261113-workflow-control', 'claude', 'claude');
     expect(terminal.type).not.toHaveBeenCalled();
     await waitFor(() => expect(terminal.type).toHaveBeenCalledWith('agent', '/aidlc', { submit: false }));
     expect(terminal.sequence).not.toHaveBeenCalled(); // the unpark already made it the active intent
+  });
+
+  it('offers each detected destination, sends the choice to main, and types the destination resume command only after success (US-0807 FR1)', async () => {
+    window.bridge = {
+      detectHarnesses: vi.fn(async () => [
+        { id: 'claude', label: 'Claude Code', installed: true },
+        { id: 'opencode', label: 'opencode', installed: true },
+        { id: 'codex', label: 'Codex', installed: true }
+      ]),
+      unparkIntent: vi.fn(async () => ({ ok: true, switched: true }))
+    };
+    terminal.setAgent = vi.fn();
+    render(<ResumeButton projectId="p1" intent={parked} activeDirName={parked.dirName} activeIntent={parked} />);
+    await waitFor(() => expect(screen.getByTestId('intent-resume-harness')).toBeDefined());
+    const select = screen.getByTestId('intent-resume-harness');
+    expect(select.tagName).toBe('SELECT');
+    fireEvent.change(select, { target: { value: 'opencode' } });
+    fireEvent.click(screen.getByTestId('intent-resume'));
+    await waitFor(() => expect(window.bridge.unparkIntent).toHaveBeenCalledWith('p1', parked.dirName, 'opencode', 'claude'));
+    expect(terminal.setAgent).toHaveBeenCalledWith({ harness: HARNESSES.find((harness) => harness.id === 'opencode'), extras: [] });
+    expect(terminal.type).toHaveBeenCalledWith('agent', '/aidlc', { submit: false });
+    delete terminal.setAgent;
+    delete window.bridge;
+  });
+
+  it('uses the saved custom resume invocation independently of the agent launch command', async () => {
+    window.bridge = {
+      detectHarnesses: vi.fn(async () => [{ id: 'codex', label: 'Codex', installed: true }]),
+      getProjectSettings: vi.fn(async () => ({ agentCommands: { codex: 'codex --full-auto' }, resumeCommands: { codex: 'codex exec /aidlc' } })),
+      unparkIntent: vi.fn(async () => ({ ok: true, switched: false }))
+    };
+    terminal.setAgent = vi.fn();
+    render(<ResumeButton projectId="p1" intent={parked} activeDirName={parked.dirName} activeIntent={parked} />);
+    await waitFor(() => expect(screen.getByTestId('intent-resume-harness')).toBeDefined());
+    fireEvent.click(screen.getByTestId('intent-resume'));
+    await waitFor(() => expect(window.bridge.unparkIntent).toHaveBeenCalledWith('p1', parked.dirName, 'codex', 'claude'));
+    expect(terminal.type).toHaveBeenCalledWith('agent', 'codex exec /aidlc', { submit: false });
+    delete terminal.setAgent;
+    delete window.bridge;
   });
 
   it('says it unparks: "Avparkera och fortsätt vid <stage>", from the position or else the parked stage (US-0037 FR3.2)', () => {

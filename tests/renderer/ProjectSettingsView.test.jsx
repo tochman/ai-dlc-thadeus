@@ -200,6 +200,16 @@ describe('ProjectSettingsView (Configuration › Feature docs and Agent, US-0012
     expect(window.bridge.setProjectSettings).toHaveBeenCalledWith('p1', { agentCommands: { claude: 'claude --model sonnet' } });
   });
 
+  it('saves a custom resume invocation separately from the terminal launch command (US-0807 FR1)', async () => {
+    agentView({ resumeCommands: { claude: 'claude resume /aidlc' } });
+    const resume = screen.getByTestId('project-settings-resume-command-claude');
+    expect(resume.value).toBe('claude resume /aidlc');
+    fireEvent.change(resume, { target: { value: 'claude --resume /aidlc' } });
+    fireEvent.click(screen.getByTestId('project-settings-save'));
+    await screen.findByTestId('project-settings-saved');
+    expect(window.bridge.setProjectSettings).toHaveBeenCalledWith('p1', { resumeCommands: { claude: 'claude --resume /aidlc' } });
+  });
+
   it('clearing a saved command, or typing the default back, saves null so the default applies (FR1.2)', async () => {
     agentView({ harnessTabs: ['claude', 'opencode'], agentCommands: { claude: 'claude --x', opencode: 'opencode --y' } });
     fireEvent.change(field('claude'), { target: { value: '  ' } });

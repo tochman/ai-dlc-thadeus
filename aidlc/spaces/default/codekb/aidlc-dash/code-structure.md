@@ -22,6 +22,10 @@ build/             icon sources
 
 The module and test counts are from `2b5d6a4`. The `90031e2` run (EPIC-14) read the detection, watcher, settings, IPC, terminal-command and token-log area (see `reverse-engineering-timestamp.md`); everything else is from earlier scans.
 
+## US-0807 Focused Area
+
+The focused scan read five files: `src/main/projectService.js` (intent data/service), `src/main/ipc.js` (Electron IPC handlers and service wiring), `src/renderer/ResumeButton.jsx` (resume UI/orchestration), `src/renderer/AgentDialog.jsx` (agent-event dialog), and `src/shared/harnesses.js` (shared harness/command table). `ResumeButton` calls the bridge for an unpark and then resolves the command from the selected terminal harness; the shared table supports AI-DLC commands for Claude Code and opencode. The rest of this inventory retains earlier scan findings and was not re-verified in this run.
+
 ## File Classification
 
 | Category | Files |

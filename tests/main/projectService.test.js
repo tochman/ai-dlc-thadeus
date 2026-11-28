@@ -362,4 +362,26 @@ describe('projectService parked intents (US-0510)', () => {
     const { intents } = await loadIntentList(root, 'default');
     expect(intents.find((i) => i.dirName === '261120-b')).toMatchObject({ parked: false, parkedStage: null });
   });
+
+  it('US-0807 NFR2: preserves every audited harness pair and derives the one-line status from the latest switch', async () => {
+    const text =
+      `## Harness switched\n**Timestamp**: 2026-11-20T08:00:00Z\n**Source Harness**: claude\n**Destination Harness**: opencode\n\n---\n\n` +
+      `## Harness switched\n**Timestamp**: 2026-11-20T09:00:00Z\n**Source Harness**: opencode\n**Destination Harness**: codex\n\n---\n\n`;
+    const root = await projectWith({ '261120-switch': text });
+
+    const { intents } = await loadIntentList(root, 'default');
+    const detail = await loadIntentDetail(root, 'default', '261120-switch');
+
+    const switches = detail.events.filter((event) => event.title === 'Harness switched');
+    expect(switches.map((event) => event.fields)).toEqual([
+      { 'Source Harness': 'claude', 'Destination Harness': 'opencode' },
+      { 'Source Harness': 'opencode', 'Destination Harness': 'codex' }
+    ]);
+    expect(switches.map((event) => event.category)).toEqual(['stage', 'stage']);
+    expect(intents.find((intent) => intent.dirName === '261120-switch').latestHarnessSwitch).toEqual({
+      source: 'opencode',
+      destination: 'codex',
+      at: Date.parse('2026-11-20T09:00:00Z')
+    });
+  });
 });

@@ -14,7 +14,7 @@ import { addTree, mergeIntentCosts, shardCosts } from './parsers/auditCost.js';
 import { opencodeNodes } from './parsers/opencodeUsage.js';
 import { localClone, readSnapshots } from './usageSnapshot.js';
 import { intentMetrics, parseMarkerHistory, projectMetrics, storyMetrics } from './parsers/velocity.js';
-import { parkedFromAudit } from './intentPark.js';
+import { latestHarnessSwitch, parkedFromAudit } from './intentPark.js';
 import { t } from '../shared/i18n.js';
 import { isArchived, isFinished } from '../shared/intentArchive.js';
 import { viewFields } from '../shared/frameworkViews.js';
@@ -118,11 +118,13 @@ async function summarizeIntent(root, space, dirName) {
   const state = stateText ? parseState(stateText) : null;
   const pipeline = mergePipeline(state, null);
   // US-0510 FR4.1, FR4.6: the parked mark follows the audit, which the intents watcher reloads on every write.
-  const parked = parkedFromAudit(await auditEventsOrEmpty(root, base));
+  const events = await auditEventsOrEmpty(root, base);
+  const parked = parkedFromAudit(events);
   return {
     parked: parked.parked,
     parkedStage: parked.stage,
     parkedAt: parked.at,
+    latestHarnessSwitch: latestHarnessSwitch(events), // US-0807 FR5: latest audit record is also the one-line status.
     stateScope: state?.scope ?? null,
     plan: state?.plan ?? null,
     request: await loadDescription(root, base),
@@ -203,7 +205,7 @@ async function listArtifacts(root, base) {
 export async function loadAuditEvents(root, base) {
   const files = (await listDir(root, `${base}/audit`)).filter((e) => !e.isDir && e.name.endsWith('.md'));
   const texts = await Promise.all(files.map(async (f) => ({ source: f.name, text: await readText(root, `${base}/audit/${f.name}`) })));
-  return mergeAudits(texts).map((e) => ({ ...e, category: categoryOf(e.event) }));
+  return mergeAudits(texts).map((e) => ({ ...e, category: categoryOf(e.event, e.title) }));
 }
 
 /**
@@ -413,7 +415,7 @@ export async function loadCrossMachineCost(root, space, intents, ledger, rates =
   const all = { ...ledger, workflows };
   for (const k of ['totals', 'byModel', 'byAgent']) all[k] = addTree(ledger?.[k], extra?.[k]);
   const summary = summarizeLedger(all, keyed, rates);
-  for (const [dir, m] of Object.entries(merged)) Object.assign(summary.perIntent[dir], { machines: m.machines, partial: m.partial });
+  for (const [dir, m] of Object.entries(merged)) Object.assign(summary.perIntent[dir], { machines: m.machines, partial: m.partial, harnesses: m.harnesses });
   const parts = Object.values(merged);
   summary.project.machines = projectMachines(
     parts.flatMap((m) => m.machines),

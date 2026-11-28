@@ -122,6 +122,16 @@ function AidlcProject({
   useEffect(() => {
     onMeta?.(projectId, { intentCount });
   }, [projectId, intentCount, onMeta]);
+  const parkedIntents = useMemo(
+    () =>
+      p.intents
+        .filter((intent) => intent.parked && intent.status === 'in-flight')
+        .map(({ dirName, slug, parked, status }) => ({ dirName, slug, parked, status })),
+    [p.intents]
+  );
+  useEffect(() => {
+    onMeta?.(projectId, { parkedIntents });
+  }, [projectId, parkedIntents, onMeta]);
 
   // Settings › Tools disables the AI-DLC updates for 5 minutes after an AI-DLC write (US-0504 FR4).
   useEffect(() => {
@@ -303,6 +313,7 @@ function ProjectContent({
   onView,
   onMeta,
   terminalCommand,
+  focusIntentRequest,
   editRequest,
   onOpenReply,
   onOpenTools,
@@ -328,6 +339,12 @@ function ProjectContent({
     if (request?.projectId === project.projectId) openInApp(request.rel);
   });
   useEffect(() => openRequest(editRequest), [editRequest]);
+  const focusRequest = useEffectEvent((request) => {
+    if (request?.projectId !== project.projectId) return;
+    onView?.('intents');
+    setFocusIntent({ dirName: request.dirName, requestId: request.requestId });
+  });
+  useEffect(() => focusRequest(focusIntentRequest), [focusIntentRequest]);
 
   // The Terminal menu (EPIC-04 US-0404 FR2.4): only the project it was sent for reacts; seq lets it repeat.
   const runTerminalCommand = useEffectEvent((terminalCommand) => {
@@ -636,6 +653,7 @@ export default function ProjectView({
   onView,
   onMeta,
   terminalCommand,
+  focusIntentRequest,
   editRequest,
   askingIntents,
   onOpenReply,
@@ -655,6 +673,7 @@ export default function ProjectView({
         onView={onView}
         onMeta={onMeta}
         terminalCommand={terminalCommand}
+        focusIntentRequest={focusIntentRequest}
         editRequest={editRequest}
         onOpenReply={onOpenReply}
         onOpenTools={onOpenTools}

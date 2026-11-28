@@ -256,6 +256,21 @@ describe('project settings', () => {
     expect(projectSettings['/p/d']).not.toHaveProperty('agentCommands');
   });
 
+  it('stores custom resume invocations independently and merges updates by harness (US-0807 FR1)', async () => {
+    expect(await setProjectSettings('/p/resume', { resumeCommands: { codex: 'codex exec /aidlc' } })).toMatchObject({
+      resumeCommands: { codex: 'codex exec /aidlc' }
+    });
+    await setProjectSettings('/p/resume', { resumeCommands: { kiro: 'kiro-cli chat --resume /aidlc' } });
+    expect((await getProjectSettings('/p/resume')).resumeCommands).toEqual({ codex: 'codex exec /aidlc', kiro: 'kiro-cli chat --resume /aidlc' });
+    expect((await getProjectSettings('/p/resume')).agentCommands).toBeUndefined();
+  });
+
+  it('refuses unsafe custom resume invocations without saving partial changes (US-0807 FR1)', async () => {
+    await setProjectSettings('/p/resume', { resumeCommands: { codex: 'codex exec /aidlc' } });
+    await expect(setProjectSettings('/p/resume', { resumeCommands: { codex: 'codex; rm -rf /' } })).rejects.toThrow();
+    expect((await getProjectSettings('/p/resume')).resumeCommands).toEqual({ codex: 'codex exec /aidlc' });
+  });
+
   // US-0210 FR1.5, AC1.1.4–AC1.1.6: the model profiles per project.
   it('keeps the model profiles per project, merges a partial change, and falls back on invalid parts (US-0210 FR1.5)', async () => {
     expect((await getProjectSettings('/p/m')).modelProfiles).toBeUndefined();

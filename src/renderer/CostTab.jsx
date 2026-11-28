@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { compareModels } from '../main/parsers/ledger.js';
+import { selectableHarness } from '../shared/harnesses.js';
 import { formatCostPair, formatTokens, formatUsd, shortModel, tokenBreakdown } from './format.js';
 import { Pill, Readout } from './Lcars.jsx';
 import Tooltip from './Tooltip.jsx';
@@ -54,6 +55,18 @@ export function MachinesLine({ machines, partial }) {
           </span>
         </Tooltip>
       )}
+    </p>
+  );
+}
+
+/** US-0807 FR6: audit and opencode costs split by the harness that produced them. */
+export function HarnessesLine({ harnesses }) {
+  const { t } = useTranslation();
+  if (!harnesses?.length) return null;
+  const names = harnesses.map((harness) => `${selectableHarness(harness.name)?.label ?? harness.name}: ${formatUsd(harness.node?.totals?.usd ?? 0)}`);
+  return (
+    <p className="muted cost-harnesses" data-testid="cost-harnesses">
+      {t('cost.harnesses', { list: names.join(', ') })}
     </p>
   );
 }
@@ -510,6 +523,7 @@ export default function CostTab({ cost, intentCost, pipeline, models, rework = n
         <span className="muted">{tokenBreakdown(total.tokens)}</span>
       </div>
       <MachinesLine machines={intentCost.machines} partial={intentCost.partial} />
+      <HarnessesLine harnesses={intentCost.harnesses} />
       <CostNotes rates={cost.rates} byModel={intentCost.byModel} audit={!!intentCost.machines?.some((m) => m.source === 'audit')} />
       <Readout
         rows={[...intentCost.byModel].sort((a, b) => b.usd - a.usd).map((r, i) => ({ ...r, label: shortModel(r.name), key: i === 0 ? 'steel' : 'light' }))}
