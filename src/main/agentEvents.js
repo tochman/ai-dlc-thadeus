@@ -1,4 +1,4 @@
-// US-0506 u1 FR1.4, FR1.5, FR3.1–FR3.6, FR6.1, components.md Option A: AgentEventStore (LC4). The open agent events
+// US-0506 u1 FR1.4, FR1.5, FR3.1–FR3.6, FR6.1; US-0420 FR2–FR4: AgentEventStore preserves session intent and harness attribution. The open agent events
 // of every project, their state machine (functional-spec.md), the answer check (SD4) and delivery: via the hook while
 // it waits (RD2, RD3), else as keys once the agent's own picker shows (BR3.2). The renderer sends an event id and
 // option indexes only; this store owns the check and every write (FR3.1). No Electron import.
@@ -123,7 +123,7 @@ export function createAgentEventStore({
   log = (line) => console.warn(line),
   settings = () => ({})
 }) {
-  const sessions = new Map(); // sessionId -> { projectId, tabId, harness, waitSeconds }
+  const sessions = new Map(); // sessionId -> { projectId, tabId, harness, intentId, waitSeconds }
   const importedActivity = new Set(); // opencode database events already folded into the activity reducer
   const importedSessions = new Map(); // projectId -> session ids created by database activity
   const events = new Map(); // eventId -> event
@@ -312,10 +312,19 @@ export function createAgentEventStore({
     // US-0418 FR3.1: the Pulse view's touches, at once and unbatched (Pulse batches its own push).
     const { agentId = null, agentType = null, name, tool = null, toolId = null, paths = null } = fields;
     const touch = { projectId: session.projectId, sessionId: raw.sessionId, agentId, agentType, name, tool, toolId, paths, atMs };
+    touch.harness = session.harness ?? null;
+    touch.intentId = session.intentId ?? null;
     for (const fn of touchFns) fn(touch);
   }
   function feedFields(sessionId, session, fields, atMs) {
-    activityState = reduceActivity(activityState, { ...fields, sessionId, tabId: session.tabId, harness: session.harness, atMs });
+    activityState = reduceActivity(activityState, {
+      ...fields,
+      sessionId,
+      tabId: session.tabId,
+      harness: session.harness ?? null,
+      intentId: session.intentId ?? null,
+      atMs
+    });
     pushActivity(session.projectId);
     const t = timersOf(session.projectId);
     clearTimeout(t.idle);
@@ -404,8 +413,8 @@ export function createAgentEventStore({
   }
 
   return {
-    startSession({ sessionId, projectId, tabId, harness, waitSeconds }) {
-      sessions.set(sessionId, { projectId, tabId, harness, waitSeconds });
+    startSession({ sessionId, projectId, tabId, harness, waitSeconds, intentId = null }) {
+      sessions.set(sessionId, { projectId, tabId, harness: harness ?? null, intentId, waitSeconds });
       emit(projectId); // the project's audit questions give way to hook events (BR2.7)
     },
     /** RD5: every event of the session ends, nothing is written, and "the session ended" is pushed (FR6.4). */
@@ -432,7 +441,13 @@ export function createAgentEventStore({
       if (importedActivity.has(dedupeKey)) return;
       importedActivity.add(dedupeKey);
       if (importedActivity.size > 20000) importedActivity.delete(importedActivity.values().next().value);
-      const session = sessions.get(activity.sessionId) ?? { projectId, tabId: 'agent:opencode', harness: 'opencode', waitSeconds: 0 };
+      const session = sessions.get(activity.sessionId) ?? {
+        projectId,
+        tabId: 'agent:opencode',
+        harness: activity.harness ?? null,
+        intentId: activity.intentId ?? null,
+        waitSeconds: 0
+      };
       sessions.set(activity.sessionId, session);
       if (!importedSessions.has(projectId)) importedSessions.set(projectId, new Set());
       importedSessions.get(projectId).add(activity.sessionId);

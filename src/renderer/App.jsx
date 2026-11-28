@@ -1,3 +1,4 @@
+// US-0420 FR1: Astrometrics is a project-arm view, not an intent detail view.
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import ProjectView from './ProjectView.jsx';
@@ -692,6 +693,10 @@ export default function App() {
             )}
             <ArmBlock current={!settingsView && view === 'editor'} onClick={() => showView('editor')} data-testid="project-view-switch-editor">
               {t('app.editor')}
+            </ArmBlock>
+            {/* US-0420 FR1: Astrometrics is a project view across frameworks, not an individual intent action. */}
+            <ArmBlock current={!settingsView && view === 'pulse'} onClick={() => showView('pulse')} data-testid="arm-pulse">
+              {t('app.pulse')}
             </ArmBlock>
             {armShows('cost') && (
               <ArmBlock current={!settingsView && view === 'cost'} disabled={!offers('cost')} onClick={() => showView('cost')} data-testid="arm-cost">

@@ -1,4 +1,4 @@
-// US-0418 FR1, FR3.4, FR8, FR9, NFR3: the Pulse project view, with the vendored drawing against a stub canvas.
+// US-0418 FR1, FR3.4, FR8, FR9, NFR3; US-0420 FR2–FR4: project-wide Pulse focus and harness attribution with a stub canvas.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { t } from '../../src/shared/i18n.js';
@@ -10,7 +10,7 @@ vi.mock('../../src/renderer/pulse/vendor/components/ring.js', async (orig) => {
 });
 const { createRing } = await import('../../src/renderer/pulse/vendor/components/ring.js');
 const { default: PulseView } = await import('../../src/renderer/PulseView.jsx');
-const { buildScene, fitRing, projectTilt, TILT } = await import('../../src/renderer/pulse/scene.js');
+const { buildScene, cloudWords, fitRing, placeCloud, projectTilt, TILT } = await import('../../src/renderer/pulse/scene.js');
 
 const MIN = 60000;
 const NOW = Date.UTC(2026, 10, 27, 12);
@@ -30,8 +30,9 @@ const lines = () => ctx.calls.filter((c) => c[0] === 'quadraticCurveTo').length;
 
 const SNAP = {
   agents: [
-    { id: 'a1', label: 'main', group: 'pulse-view', active: true, count: 3 },
-    { id: 'unattributed', label: null, group: null, active: false, count: 1 }
+    { id: 'a1', label: 'main', group: 'pulse-view', harness: 'claude', intentId: 'intent-a', active: true, count: 3 },
+    { id: 'b1', label: 'Explore', group: 'free-session', harness: 'opencode', intentId: null, active: false, count: 1 },
+    { id: 'unattributed', label: null, group: null, harness: null, intentId: null, active: false, count: 1 }
   ],
   files: [
     { path: 'src/a.js', kind: 'write', weight: 1, deleted: false, lastAt: NOW - 400, agents: ['a1'] },
@@ -39,14 +40,14 @@ const SNAP = {
     { outside: true, kind: 'read', weight: 1, deleted: false, lastAt: NOW - 3 * MIN, agents: ['unattributed'] }
   ],
   touches: [
-    { agent: 'unattributed', outside: true, kind: 'read', at: NOW - 3 * MIN },
-    { agent: 'a1', path: 'src/gone.js', kind: 'delete', at: NOW - 2 * MIN },
-    { agent: 'a1', path: 'src/a.js', kind: 'write', at: NOW - 400 }
+    { agent: 'unattributed', harness: null, intentId: null, outside: true, kind: 'read', at: NOW - 3 * MIN },
+    { agent: 'a1', harness: 'claude', intentId: 'intent-a', path: 'src/gone.js', kind: 'delete', at: NOW - 2 * MIN },
+    { agent: 'a1', harness: 'claude', intentId: 'intent-a', path: 'src/a.js', kind: 'write', at: NOW - 400 }
   ]
 };
 
 let changed;
-function mount(snapshot = SNAP, open = vi.fn()) {
+function mount(snapshot = SNAP, open = vi.fn(), intents = []) {
   window.bridge = {
     pulse: {
       list: vi.fn(async () => snapshot),
@@ -58,7 +59,7 @@ function mount(snapshot = SNAP, open = vi.fn()) {
   };
   render(
     <EditorCtx.Provider value={{ open }}>
-      <PulseView projectId="p1" />
+      <PulseView projectId="p1" intents={intents} />
     </EditorCtx.Provider>
   );
   return open;
@@ -106,7 +107,7 @@ describe('PulseView', () => {
     expect(screen.getByTestId('lcars-diagonal-frame')).toBeTruthy();
     expect(screen.getByTestId('pulse-readout-rate').textContent).toBe('1');
     expect(screen.getByTestId('pulse-readout-files').textContent).toBe('3');
-    expect(screen.getByTestId('pulse-readout-busiest').textContent).toBe('main');
+    expect(screen.getByTestId('pulse-readout-busiest').textContent).toBe('main · Claude Code [CLD]');
     expect(screen.queryAllByTestId('pulse-latest-row')).toHaveLength(0);
     expect(screen.getByTestId('pulse-bars').querySelectorAll('rect').length).toBeGreaterThan(0);
   });
@@ -125,7 +126,7 @@ describe('PulseView', () => {
         disconnect() {}
       }
     );
-    mount();
+    mount(SNAP, vi.fn(), [{ dirName: 'intent-a', slug: 'Astro' }]);
     await settle();
     await act(async () => fire(600, 0));
     const canvas = screen.getByTestId('pulse-canvas');
@@ -308,8 +309,33 @@ describe('PulseView', () => {
     const tip = screen.getByTestId('pulse-tooltip').textContent;
     expect(tip).toContain('src/a.js');
     expect(tip).toContain(t('pulse.kind.write'));
+    expect(tip).toContain('Claude');
     fireEvent.pointerLeave(screen.getByTestId('pulse-canvas'));
     expect(screen.getByTestId('pulse-tooltip').textContent).toBe('');
+  });
+
+  it('names the harness in an agent hover callout', async () => {
+    mount();
+    await settle();
+    const scene = buildScene(SNAP, { name: (a) => `${a.label ?? t('pulse.unattributed')} · Claude Code [CLD]` });
+    const geo = fitRing(1080, 720);
+    const word = placeCloud(cloudWords(scene.bundles, NOW), geo.ri, (text) => String(text).length * 5).find((x) => x.ids.includes('a1'));
+    const [x, y] = projectTilt(word.x, word.y);
+    fireEvent.pointerMove(screen.getByTestId('pulse-canvas'), { clientX: geo.cx + x, clientY: geo.cy + y });
+    expect(screen.getByTestId('pulse-tooltip').textContent).toContain('Claude Code [CLD]');
+  });
+
+  it('shows a harness legend with an Unknown fallback and can focus one intent or a free session', async () => {
+    mount(SNAP, vi.fn(), [{ dirName: 'intent-a', slug: 'Astro' }]);
+    await settle();
+    const legend = screen.getByTestId('pulse-harness-legend');
+    expect(legend.textContent).toContain('Claude');
+    expect(legend.textContent).toContain('opencode');
+    expect(legend.textContent).toContain(t('pulse.unknownHarness'));
+    const focus = screen.getByTestId('pulse-focus-select');
+    expect(focus.options[1].textContent).toContain('Astro');
+    fireEvent.change(focus, { target: { value: 'intent:intent-a' } });
+    expect(screen.getByTestId('pulse-readout-files').textContent).toBe('2');
   });
 
   it('opens a clicked file, but not the outside mark or a deleted file (FR8.2)', async () => {
@@ -448,7 +474,7 @@ describe('PulseView', () => {
   it('names the main session "main agent", not "other" (step 15)', async () => {
     mount({ ...SNAP, agents: [{ id: 'main:s1', label: null, group: null, active: true, count: 9 }, ...SNAP.agents] });
     await settle();
-    expect(screen.getByTestId('pulse-readout-busiest').textContent).toBe(t('pulse.main'));
+    expect(screen.getByTestId('pulse-readout-busiest').textContent).toContain(t('pulse.main'));
     expect(t('pulse.main')).toBe('Huvudagent');
   });
 

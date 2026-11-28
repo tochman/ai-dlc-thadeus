@@ -425,6 +425,13 @@
   },
   "pulse": {
     "open": "Astrometrik ›",
+    "sessionIntent": "Agent-sessionens intent",
+    "freeSession": "Fri session",
+    "focus": "Aktivitetsfokus",
+    "allActivity": "All projektaktivitet",
+    "freeSessionGroup": "Fri session {session}",
+    "harnessLegend": "Harnessförklaring",
+    "unknownHarness": "Okänd",
     "title": "Astrometrik",
     "meta": "Vad agenterna rör, live",
     "loading": "Lyssnar efter agenterna…",

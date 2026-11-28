@@ -662,5 +662,13 @@
     "scope": "express",
     "status": "complete",
     "request": "714c533f"
+  },
+  {
+    "uuid": "01a223ae-e363-7b50-a973-c02d23287273",
+    "slug": "project-astrometrics",
+    "dirName": "261128-project-astrometrics",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "70199345"
   }
 ]
