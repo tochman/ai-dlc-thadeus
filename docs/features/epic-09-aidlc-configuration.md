@@ -226,3 +226,4 @@ The CLI refuses a harness that the project hasn't installed.
   - [ ] **Given** reduced or no motion, **then** the plan appears without animation, and the Before / After marking still shows.
   - [ ] The command bar writes no plan file itself; every change goes through AI-DLC. Every text through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-0906, US-0509
+MARKER
