@@ -8,7 +8,7 @@
 
 **Stories:** US-0301–US-0308
 
-**Status (2026-11-24):** ✅ US-0301–US-0302 released in v0.2.0. ✅ US-0303 released in v0.2.9. 📋 US-0304 planned, for v0.3.34. 📋 US-0305–US-0307 planned, for v0.3.36. 📋 US-0308 planned, for v0.3.37. Each story names its release.
+**Status (2026-11-24):** ✅ US-0301–US-0302 released in v0.2.0. ✅ US-0303 released in v0.2.9. 📋 US-0304 planned, for v0.3.35. 📋 US-0305–US-0307 planned, for v0.3.36. 📋 US-0308 planned, for v0.3.37. Each story names its release.
 
 **Dependency choice (Q1):** `@tanstack/react-virtual` `3.14.24`, pinned exactly. Hand-rolled windowing with variable row heights, measurement after expand and scroll anchoring would be more code to keep correct than this small, well-maintained library.
 
@@ -55,7 +55,7 @@
   - [x] Every text goes through `t()` in Swedish and English.
 - **Dependencies:** US-0104, US-0201 (cost per run, shown beside velocity)
 
-**US-0304: Intent spans: one shared reading of the audit log** 📋 Planned, for v0.3.34
+**US-0304: Intent spans: one shared reading of the audit log** 📋 Planned, for v0.3.35
 - As a **developer of THADEUS**, in order to **build every time based view on one agreed reading of the audit log**, I would like **one pure module that turns an intent's audit events into spans, and says what the intent looked like at any moment**.
 - **Epic:** EPIC-03
 - **Priority:** High
