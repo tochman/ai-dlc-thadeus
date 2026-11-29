@@ -654,5 +654,37 @@
     "scope": "ultra-express",
     "status": "in-flight",
     "request": "2939a74d"
+  },
+  {
+    "uuid": "01a2210f-da2c-7ed5-9f3f-31434e4324f0",
+    "slug": "opencode-activity",
+    "dirName": "261128-opencode-activity",
+    "scope": "quick-fix",
+    "status": "complete",
+    "request": "31e1772d"
+  },
+  {
+    "uuid": "01a221bd-0ae8-77cb-bc70-6834046bc502",
+    "slug": "harness-handoff",
+    "dirName": "261128-harness-handoff",
+    "scope": "express",
+    "status": "complete",
+    "request": "714c533f"
+  },
+  {
+    "uuid": "01a223a6-308a-78a0-9985-ba737bdc0bee",
+    "slug": "rebuild-free-sessions",
+    "dirName": "261128-rebuild-free-sessions",
+    "scope": "ultra-express",
+    "status": "in-flight",
+    "request": "7d32425f"
+  },
+  {
+    "uuid": "01a223ae-e363-7b50-a973-c02d23287273",
+    "slug": "project-astrometrics",
+    "dirName": "261128-project-astrometrics",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "70199345"
   }
 ]

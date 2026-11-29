@@ -556,6 +556,8 @@ export default function AgentDialog({
   onClose,
   onNotice,
   onHandoff, // US-0213: (ev, choice, { onWaiting }) => Promise<{ ok, reason? }>
+  parkedIntentsOf = () => [],
+  onResumeIntent,
   showProject = false // US-0046: several projects open, so each page names its project in a band
 }) {
   const { t } = useTranslation();
@@ -571,6 +573,12 @@ export default function AgentDialog({
   let i = events.findIndex((e) => e.eventId === pageId);
   if (i === -1) i = Math.min(lastIndex, Math.max(0, events.length - 1));
   const ev = events[i] ?? null;
+  const parkedIntent =
+    ev?.projectId && ev?.context?.intent
+      ? (parkedIntentsOf(ev.projectId) ?? []).find(
+          (intent) => intent.parked && intent.status === 'in-flight' && (intent.slug === ev.context.intent || intent.dirName === ev.context.intent)
+        )
+      : null;
   const shownId = open ? (ev?.eventId ?? null) : null;
   // Review fix 1: a keystroke typed for something else just before the page appeared must never answer. Every page
   // starts a GUARD_MS window in which no key or click on an answer does anything; it is set while rendering, so it
@@ -784,6 +792,11 @@ export default function AgentDialog({
               {newCount > 0 && <span data-testid="agent-dialog-new-count">{t('agentDialog.newCount', { n: newCount })}</span>}
             </div>
             <div className="question-popup-actions">
+              {parkedIntent && onResumeIntent && (
+                <button type="button" className="btn btn-accent" onClick={() => onResumeIntent(ev, parkedIntent)} data-testid="agent-dialog-resume-intent">
+                  {t('agentDialog.resumeParked')}
+                </button>
+              )}
               {/* US-0020: a message has its terminal right behind the dialog; questions keep the way out. */}
               {!reply && (
                 <button type="button" className="btn btn-quiet" onClick={openTerminal} data-testid="agent-dialog-terminal">

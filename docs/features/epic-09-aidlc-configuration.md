@@ -26,7 +26,7 @@
 
 **Stories:** US-0901–US-0907
 
-**Status (2026-11-28):** ✅ US-0901–US-0904 released (v0.2.2–v0.2.4). ✅ US-0905 released in v0.2.14. 🚧 US-0906 in progress, for v0.3.4. 📋 US-0907 planned, for v0.3.5. Each story names its release.
+**Status (2026-11-29):** ✅ US-0901–US-0904 released (v0.2.2–v0.2.4). ✅ US-0905 released in v0.2.14. 🚧 US-0906 in progress, for v0.3.4. 📋 US-0907 planned, for v0.3.5. Each story names its release.
 
 ---
 
@@ -196,6 +196,7 @@ The CLI refuses a harness that the project hasn't installed.
 - **Dependencies:** US-0903
 
 **US-0906: Visual plan designer: drag and drop custom plans for AI-DLC and Spec Kit** 🚧 In progress, for v0.3.4
+- **Work in progress:** draft PR #173 on `feat/US-0906`, intent `261127-release-034`, parked at Code Generation on 2026-11-28. Check out the branch and run `/aidlc` to pick it up.
 - As a **developer**, in order to **shape how the agents work on my project without writing plan files by hand**, I would like **to design custom plans on a canvas, by dragging, toggling and configuring steps, and save them to the project**.
 - **Epic:** EPIC-09
 - **Priority:** High

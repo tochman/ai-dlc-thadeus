@@ -166,3 +166,11 @@ Invalid actions are dropped on read; an unreadable file reads as empty (and warn
 - Resume types `"/aidlc"` (no Enter) for the active intent. For another one it runs `sequence`: `"/aidlc intent <dir>"` with Enter, then `"/aidlc"` without. The folder name must match `^[A-Za-z0-9][A-Za-z0-9._-]*$`.
 - Quick commands: `QUICK_COMMANDS = [' --status', ' --doctor', ' continue']`, typed without Enter.
 - All of them go through `TerminalContext.type(tab, text, {submit})` or `sequence(tab, steps)`, then `pty:write`. No main channel builds commands; the text never crosses into main except as pty input.
+
+## 9. Park and Resume Contracts (US-0807 focused scan)
+
+- `intents:park(projectId)` delegates to `park(root)`, refreshes park status, and returns the service result.
+- `intents:unpark(projectId, dirName)` loads the intent list, supplies known on-disk names and the current active intent to `unpark`, refreshes park status, and returns the result.
+- The renderer bridge exposes `unparkIntent(projectId, dirName)`. `ResumeButton` awaits it for a parked intent and types no command on failure; after success it types the AI-DLC command selected from the active terminal's harness entry.
+- The project service derives parked status and `parkedStage` from audit events, and merges these fields into intent rows. The scanned contract does not identify an audit field or channel for parked/resumed harness attribution; this bounded scan makes no claim about other modules.
+- The agent dialog selects and labels harness-specific hook events, while audit fallback questions use the project's running harness. This interaction dialog contract is separate from intent resume.

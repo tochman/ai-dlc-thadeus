@@ -83,6 +83,23 @@ const choices = () => screen.getAllByTestId('agent-dialog-choice');
 const status = () => screen.getByTestId('agent-dialog-status').textContent;
 
 describe('AgentDialog: hook questions', () => {
+  it('offers the matching parked intent from the event project and routes the person to its resume controls (US-0807 FR4)', () => {
+    const event = hookEvent('gate-2026-11-14', { context: { intent: 'workflow-control', stage: 'code-generation' } });
+    const onResumeIntent = vi.fn();
+    show(
+      <AgentDialog
+        {...base({
+          parkedIntentsOf: () => [{ dirName: '261113-workflow-control', slug: 'workflow-control', parked: true, status: 'in-flight' }],
+          onResumeIntent
+        })}
+        events={[event]}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId('agent-dialog-resume-intent'));
+    expect(onResumeIntent).toHaveBeenCalledWith(event, expect.objectContaining({ dirName: '261113-workflow-control' }));
+  });
+
   it('M1: one question with descriptions in the agent order; a pick sends its index once (AC1.1.1, BR4.2)', async () => {
     show(<AgentDialog {...base()} events={[hookEvent()]} />);
     expect(screen.getByTestId('agent-dialog-title').textContent).toBe('Fråga: Agenten väntar på ditt svar');

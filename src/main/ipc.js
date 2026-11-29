@@ -1,4 +1,4 @@
-// IPC surface for the renderer. Every handler validates its projectId and routes
+// US-0420 FR2: validate the selected intent and pass its stable ID into agent-session creation. IPC surface for the renderer. Every handler validates its projectId and routes
 // file paths through projectAccess, so nothing outside an opened root is reachable.
 import { BrowserWindow, app, dialog, ipcMain, net, shell } from 'electron';
 import { randomUUID } from 'node:crypto';
@@ -31,6 +31,9 @@ import { HANDOFF_DEFAULTS, createHandoffController } from './sessionHandoff.js';
 import { loadAgentProgress, loadSpeckitProgress } from './agentProgress.js';
 import { notifyEvent, notifyQuestions } from './notify.js';
 import { agentName, summarizeLedger } from './parsers/ledger.js';
+import { addTree } from './parsers/auditCost.js';
+import { readOpencodeActivityRecords, readOpencodeMessages } from './opencodeDb.js';
+import { opencodeActivityEvents } from './opencodeActivity.js';
 import { getConfiguredModels } from './models.js';
 import { loadRates } from './modelRates.js';
 import { readReadings, readingOf, recordReading } from './tokenReadings.js';
@@ -71,7 +74,7 @@ import { runFixed } from './exec.js';
 import { park, readParkStatus, unpark, withParkStatus } from './intentPark.js';
 import { archiveIntents, unarchiveIntent } from './intentArchive.js'; // US-0513
 import { beforeArchive, commitArchive } from './archiveCommit.js'; // US-0513
-import { isArchived, isFinished, workBlock } from '../shared/intentArchive.js';
+import { ELSEWHERE_MS, isArchived, isFinished, workBlock } from '../shared/intentArchive.js';
 import { NAMES_PATH, setIntentName } from './intentNames.js';
 import { DELIVERY_DEFAULT } from './parsers/releases.js';
 import { getSetupInfo, runSetup } from './setup.js';
@@ -81,7 +84,7 @@ import { detectHarnesses } from './harness.js';
 import { TOOL_IDS, getTools, setToolPaths, validateTool } from './tools.js';
 import { checkSignIn } from './signIn.js'; // US-0804
 import { checkProgram, errorText as checkError, programCommand, projectCommand, projectPlan } from './aidlcUpdate.js';
-import { setupHarness } from '../shared/harnesses.js';
+import { harnessResumeCommand, selectableHarness, setupHarness } from '../shared/harnesses.js';
 import { PLANNING_BRANCH_DEFAULT, PLANNING_PUSH_DEFAULT, getProjectSettings, getSettings, setProjectSettings, setSettings, settingsNow } from './settings.js';
 import { watchFiles, watchForAidlc, watchIntents, watchOpenFiles, watchProjectFiles } from './watcher.js';
 import { createPulseHub, wirePulse } from './pulse.js'; // US-0418
@@ -131,6 +134,16 @@ const EXTERNAL_URLS = {
 // projectId -> { root, framework, space, watcher, setupWatcher, speckitWatcher, featuresWatcher, featuresKey, configWatcher, sender,
 //   models, setupInfo, harnesses, modelOptions, guardLock }
 const projects = new Map();
+const opencodeActivityTimers = new Map();
+
+/** US-0058 FR1, FR3: refresh supported database activity without asking the shared opencode server for app env vars. */
+async function refreshOpencodeActivity(projectId) {
+  const p = projects.get(projectId);
+  if (!p || !agentStore) return;
+  const records = await readOpencodeActivityRecords(p.root);
+  if (projects.get(projectId) !== p || !agentStore) return;
+  for (const activity of opencodeActivityEvents(records, p.root)) agentStore.ingestActivity({ projectId, ...activity });
+}
 
 // The app updater (EPIC-04 US-0407); download progress reaches every window as `update:state`.
 const updater = createUpdater({
@@ -559,7 +572,19 @@ function agentWiring() {
     const win = p && !p.sender.isDestroyed() ? BrowserWindow.fromWebContents(p.sender) : null;
     notifyEvent(ev, { settings: settingsNow(), win, activeProjectId, projectName: p ? path.basename(p.root) : '', timing });
   });
-  agent = createAgentIpc({ channel, store, timing, hooksCurrent, senders: () => new Set([...projects.values()].map((p) => p.sender)) });
+  agent = createAgentIpc({
+    channel,
+    store,
+    timing,
+    hooksCurrent,
+    senders: () => new Set([...projects.values()].map((p) => p.sender)),
+    validateIntent: async (projectId, intentId) => {
+      if (intentId === null) return true;
+      const p = projects.get(projectId);
+      if (!p?.space) return false;
+      return (await spaceIntents(p)).some((intent) => intent.dirName === intentId);
+    }
+  });
   // US-0213: the session handoff. Transcripts are read only under ~/.claude/projects (FR1.1); nothing is written in the
   // project, only compact.txt in the app's own session folder (NFR1).
   handoff = createHandoffController({
@@ -1034,6 +1059,11 @@ const handlers = {
     watchThadeusFiles(projectId); // US-0609 FR3.1
     // US-0506 u4 PD31: the hooks status is computed after the first render and pushed as agent-hooks:changed.
     agentWiring();
+    refreshOpencodeActivity(projectId).catch((err) => console.warn(`[opencode] activity refresh failed for ${root}:`, err.message));
+    opencodeActivityTimers.set(
+      projectId,
+      setInterval(() => refreshOpencodeActivity(projectId).catch((err) => console.warn(`[opencode] activity refresh failed for ${root}:`, err.message)), 10_000)
+    );
     installer.openProject(projectId, root).catch((err) => console.error(`[agent-hooks] status failed for ${root}:`, err.code ?? err.message));
     return { projectId, root, name: path.basename(root), detection };
   },
@@ -1041,8 +1071,11 @@ const handlers = {
     const p = projects.get(projectId);
     if (!p) return;
     projects.delete(projectId);
+    clearInterval(opencodeActivityTimers.get(projectId));
+    opencodeActivityTimers.delete(projectId);
     pulseHub?.drop(projectId); // US-0418 NFR6: its observer stops with it
     killProjectSessions(projectId);
+    agentStore?.clearImportedActivity(projectId); // US-0058: persisted opencode rows are scoped to the open project
     if (!p.sender.isDestroyed()) p.sender.send('questions:changed', allQuestions()); // its questions leave the popup
     await closeWatcher(p);
   },
@@ -1066,11 +1099,30 @@ const handlers = {
     await refreshParkStatus(projectId);
     return res;
   },
-  'intents:unpark': async (_event, projectId, dirName) => {
+  'intents:unpark': async (_event, projectId, dirName, destinationHarness, reportedSourceHarness) => {
     const p = project(projectId);
     const { intents } = await loadIntentList(p.root, p.space, []);
     const known = intents.filter((i) => !i.missingOnDisk).map((i) => i.dirName);
-    const res = await unpark(p.root, dirName, { activeDirName: intents.find((i) => i.active)?.dirName ?? null, known });
+    const activeIntent = intents.find((i) => i.active) ?? null;
+    const destination = selectableHarness(destinationHarness);
+    const configured = (await p.harnesses).some((h) => h.id === destinationHarness && h.installed);
+    const projectSettings = await getProjectSettings(p.root);
+    const resumeCommand = destination && configured ? harnessResumeCommand(destinationHarness, projectSettings.resumeCommands?.[destinationHarness]) : null;
+    const sourceHarness = activeIntent?.latestHarnessSwitch?.destination ?? (selectableHarness(reportedSourceHarness) ? reportedSourceHarness : null);
+    const sourceWorking = Boolean(
+      (activeIntent?.status === 'in-flight' && !activeIntent.parked && hasAgentSession(projectId)) ||
+      (activeIntent?.status === 'in-flight' && !activeIntent.parked && Date.now() - (activeIntent.activityAt ?? 0) < ELSEWHERE_MS)
+    );
+    const target = intents.find((i) => i.dirName === dirName);
+    const res = await unpark(p.root, dirName, {
+      activeDirName: activeIntent?.dirName ?? null,
+      known,
+      parked: target?.parked === true,
+      resumeCommand,
+      sourceWorking,
+      sourceHarness,
+      destinationHarness: destination && configured ? destinationHarness : null
+    });
     await refreshParkStatus(projectId);
     return res;
   },
@@ -1154,13 +1206,22 @@ const handlers = {
     const { ledger = null, ...rest } = cost;
     const rates = await costRates(p.root);
     // US-0209: every machine's cost (ledger, audit shard rows, snapshots); a fresh clone without a ledger still has one (FR1.4).
-    const { summary, local } = await loadCrossMachineCost(p.root, space, intents, ledger, rates?.rates ?? null);
+    // US-0058 FR1: opencode's own usage on this machine, which no ledger records.
+    const messages = await readOpencodeMessages(p.root);
+    const { summary, local, opencode = {} } = await loadCrossMachineCost(p.root, space, intents, ledger, rates?.rates ?? null, messages);
     if (!summary) return cost;
-    if (ledger) {
-      // US-0209 FR3.1: this machine's snapshot, written only when it changed; never awaited, like the readings below.
-      if (local) writeSnapshot(p.root, snapshotOf(ledger, local)).catch((err) => console.error('Kunde inte spara kostnadssnapshot:', err.message));
-      // A reading per running intent for the token detail view, from this machine's ledger only (US-0208 FR2, NFR2; US-0209 assumption).
-      const own = summarizeLedger(ledger, intents);
+    // US-0209 FR3.1: this machine's snapshot, written only when it changed; never awaited, like the readings below.
+    // ponytail: the snapshot stays ledger-only, so another clone does not see this machine's opencode usage yet.
+    if (ledger && local) writeSnapshot(p.root, snapshotOf(ledger, local)).catch((err) => console.error('Kunde inte spara kostnadssnapshot:', err.message));
+    if (ledger || Object.keys(opencode).length) {
+      // A reading per running intent for the token detail view, from this machine's ledger and opencode only (US-0208 FR2,
+      // NFR2; US-0209 assumption; US-0058 FR1).
+      const workflows = { ...ledger?.workflows };
+      for (const [k, node] of Object.entries(opencode)) workflows[k] = addTree(workflows[k], node);
+      const own = summarizeLedger(
+        { ...ledger, workflows },
+        intents.map((i) => ({ ...i, uuid: i.uuid ?? `dir:${i.dirName}` }))
+      );
       const now = Date.now();
       for (const i of intents) {
         const reading = i.status === 'in-flight' ? readingOf(own.perIntent[i.dirName], now) : null;
@@ -1199,7 +1260,7 @@ const handlers = {
     if (!intent) return null;
     const [cost, events] = await Promise.all([loadCost(p.root), loadAuditEvents(p.root, `${intentsDir(space)}/${dirName}`)]);
     const ledger = cost.ledger ?? null;
-    const total = (await loadCrossMachineCost(p.root, space, [intent], ledger, null)).summary?.perIntent?.[dirName]?.total;
+    const total = (await loadCrossMachineCost(p.root, space, [intent], ledger, null, await readOpencodeMessages(p.root))).summary?.perIntent?.[dirName]?.total;
     const live = intent.status === 'in-flight' || (isArchived(intent) && !isFinished(intent));
     const loadHistory = live
       ? async () => ({ source: 'recorded', readings: await readReadings(p.root, dirName) })
@@ -1214,7 +1275,7 @@ const handlers = {
     const { intents } = await loadIntentList(p.root, space, []);
     const [cost, rates] = await Promise.all([loadCost(p.root), costRates(p.root)]);
     const ledger = cost.ledger ?? null;
-    const { summary } = await loadCrossMachineCost(p.root, space, intents, ledger, rates?.rates ?? null);
+    const { summary } = await loadCrossMachineCost(p.root, space, intents, ledger, rates?.rates ?? null, await readOpencodeMessages(p.root));
     const events = await Promise.all(
       intents.map((i) =>
         loadAuditEvents(p.root, `${intentsDir(space)}/${i.dirName}`).catch((err) => {
@@ -1825,7 +1886,7 @@ const handlers = {
   // An agent tab with current hooks also gets its channel session (US-0506 u1 RD5); agentIpc decides.
   // US-0806 NFR1: an agent tab's command is the one saved for its harness, read here; the tab never sends one. Before it
   // starts, one `command -v` checks its first word; a missing one starts nothing and answers { notFound } (FR4.1, NFR3).
-  'pty:spawn': async (event, { projectId, kind, harness, cols, rows }) => {
+  'pty:spawn': async (event, { projectId, kind, harness, intentId = null, cols, rows }) => {
     const { toolPaths } = await getSettings();
     const p = project(projectId);
     const root = p.root;
@@ -1838,7 +1899,7 @@ const handlers = {
       p.agentTabs.add(harness); // BR7.15: a harness with an agent tab in this run is used
       installer?.refresh(projectId).catch((err) => console.error('[agent-hooks] status failed:', err.code ?? err.message));
     }
-    return agentWiring().spawn({ projectId, root, kind, harness }, (extra) =>
+    return agentWiring().spawn({ projectId, root, kind, harness, intentId }, (extra) =>
       spawnSession({ projectId, root, kind, harness, command, cols, rows, toolPaths, sender: event.sender, autoCompactWindow, ...extra })
     );
   },

@@ -1,4 +1,4 @@
-// US-0506 u1 LC4: AgentEventStore with a fake channel, a fake pty and fake timers (state machine, BR2, BR3; RD2, RD3,
+// US-0506 u1 LC4; US-0420 FR2–FR3: AgentEventStore with a fake channel, a fake pty and fake timers (state machine, BR2, BR3; RD2, RD3,
 // RD7, RD9; SD4; PD2, PD3; SCD2, SCD3; OD2, OD3).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -54,9 +54,9 @@ const make = (over = {}) => {
   store.onChanged((change) => pushes.push(change));
   return store;
 };
-const start = (sessionId = 's1', { projectId = 'p1', harness = 'claude', tabId = `agent:${harness}`, waitSeconds = 595 } = {}) => {
+const start = (sessionId = 's1', { projectId = 'p1', harness = 'claude', tabId = `agent:${harness}`, waitSeconds = 595, intentId = null } = {}) => {
   channel.live.add(sessionId);
-  store.startSession({ sessionId, projectId, tabId, harness, waitSeconds });
+  store.startSession({ sessionId, projectId, tabId, harness, waitSeconds, intentId });
 };
 const raw = (sessionId, file, { kind = 'question', harness = 'claude', fixture = 'gate-2026-11-14', arrivedAtMs = Date.now(), bytes } = {}) => {
   channel.emit({ sessionId, version: 'v1', kind, body: bytes ?? body(harness, fixture), file, arrivedAtMs, seq: ++seq });
@@ -83,6 +83,49 @@ afterEach(() => {
 });
 
 describe('order and lifecycle', () => {
+  it('ingests opencode database activity through the shared rows and Pulse touch stream without text', () => {
+    const activity = [];
+    const touches = [];
+    store.onActivity((change) => activity.push(change));
+    store.onTouch((touch) => touches.push(touch));
+    store.ingestActivity({
+      projectId: 'p1',
+      sessionId: 'oc1',
+      harness: 'opencode',
+      atMs: Date.now(),
+      name: 'toolStart',
+      tool: 'read',
+      toolId: 'call-1',
+      paths: [{ path: 'src/a.js', kind: 'read' }]
+    });
+
+    expect(store.activity('p1')).toMatchObject([{ sessionId: 'oc1', harness: 'opencode', kind: 'main', state: 'tool', tool: 'read' }]);
+    expect(touches).toMatchObject([{ projectId: 'p1', sessionId: 'oc1', name: 'toolStart', tool: 'read', paths: [{ path: 'src/a.js', kind: 'read' }] }]);
+    expect(JSON.stringify({ activity, touches })).not.toContain('text');
+    store.ingestActivity({
+      projectId: 'p1',
+      sessionId: 'oc1',
+      harness: 'opencode',
+      atMs: Date.now(),
+      name: 'toolStart',
+      tool: 'read',
+      toolId: 'call-1',
+      paths: [{ path: 'src/a.js', kind: 'read' }]
+    });
+    expect(touches).toHaveLength(1);
+  });
+
+  it('clears imported opencode activity and deduplication state when its project closes', () => {
+    const item = { projectId: 'p1', sessionId: 'oc1', harness: 'opencode', atMs: Date.now(), name: 'toolStart', tool: 'read', toolId: 'call-1' };
+    store.ingestActivity(item);
+
+    store.clearImportedActivity('p1');
+
+    expect(store.activity('p1')).toEqual([]);
+    store.ingestActivity(item);
+    expect(store.activity('p1')).toMatchObject([{ sessionId: 'oc1', harness: 'opencode', state: 'tool', tool: 'read' }]);
+  });
+
   it('lists events from three sessions by arrival, then tab, then seq, never by name (NFR5.9, BR2.1, SCD2)', () => {
     start('s1', { tabId: 'agent:b' });
     start('s2', { tabId: 'agent:a' });
@@ -701,6 +744,27 @@ describe('activity (US-0214)', () => {
     off();
     hook('s1', { hook_event_name: 'PostToolUse', tool_use_id: 't2' });
     expect(touches).toHaveLength(2);
+  });
+
+  it('keeps the session intent and harness on activity rows and tool touches', () => {
+    const touches = [];
+    store.onTouch((touch) => touches.push(touch));
+    start('s1', { intentId: 'intent-a', harness: 'claude' });
+    hook('s1', {
+      hook_event_name: 'PreToolUse',
+      tool_name: 'Read',
+      tool_use_id: 't1',
+      tool_input: { file_path: '/p/a.js' },
+      cwd: '/p'
+    });
+    vi.advanceTimersByTime(2000);
+    expect(store.activity('p1')[0]).toMatchObject({ harness: 'claude', intentId: 'intent-a' });
+    expect(touches[0]).toMatchObject({ harness: 'claude', intentId: 'intent-a' });
+  });
+
+  it('keeps imported sessions without explicit intent association free', () => {
+    store.ingestActivity({ projectId: 'p1', sessionId: 'oc-free', harness: 'opencode', atMs: Date.now(), name: 'toolStart', tool: 'read' });
+    expect(store.activity('p1')[0]).toMatchObject({ sessionId: 'oc-free', intentId: null, harness: 'opencode' });
   });
 
   it('shows a dispatched agent within 2 s of its start and drops it within 2 s of its end (FR2.3)', () => {

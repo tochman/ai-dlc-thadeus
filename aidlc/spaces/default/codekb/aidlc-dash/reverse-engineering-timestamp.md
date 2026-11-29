@@ -2,34 +2,43 @@
 
 ## Run Record
 
-- Date: 2026-11-19
-- Commit: 90031e25c5fafc681865e7c8d7635ebc1498206d
-- Intent: spec-kit-framework (`261119-spec-kit-framework`, EPIC-14 US-1401–US-1410)
+- Date: 2026-11-28
+- Commit: 434247b9c15e0de4b60c1623439344bdb632957a
+- Intent: harness-handoff (`261128-harness-handoff`, US-0807)
 
-This was a focused scan of where the app assumes AI-DLC: project detection, the intent and audit readers, the watchers, project settings, the IPC wiring, the terminal commands (Resume and the quick commands), the token log, the waiting questions, agent progress, and the left arm's view routing. It was merged onto the store from the US-0031 scan at `6ec3546`. That store was stale, so only this run's coverage is recorded as verified, and the earlier analyzed paths are demoted to shallow (except `App.jsx`, analyzed again). The prose outside this area is kept from the earlier scans. The developer agent did both the scan and the synthesis, because collaborators were off for this run.
+Focused scan of the cross-harness parked-intent resume path. The store was stale, so this block records only the five paths deeply read for this run; prior analyzed paths and prior shallow paths are recorded as shallow, and existing prose outside this area is preserved. Scan and synthesis were both performed by the developer link; the architect was not dispatched. No tests, builds, or application programs were run.
 
-What was read, and how closely:
-- Read line by line: `projectService.js`, `projectAccess.js`, `watcher.js`, `settings.js`, `preload/index.js`, `setup.js`, `harness.js`, `tokenReadings.js`, `tokenHistory.js`, `questions.js`, `agentProgress.js`, `parsers/{audit,intents,state,pipeline,units}.js`, `ProjectView.jsx`, `ResumeButton.jsx`, `useProject.js`, `terminalControl.js`, `shared/harnesses.js`.
-- Read by sections: `ipc.js` (`:1-545`, `:748-885`, `:1139-1335`, plus a channel map), `App.jsx` (`:1-160`, `:300-345`, `:380-480`, `:570-772`).
-- Skimmed, in the snapshot: `agentHooks.js`, `agentAdapters.js`, the other parsers, `TerminalPanel.jsx`, `IntentList.jsx`, `IntentDetail.jsx`, `Pipeline.jsx`, `ArtifactReader.jsx`, `Lcars.jsx`, `ProjectSettingsView.jsx`, `SetupAidlc.jsx`, `ConfigView.jsx`, `TokenView.jsx`, `AgentProgress.jsx`. Outside it, by grep: `TerminalContext.jsx`, `menu.js`, `fileWrite.js`.
-- Not opened: `node_modules/`, `out/`, `dist/`, `coverage/`, `tests/.tmp/`, `.claude/`, and the rest of AI-DLC's install and workspace.
+### Previous Run Notes (2026-11-19)
 
-Code was read only: no tests, builds or app runs.
+The prior focused scan covered AI-DLC assumptions in project detection, intent and audit readers, watchers, project settings, IPC wiring, terminal commands, token log, waiting questions, agent progress, and left-arm view routing. It merged onto the store from the US-0031 scan at `6ec3546`. That store was stale, so only that run's coverage was verified; earlier analyzed paths were demoted to shallow except `App.jsx`, which was analyzed again. Prose outside that area was retained. The developer performed both scan and synthesis because collaborators were off.
+
+Previously read line by line: `projectService.js`, `projectAccess.js`, `watcher.js`, `settings.js`, `preload/index.js`, `setup.js`, `harness.js`, `tokenReadings.js`, `tokenHistory.js`, `questions.js`, `agentProgress.js`, `parsers/{audit,intents,state,pipeline,units}.js`, `ProjectView.jsx`, `ResumeButton.jsx`, `useProject.js`, `terminalControl.js`, `shared/harnesses.js`; by sections: `ipc.js`, `App.jsx`. Previously skimmed or listed areas remain recorded as shallow below. `node_modules/`, `out/`, `dist/`, `coverage/`, `tests/.tmp/`, `.claude/`, and the rest of AI-DLC's install/workspace were not opened.
 
 ## Scope of Analysis
 
 ```yaml
 scope_version: 1
 kind: partial
-intent: spec-kit-framework
-fingerprint: ca29aad116ec05bfe5848131bb183f70ac7abe11
+intent: harness-handoff
+fingerprint: e8976aef6ee6cd94e8398298638e37f0dd9fdb5e
 analyzed:
   paths:
     - src/main/projectService.js
+    - src/main/ipc.js
+    - src/renderer/ResumeButton.jsx
+    - src/renderer/AgentDialog.jsx
+    - src/shared/harnesses.js
+  components:
+    - Project Service
+    - IPC Router
+    - ResumeButton
+    - AgentDialog
+    - Harness Table
+shallow:
+  paths:
     - src/main/projectAccess.js
     - src/main/watcher.js
     - src/main/settings.js
-    - src/main/ipc.js
     - src/preload/index.js
     - src/main/setup.js
     - src/main/harness.js
@@ -44,37 +53,8 @@ analyzed:
     - src/main/parsers/units.js
     - src/renderer/App.jsx
     - src/renderer/ProjectView.jsx
-    - src/renderer/ResumeButton.jsx
     - src/renderer/useProject.js
     - src/renderer/terminalControl.js
-    - src/shared/harnesses.js
-  components:
-    - Project Service
-    - Project Access
-    - Watcher
-    - Settings Store
-    - IPC Router
-    - Preload Bridge
-    - Setup Helper
-    - Harness Detection
-    - Token Readings
-    - Token History
-    - Questions Parser
-    - Agent Progress Loader
-    - Audit Parser
-    - Intents Merger
-    - State Parser
-    - Pipeline Merger
-    - Units Status
-    - App Shell
-    - ProjectView
-    - ResumeButton
-    - useProject
-    - Terminal Control
-    - Harness Table
-shallow:
-  paths:
-    - src/renderer/AgentDialog.jsx
     - src/renderer/ReplyPage.jsx
     - src/main/agentEvents.js
     - src/shared/agentOrder.js
@@ -107,9 +87,6 @@ shallow:
     - src/main/agentReplies.js
     - src/shared/alertPlan.js
     - src/main/sessionHandoff.js
-    - src/main/
-    - src/main/parsers/
-    - src/main/parsers/agentProgress.js
     - src/shared/agentActivity.js
     - src/renderer/AgentProgress.jsx
     - src/renderer/TokenDetail.jsx

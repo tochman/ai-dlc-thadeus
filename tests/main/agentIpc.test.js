@@ -1,4 +1,4 @@
-// US-0506 u1 LC6: the agent part of IpcRouter, with fakes for the channel, the store and the senders (RD5, SD4, OD1, BR2.7).
+// US-0506 u1 LC6; US-0420 FR2: agent-session IPC with association validation, fakes for the channel, store and senders (RD5, SD4, OD1, BR2.7).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAgentIpc } from '../../src/main/agentIpc.js';
 import { t } from '../../src/shared/i18n.js';
@@ -49,7 +49,39 @@ describe('spawn wiring (BR2.7, RD5)', () => {
       onExit: expect.any(Function)
     });
     expect(channel.bindPty).toHaveBeenCalledWith({ sessionId: 's1', ptyId: 'pty-1' });
-    expect(store.startSession).toHaveBeenCalledWith({ sessionId: 's1', projectId: 'p1', tabId: 'agent:claude', harness: 'claude', waitSeconds: 595 });
+    expect(store.startSession).toHaveBeenCalledWith({
+      sessionId: 's1',
+      projectId: 'p1',
+      tabId: 'agent:claude',
+      harness: 'claude',
+      waitSeconds: 595,
+      intentId: null
+    });
+  });
+
+  it('binds an explicit intent association to the spawned session and defaults to free', async () => {
+    const validateIntent = vi.fn(async (projectId, intentId) => intentId === null || intentId === 'intent-a');
+    ipc = make({ validateIntent });
+    await ipc.spawn({ ...args, intentId: 'intent-a' }, async () => 'pty-1');
+    await ipc.spawn({ ...args, intentId: null }, async () => 'pty-2');
+    expect(validateIntent).toHaveBeenNthCalledWith(1, 'p1', 'intent-a');
+    expect(store.startSession).toHaveBeenNthCalledWith(1, expect.objectContaining({ intentId: 'intent-a' }));
+    expect(store.startSession).toHaveBeenNthCalledWith(2, expect.objectContaining({ intentId: null }));
+  });
+
+  it('rejects an intent that is not in the project intent list before opening a session', async () => {
+    ipc = make({ validateIntent: vi.fn(async () => false) });
+    await expect(ipc.spawn({ ...args, intentId: '../not-an-intent' }, async () => 'pty-1')).rejects.toThrow(/intent/i);
+    expect(channel.openSession).not.toHaveBeenCalled();
+    expect(store.startSession).not.toHaveBeenCalled();
+  });
+
+  it('validates an intent association before spawning when hooks are unavailable', async () => {
+    hooksCurrent.mockResolvedValueOnce(false);
+    const validateIntent = vi.fn(async () => false);
+    ipc = make({ validateIntent });
+    await expect(ipc.spawn({ ...args, intentId: 'missing' }, async () => 'pty-1')).rejects.toThrow(/intent/i);
+    expect(validateIntent).toHaveBeenCalledWith('p1', 'missing');
   });
 
   it('with hooks not current, or for a shell tab, opens no session and passes no env (K4)', async () => {

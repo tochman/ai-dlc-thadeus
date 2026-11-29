@@ -1,3 +1,4 @@
+// US-0420 FR1: intent details no longer own the project-wide Astrometrics entry point.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Pipeline, { pipelineSteps } from './Pipeline.jsx';
@@ -17,6 +18,7 @@ import { Block, DiagonalFrame, Dots, Pill, TabIn, useEntrance } from './Lcars.js
 import Tooltip from './Tooltip.jsx';
 import { formatCostPair, isInFlight, shortModel, stagePosition, stageStatusLabel, stageTitle } from './format.js';
 import { isArchived, isFinished } from '../shared/intentArchive.js';
+import { selectableHarness } from '../shared/harnesses.js';
 
 // US-0417: the tiles' tones vary as in the mockup (Block tones; none is the plain slate block).
 const TABS = [
@@ -317,9 +319,6 @@ export default function IntentDetail({
           </Block>
         )
       )}
-      <Block as="button" tone="dark" size="sm" onClick={() => onView?.('pulse')} data-testid="intent-pulse-open">
-        {t('pulse.open')}
-      </Block>
     </>
   );
 
@@ -404,6 +403,15 @@ export default function IntentDetail({
               now && <span className={`intent-progress-now ${now.needsYou ? 'is-you' : ''}`}>{now.text}</span>
             )}
           </div>
+        )}
+
+        {intent?.latestHarnessSwitch && (
+          <p className="intent-harness-switch muted" role="status" data-testid="intent-harness-switch">
+            {t('intents.resume.handoffStatus', {
+              source: selectableHarness(intent.latestHarnessSwitch.source)?.label ?? intent.latestHarnessSwitch.source,
+              destination: selectableHarness(intent.latestHarnessSwitch.destination)?.label ?? intent.latestHarnessSwitch.destination
+            })}
+          </p>
         )}
 
         {detail.request && <RequestText text={detail.request} />}

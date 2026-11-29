@@ -118,10 +118,31 @@ function checkAgentCommands(partial) {
   }
 }
 
+/** US-0807 FR1: a custom AI-DLC resume invocation is separate from the executable used to launch a terminal. */
+function sanitizeResumeCommands(raw) {
+  if (!isObject(raw)) return {};
+  return Object.fromEntries(
+    HARNESSES.map((h) => [h.id, checkAgentCommand(raw[h.id])])
+      .filter(([, checked]) => checked.ok)
+      .map(([id, checked]) => [id, checked.command])
+  );
+}
+
+function checkResumeCommands(partial) {
+  if (!isObject(partial)) throw new Error(t('errors.invalidValue', { what: 'resumeCommands', value: JSON.stringify(partial) ?? String(partial) }));
+  for (const [id, command] of Object.entries(partial)) {
+    if (!selectableHarness(id)) throw new Error(t('errors.unknownHarness', { id }));
+    if (command === null) continue;
+    const check = checkAgentCommand(command);
+    if (!check.ok) throw new Error(t(`errors.agentCommand.${check.reason}`, { char: check.char, max: AGENT_COMMAND_MAX }));
+  }
+}
+
 /** Per-project settings keyed by project root (EPIC-06 FR3.4); invalid values fall back to the defaults. */
 function sanitizeProject(raw) {
   const tabs = sanitizeHarnessTabs(raw?.harnessTabs);
   const agentCommands = sanitizeAgentCommands(raw?.agentCommands);
+  const resumeCommands = sanitizeResumeCommands(raw?.resumeCommands);
   return {
     featureDocs: FEATURE_DOCS.has(raw?.featureDocs) ? raw.featureDocs : PROJECT_DEFAULTS.featureDocs,
     featuresPath: isValidFeaturesPath(raw?.featuresPath) ? raw.featuresPath : PROJECT_DEFAULTS.featuresPath,
@@ -130,6 +151,7 @@ function sanitizeProject(raw) {
     ...(tabs ? { harnessTabs: tabs } : {}),
     // The agent command per harness (US-0806 FR1.3); left out when empty, so each table default applies.
     ...(Object.keys(agentCommands).length ? { agentCommands } : {}),
+    ...(Object.keys(resumeCommands).length ? { resumeCommands } : {}),
     // "Releases / Continuous deployment" (US-0603 FR1.1); left out when unset or invalid, so DELIVERY_DEFAULT applies.
     ...(DELIVERY.includes(raw?.delivery) ? { delivery: raw.delivery } : {}),
     // "Model profiles" (US-0210 FR1.5); left out until saved.
@@ -232,7 +254,7 @@ export async function getProjectSettings(root) {
   return (await getSettings()).projectSettings[root] ?? { ...PROJECT_DEFAULTS };
 }
 
-/** @returns {Promise<{featureDocs: 'auto'|'show'|'hide', featuresPath: string, harness?: string, agentCommands?: Object<string, string>}>} */
+/** @returns {Promise<{featureDocs: 'auto'|'show'|'hide', featuresPath: string, harness?: string, agentCommands?: Object<string, string>, resumeCommands?: Object<string, string>}>} */
 export async function setProjectSettings(root, partial) {
   if (typeof root !== 'string' || !root) throw new Error(t('errors.projectRootMissing'));
   if (partial?.harness !== undefined && !selectableHarness(partial.harness)) {
@@ -263,6 +285,7 @@ export async function setProjectSettings(root, partial) {
   }
   if (partial?.handoff !== undefined) checkHandoff(partial.handoff);
   if (partial?.agentCommands !== undefined) checkAgentCommands(partial.agentCommands);
+  if (partial?.resumeCommands !== undefined) checkResumeCommands(partial.resumeCommands);
   const given = Object.fromEntries(Object.entries(partial ?? {}).filter(([, v]) => v !== undefined));
   const next = await update((cur) => {
     const was = cur.projectSettings[root] ?? PROJECT_DEFAULTS;
@@ -271,7 +294,8 @@ export async function setProjectSettings(root, partial) {
     const handoff = given.handoff ? { handoff: { ...was.handoff, ...given.handoff } } : {}; // US-0213: merged per key too
     // US-0806: merged per harness; a null clears that one when sanitize drops it.
     const commands = given.agentCommands ? { agentCommands: { ...was.agentCommands, ...given.agentCommands } } : {};
-    return { ...cur, projectSettings: { ...cur.projectSettings, [root]: { ...was, ...given, ...profiles, ...handoff, ...commands } } };
+    const resumeCommands = given.resumeCommands ? { resumeCommands: { ...was.resumeCommands, ...given.resumeCommands } } : {};
+    return { ...cur, projectSettings: { ...cur.projectSettings, [root]: { ...was, ...given, ...profiles, ...handoff, ...commands, ...resumeCommands } } };
   });
   return next.projectSettings[root];
 }

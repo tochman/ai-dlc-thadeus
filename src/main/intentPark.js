@@ -15,6 +15,15 @@ export function parkedFromAudit(events) {
   return { parked, stage: parked ? (last.fields?.Stage ?? null) : null, at: last.timeMs ?? null };
 }
 
+/** US-0807 FR5: the last audited harness handoff, shared by intent status and audit presentation. */
+export function latestHarnessSwitch(events) {
+  const event = (events ?? []).findLast((e) => e.event === 'HARNESS_SWITCHED' || (!e.event && String(e.title ?? '').toLowerCase() === 'harness switched'));
+  if (!event) return null;
+  const source = event.fields?.['Source Harness'];
+  const destination = event.fields?.['Destination Harness'];
+  return source && destination ? { source, destination, at: event.timeMs ?? null } : null;
+}
+
 /**
  * US-0510 FR4.1: whether `aidlc engine status` (the active intent only) says it is parked. Pure.
  * ponytail: the Status line of a parked intent was not seen while planning; any line naming parking counts. The audit covers it either way.
@@ -76,13 +85,31 @@ export function assertKnownIntent(dirName, known) {
  * US-0510 FR4.3, FR4.5: unparks `dirName`, first making it the active intent when it is not. Throws before running
  * anything when the name is not valid or not in `known` (NFR4); otherwise `{ok, switched}` or `{ok: false, error, switched}`.
  */
-export async function unpark(root, dirName, { activeDirName, known, exec = defaultExec } = {}) {
+export async function unpark(
+  root,
+  dirName,
+  { activeDirName, known, parked, resumeCommand, sourceWorking = false, sourceHarness, destinationHarness, exec = defaultExec } = {}
+) {
   assertKnownIntent(dirName, known);
+  // US-0807 FR1, FR3, NFR1: validate every handoff precondition before changing the active intent or unpark state.
+  if (parked !== true) return { ok: false, error: t('intents.resume.notParked'), switched: false };
+  if (typeof resumeCommand !== 'string' || !resumeCommand.trim()) return { ok: false, error: t('intents.resume.noCommand'), switched: false };
+  if (sourceWorking) return { ok: false, error: t('intents.resume.sourceWorking'), switched: false };
   let switched = false;
   if (dirName !== activeDirName) {
     const res = await aidlc(root, ['engine', 'intent', 'switch', dirName], exec);
     if (!res.ok) return { ...res, switched };
     switched = true;
   }
-  return { ...(await aidlc(root, ['engine', 'state', 'unpark'], exec)), switched };
+  const resumed = await aidlc(root, ['engine', 'state', 'unpark'], exec);
+  if (!resumed.ok) return { ...resumed, switched };
+  if (sourceHarness && destinationHarness && sourceHarness !== destinationHarness) {
+    const audit = await aidlc(
+      root,
+      ['engine', 'audit', 'append-raw', 'Harness switched', `**Source Harness**: ${sourceHarness}\\n**Destination Harness**: ${destinationHarness}`],
+      exec
+    );
+    if (!audit.ok) return { ...resumed, switched, auditWarning: audit.error };
+  }
+  return { ...resumed, switched };
 }

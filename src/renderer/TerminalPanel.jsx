@@ -1,3 +1,4 @@
+// US-0420 FR2: bind the chosen intent association to each newly spawned agent session.
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Terminal } from '@xterm/xterm';
@@ -27,7 +28,21 @@ const errorText = (err) => String(err?.message ?? err).replace(/^Error invoking 
  * is not waited for (US-0804 FR4.1). When main answers that the project's agent command is not found, nothing starts and
  * `onOpenSettings` opens the project's terminal settings (US-0806 FR4.2).
  */
-function TermSession({ projectId, kind, tab = kind, testId = kind, harness, quietMs, name, shown, register, onInput, onStart, onOpenSettings }) {
+function TermSession({
+  projectId,
+  kind,
+  tab = kind,
+  testId = kind,
+  harness,
+  quietMs,
+  name,
+  intentId = null,
+  shown,
+  register,
+  onInput,
+  onStart,
+  onOpenSettings
+}) {
   const { t } = useTranslation();
   const hostRef = useRef(null);
   const termRef = useRef(null);
@@ -72,7 +87,7 @@ function TermSession({ projectId, kind, tab = kind, testId = kind, harness, quie
     setNotFound(null);
     const term = termRef.current;
     try {
-      const started = await bridge.ptySpawn({ projectId, kind, harness, cols: term.cols, rows: term.rows });
+      const started = await bridge.ptySpawn({ projectId, kind, harness, intentId, cols: term.cols, rows: term.rows });
       if (started?.notFound) {
         setNotFound(started.notFound); // US-0806 FR4.1: main started nothing
         return false;
@@ -85,7 +100,7 @@ function TermSession({ projectId, kind, tab = kind, testId = kind, harness, quie
       setError(errorText(err));
       return false;
     }
-  }, [projectId, kind, harness, activity]);
+  }, [projectId, kind, harness, intentId, activity]);
 
   useEffect(
     () =>
@@ -275,7 +290,7 @@ export function screenLines(term) {
   return lines;
 }
 
-export default function TerminalPanel({ projectId, visible, onChooseHarness, onOpenTools }) {
+export default function TerminalPanel({ projectId, visible, onChooseHarness, onOpenTools, intents = [] }) {
   const { t } = useTranslation();
   const terminal = useTerminal();
   const { open, active } = terminal.view;
@@ -287,6 +302,7 @@ export default function TerminalPanel({ projectId, visible, onChooseHarness, onO
   // The first agent tab keeps the ids it always had; a second one is suffixed with its harness id.
   const testId = (tab) => (tab === agentTabs[0] ? 'agent' : isAgentTab(tab) ? `agent-${harnessIn(tab)?.id}` : tab);
   const activeHarness = isAgentTab(active) ? harnessIn(active) : null;
+  const [intentId, setIntentId] = useState('');
   const setOpen = (next) => terminal.setView((v) => ({ ...v, open: typeof next === 'function' ? next(v.open) : next }));
   // null = the CSS default clamp(180px, 24vh, 240px) on the open panel; a number once the person drags (F-01).
   const [height, setHeight] = useState(null);
@@ -385,7 +401,31 @@ export default function TerminalPanel({ projectId, visible, onChooseHarness, onO
           <Bar
             segs={[
               ['steel', 2],
-              ['steel-deep', 90, activeHarness && <QuickSelect harness={activeHarness} onPick={(cmd) => terminal.type(active, cmd, { submit: false })} />],
+              [
+                'steel-deep',
+                200,
+                activeHarness && (
+                  <>
+                    {intents.length > 0 && (
+                      <select
+                        className="lcars-select lcars-select--bar"
+                        aria-label={t('pulse.sessionIntent')}
+                        value={intentId}
+                        onChange={(e) => setIntentId(e.target.value)}
+                        data-testid="terminal-panel-intent-select"
+                      >
+                        <option value="">{t('pulse.freeSession')}</option>
+                        {intents.map((intent) => (
+                          <option key={intent.dirName} value={intent.dirName}>
+                            {intent.slug ?? intent.dirName}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    <QuickSelect harness={activeHarness} onPick={(cmd) => terminal.type(active, cmd, { submit: false })} />
+                  </>
+                )
+              ],
               ['slate-3', 1]
             ]}
           />
@@ -417,6 +457,7 @@ export default function TerminalPanel({ projectId, visible, onChooseHarness, onO
                   tab={tab}
                   testId={testId(tab)}
                   harness={h.id}
+                  intentId={intentId || null}
                   quietMs={h.quietMs}
                   name={h.name}
                   shown={visible && open && active === tab}

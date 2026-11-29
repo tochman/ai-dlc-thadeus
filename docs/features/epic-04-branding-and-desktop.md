@@ -8,7 +8,7 @@
 
 **Stories:** US-0401, US-0402, US-0403, US-0404, US-0405, US-0406, US-0407, US-0408, US-0409, US-0410, US-0411, US-0412, US-0413, US-0414, US-0415, US-0416, US-0417, US-0418, US-0419, US-0420
 
-**Status (2026-11-28):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. 📋 US-0420 planned, for v0.3.32. Each story names its release.
+**Status (2026-11-28):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. Each story names its release.
 
 ---
 
@@ -432,17 +432,17 @@
 - **Dependencies:** US-0418
 
 
-**US-0420: Astrometrics at project level, with the harness behind each action** 📋 Planned, for v0.3.32
+**US-0420: Astrometrics at project level, with the harness behind each action** ✅ Released in v0.3.32
 - As a **developer running agents in more than one harness**, in order to **see all activity in the project in one place and know which tool did what**, I would like **Astrometrics to be a project-level view that covers every intent and free session, and marks each agent and action with the harness it came from**.
 - **Epic:** EPIC-04
 - **Priority:** Medium
 - **Complexity:** Medium
 - **Background:** Asked for 2026-11-28. Astrometrics is reached from the intent view today, so it reads as if it belonged to one intent, while the activity it shows is the whole project's. With opencode sessions feeding activity (US-0058) and intents moving between harnesses (US-0807), the view also needs to say which harness each piece of activity came from.
 - **Acceptance Criteria:**
-  - [ ] Astrometrics is opened from project level on the app's left arm, not from inside an intent; the intent view no longer holds it.
-  - [ ] **Given** activity from several intents and free sessions, **then** the view shows all of it, grouped by intent or free session, whichever intent is selected.
-  - [ ] **Given** activity from Claude Code, opencode or another supported harness, **then** each agent segment carries its harness (name and LCARS colour tag), and the hover callout and the latest-actions readout name it.
-  - [ ] A harness legend shows the harnesses seen in the window; activity whose harness is unknown shows as "Unknown", never dropped.
-  - [ ] An intent that changed harness mid-way (US-0807) shows its segments under each harness they ran in.
-  - [ ] Every text goes through `t()` in Swedish and English, in the LCARS look; no new dependency.
+  - [x] Astrometrics is opened from project level on the app's left arm, not from inside an intent; the intent view no longer holds it.
+  - [x] **Given** activity from several intents and free sessions, **then** the view shows all of it, grouped by intent or free session, whichever intent is selected.
+  - [x] **Given** activity from Claude Code, opencode or another supported harness, **then** each agent segment carries its harness (name and LCARS colour tag), and the hover callout and the latest-actions readout name it.
+  - [x] A harness legend shows the harnesses seen in the window; activity whose harness is unknown shows as "Unknown", never dropped.
+  - [x] An intent that changed harness mid-way (US-0807) shows its segments under each harness they ran in.
+  - [x] Every text goes through `t()` in Swedish and English, in the LCARS look; no new dependency.
 - **Dependencies:** US-0419, US-0058

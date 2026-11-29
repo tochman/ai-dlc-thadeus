@@ -108,6 +108,40 @@ describe('intentMetrics (US-0303 FR1.1–FR1.4, FR4.1)', () => {
       expect(intentMetrics([...archived, ev(200, 'WORKFLOW_UNARCHIVED', { Stage: 'x' })])).toEqual(intentMetrics(events));
     }
   });
+
+  it('US-0807 FR6: attributes active time to each harness across parked switches', () => {
+    const events = [
+      ev(0, 'WORKFLOW_STARTED'),
+      ev(2, 'WORKFLOW_PARKED'),
+      ev(3, 'HARNESS_SWITCHED', { 'Source Harness': 'claude', 'Destination Harness': 'opencode' }),
+      ev(4, 'WORKFLOW_UNPARKED'),
+      ev(7, 'WORKFLOW_PARKED'),
+      ev(8, 'HARNESS_SWITCHED', { 'Source Harness': 'opencode', 'Destination Harness': 'codex' }),
+      ev(9, 'WORKFLOW_UNPARKED'),
+      ev(11, 'WORKFLOW_COMPLETED')
+    ];
+
+    expect(intentMetrics(events).harnesses).toEqual([
+      { name: 'claude', activeMs: 2 * H },
+      { name: 'opencode', activeMs: 3 * H },
+      { name: 'codex', activeMs: 2 * H }
+    ]);
+  });
+
+  it('attributes active time when a harness switch is stored as the raw audit note title', () => {
+    const events = [
+      ev(0, 'WORKFLOW_STARTED'),
+      ev(2, 'WORKFLOW_PARKED'),
+      { ...ev(3, null, { 'Source Harness': 'claude', 'Destination Harness': 'opencode' }), title: 'Harness switched' },
+      ev(4, 'WORKFLOW_UNPARKED'),
+      ev(7, 'WORKFLOW_COMPLETED')
+    ];
+
+    expect(intentMetrics(events).harnesses).toEqual([
+      { name: 'claude', activeMs: 2 * H },
+      { name: 'opencode', activeMs: 3 * H }
+    ]);
+  });
 });
 
 describe('storyMetrics (US-0303 FR2.1–FR2.3)', () => {

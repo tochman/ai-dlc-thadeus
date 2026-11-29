@@ -99,6 +99,13 @@ const shown = (testId) => {
 };
 
 describe('ProjectView: one view at a time', () => {
+  it('opens the matching project intent when requested from its agent dialog (US-0807 FR4)', async () => {
+    const focusIntentRequest = { projectId: 'p1', dirName: '261113-config-view', requestId: 1 };
+    const { onView } = renderView('cost', { focusIntentRequest });
+    await waitFor(() => expect(onView).toHaveBeenCalledWith('intents'));
+    expect(await screen.findByTestId('intent-list')).toBeTruthy();
+  });
+
   it('shows the intent list alone in the intents view, without the cost or GitHub panel', async () => {
     renderView('intents');
     expect(await screen.findByTestId('intent-list')).toBeTruthy();
@@ -435,7 +442,7 @@ describe('ProjectView: Resume in the intents list on a parked intent (US-0510 AC
     const resume = await screen.findByTestId('intent-resume');
     await waitFor(() => expect(resume.getAttribute('aria-disabled')).toBe('false'));
     await act(async () => fireEvent.click(resume));
-    expect(window.bridge.unparkIntent).toHaveBeenCalledWith('p1', parked.dirName);
+    expect(window.bridge.unparkIntent.mock.calls[0].slice(0, 2)).toEqual(['p1', parked.dirName]);
   });
 });
 

@@ -10,7 +10,7 @@
 
 **Stories:** US-1501–US-1506
 
-**Status (2026-11-24):** 📋 US-1501–US-1503 planned, for v0.4.0. 📋 US-1504–US-1506 planned, for v0.4.1.
+**Status (2026-11-29):** 📋 US-1501–US-1503 planned, for v0.4.0. 🚧 US-1504 in progress, for v0.4.1. 📋 US-1505–US-1506 planned, for v0.4.1.
 
 ---
 
@@ -64,7 +64,8 @@
   - [ ] Renderer tests in Swedish, a Playwright check that a plain folder opens, every text through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-1501, US-1502, US-1401, US-1406, US-1409
 
-**US-1504: Rebuild free sessions from agent transcripts** 📋 Planned, for v0.4.1
+**US-1504: Rebuild free sessions from agent transcripts** 🚧 In progress, for v0.4.1
+- **Work in progress:** draft PR #177 on `feat/US-1504`, intent `261128-rebuild-free-sessions`, parked at Requirements Analysis on 2026-11-28. Check out the branch and run `/aidlc` to pick it up.
 - As a **developer**, in order to **see free agent work I did outside the app or before free flight existed**, I would like **THADEUS to rebuild journal entries from the agent's own session transcripts for this project**.
 - **Epic:** EPIC-15
 - **Priority:** Medium

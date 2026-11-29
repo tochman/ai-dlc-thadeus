@@ -57,14 +57,15 @@ export function mergeAudits(files) {
     .map((e, seq) => ({ ...e, seq }));
 }
 
-export function categoryOf(event) {
+export function categoryOf(event, title = null) {
   const e = String(event ?? '').toUpperCase();
+  if (!e && String(title ?? '').toLowerCase() === 'harness switched') return 'stage';
   if (e.includes('ERROR') || e.endsWith('_FAILED')) return 'error';
   if (e.startsWith('GATE_') || e.includes('APPROV')) return 'gate';
   if (e.startsWith('SUBAGENT_')) return 'subagent';
   if (e.startsWith('UNIT_')) return 'unit';
   if (e.startsWith('GUARD_') || e.startsWith('SENSOR_')) return 'guard';
   if (e.startsWith('HUMAN_') || e.startsWith('QUESTION_') || e.startsWith('DECISION_')) return 'human';
-  if (e.startsWith('STAGE_') || e.startsWith('PHASE_') || e.startsWith('WORKFLOW_')) return 'stage';
+  if (e.startsWith('STAGE_') || e.startsWith('PHASE_') || e.startsWith('WORKFLOW_') || e === 'HARNESS_SWITCHED') return 'stage';
   return 'other';
 }

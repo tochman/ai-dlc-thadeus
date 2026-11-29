@@ -1,3 +1,4 @@
+// US-0420 FR1: intent details no longer offer the project-wide Astrometrics view.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
@@ -123,13 +124,14 @@ describe('IntentDetail head, one control per state (US-0037)', () => {
     expect(screen.getByTestId('intent-parked').textContent).toBe('Parkerad vid Functional Design');
   });
 
-  it('the intent arm has an Astrometrics block below the tokens that opens its view (US-0418 step 13, US-0419)', () => {
-    const onView = vi.fn();
-    render(<IntentDetail projectId="p1" detail={detailOf()} intent={base} activeDirName={DIR} cost={cost} models={null} onView={onView} />);
-    const open = screen.getByTestId('intent-pulse-open');
-    expect(open.textContent).toBe('Astrometrik ›');
-    fireEvent.click(open);
-    expect(onView).toHaveBeenCalledWith('pulse');
+  it('shows the most recent audited source-to-destination handoff as text, independent of color (US-0807 FR5, NFR3)', () => {
+    show({ ...base, latestHarnessSwitch: { source: 'claude', destination: 'opencode', at: 1234 } });
+    expect(screen.getByTestId('intent-harness-switch').textContent).toBe('Bytte från Claude Code till opencode');
+  });
+
+  it('does not offer Astrometrics inside an intent; it belongs to project navigation (US-0420 FR1)', () => {
+    render(<IntentDetail projectId="p1" detail={detailOf()} intent={base} activeDirName={DIR} cost={cost} models={null} />);
+    expect(screen.queryByTestId('intent-pulse-open')).toBeNull();
   });
 
   it('the progress row says a parked intent is parked at its stage, not "Pågår" (FR3.3)', () => {
