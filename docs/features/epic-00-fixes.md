@@ -6,9 +6,9 @@
 
 > Small fixes the person reports while using the app: something looks off, behaves wrongly or is missing a detail. Each fix becomes a story here, so nothing reported in passing gets lost. A fix that grows into a feature moves to its topic's epic. A fix for a fault that shipped in a release names that release with a `- **Fault in:** vX.Y.Z` line, so the Velocity view counts it as a failed release (US-1304); a fix story without the line is not counted.
 
-**Stories:** US-0001, US-0002, US-0003, US-0004, US-0005, US-0006, US-0007, US-0008, US-0009, US-0010, US-0011, US-0012, US-0013, US-0014, US-0015, US-0016, US-0017, US-0018, US-0019, US-0020, US-0021, US-0022, US-0023, US-0024, US-0025, US-0026, US-0027, US-0028, US-0029, US-0030, US-0031, US-0032, US-0033, US-0034, US-0035, US-0036, US-0037, US-0038, US-0039, US-0040, US-0041, US-0042, US-0043, US-0044, US-0045, US-0046, US-0047, US-0048, US-0049, US-0050, US-0051, US-0052, US-0053, US-0054, US-0055, US-0056, US-0057, US-0058, US-0059
+**Stories:** US-0001, US-0002, US-0003, US-0004, US-0005, US-0006, US-0007, US-0008, US-0009, US-0010, US-0011, US-0012, US-0013, US-0014, US-0015, US-0016, US-0017, US-0018, US-0019, US-0020, US-0021, US-0022, US-0023, US-0024, US-0025, US-0026, US-0027, US-0028, US-0029, US-0030, US-0031, US-0032, US-0033, US-0034, US-0035, US-0036, US-0037, US-0038, US-0039, US-0040, US-0041, US-0042, US-0043, US-0044, US-0045, US-0046, US-0047, US-0048, US-0049, US-0050, US-0051, US-0052, US-0053, US-0054, US-0055, US-0056, US-0057, US-0058, US-0059, US-0060, US-0061
 
-**Status (2026-11-28):** ✅ US-0001–US-0020 released (v0.2.3–v0.2.6). ✅ US-0021–US-0023 released in v0.2.7. ✅ US-0024 released in v0.2.8. ✅ US-0025 released in v0.2.9. ✅ US-0026 released in v0.2.9. ✅ US-0027 released in v0.2.9. ✅ US-0028 released in v0.2.10. ✅ US-0029 released in v0.2.10. ✅ US-0030 released in v0.2.10. ✅ US-0031 released in v0.2.10. ✅ US-0032 released in v0.2.11. ✅ US-0033 released in v0.2.11. ✅ US-0034 released in v0.2.12. ✅ US-0035 and US-0036 released in v0.2.13. ✅ US-0037, US-0038, US-0039, US-0040, US-0041 and US-0042 released in v0.2.14. ✅ US-0043 released in v0.2.15. ✅ US-0044 released in v0.2.15. ✅ US-0045 released in v0.2.15. ✅ US-0046 released in v0.2.15. ✅ US-0047 released in v0.3.0. ✅ US-0048 released in v0.3.0. ✅ US-0049 released in v0.3.0. ✅ US-0050, US-0051, US-0052, US-0053 and US-0054 released in v0.3.1. ✅ US-0055 released in v0.3.2. ✅ US-0056 released in v0.3.2. 📋 US-0057 planned. ✅ US-0058 released in v0.3.32. 📋 US-0059 planned. 📋 US-0060 planned. Each story names its release.
+**Status (2026-11-28):** ✅ US-0001–US-0020 released (v0.2.3–v0.2.6). ✅ US-0021–US-0023 released in v0.2.7. ✅ US-0024 released in v0.2.8. ✅ US-0025 released in v0.2.9. ✅ US-0026 released in v0.2.9. ✅ US-0027 released in v0.2.9. ✅ US-0028 released in v0.2.10. ✅ US-0029 released in v0.2.10. ✅ US-0030 released in v0.2.10. ✅ US-0031 released in v0.2.10. ✅ US-0032 released in v0.2.11. ✅ US-0033 released in v0.2.11. ✅ US-0034 released in v0.2.12. ✅ US-0035 and US-0036 released in v0.2.13. ✅ US-0037, US-0038, US-0039, US-0040, US-0041 and US-0042 released in v0.2.14. ✅ US-0043 released in v0.2.15. ✅ US-0044 released in v0.2.15. ✅ US-0045 released in v0.2.15. ✅ US-0046 released in v0.2.15. ✅ US-0047 released in v0.3.0. ✅ US-0048 released in v0.3.0. ✅ US-0049 released in v0.3.0. ✅ US-0050, US-0051, US-0052, US-0053 and US-0054 released in v0.3.1. ✅ US-0055 released in v0.3.2. ✅ US-0056 released in v0.3.2. 📋 US-0057 planned. ✅ US-0058 released in v0.3.32. 📋 US-0059 planned. 📋 US-0060 planned. ✅ US-0061 done. Each story names its release.
 
 ---
 
@@ -956,3 +956,17 @@
   - [ ] A folder with a state file but no row in `intents.json` still shows "Missing in intents.json".
   - [ ] A failing test shows the wrong tag before the fix, and passes after it.
 - **Dependencies:** US-0102
+
+**US-0061: Astrometrics shows opencode 2 tool activity** ✅ Done
+- As a **developer running opencode**, in order to **see what the agent touches**, I would like **Astrometrics to light up the files opencode 2 reads and writes**.
+- **Epic:** EPIC-00
+- **Priority:** High
+- **Complexity:** Small
+- **Background:** Reported 2026-11-29: after US-0058, Astrometrics still shows no opencode activity. opencode 2 no longer fills the `part` table; each tool call is an item `{type:'tool', id, name, time:{created, ran, completed}, state:{status, input}}` in `session_message.data.content[]`. `opencodeActivityEvents` in `src/main/opencodeActivity.js` only read tool calls from `part`, so no tool event ever reached the pulse. opencode's `patch` tool (file paths inside `patchText`) was not known to `pulsePaths`.
+- **Acceptance Criteria:**
+  - [x] **Given** an opencode 2 assistant message whose `content` holds a finished tool item, **when** activity is read, **then** it gives `toolStart` and `toolEnd` events with the tool's project-relative paths.
+  - [x] A tool that is still running is skipped, and tool input never leaves the event.
+  - [x] A `patch` tool's added, updated and deleted files show as writes.
+  - [x] Tool calls stored in `part` by older opencode still work.
+  - [x] A failing test shows the missing events before the fix, and passes after it.
+- **Dependencies:** US-0058
