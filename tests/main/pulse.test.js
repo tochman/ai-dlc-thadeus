@@ -1,6 +1,6 @@
 // US-0418 FR2, FR7, FR9; US-0420 FR3–FR4: Pulse store with session attribution.
 import { describe, expect, it } from 'vitest';
-import { createPulseHub, createPulseStore, FADE_MS, GROUP_LIMIT, HISTORY_MS, UNATTRIBUTED, wirePulse } from '../../src/main/pulse.js';
+import { createPulseHub, createPulseStore, FADE_MS, GROUP_LIMIT, HISTORY_MS, pulsePaths, UNATTRIBUTED, wirePulse } from '../../src/main/pulse.js';
 
 const T0 = 1_000_000;
 const dev = { id: 's1', label: 'Main', group: 'Main' };
@@ -213,5 +213,24 @@ describe('wirePulse', () => {
     expect(pushed).toHaveLength(1);
     expect(pushed[0][1].files.map((f) => f.path)).toEqual(['a.js']);
     hub.close();
+  });
+});
+
+describe('pulsePaths for opencode patch (US-0061)', () => {
+  it('reads added, updated and deleted files out of patchText as writes', () => {
+    const patchText = [
+      '*** Begin Patch',
+      '*** Add File: src/new.js',
+      '+x',
+      '*** Update File: /project/src/old.js',
+      '@@',
+      '*** Delete File: src/gone.js',
+      '*** End Patch'
+    ].join('\n');
+    expect(pulsePaths('patch', { patchText }, '/project', '/project')).toEqual([
+      { path: 'src/new.js', kind: 'write' },
+      { path: 'src/old.js', kind: 'write' },
+      { path: 'src/gone.js', kind: 'write' }
+    ]);
   });
 });

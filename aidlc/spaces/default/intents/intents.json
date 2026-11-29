@@ -648,6 +648,14 @@
     "request": "66c946f3"
   },
   {
+    "uuid": "01a21f5d-524a-726e-9e76-1b7605fb65ce",
+    "slug": "release-034",
+    "dirName": "261127-release-034",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "2939a74d"
+  },
+  {
     "uuid": "01a2210f-da2c-7ed5-9f3f-31434e4324f0",
     "slug": "opencode-activity",
     "dirName": "261128-opencode-activity",
@@ -678,5 +686,13 @@
     "scope": "ultra-express",
     "status": "complete",
     "request": "70199345"
+  },
+  {
+    "uuid": "01a228ff-1902-7914-873d-5d91326d155e",
+    "slug": "astrometrics-ring-fit",
+    "dirName": "261129-astrometrics-ring-fit",
+    "scope": "quick-fix",
+    "status": "complete",
+    "request": "3395c9a5"
   }
 ]

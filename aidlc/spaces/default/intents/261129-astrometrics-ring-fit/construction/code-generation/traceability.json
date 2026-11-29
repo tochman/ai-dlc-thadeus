@@ -1,0 +1,9 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": ["US-0063 FR1", "US-0063 FR2", "US-0063 FR3"],
+  "coverage": [
+    { "id": "US-0063 FR1", "status": "OK", "target": "src/renderer/PulseView.jsx" },
+    { "id": "US-0063 FR2", "status": "OK", "target": "src/renderer/PulseView.jsx, src/renderer/theme.css" },
+    { "id": "US-0063 FR3", "status": "OK", "target": "src/renderer/PulseView.jsx" }
+  ]
+}

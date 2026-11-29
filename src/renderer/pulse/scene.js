@@ -154,10 +154,14 @@ export function placeCloud(words, ri, measure) {
   return placed;
 }
 
-/** Steps 10, 15: a centred ring that fits a w x h canvas with its scale and a 4 px margin. */
+/**
+ * Steps 10, 15, US-0063 FR4: a centred ring that fits a w x h canvas with its scale and a 4 px margin. The ring is
+ * drawn squashed by TILT, so its height is (ro + scale) * TILT: it fills the tighter of the width and height / TILT.
+ */
 export function fitRing(w, h) {
-  const ri = Math.max(1, (Math.min(w, h) / 2 - LABEL_SPACE - MARGIN) / 1.15);
-  return { w, h, cx: w / 2, cy: h * 0.34, ri, ro: ri * 1.15, facing: null };
+  const outer = Math.min(w / 2 - MARGIN, (h / 2 - MARGIN) / TILT);
+  const ri = Math.max(1, (outer - LABEL_SPACE) / 1.15);
+  return { w, h, cx: w / 2, cy: h / 2, ri, ro: ri * 1.15, facing: null };
 }
 
 /** Step 11: the turn that sets a name along the ring at angle `a` so it never reads upside down or mirrored. */
@@ -359,21 +363,28 @@ function drawSweep(ctx, geo, themes, t) {
 /** The bend of the path from a word to the file at angle a1. */
 const bend = (a1, ri) => [Math.cos(a1 - 0.5) * ri * 0.55, Math.sin(a1 - 0.5) * ri * 0.55];
 
-/** Motion only: a faint line from each word to every file it touched in the last minute, fading with the word. */
+/**
+ * Motion only: a line from each word to every file it touched in the last minute, fading with the word and the touch.
+ * US-0063 FR9: bright enough to see, and dashed with the dashes flowing out to the ring, so the ring feels alive.
+ */
 function drawTraces(ctx, scene, placed, geo, themes, now) {
   const byName = new Map(placed.map((w) => [w.name, w]));
-  ctx.lineWidth = 1;
+  ctx.lineWidth = 1.25;
+  ctx.setLineDash([6, 5]);
+  ctx.lineDashOffset = -(now / 40) % 11; // one dash and gap every 440 ms, moving from the word to the file
   for (const b of scene.bundles) {
     const w = byName.get(b.word);
     if (!w || b.at > now || now - b.at >= MIN) continue;
     const c = bend(b.a1, geo.ri);
     c[1] *= TILT;
-    ctx.strokeStyle = rgba(colourOf(b, themes), 0.18 * w.alpha);
+    ctx.strokeStyle = rgba(colourOf(b, themes), (0.25 + 0.3 * (1 - (now - b.at) / MIN)) * w.alpha);
     ctx.beginPath();
     ctx.moveTo(w.x, w.y);
     ctx.quadraticCurveTo(c[0], c[1], Math.cos(b.a1) * geo.ri, Math.sin(b.a1) * geo.ri * TILT);
     ctx.stroke();
   }
+  ctx.setLineDash([]);
+  ctx.lineDashOffset = 0;
 }
 
 /** The point at p on the quadratic curve a-c-b. */

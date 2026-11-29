@@ -198,7 +198,7 @@ const pathLike = (w) => !w.startsWith('-') && !w.includes('://') && (w.includes(
 
 /**
  * US-0418 FR3, FR5: the files a tool call touches, from its input. Read/Write/Edit/MultiEdit give their file, Grep and
- * Glob their `path`, a shell command a best-guess read per path-like word. No absolute path, content or other input
+ * Glob their `path`, opencode's patch (US-0061) the files in its `patchText`, a shell command a best-guess read per path-like word. No absolute path, content or other input
  * ever leaves; at most MAX_PATHS entries, one `outside` mark for every path outside the project. Null for none.
  */
 export function pulsePaths(tool, input, cwd, root) {
@@ -209,6 +209,10 @@ export function pulsePaths(tool, input, cwd, root) {
   if (Object.hasOwn(FILE_TOOLS, name)) {
     kind = FILE_TOOLS[name];
     raw = [input.file_path ?? input.filePath ?? input.path];
+  } else if (name === 'patch' && typeof input.patchText === 'string') {
+    // US-0061: opencode's patch names each file on an `*** Add/Update/Delete File: <path>` line.
+    kind = 'write';
+    raw = [...input.patchText.matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm)].map((m) => m[1].trim());
   } else if (SEARCH_TOOLS.has(name)) raw = [input.path];
   else if (SHELL_TOOLS.has(name) && typeof input.command === 'string') raw = input.command.split(/[\s;|&<>()]+/).filter(pathLike);
   const out = [];

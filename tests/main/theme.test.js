@@ -393,3 +393,24 @@ describe('the US-0050 shared motion', () => {
     expect(css).toMatch(/:root\[data-motion='full'\] \.settings-dialog:not\(\.agent-dialog\)\s*\{[^}]*transition:[^}]*opacity/);
   });
 });
+
+describe('Astrometrics layout (US-0063)', () => {
+  const rule = (sel) => css.match(new RegExp(`(?:^|\\})\\s*${sel.replace(/[.]/g, '\\.')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+
+  it('puts the quiet card in the top-left corner of the stage, clear of the ring (FR5)', () => {
+    const card = rule('.pulse-empty');
+    expect(card).toMatch(/top:\s*\d+px/);
+    expect(card).toMatch(/left:\s*\d+px/);
+    expect(card).not.toMatch(/translate/);
+  });
+
+  it('lays the foot strip over the bottom of the stage (FR6)', () => {
+    const foot = rule('.pulse-foot');
+    expect(foot).toMatch(/position:\s*absolute/);
+    expect(foot).toMatch(/bottom:\s*0/);
+  });
+
+  it('keeps the harness legend on one line, so a narrow window does not shrink the ring (FR7)', () => {
+    expect(rule('.pulse-harness-legend')).toMatch(/flex-wrap:\s*nowrap/);
+  });
+});
