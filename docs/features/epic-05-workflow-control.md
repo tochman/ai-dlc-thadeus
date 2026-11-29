@@ -226,7 +226,7 @@
 - **Complexity:** Small
 - **Source:** GitHub issue [#104](https://github.com/tochman/ai-dlc-thadeus/issues/104)
 - **Acceptance Criteria:**
-  - [ ] **Given** a standing NOT-READY finding for a stage and unit in round N, **when** I press Fix this in the Review tab, **then** the agent tab holds the request naming that round's `reviews/review-0N.md` (round 1: `review-01.md`), not submitted.
+  - [ ] **Given** a standing NOT-READY finding for a stage and unit in round N, **when** I press Fix this in the Review tab, **then** the agent tab holds the request naming that round's `reviews/review-NN.md`, with a two-digit round number (round 1: `review-01.md`, round 10: `review-10.md`), not submitted.
   - [ ] **Given** that round's review file is missing, **then** the newest review file in the folder is used; with none, the line has no path and the tooltip says so.
   - [ ] **Given** an `ERROR_LOGGED` with a 2,000 character multi line error, **then** Fix this in its Timeline row types one line with the error cut to 300 characters.
   - [ ] **When** I press Open the review, **then** the review file opens in the artifact reader.

@@ -116,7 +116,7 @@
   - [ ] **Given** the Full lens, **then** every event shows, including the noisy events today's list hides, and the events of one group are joined in a gutter.
   - [ ] The Timeline lens is today's list, unchanged, and stays the default.
   - [ ] **When** I change lens, **then** the filters and the scroll position are kept, and the choice is restored after a restart.
-  - [ ] **Given** the largest intent in the repository, **then** switching lens takes under 100 ms.
+  - [ ] **Given** the largest intent in the repository (`261119-spec-kit-framework`), **then** switching lens takes under 100 ms.
   - [ ] Grouping is a pure function in `src/shared/eventGroups.js` with its own tests. Every text through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-0304, US-0301
 
@@ -132,7 +132,7 @@
   - [ ] **Given** Skip idle, **then** playback jumps over gaps longer than two minutes and briefly shows the skipped length.
   - [ ] **When** I press `]`, **then** the playhead moves to the next marker. **Given** a question in the history, **then** a read only ghost shows its options and the reply that was given.
   - [ ] **Given** an intent in flight, **then** the scrubber follows now until I drag back, and Return to live restores it.
-  - [ ] Playback works under reduced motion, without animated transitions. Scrubbing the largest intent holds 60 frames per second on an M1, measured and written down here.
+  - [ ] Playback works under reduced motion, without animated transitions. Scrubbing the largest intent (`261119-spec-kit-framework`) holds 60 frames per second on an M1, measured and written down here.
   - [ ] Every control reachable by keyboard. Every text through `t()` in Swedish and English, in the LCARS look.
 - **Notes:** The issue splits this into scrubber, graph, waterfall and ghosts; that split is made at Units Generation. Recording a replay to a video file (the issue's stretch) is left out for now.
 - **Dependencies:** US-0304, US-0305, US-0306

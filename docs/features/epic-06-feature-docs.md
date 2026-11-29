@@ -211,4 +211,4 @@
   - [ ] **Given** a story branch is checked out, **when** a story is added to a release from the release list, **then** it shows in that release at once, as US-0059 already gives, now through this read model.
   - [ ] Every text goes through `t()` in Swedish and English, in the LCARS look; no new dependency.
 - **Notes:** Out of scope: a teammate's changes that are not pushed yet; git carries only what is pushed, and showing them would need a shared store outside git.
-- **Dependencies:** US-0036, US-0606, US-0607, US-0608
+- **Dependencies:** US-0036, US-0059, US-0606, US-0607, US-0608

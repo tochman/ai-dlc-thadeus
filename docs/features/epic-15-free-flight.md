@@ -26,7 +26,7 @@
 - **Acceptance Criteria:**
   - [ ] **Given** a project that follows AI-DLC, Spec Kit or neither, **when** a session runs in the app's agent tab, **then** `.thadeus/journal/<harness>-<sessionId>.jsonl` receives its events, one per line, with only the fields `agentActivity.js` already copies, plus turn numbers, the prompt's leading slash command, and `HEAD`, branch and dirty state at each turn's start and end.
   - [ ] **Given** a prompt `/speckit-plan add login`, **then** the prompt line has `"command":"/speckit-plan"`, and `add login` appears nowhere in the journal. **Given** no leading slash command, **then** there is no `command` field.
-  - [ ] **Given** a turn during which a commit was made, **then** the turn's start and end lines carry different `HEAD` values (branch and dirty state are recorded too).
+  - [ ] **Given** a turn during which a commit was made, **then** the turn's start and end lines carry different `HEAD` values.
   - [ ] **Given** the app quits during a session, **then** the journal is complete up to the last batch, and the next start does not corrupt it.
   - [ ] **Given** Share the journal is off (the default), **then** `.thadeus/journal/` is ignored by git; turning it on shows the `.gitignore` change in a preview first.
   - [ ] Retention (90 days by default) and the 5 MB cap per session work, tested in `tests/main/journal.test.js` with a fake clock.
