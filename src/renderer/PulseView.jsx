@@ -305,7 +305,11 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
   const hasTouches = Boolean(focusedSnap?.touches.length);
 
   return (
-    <section className={`pulse-view${entering ? ' is-entering' : ''}${short ? ' pulse-view--short' : ''}`} data-testid="pulse-view" onKeyDown={(e) => e.key === 'Escape' && onBack?.()}>
+    <section
+      className={`pulse-view${entering ? ' is-entering' : ''}${short ? ' pulse-view--short' : ''}`}
+      data-testid="pulse-view"
+      onKeyDown={(e) => e.key === 'Escape' && onBack?.()}
+    >
       {/* US-0419: Back rides the title bar's right end, clear of the elbow and the thin line; the state rides its tag. */}
       <DiagonalFrame
         title={t('pulse.title')}
