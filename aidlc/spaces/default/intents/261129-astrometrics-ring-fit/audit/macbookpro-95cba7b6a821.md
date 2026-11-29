@@ -894,3 +894,169 @@
 **Questions Digest**: {"file":"aidlc/spaces/default/intents/261129-astrometrics-ring-fit/construction/code-generation/code-generation-questions.md","entries":{"Plan Approval":"906e2b782c1e0c5c"}}
 
 ---
+
+## Workflow Unparked
+**Timestamp**: 2026-11-29T21:58:43Z
+**Event**: WORKFLOW_UNPARKED
+
+---
+
+## Gate Approved
+**Timestamp**: 2026-11-29T21:59:00Z
+**Event**: GATE_APPROVED
+**Stage**: code-generation
+**User Input**: Approve
+**Brief Digest**: none
+
+---
+
+## Stage Completion
+**Timestamp**: 2026-11-29T21:59:00Z
+**Event**: STAGE_COMPLETED
+**Stage**: code-generation
+**Validation Basis**: {"graphContract":"sha256:ac0ef7ae03ae2fcfab9e2a94500d84c4fe00d00384d1f8dcff92c96b2e1f50de","inputs":[{"artifact":"requirements","contentHash":"sha256:69a94409805f48667a597a0b622ae3e3f5453eaed63f2e3cecbb5e16399c1e37","instanceCount":1,"presentCount":0,"producer":"requirements-analysis","required":true,"structureHash":"sha256:a7462893c8779c0e232424551f824c4c374ff305c4d773d4ceb9298262c46c3b"},{"artifact":"unit-of-work","contentHash":"sha256:7708f45f2603f95bc59261ed245d57214d1ff5f8402e8a52ab497824abb728a4","instanceCount":1,"presentCount":0,"producer":"units-generation","required":true,"structureHash":"sha256:495287689a838993e38882d97d6d97bb1618dc145007f51cbb7556cc48664a5a"}],"outputs":[{"artifact":"code-generation-plan","contentHash":"sha256:a7e3db4aa63eedc0591cb01ff78430ea11e4e3d619d22fa0a114f2f61f79e4ae","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:7d83d279c4e35dbcacd482849de2e73c79fe9125fa8c9e524eae50d4aa8475cf"},{"artifact":"code-summary","contentHash":"sha256:893ae2badd4b0104b305e1835d6fdc4c5154b4e26d7e8556c6edb9495449f2d1","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:e7c88ba3c22154a3650398c5d6f63cddc371083dd903c4cd2e6cfe9cab15b51d"},{"artifact":"traceability","contentHash":"sha256:0d0aecc86e52255dc47674243105ea50e78d679c9a9ab25824fbcfe019d1a941","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:d9264d6aa3367b7ab07c656ef71f370c32fa1b9d3c75ae19ae6649815d7e38b6"},{"artifact":"unit-test-instructions","contentHash":"sha256:6c8fc8c60fff982636256f3cc1dda0e45fac2a29b8cffb8d6107a0ea7305cfc9","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:aa676d28cc64db5e420def2fd5ca22f999c6d5e12bf5af99ef6d00a2c63cf4ae"}],"projectType":"brownfield","schema":3}
+**Details**: Stage Code Generation approved by gate
+**Tokens In**: 378
+**Tokens Out**: 91119
+**Cache Read**: 18218494
+**Cache Write**: 1662860
+**Cost USD**: 18.77
+**By Model**: opus-5-5=18.77
+**By Agent**: main=18.77
+**Tokens By Model**: opus-5-5=378/91.1k/18.2M/1.7M
+**Tokens By Agent**: main=378/91.1k/18.2M/1.7M
+
+---
+
+## Stage Start
+**Timestamp**: 2026-11-29T21:59:00Z
+**Event**: STAGE_STARTED
+**Stage**: build-and-test
+**Agent**: aidlc-quality-agent
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-11-29T21:59:37Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261129-astrometrics-ring-fit/construction/build-and-test/build-instructions.md
+**Context**: construction > build-and-test > build-instructions.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-11-29T21:59:37Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261129-astrometrics-ring-fit/construction/build-and-test/build-and-test-summary.md
+**Context**: construction > build-and-test > build-and-test-summary.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-11-29T21:59:37Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261129-astrometrics-ring-fit/construction/build-and-test/test-results.md
+**Context**: construction > build-and-test > test-results.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-11-29T21:59:37Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261129-astrometrics-ring-fit/construction/build-and-test/cross-unit-traceability.md
+**Context**: construction > build-and-test > cross-unit-traceability.md
+
+---
+
+## Stage Awaiting Approval
+**Timestamp**: 2026-11-29T21:59:43Z
+**Event**: STAGE_AWAITING_APPROVAL
+**Stage**: build-and-test
+**Next Stage**: none
+**Brief Digest**: none
+**Sensor State**: required-sections@aidlc/spaces/default/intents/261129-astrometrics-ring-fit/construction/build-and-test/build-instructions.md=not-run; required-sections@aidlc/spaces/default/intents/261129-astrometrics-ring-fit/construction/build-and-test/build-and-test-summary.md=not-run; required-sections@aidlc/spaces/default/intents/261129-astrometrics-ring-fit/construction/build-and-test/test-results.md=not-run; required-sections@aidlc/spaces/default/intents/261129-astrometrics-ring-fit/construction/build-and-test/cross-unit-traceability.md=not-run; upstream-coverage@aidlc/spaces/default/intents/261129-astrometrics-ring-fit/construction/build-and-test/build-instructions.md=not-run
+**Open Decisions**: 0
+**Question Id**: 9881a5db
+**Question Type**: gate
+**Question Chat**: ses_dd6c8b96bffeIyCnP6OlxrtXJV
+**Question Shows**: sha256:018f0c6003c9454b3df3a1c28b977a4becf2520265b368ac45d0009b4d677f4d
+**Recovered**: true
+
+---
+
+## Error Logged
+**Timestamp**: 2026-11-29T21:59:43Z
+**Event**: ERROR_LOGGED
+**Tool**: aidlc-state
+**Command**: aidlc-state engine state approve build-and-test --user-input Approve --project-dir <project-dir>
+**Error**: Cannot approve "build-and-test" because no new human reply has been received for this approval question. Wait for the human to type their choice, then retry the approval. If the person already replied, that reply was not recorded for this question. Tell them exactly this, with nothing about why: "Your answer didn't reach AI-DLC. Please give it once more. If it happens again, type /aidlc --doctor." Never offer to turn a check off for them.
+
+---
+
+## Human Turn
+**Timestamp**: 2026-11-29T22:00:12Z
+**Event**: HUMAN_TURN
+**Session**: ses_dd6c8b96bffeIyCnP6OlxrtXJV
+**Origin**: person
+**Source**: typed
+**Message Id**: 7351b376
+**Open Questions**: 9881a5db
+
+---
+
+## Gate Approved
+**Timestamp**: 2026-11-29T22:00:16Z
+**Event**: GATE_APPROVED
+**Stage**: build-and-test
+**User Input**: Approve
+**Person Reply**: approve
+**Message Id**: 7351b376
+**Brief Digest**: none
+
+---
+
+## Stage Completion
+**Timestamp**: 2026-11-29T22:00:16Z
+**Event**: STAGE_COMPLETED
+**Stage**: build-and-test
+**Validation Basis**: {"graphContract":"sha256:1aed809bd5f1f235d6ab1b1495c41997dd8cc201478d4991c474c4f1638a2b55","inputs":[{"artifact":"code-generation-plan","contentHash":"sha256:a7e3db4aa63eedc0591cb01ff78430ea11e4e3d619d22fa0a114f2f61f79e4ae","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:7d83d279c4e35dbcacd482849de2e73c79fe9125fa8c9e524eae50d4aa8475cf"},{"artifact":"code-summary","contentHash":"sha256:893ae2badd4b0104b305e1835d6fdc4c5154b4e26d7e8556c6edb9495449f2d1","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:e7c88ba3c22154a3650398c5d6f63cddc371083dd903c4cd2e6cfe9cab15b51d"},{"artifact":"unit-test-instructions","contentHash":"sha256:6c8fc8c60fff982636256f3cc1dda0e45fac2a29b8cffb8d6107a0ea7305cfc9","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:aa676d28cc64db5e420def2fd5ca22f999c6d5e12bf5af99ef6d00a2c63cf4ae"}],"outputs":[{"artifact":"build-and-test-summary","contentHash":"sha256:88ea602251f72ebf7a453f848f0200960f79a9908bae10ec674fcb6fe37aa3d3","instanceCount":1,"presentCount":1,"producer":"build-and-test","required":true,"structureHash":"sha256:01a5a07fd0e9b9b8ab31c4ef684c112d4123b056af91fd1e70861b1fe1c8ba57"},{"artifact":"build-instructions","contentHash":"sha256:941445c8601802354835f94b89bf8ed252a80997cd5f97827966489115f55ad6","instanceCount":1,"presentCount":1,"producer":"build-and-test","required":true,"structureHash":"sha256:8e0c260cdc2d56b5e4e3bf35f47041218baf1886ed4d38953227ee4e68a9d68d"},{"artifact":"build-test-results","contentHash":"sha256:387b06b49160c21542a27ad7295e4415b3f707173b7ba6ba91635df0f04bf25f","instanceCount":1,"presentCount":1,"producer":"build-and-test","required":true,"structureHash":"sha256:6f8acac194f18a0f2c6aa01c7f11b8896e11b56bd96bce0accff27f13cb0ea95"},{"artifact":"cross-unit-traceability","contentHash":"sha256:9a5376a72e4b9bfcc1578bc936a43d91d842b27f21fb61bd53c2e6e138df7200","instanceCount":1,"presentCount":1,"producer":"build-and-test","required":true,"structureHash":"sha256:6746d1855a52b90be85498c870ebd6679c84e254cc26a1d0473e1495caaa020b"}],"projectType":"brownfield","schema":3}
+**Details**: Stage Build and Test approved by gate
+
+---
+
+## Phase Completion
+**Timestamp**: 2026-11-29T22:00:16Z
+**Event**: PHASE_COMPLETED
+**From phase**: construction
+**To phase**: (end)
+**Stages completed**: 5
+
+---
+
+## Phase Verification
+**Timestamp**: 2026-11-29T22:00:16Z
+**Event**: PHASE_VERIFIED
+**Phase boundary**: construction → end
+
+---
+
+## Workflow Completion
+**Timestamp**: 2026-11-29T22:00:16Z
+**Event**: WORKFLOW_COMPLETED
+**Scope**: quick-fix
+**Details**: Scope: quick-fix, 5 stages completed
+**Tokens In**: 378
+**Tokens Out**: 91119
+**Cache Read**: 18218494
+**Cache Write**: 1662860
+**Cost USD**: 18.77
+**By Model**: opus-5-5=18.77
+**By Agent**: main=18.77
+**Tokens By Model**: opus-5-5=378/91.1k/18.2M/1.7M
+**Tokens By Agent**: main=378/91.1k/18.2M/1.7M
+
+---
