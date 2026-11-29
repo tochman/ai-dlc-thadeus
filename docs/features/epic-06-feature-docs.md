@@ -201,14 +201,14 @@
 - **Epic:** EPIC-06
 - **Priority:** High
 - **Complexity:** Medium
-- **Background:** Raised 2026-11-28 after several rounds of assigning stories and other edits that seemed to have no effect (US-0059 is the first reported symptom). The write side already keeps every change in the local record (US-0607, US-0608) and commits it on `dash/planning` without touching the checkout (US-0606). The read side (US-0036) shows `origin/main` with the branch's own story blocks on top. So a change that is still pending in the record, committed but not pushed, or waiting on a pull request to a protected `main` is not shown until it lands on `origin/main`. Agreed approach: one read model in layers, built in memory and never written into the checkout.
+- **Background:** Raised 2026-11-28 after several rounds of assigning stories and other edits that seemed to have no effect (US-0059 is the first reported symptom). The write side already keeps every change in the local record (US-0607, US-0608) and commits it on `dash/planning` without touching the checkout (US-0606). The read side (US-0036) shows `origin/main` with the branch's own story blocks on top. So a change that is still pending in the record, committed but not pushed, or waiting on a pull request to a protected `main` is not shown until it lands on `origin/main`. US-0059 fixes the reported case first; this story covers every planning change. Agreed approach: one read model in layers, built in memory and never written into the checkout.
 - **Acceptance Criteria:**
   - [ ] Base layer: the views read `origin/main` (or the docs branch when `main` is protected), as today.
   - [ ] **Given** a planning change in the local record that is not on the base yet (pending, committed on `dash/planning`, pushed or waiting on a pull request), **when** a planning view reads, **then** the change is applied on top in memory and shows at once; it leaves this layer once the base holds it.
   - [ ] The checked-out branch's own story blocks stay on top as today; nothing is written into the checkout beyond them.
   - [ ] Live updates: the views read again when the record changes, when a git ref moves (local `main`, `dash/planning`, `origin/*`), and after a regular background fetch, so a teammate's pushed change shows without a restart or a branch switch.
   - [ ] Each changed story and release plan row shows where it stands: saved here, committed, pushed or waiting on a pull request, or on main; a conflict is flagged and shows both versions, as the record keeps them.
-  - [ ] **Given** a story branch is checked out, **when** a story is added to a release from the release list, **then** it shows in that release at once (US-0059 is closed by this).
+  - [ ] **Given** a story branch is checked out, **when** a story is added to a release from the release list, **then** it shows in that release at once, as US-0059 already gives, now through this read model.
   - [ ] Every text goes through `t()` in Swedish and English, in the LCARS look; no new dependency.
 - **Notes:** Out of scope: a teammate's changes that are not pushed yet; git carries only what is pushed, and showing them would need a shared store outside git.
 - **Dependencies:** US-0036, US-0606, US-0607, US-0608

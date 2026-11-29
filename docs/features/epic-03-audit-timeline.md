@@ -65,9 +65,9 @@
 - **Acceptance Criteria:**
   - [ ] **Given** the fixtures under `tests/fixtures/audit/spans/` (stage, gate wait, questions with and without `Question Id`, park, backward and redo jumps, overlapping and unfinished dispatches, two interleaved shards), **then** `buildSpans` in `src/main/parsers/spans.js` returns exactly each fixture's expected spans.
   - [ ] **Given** a stage span with a gate wait and a question wait, **then** `timeShare` gives parts that add up to the span's length, to the millisecond.
-  - [ ] **Given** `t` = the last event, **then** `stateAt` agrees with what the Pipeline view shows.
+  - [ ] **Given** `t` = the last event, **then** each stage's status from `stateAt` equals its status in the parsed `aidlc-state.md`.
   - [ ] `workingAgents` is rewritten on top of `buildSpans`, and its existing tests pass unchanged.
-  - [ ] **Given** the largest audit shard in the repository (about 14,000 lines), **then** `buildSpans` runs in under 50 ms.
+  - [ ] **Given** the audit shard of `261119-spec-kit-framework` (23,647 lines), copied as a fixture, **then** `buildSpans` runs in under 50 ms.
   - [ ] Unknown events and blocks without a timestamp never throw. The module has no `fs` or Electron imports and at least 90% line coverage. `loadIntentDetail` adds `detail.spans`.
 - **Dependencies:** US-0104, US-0507
 
@@ -82,7 +82,7 @@
   - [ ] **Given** a stage that waited 12 minutes at its gate, **then** its bar shows a 12 minute hatched coral segment, and the panel says `Waiting for approval 12 min`.
   - [ ] The header readout equals `timeShare` for the whole intent; the waiting share leaves parked time out.
   - [ ] **Given** recorded token readings, **then** the cost track ends at the Cost tab's total, within one cent.
-  - [ ] **Given** a complete intent with an overnight pause, **then** the pause is folded with its length, and the toggle shows it at full width.
+  - [ ] **Given** a complete intent with a pause longer than 30 minutes (for example overnight), **then** the pause is folded with its length, and the toggle shows it at full width.
   - [ ] **When** I click an event in the panel, **then** the Timeline tab opens with that row expanded and in view.
   - [ ] **Given** an intent in flight, **then** running bars grow live and stop when the stage completes. **Given** a backward jump, **then** the stage shows two attempt rows and a jump marker.
   - [ ] Drawn with the `@visx/*` packages already installed. Keyboard and screen reader access, colour never the only signal, every text through `t()` in Swedish and English, in the LCARS look.
@@ -113,7 +113,7 @@
 - **Acceptance Criteria:**
   - [ ] **Given** a gate with a question and an approval, **then** the Compact lens shows one row naming the stage, the wait and the outcome, and expanding it shows the events in order.
   - [ ] **Given** two review rounds, NOT-READY then READY, **then** they show as one review group naming both verdicts. **Given** a backward jump, **then** its group names source, target and the number of invalidated artifacts.
-  - [ ] **Given** the Full lens, **then** every event shows, and the events of one group are joined in a gutter.
+  - [ ] **Given** the Full lens, **then** every event shows, including the noisy events today's list hides, and the events of one group are joined in a gutter.
   - [ ] The Timeline lens is today's list, unchanged, and stays the default.
   - [ ] **When** I change lens, **then** the filters and the scroll position are kept, and the choice is restored after a restart.
   - [ ] **Given** the largest intent in the repository, **then** switching lens takes under 100 ms.

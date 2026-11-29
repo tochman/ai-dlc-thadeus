@@ -24,7 +24,7 @@
 - **Source:** GitHub issue [#107](https://github.com/tochman/ai-dlc-thadeus/issues/107)
 - **Background:** The hooks already report a harness neutral activity stream (`src/main/agentAdapters.js`, `src/shared/agentActivity.js`), but it lives in memory and is gone when a session ends.
 - **Acceptance Criteria:**
-  - [ ] **Given** a project that follows AI-DLC, Spec Kit or neither, **when** a session runs in the app's agent tab, **then** `.thadeus/journal/<harness>-<sessionId>.jsonl` receives its events, one per line, with only the fields `agentActivity.js` already copies, plus turn numbers.
+  - [ ] **Given** a project that follows AI-DLC, Spec Kit or neither, **when** a session runs in the app's agent tab, **then** `.thadeus/journal/<harness>-<sessionId>.jsonl` receives its events, one per line, with only the fields `agentActivity.js` already copies, plus turn numbers, the prompt's leading slash command, and `HEAD`, branch and dirty state at each turn's start and end.
   - [ ] **Given** a prompt `/speckit-plan add login`, **then** the prompt line has `"command":"/speckit-plan"`, and `add login` appears nowhere in the journal. **Given** no leading slash command, **then** there is no `command` field.
   - [ ] **Given** a turn during which a commit was made, **then** the turn's start and end lines carry different `HEAD` values (branch and dirty state are recorded too).
   - [ ] **Given** the app quits during a session, **then** the journal is complete up to the last batch, and the next start does not corrupt it.
@@ -59,7 +59,7 @@
   - [ ] **Given** a project that follows AI-DLC, **when** I ask the agent for a task without `/aidlc`, **then** a Free flight session shows with that turn, while the `/aidlc` turns of the same session link to their intent and are not counted as free.
   - [ ] **Given** a folder with no framework, **then** it opens with the shared shell and Free flight, and the setup choice (US-1406) offers Neither, just free flight.
   - [ ] **Given** a free session that edited three files and made one commit, **then** its detail lists the files (opening in the editor) and the commit, linked to its pull request when there is one.
-  - [ ] **Given** recorded token readings, **then** a session's cost counts only its free turns, and every free session plus every intent adds up to the project total.
+  - [ ] **Given** recorded token readings, **then** a session's cost counts only its free turns, and every free session plus every intent and Spec Kit feature adds up to the project total.
   - [ ] **When** I rename a session, **then** the new title shows after a restart. A running session updates live.
   - [ ] Renderer tests in Swedish, a Playwright check that a plain folder opens, every text through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-1501, US-1502, US-1401, US-1406, US-1409
@@ -105,6 +105,6 @@
   - [ ] **Given** a free session with files and commits, **when** I promote it to AI-DLC, **then** the agent tab holds the request with the title I edited, up to 20 paths and up to 10 commits, safely quoted (cleaned as in US-0512) and not submitted. Spec Kit gets `/speckit-specify` with the same context.
   - [ ] **Given** a project with both frameworks installed, **then** both are offered, the project's own first.
   - [ ] **Given** the new intent or feature appears, **then** the session shows as "Promoted to …", with a link.
-  - [ ] **Given** a week of journal data, **then** Insights shows the free share of agent time and cost per week, matching free turns over all turns. It informs and never warns.
+  - [ ] **Given** a week of journal data, **then** Insights shows the free share of agent time and of cost per week: the free turns' time and cost over all turns' time and cost. It informs and never warns.
   - [ ] Every text through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-1503, US-0512, US-1303

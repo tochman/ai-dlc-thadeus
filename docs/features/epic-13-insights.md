@@ -111,5 +111,5 @@
   - [ ] The default view is the team total. A per-person view is opt-in per project, and each person can see their own figures.
   - [ ] A "good patterns" panel lists the practices behind low rework and low cost (models chosen, plans used, rule pack on), not a ranking of people.
   - [ ] Every text goes through `t()` in Swedish and English, in the LCARS look.
-- **Notes:** To decide when the story starts: whether per-person figures need everyone's consent, and whether they are kept local or shared through git.
+- **Notes:** Open, and to be decided before the story is given a release: whether per-person figures need everyone's consent, and whether they are kept local or shared through git.
 - **Dependencies:** US-0209, US-1201, US-1301–US-1306
