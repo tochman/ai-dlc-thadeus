@@ -200,7 +200,7 @@
 - As a **developer planning releases while a story branch is checked out**, in order to **trust what the release list and feature views show at any moment**, I would like **every planning change I make to show at once, with its sync state, and other people's pushed changes to show up live, without the app touching my branch**.
 - **Epic:** EPIC-06
 - **Priority:** High
-- **Complexity:** Medium
+- **Complexity:** Large
 - **Background:** Raised 2026-11-28 after several rounds of assigning stories and other edits that seemed to have no effect (US-0059 is the first reported symptom). The write side already keeps every change in the local record (US-0607, US-0608) and commits it on `dash/planning` without touching the checkout (US-0606). The read side (US-0036) shows `origin/main` with the branch's own story blocks on top. So a change that is still pending in the record, committed but not pushed, or waiting on a pull request to a protected `main` is not shown until it lands on `origin/main`. US-0059 fixes the reported case first; this story covers every planning change. Agreed approach: one read model in layers, built in memory and never written into the checkout.
 - **Acceptance Criteria:**
   - [ ] Base layer: the views read `origin/main` (or the docs branch when `main` is protected), as today.
