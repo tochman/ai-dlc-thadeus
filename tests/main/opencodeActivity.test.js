@@ -126,3 +126,69 @@ describe('opencodeActivityEvents (US-0058 FR1, FR3)', () => {
     ).toEqual([]);
   });
 });
+
+describe('opencodeActivityEvents with opencode 2 message content (US-0061)', () => {
+  const sessions = [
+    { id: 'main-session', directory: '/project', parent_id: null, agent: 'build' },
+    { id: 'child-session', directory: '/project', parent_id: 'main-session', agent: 'explore' }
+  ];
+  const tool = (over) => ({ type: 'tool', id: 'call_1', name: 'read', time: { created: 10, ran: 11, completed: 12 }, ...over });
+
+  it('turns a finished tool item in message content into tool events with paths', () => {
+    const events = opencodeActivityEvents(
+      {
+        sessions,
+        messages: [
+          {
+            id: 'm1',
+            session_id: 'main-session',
+            data: {
+              time: { created: 1, completed: 20 },
+              content: [
+                { type: 'text', text: 'private text' },
+                tool({ state: { status: 'completed', input: { path: '/project/src/a.js', secret: 'private input' }, content: 'private output' } })
+              ]
+            }
+          }
+        ]
+      },
+      '/project'
+    );
+    const base = {
+      sessionId: 'main-session',
+      harness: 'opencode',
+      agentType: 'build',
+      tool: 'read',
+      toolId: 'call_1',
+      paths: [{ path: 'src/a.js', kind: 'read' }]
+    };
+    expect(events).toContainEqual({ ...base, atMs: 11, name: 'toolStart' });
+    expect(events).toContainEqual({ ...base, atMs: 12, name: 'toolEnd' });
+    expect(JSON.stringify(events)).not.toContain('private');
+  });
+
+  it('skips running tools and gives child-session tools to the child agent', () => {
+    const events = opencodeActivityEvents(
+      {
+        sessions,
+        messages: [
+          { id: 'm1', session_id: 'main-session', data: { time: { created: 1 }, content: [tool({ state: { status: 'running', input: {} } })] } },
+          {
+            id: 'm2',
+            session_id: 'child-session',
+            data: {
+              time: { created: 30 },
+              content: [tool({ id: 'call_2', name: 'bash', time: { created: 31, completed: 33 }, state: { status: 'error', input: { command: 'ls' } } })]
+            }
+          }
+        ]
+      },
+      '/project'
+    );
+    expect(events.filter((e) => e.toolId === 'call_1')).toEqual([]);
+    expect(events).toContainEqual(
+      expect.objectContaining({ name: 'toolStart', toolId: 'call_2', agentId: 'child-session', sessionId: 'main-session', atMs: 31 })
+    );
+    expect(events).toContainEqual(expect.objectContaining({ name: 'toolEnd', toolId: 'call_2', agentId: 'child-session', atMs: 33 }));
+  });
+});
