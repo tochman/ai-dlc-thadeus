@@ -648,6 +648,14 @@
     "request": "66c946f3"
   },
   {
+    "uuid": "01a21f5d-524a-726e-9e76-1b7605fb65ce",
+    "slug": "release-034",
+    "dirName": "261127-release-034",
+    "scope": "ultra-express",
+    "status": "in-flight",
+    "request": "2939a74d"
+  },
+  {
     "uuid": "01a2210f-da2c-7ed5-9f3f-31434e4324f0",
     "slug": "opencode-activity",
     "dirName": "261128-opencode-activity",
@@ -662,6 +670,14 @@
     "scope": "express",
     "status": "complete",
     "request": "714c533f"
+  },
+  {
+    "uuid": "01a223a6-308a-78a0-9985-ba737bdc0bee",
+    "slug": "rebuild-free-sessions",
+    "dirName": "261128-rebuild-free-sessions",
+    "scope": "ultra-express",
+    "status": "in-flight",
+    "request": "7d32425f"
   },
   {
     "uuid": "01a223ae-e363-7b50-a973-c02d23287273",
