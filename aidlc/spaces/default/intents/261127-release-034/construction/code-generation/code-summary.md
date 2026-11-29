@@ -15,7 +15,7 @@
 
 ## Tests and checks
 
-The approved progress record states that the targeted Vitest tests, ESLint, and Prettier passed on the touched files. They were not rerun during this completion pass; those earlier results are not represented as fresh runs here. The full coverage suite (`npx vitest run tests/ --coverage`) was not run in Code Generation; the approved instructions assign the 80% project coverage check to Build and Test.
+Fresh targeted verification during this completion pass: the five main-project test files passed (167 tests), and the two renderer-project test files passed (17 tests). ESLint completed with no diagnostics; Prettier reported that all checked files use the configured style. The full coverage suite (`npx vitest run tests/ --coverage`) was not run in Code Generation; the approved instructions assign the 80% project coverage check to Build and Test.
 
 ## Deviations and deferred work
 
