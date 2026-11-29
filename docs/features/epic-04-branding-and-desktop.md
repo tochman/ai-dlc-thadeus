@@ -8,7 +8,7 @@
 
 **Stories:** US-0401, US-0402, US-0403, US-0404, US-0405, US-0406, US-0407, US-0408, US-0409, US-0410, US-0411, US-0412, US-0413, US-0414, US-0415, US-0416, US-0417, US-0418, US-0419, US-0420
 
-**Status (2026-11-28):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 done, for v0.3.32. Each story names its release.
+**Status (2026-11-28):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. Each story names its release.
 
 ---
 
@@ -432,7 +432,7 @@
 - **Dependencies:** US-0418
 
 
-**US-0420: Astrometrics at project level, with the harness behind each action** ✅ Done, for v0.3.32
+**US-0420: Astrometrics at project level, with the harness behind each action** ✅ Released in v0.3.32
 - As a **developer running agents in more than one harness**, in order to **see all activity in the project in one place and know which tool did what**, I would like **Astrometrics to be a project-level view that covers every intent and free session, and marks each agent and action with the harness it came from**.
 - **Epic:** EPIC-04
 - **Priority:** Medium
