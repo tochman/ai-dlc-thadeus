@@ -166,14 +166,93 @@ describe('PulseView', () => {
     };
     try {
       // the foot bar's top, 900, less a gap of 14, less the stage's top, 100 (step 18: Pulse has no message row),
-      // less the footer strip's 0 px in jsdom and its 10 px gap (US-0419)
-      expect(await stageHeight(true)).toBe('776px');
-      expect(await stageHeight(false)).toBe('776px');
+      // less the legend and the footer strip, 0 px each in jsdom with no stylesheet margins (US-0419, US-0063)
+      expect(await stageHeight(true)).toBe('786px');
+      expect(await stageHeight(false)).toBe('786px');
     } finally {
       HTMLElement.prototype.getBoundingClientRect = orig;
       shell.remove();
       vi.unstubAllGlobals();
     }
+  });
+
+  // US-0063: render the view with stubbed layout and return the stage height it sets.
+  let lastShort = null; // US-0063 FR10: whether the last fit switched the frame to its short layout
+  const fittedHeight = async (snapshot, framePad, footTop = 900) => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      }
+    );
+    const rects = {
+      'terminal-footbar': { top: footTop, height: 28 },
+      'lcars-df-arm': { height: 300 },
+      'pulse-stage': { top: 200 },
+      'pulse-harness-legend': { height: 40 },
+      'pulse-foot': { height: 60 }
+    };
+    const orig = HTMLElement.prototype.getBoundingClientRect;
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      const key = Object.keys(rects).find((k) => this.classList.contains(k));
+      return { top: 100, bottom: 100, height: 0, ...rects[key] };
+    };
+    const shell = document.createElement('div');
+    shell.innerHTML = '<section class="terminal-panel"><div class="terminal-footbar"></div></section>';
+    const sheet = document.createElement('style');
+    sheet.textContent = framePad ? `.pulse-view .lcars-df-in { padding-bottom: ${framePad}; }` : '';
+    document.body.append(shell);
+    document.head.append(sheet);
+    try {
+      window.bridge = { pulse: { list: vi.fn(async () => snapshot), onChanged: vi.fn(() => () => {}) } };
+      render(<PulseView projectId="p1" />);
+      await settle();
+      lastShort = document.querySelector('.pulse-view').classList.contains('pulse-view--short');
+      return screen.getByTestId('pulse-canvas').parentElement.style.height;
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = orig;
+      shell.remove();
+      sheet.remove();
+      vi.unstubAllGlobals();
+    }
+  };
+
+  it('takes the harness legend off the stage, so nothing goes past the window (US-0063 FR1)', async () => {
+    // 900 less the gap of 14, less the stage top 200, less the legend 40 (no margins or padding in jsdom)
+    expect(await fittedHeight(SNAP)).toBe('646px');
+  });
+
+  it('lays the foot strip over the bottom of the stage, so it takes no height from the ring (US-0063 FR6)', async () => {
+    mount();
+    await settle();
+    expect(screen.getByTestId('pulse-foot').parentElement).toBe(screen.getByTestId('pulse-canvas').parentElement);
+  });
+
+  it("takes the frame's bottom padding off the stage, so the frame ends above the foot bar (US-0063 FR3)", async () => {
+    // 646 from FR1, less the frame's 70 px bottom padding that holds the LCARS bottom bar
+    expect(await fittedHeight(SNAP, '70px')).toBe('576px');
+  });
+
+  it('switches to the short layout when the side arm would push the frame past the foot bar (US-0063 FR10)', async () => {
+    // frame top 100, arm 286 down and 300 tall, bottom bar 70: it needs 656 px; 486 px is there above a foot bar at 500
+    await fittedHeight(SNAP, undefined, 500);
+    expect(lastShort).toBe(true);
+    cleanup();
+    await fittedHeight(SNAP);
+    expect(lastShort).toBe(false);
+  });
+
+  it('counts the frame bottom padding under the side arm when it picks the short layout (US-0063 FR10)', async () => {
+    // 700 px above the foot bar; the arm needs 286 + 300 + 70, and the frame's 70 px bottom padding comes under that
+    await fittedHeight(SNAP, '70px', 814);
+    expect(lastShort).toBe(true);
+  });
+
+  it('keeps the stage height when the first touch arrives (US-0063 FR2)', async () => {
+    const empty = await fittedHeight({ ...SNAP, touches: [] });
+    cleanup();
+    expect(await fittedHeight(SNAP)).toBe(empty);
   });
 
   it('re-fits when the terminal is added after Astrometrics mounts (US-0419)', async () => {
@@ -211,12 +290,12 @@ describe('PulseView', () => {
         document.body.append(terminal);
         await Promise.resolve();
       });
-      expect(stage.style.height).toBe('476px');
+      expect(stage.style.height).toBe('486px');
       terminalTop = 500;
       await act(async () => {
         notify(observed.map((target) => ({ target, contentRect: { width: 800, height: 400 } })));
       });
-      expect(stage.style.height).toBe('376px');
+      expect(stage.style.height).toBe('386px');
     } finally {
       terminal?.remove();
       HTMLElement.prototype.getBoundingClientRect = orig;
@@ -251,6 +330,7 @@ describe('PulseView', () => {
     expect(screen.getByTestId('pulse-empty')).toBeTruthy();
     expect(screen.getByText(t('pulse.emptyTitle'))).toBeTruthy();
     expect(screen.getByText(t('pulse.empty'))).toBeTruthy();
+    // US-0063 FR6: the strip lies over the stage, so an idle ring shows no strip and keeps no space for it.
     expect(screen.queryByTestId('pulse-foot')).toBeNull();
   });
 

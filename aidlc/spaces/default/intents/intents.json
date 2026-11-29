@@ -686,5 +686,13 @@
     "scope": "ultra-express",
     "status": "complete",
     "request": "70199345"
+  },
+  {
+    "uuid": "01a228ff-1902-7914-873d-5d91326d155e",
+    "slug": "astrometrics-ring-fit",
+    "dirName": "261129-astrometrics-ring-fit",
+    "scope": "quick-fix",
+    "status": "in-flight",
+    "request": "3395c9a5"
   }
 ]

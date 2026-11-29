@@ -1,0 +1,1 @@
+"US-0063: Astrometrics keeps one ring size and fits the window. fit() in src/renderer/PulseView.jsx does not subtract the harness legend, and the foot strip appearing changes the stage height. Story in docs/features/epic-00-fixes.md, branch fix/US-0063."

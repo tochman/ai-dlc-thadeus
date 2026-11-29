@@ -2158,7 +2158,8 @@ button.tool-row-path:hover { color: var(--steel-text); }
 .pulse-controls .field { display: flex; align-items: center; gap: 10px; margin: 0; }
 .pulse-controls .field-label { color: var(--steel-text); font: 12px var(--font-head); letter-spacing: 0.08em; text-transform: uppercase; }
 .pulse-controls .lcars-select { min-width: 220px; }
-.pulse-harness-legend { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.pulse-harness-legend { display: flex; flex-wrap: nowrap; gap: 8px; margin: 10px 0 0; overflow: hidden; } /* US-0063 FR7: one line, so a narrow window keeps the ring's size */
+.pulse-harness { flex: none; }
 .pulse-harness { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px 4px 4px; border-left: 3px solid var(--steel); background: var(--slate-2); color: var(--text); font: 11px var(--font-head); letter-spacing: 0.05em; text-transform: uppercase; }
 .pulse-harness i { min-width: 32px; padding: 3px 4px; background: var(--steel-deep); color: var(--steel-light); font-style: normal; text-align: center; }
 .pulse-harness--claude { border-color: var(--slate-5); }
@@ -2175,16 +2176,16 @@ button.tool-row-path:hover { color: var(--steel-text); }
 .pulse-harness--copilot i { background: var(--slate-5); color: var(--bg); }
 .pulse-harness--unknown { border-color: var(--slate-4); }
 .pulse-harness--unknown i { background: var(--slate-4); color: var(--bg); }
-/* US-0419: the quiet ring gets an LCARS standby panel, not a line of grey text in an empty field. */
+/* US-0419: the quiet ring gets an LCARS standby panel. US-0063 FR5: it sits in the stage's top-left corner, clear of the ring. */
 .pulse-stage { position: relative; }
-.pulse-empty { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: min(620px, calc(100% - 48px)); padding: 20px 24px 22px; background: color-mix(in srgb, var(--slate-2) 94%, transparent); border-left: 4px solid var(--steel-deep); box-shadow: 0 12px 36px var(--bg); }
+.pulse-empty { position: absolute; left: 12px; top: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: min(300px, calc(100% - 24px)); padding: 12px 16px 14px; background: color-mix(in srgb, var(--slate-2) 94%, transparent); border-left: 4px solid var(--steel-deep); box-shadow: 0 12px 36px var(--bg); }
 .pulse-empty-state { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-head); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--steel-text); }
 .pulse-empty-state i { width: 9px; height: 9px; border-radius: 50%; background: var(--slate-4); }
-.pulse-empty-title { margin: 4px 0 0; font-family: var(--font-head); font-size: 26px; letter-spacing: 0.04em; color: var(--steel-light); }
+.pulse-empty-title { margin: 2px 0 0; font-family: var(--font-head); font-size: 18px; letter-spacing: 0.04em; color: var(--steel-light); }
 .pulse-empty-text { margin: 0; color: var(--text-2); }
 .pulse-empty-hint { margin: 0; font-size: 13px; color: var(--muted); }
-/* US-0419: the fifteen-minute bars are a footer strip under the canvas, with the action colours named. */
-.pulse-foot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 10px; padding: 8px 12px 8px 10px; background: var(--slate-2); border-left: 4px solid var(--steel-deep); }
+/* US-0419: the fifteen-minute bars are a footer strip, with the action colours named. US-0063 FR6: it lies over the stage's bottom. */
+.pulse-foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 8px 12px 8px 10px; background: var(--slate-2); border-left: 4px solid var(--steel-deep); }
 .pulse-foot-label { flex: none; padding-left: 10px; font-family: var(--font-head); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--steel-text); }
 .pulse-foot .pulse-bars { flex: 1 1 220px; min-width: 0; margin: 0; }
 .pulse-legend { flex: none; display: flex; align-items: center; gap: 12px; font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
@@ -2193,6 +2194,14 @@ button.tool-row-path:hover { color: var(--steel-text); }
 .pulse-key--write { background: var(--text); }
 .pulse-key--delete { background: var(--coral); }
 .pulse-view .lcars-df-in { --df-top: 104px; min-height: 420px; }
+/* US-0063 FR10: a short window gets the narrow frame's layout (the arm as a row above the stage), so the frame never
+   grows past the foot bar. Mirrors the @container (max-width: 560px) rules above. */
+.pulse-view--short .lcars-df-in { padding: 110px 0 40px; min-height: 0; }
+.pulse-view--short .lcars-df-corner, .pulse-view--short .lcars-df-low, .pulse-view--short .lcars-df-hl-left, .pulse-view--short .lcars-df-hl-in { display: none; }
+.pulse-view--short .lcars-df-top, .pulse-view--short .lcars-df-hl-o, .pulse-view--short .lcars-df-hl-i, .pulse-view--short .lcars-df-bot { left: 0; }
+.pulse-view--short .lcars-df-arm { float: none; width: auto; display: flex; flex-wrap: wrap; margin: 0 0 16px; }
+.pulse-view--short .lcars-df-arm .lcars-dblk { flex: 1 1 110px; min-height: 48px; }
+.pulse-view--short .lcars-df-arm-close { display: none; }
 @media (max-width: 1400px) { .pulse-view .lcars-df-top .lcars-seg-lab, .pulse-view .lcars-df-top .lcars-seg-lab + .lcars-sseg { display: none; } }
 .pulse-stage { height: 62vh; min-height: 160px; } /* PulseView sets the height to fit the view */
 .pulse-canvas { display: block; width: 100%; height: 100%; background: var(--bg); cursor: crosshair; }

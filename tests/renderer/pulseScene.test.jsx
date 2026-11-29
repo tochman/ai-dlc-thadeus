@@ -42,6 +42,7 @@ export function stubCtx() {
       },
       set(target, key, value) {
         target[key] = value;
+        calls.push([`=${String(key)}`, value]); // US-0063 FR9: what each stroke was drawn with
         return true;
       }
     }
@@ -237,6 +238,44 @@ describe('drawing a frame with the vendored modules', () => {
     expect(count(late, 'quadraticCurveTo')).toBe(0);
   });
 
+  // US-0063 FR9: the lines from the words to their files are clearly visible and flow, so the ring feels alive.
+  const traceStrokes = (ctx) => {
+    let style = null;
+    let offset = null;
+    const out = [];
+    for (const c of ctx.calls) {
+      if (c[0] === '=strokeStyle') style = c[1];
+      if (c[0] === '=lineDashOffset') offset = c[1];
+      if (c[0] === 'quadraticCurveTo') out.push({ alpha: Number(/,([\d.]+)\)$/.exec(style)?.[1]), offset });
+    }
+    return out;
+  };
+
+  it('draws the lines from the words to their files clearly visible while the touch is fresh (US-0063 FR9)', () => {
+    const scene = buildScene(SNAP, { name });
+    const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
+    const ctx = stubCtx();
+    drawFrame(ctx, scene, ring, geo, theme, NOW - 500, { motion: true });
+    const strokes = traceStrokes(ctx);
+    expect(strokes.length).toBeGreaterThan(0);
+    expect(Math.max(...strokes.map((s) => s.alpha))).toBeGreaterThanOrEqual(0.35);
+  });
+
+  it('makes the lines flow from frame to frame and leaves later strokes solid (US-0063 FR9)', () => {
+    const scene = buildScene(SNAP, { name });
+    const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
+    const a = stubCtx();
+    const b = stubCtx();
+    drawFrame(a, scene, ring, geo, theme, NOW - 600, { motion: true });
+    drawFrame(b, scene, ring, geo, theme, NOW - 400, { motion: true });
+    const [first] = traceStrokes(a);
+    const [second] = traceStrokes(b);
+    expect(typeof first.offset).toBe('number');
+    expect(second.offset).not.toBe(first.offset);
+    const dashes = a.calls.filter((c) => c[0] === 'setLineDash');
+    expect(dashes.at(-1)[1]).toEqual([]);
+  });
+
   it('draws no ribbons with reduced motion (NFR3)', () => {
     const scene = buildScene(SNAP, { name });
     const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
@@ -340,12 +379,22 @@ describe('the rework: fit, names, colours and marks (steps 10-12)', () => {
     [1200, 700],
     [600, 900],
     [320, 240]
-  ])('fits the ring and its scale inside %ix%i, centred, with a 4 px margin (steps 10, 15)', (w, h) => {
+  ])('fits the tilted ring and its scale inside %ix%i, centred, with a 4 px margin (steps 10, 15, US-0063 FR4)', (w, h) => {
     const g = fitRing(w, h);
-    expect(g.ro + LABEL_SPACE + 4).toBeCloseTo(Math.min(w, h) / 2);
-    expect([g.w, g.h, g.cx, g.cy]).toEqual([w, h, w / 2, h * 0.34]);
+    const outer = g.ro + LABEL_SPACE;
+    // US-0063 FR4: the ring is an ellipse (TILT), so it fills the tighter of the width and height / TILT.
+    expect(outer).toBeLessThanOrEqual(w / 2 - 4 + 1e-6);
+    expect(outer * TILT).toBeLessThanOrEqual(h / 2 - 4 + 1e-6);
+    expect(Math.max(outer / (w / 2 - 4), (outer * TILT) / (h / 2 - 4))).toBeCloseTo(1);
+    expect([g.w, g.h, g.cx, g.cy]).toEqual([w, h, w / 2, h / 2]);
     expect(g.ro).toBeCloseTo(g.ri * 1.15);
     expect(g.ri).toBeGreaterThan(0);
+  });
+
+  it('fills a wide stage: the ring is sized by height / TILT, not by the short side (US-0063 FR4)', () => {
+    const g = fitRing(1140, 600);
+    expect((g.ro + LABEL_SPACE) * TILT).toBeCloseTo(300 - 4);
+    expect(g.ri).toBeGreaterThan(1.5 * ((300 - LABEL_SPACE - 4) / 1.15));
   });
 
   it('hit-tests against the fitted ring (step 10)', () => {

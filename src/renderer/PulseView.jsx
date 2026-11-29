@@ -72,6 +72,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
   const [size, setSize] = useState(START);
   const geo = useMemo(() => fitRing(size.w, size.h), [size]);
   const entering = useEntrance(`pulse:${projectId}`);
+  const [short, setShort] = useState(false); // US-0063 FR10
   // US-0418 step 15: the main session has no agent type; name it, so "other" stays for changes no one can be tied to.
   const harnessName = useCallback((id) => HARNESSES.find((h) => h.id === id)?.label ?? t('pulse.unknownHarness'), [t]);
   const harnessTag = useCallback((id) => ({ claude: 'CLD', opencode: 'OPN', codex: 'CDX', kiro: 'KRO', cursor: 'CUR', copilot: 'CPL' })[id] ?? 'UNK', []);
@@ -162,19 +163,31 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     view = view ?? document.documentElement;
     // Step 16: the stage runs down to the terminal's foot bar, open or closed; the open terminal is drawn over it
     // (theme.css), so the ring keeps one size whatever the terminal does. Step 18: Pulse has no latest-message row.
-    // US-0419: the footer strip sits below the stage, so its height is taken off the stage, not the frame's padding.
     const frame = box.closest('.pulse-view') ?? box;
+    let armTall = 0;
+    let padTall = 0;
     const fit = () => {
       const foot = document.querySelector('.terminal-footbar');
       const bottom = foot
         ? foot.getBoundingClientRect().top - 14
         : view.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(view).paddingBottom) || 0);
+      // US-0063 FR10: the floated side arm (286 px down, then its blocks, its 70 px margin and the frame's bottom padding) sets the frame's
+      // least height. When the window is too short for it, the arm becomes a row above the stage, so nothing below moves down.
+      // The arm and the padding are measured only in their tall form, so the switch cannot flip back and forth.
+      // US-0063 FR3: the frame's bottom padding (it holds the LCARS bottom bar) comes off too, so the frame ends above the foot bar.
+      const inner = frame.querySelector('.lcars-df-in');
+      const pad = inner ? parseFloat(getComputedStyle(inner).paddingBottom) || 0 : 0;
+      const arm = frame.querySelector('.lcars-df-arm');
+      if (arm && !frame.classList.contains('pulse-view--short')) [armTall, padTall] = [arm.getBoundingClientRect().height, pad];
+      setShort(Boolean(arm) && bottom - frame.getBoundingClientRect().top < 286 + armTall + 70 + padTall); // state, so a re-render keeps it
       const b = box.getBoundingClientRect();
-      const strip = frame.querySelector('.pulse-foot');
-      const below = strip ? strip.getBoundingClientRect().height + 10 : 0;
-      box.style.height = `${Math.max(STAGE_MIN, Math.floor(bottom - b.top - below))}px`;
+      // US-0063 FR1: the harness legend under the stage, with its margins, comes off it (FR6: the foot strip lies over the stage).
+      const below = [...frame.querySelectorAll('.pulse-harness-legend')].reduce((sum, el) => {
+        const cs = getComputedStyle(el);
+        return sum + el.getBoundingClientRect().height + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+      }, 0);
+      box.style.height = `${Math.max(STAGE_MIN, Math.floor(bottom - b.top - below - pad))}px`;
     };
-    const strip = frame.querySelector('.pulse-foot');
     let panel = null;
     const ro = new ResizeObserver((entries) => {
       if (entries.some((e) => e.target !== box)) fit();
@@ -189,7 +202,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     const raf = requestAnimationFrame(fit);
     ro.observe(box);
     ro.observe(view);
-    if (strip) ro.observe(strip);
+    frame.querySelectorAll('.pulse-harness-legend').forEach((el) => ro.observe(el));
     const observeTerminal = () => {
       const current = document.querySelector('.terminal-panel');
       if (current && current !== panel) {
@@ -292,7 +305,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
   const hasTouches = Boolean(focusedSnap?.touches.length);
 
   return (
-    <section className={`pulse-view${entering ? ' is-entering' : ''}`} data-testid="pulse-view" onKeyDown={(e) => e.key === 'Escape' && onBack?.()}>
+    <section className={`pulse-view${entering ? ' is-entering' : ''}${short ? ' pulse-view--short' : ''}`} data-testid="pulse-view" onKeyDown={(e) => e.key === 'Escape' && onBack?.()}>
       {/* US-0419: Back rides the title bar's right end, clear of the elbow and the thin line; the state rides its tag. */}
       <DiagonalFrame
         title={t('pulse.title')}
@@ -356,6 +369,27 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
                   <p className="pulse-empty-hint">{t('pulse.emptyHint')}</p>
                 </div>
               )}
+              {/* US-0063 FR6: the bars lie over the bottom of the stage, so they take no height from the ring and an idle ring has none. */}
+              {r && hasTouches && (
+                <div className="pulse-foot" data-testid="pulse-foot">
+                  <span className="pulse-foot-label">{t('pulse.window')}</span>
+                  <Bars bars={r.bars} />
+                  <span className="pulse-legend" aria-hidden="true">
+                    <span>
+                      <i className="pulse-key pulse-key--read" />
+                      {t('pulse.kind.read')}
+                    </span>
+                    <span>
+                      <i className="pulse-key pulse-key--write" />
+                      {t('pulse.kind.write')}
+                    </span>
+                    <span>
+                      <i className="pulse-key pulse-key--delete" />
+                      {t('pulse.kind.delete')}
+                    </span>
+                  </span>
+                </div>
+              )}
             </div>
             <p className="sr-only" aria-live="polite" data-testid="pulse-tooltip">
               {tip ? [tip.title, ...tip.lines].join(' · ') : ''}
@@ -373,27 +407,6 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
               </span>
             </div>
           </>
-        )}
-        {/* US-0419: the bars are a footer readout, under the canvas, where the terminal cannot hide them. */}
-        {r && hasTouches && (
-          <div className="pulse-foot" data-testid="pulse-foot">
-            <span className="pulse-foot-label">{t('pulse.window')}</span>
-            <Bars bars={r.bars} />
-            <span className="pulse-legend" aria-hidden="true">
-              <span>
-                <i className="pulse-key pulse-key--read" />
-                {t('pulse.kind.read')}
-              </span>
-              <span>
-                <i className="pulse-key pulse-key--write" />
-                {t('pulse.kind.write')}
-              </span>
-              <span>
-                <i className="pulse-key pulse-key--delete" />
-                {t('pulse.kind.delete')}
-              </span>
-            </span>
-          </div>
         )}
       </DiagonalFrame>
     </section>
