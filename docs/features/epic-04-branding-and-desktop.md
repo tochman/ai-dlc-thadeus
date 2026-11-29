@@ -6,9 +6,9 @@
 
 > Auctum AIDLC Control should look and behave like a proper Auctum desktop app wherever it shows up: in the Dock, the application menu, the window switcher, the installer and the Linux launcher. Inside the app it should feel like a living bridge console. EPIC-01 added the name, splash screen, in-app logo and the restrained LCARS theme. This epic covers the parts of the operating system that still show Electron defaults, and the motion and light that make the theme come alive without hurting readability.
 
-**Stories:** US-0401, US-0402, US-0403, US-0404, US-0405, US-0406, US-0407, US-0408, US-0409, US-0410, US-0411, US-0412, US-0413, US-0414, US-0415, US-0416, US-0417, US-0418, US-0419, US-0420
+**Stories:** US-0401, US-0402, US-0403, US-0404, US-0405, US-0406, US-0407, US-0408, US-0409, US-0410, US-0411, US-0412, US-0413, US-0414, US-0415, US-0416, US-0417, US-0418, US-0419, US-0420, US-0421
 
-**Status (2026-11-28):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. Each story names its release.
+**Status (2026-11-29):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. 📋 US-0421 planned. Each story names its release.
 
 ---
 
@@ -446,3 +446,17 @@
   - [x] An intent that changed harness mid-way (US-0807) shows its segments under each harness they ran in.
   - [x] Every text goes through `t()` in Swedish and English, in the LCARS look; no new dependency.
 - **Dependencies:** US-0419, US-0058
+
+**US-0421: Zoom into the Astrometrics ring, with stronger pulse lines** 📋 Planned
+- As a **developer watching Astrometrics**, in order to **follow what the agents do up close and feel the activity**, I would like **to zoom into the ring and see more prominent, more dynamic pulse lines**.
+- **Epic:** EPIC-04
+- **Priority:** Medium
+- **Complexity:** Medium
+- **Background:** Asked for 2026-11-29, after US-0063. The ring shows the whole project at one scale, and the pulse lines are thin next to the ring segments. The person wants a more sci-fi, dynamic feel.
+- **Acceptance Criteria:**
+  - [ ] The ring can be zoomed in and out (scroll or pinch, and on-screen controls), centred on the pointer, and reset to the whole ring in one step.
+  - [ ] Labels and marks stay readable at every zoom level; the hover callout still names the agent, the file and the harness.
+  - [ ] The pulse lines are clearly more prominent than today (thicker, brighter, with motion along the line), and still tell read, write and delete apart.
+  - [ ] No emojis anywhere in the Astrometrics ring (labels, marks, tooltips).
+  - [ ] Every text goes through `t()` in Swedish and English, in the LCARS look; no new dependency.
+- **Dependencies:** US-0063, US-0420
