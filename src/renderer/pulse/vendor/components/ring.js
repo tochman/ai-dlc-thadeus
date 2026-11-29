@@ -23,25 +23,34 @@ export function createRing(geo, layout, theme, rnd) {
   g.arc(0, 0, ro, 0, TAU);
   g.arc(0, 0, ri, 0, TAU, true);
   g.fill();
-  g.lineWidth = 1;
-  g.strokeStyle = rgba(theme.ink, 0.38);
+  g.lineWidth = 1.5;
+  g.strokeStyle = rgba(theme.ink, 0.5);
   for (const r of [ri, ro]) {
     g.beginPath();
     g.arc(0, 0, r, 0, TAU);
     g.stroke();
   }
-  g.strokeStyle = rgba(theme.ink, 0.22);
+  g.strokeStyle = rgba(theme.ink, 0.35);
   g.beginPath();
   g.arc(0, 0, ro + 9, 0, TAU);
   g.stroke();
 
+  g.lineWidth = 2; // more prominent ticks
   for (let d = 0; d < 1440; d++) {
     const a = (d / 1440) * TAU;
     const len = d % 20 === 0 ? 12 : d % 4 === 0 ? 6 : 3;
-    g.strokeStyle = rgba(theme.ink, d % 20 === 0 ? 0.55 : 0.22);
+    g.strokeStyle = rgba(theme.ink, d % 20 === 0 ? 0.8 : 0.5);
     g.beginPath();
-    g.moveTo(Math.cos(a) * (ro + 9), Math.sin(a) * (ro + 9));
-    g.lineTo(Math.cos(a) * (ro + 9 + len), Math.sin(a) * (ro + 9 + len));
+    const x1 = Math.cos(a) * (ro + 9);
+    const y1 = Math.sin(a) * (ro + 9);
+    const x2 = Math.cos(a) * (ro + 9 + len);
+    const y2 = Math.sin(a) * (ro + 9 + len);
+    g.moveTo(x1, y1);
+    // Curl each tick in a random direction so the ring feels alive.
+    const curl = rnd.range(-5, 5);
+    const cpX = x1 + Math.cos(a + Math.PI / 2) * curl;
+    const cpY = y1 + Math.sin(a + Math.PI / 2) * curl;
+    g.quadraticCurveTo(cpX, cpY, x2, y2);
     g.stroke();
     if (d % 40 === 0) {
       g.save();
