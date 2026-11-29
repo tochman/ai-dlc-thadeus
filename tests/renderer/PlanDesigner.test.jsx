@@ -119,6 +119,12 @@ describe('PlanDesigner (US-0906)', () => {
     expect(window.bridge.applySpeckitHookEdit).not.toHaveBeenCalled();
   });
 
+  it('settles when the Spec Kit designer uses its default empty graph', () => {
+    render(<PlanDesigner projectId="p" planName="speckit" framework="speckit" />);
+
+    expect(screen.getByTestId('plan-designer-speckit-spine').textContent).toContain('implement');
+  });
+
   it('shows existing Spec Kit hooks and previews their removal', async () => {
     const onReload = vi.fn();
     render(

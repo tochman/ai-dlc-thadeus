@@ -26,7 +26,7 @@
 
 **Stories:** US-0901–US-0907
 
-**Status (2026-11-29):** ✅ US-0901–US-0904 released (v0.2.2–v0.2.4). ✅ US-0905 released in v0.2.14. 🚧 US-0906 in progress, for v0.3.4. 📋 US-0907 planned, for v0.3.5. Each story names its release.
+**Status (2026-11-29):** ✅ US-0901–US-0904 released (v0.2.2–v0.2.4). ✅ US-0905 released in v0.2.14. ✅ US-0906 done, for v0.3.4. 📋 US-0907 planned, for v0.3.5. Each story names its release.
 
 ---
 
@@ -195,8 +195,7 @@ The CLI refuses a harness that the project hasn't installed.
 - **Notes:** Moves the view only; nothing about plans changes. Added to v0.2.14 on 2026-11-22, ahead of US-1401 (v0.3.0): on `main` the move is made where the left arm is built today, and the Spec Kit criterion holds trivially until US-1401 lands; US-1401's shared view list (`src/shared/frameworkViews.js`, on the Spec Kit branches) must then carry Plans under Configuration.
 - **Dependencies:** US-0903
 
-**US-0906: Visual plan designer: drag and drop custom plans for AI-DLC and Spec Kit** 🚧 In progress, for v0.3.4
-- **Work in progress:** draft PR #173 on `feat/US-0906`, intent `261127-release-034`, parked at Code Generation on 2026-11-28. Check out the branch and run `/aidlc` to pick it up.
+**US-0906: Visual plan designer: drag and drop custom plans for AI-DLC and Spec Kit** ✅ Done, for v0.3.4
 - As a **developer**, in order to **shape how the agents work on my project without writing plan files by hand**, I would like **to design custom plans on a canvas, by dragging, toggling and configuring steps, and save them to the project**.
 - **Epic:** EPIC-09
 - **Priority:** High
@@ -204,13 +203,13 @@ The CLI refuses a harness that the project hasn't installed.
 - **Source:** GitHub issue [#96](https://github.com/tochman/ai-dlc-thadeus/issues/96)
 - **Background:** Builds on the text based Plans view (US-0903). One canvas in the shared shell, one small adapter per framework, so the EPIC-14 rule holds: one value decides the view set, no general plugin system. The designer edits only what the project's framework can run; it is not a free workflow builder.
 - **Acceptance Criteria:**
-  - [ ] **Given** an AI-DLC project, **when** I open a plan in the designer, **then** its stages show as nodes in pipeline order, skipped stages visibly off, with the plan's defaults in a side panel.
-  - [ ] **When** I drag in, remove, toggle or configure a stage, **then** the change is checked against what the framework allows, and a step that is not allowed is refused with the reason.
-  - [ ] **When** I save, **then** I see a preview and nothing is written before I click Apply. AI-DLC plans are saved through the `aidlc` CLI (`aidlc engine scope save`).
-  - [ ] **Given** a Spec Kit project, **then** the core flow is a locked spine, and I can place, remove and set extensions and hooks around it, saved to `.specify/extensions.yml` after a preview.
-  - [ ] **Given** a plan file changed outside the app, **then** the canvas reloads it and never overwrites it silently.
-  - [ ] Keyboard and screen reader access, reduced motion respected, every text through `t()` in Swedish and English, in the LCARS look.
-- **Notes:** The issue suggests React Flow (xyflow, MIT); the dependency is chosen at the build. The AI-DLC adapter comes first.
+  - [x] **Given** an AI-DLC project, **when** I open a plan in the designer, **then** its stages show as nodes in pipeline order, skipped stages visibly off, with the plan's defaults in a side panel.
+  - [x] **When** I drag in, remove, toggle or configure a stage, **then** the change is checked against what the framework allows, and a step that is not allowed is refused with the reason.
+  - [x] **When** I save, **then** I see a preview and nothing is written before I click Apply. AI-DLC plans are saved through the `aidlc` CLI (`aidlc engine scope save`).
+  - [x] **Given** a Spec Kit project, **then** the core flow is a locked spine, and I can place, remove and set extensions and hooks around it, saved to `.specify/extensions.yml` after a preview.
+  - [x] **Given** a plan file changed outside the app, **then** the canvas reloads it and never overwrites it silently.
+  - [x] Keyboard and screen reader access, reduced motion respected, every text through `t()` in Swedish and English, in the LCARS look.
+- **Notes:** The issue suggests React Flow (xyflow, MIT); the dependency is chosen at the build. The AI-DLC adapter comes first. Built in intent `261127-release-034`; draft PR #173 on `feat/US-0906` waits for CI and the `.dmg` hand check before the release pull request.
 - **Dependencies:** US-0903, US-0905, US-1401, US-1403
 
 **US-0907: Compose a plan from a sentence in the designer, and change a running plan directly** 📋 Planned, for v0.3.5

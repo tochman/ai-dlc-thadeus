@@ -2280,7 +2280,7 @@ a.lcars-pill { text-decoration: none; }
 .plan-designer-stage.is-on { border-left-color: var(--steel); }
 .plan-designer-stage.is-off { border-left-color: var(--slate-3); opacity: .78; }
 .plan-designer-stage > code, .plan-designer-hooks > li > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.plan-designer-defaults { padding: var(--gap-m); border-left: 6px solid var(--amber); background: var(--slate-1); }
+.plan-designer-defaults { padding: var(--gap-m); border-left: 6px solid var(--steel); background: var(--slate-1); }
 .plan-designer-defaults dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--gap); }
 .plan-designer-defaults dt { color: var(--text-2); }
 .plan-designer-defaults dd { margin: 0; color: var(--steel-text); }

@@ -4,9 +4,22 @@ import { useTranslation } from 'react-i18next';
 import { checkHookEdit, checkStageEdit, SPECKIT_SPINE } from '../shared/planDesign.js';
 
 const errorText = (error) => String(error?.message ?? error).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+const EMPTY_GRAPH = [];
+const EMPTY_OBJECT = {};
+const EMPTY_ARRAY = [];
 
 /** US-0906 FR1.1, FR2.1, FR3.1: edits remain local until the proposed diff is explicitly applied. */
-export default function PlanDesigner({ projectId, planName, framework, harness, graph = [], stages = {}, defaults = {}, extensions = [], onReload }) {
+export default function PlanDesigner({
+  projectId,
+  planName,
+  framework,
+  harness,
+  graph = EMPTY_GRAPH,
+  stages = EMPTY_OBJECT,
+  defaults = EMPTY_OBJECT,
+  extensions = EMPTY_ARRAY,
+  onReload
+}) {
   const { t } = useTranslation();
   const [stageMap, setStageMap] = useState(stages);
   const [available, setAvailable] = useState([]);

@@ -51,7 +51,10 @@ describe('watchProjectFiles', { retry: 2 }, () => {
     await fs.writeFile(path.join(TMP, '.git', 'x'), 'g');
     await fs.writeFile(path.join(TMP, 'kept.md'), 'k');
     await wait(500);
-    expect(seen.map((c) => c.path)).toEqual(['kept.md']);
+    // A new file can arrive as chokidar's add and then change, so kept.md may be reported twice; what this test is
+    // about is that nothing from .git, node_modules or the git-ignored dist/ and *.log ever gets through.
+    expect(seen.map((c) => c.path)).toContain('kept.md');
+    expect(seen.filter((c) => c.path !== 'kept.md')).toEqual([]);
   });
 
   it('closes without error before it is ready (NFR6)', async () => {
