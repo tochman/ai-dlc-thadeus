@@ -18,7 +18,7 @@ import { formatLog, WAITING } from './agentChannel.js';
 import { createPermissions } from './agentPermissions.js';
 import { createReplies } from './agentReplies.js';
 import { SIGNAL_KINDS } from './agentAdapters.js';
-import { IDLE_MS, activityRows, dropSession, emptyActivity, reduceActivity } from '../shared/agentActivity.js';
+import { GONE_MS, IDLE_MS, activityRows, dropSession, emptyActivity, reduceActivity } from '../shared/agentActivity.js';
 
 // US-0214 FR2.3: activity pushes are gathered for this long, well inside the 2 s the rows may lag.
 const ACTIVITY_PUSH_MS = 250;
@@ -289,7 +289,15 @@ export function createAgentEventStore({
   let activityState = emptyActivity();
   const activityFns = new Set();
   const activityTimers = new Map(); // projectId -> { push, idle }
-  const activityOf = (projectId) => activityRows(activityState, Date.now()).filter((r) => sessions.get(r.sessionId)?.projectId === projectId);
+  // US-0064 AC1–AC3: a session read from opencode's database has no tab to close, so its rows go once its main row
+  // has had no event for GONE_MS; a session in an agent tab keeps its rows until the tab closes.
+  // ponytail: filtered at read time, the old sessions stay in activityState; prune there if memory ever matters.
+  const activityOf = (projectId) => {
+    const now = Date.now();
+    const rows = activityRows(activityState, now);
+    const gone = new Set(rows.filter((r) => r.kind === 'main' && sessions.get(r.sessionId)?.imported && now - r.lastMs >= GONE_MS).map((r) => r.sessionId));
+    return rows.filter((r) => sessions.get(r.sessionId)?.projectId === projectId && !gone.has(r.sessionId));
+  };
   const timersOf = (projectId) => {
     if (!activityTimers.has(projectId)) activityTimers.set(projectId, { push: null, idle: null });
     return activityTimers.get(projectId);
@@ -446,7 +454,8 @@ export function createAgentEventStore({
         tabId: 'agent:opencode',
         harness: activity.harness ?? null,
         intentId: activity.intentId ?? null,
-        waitSeconds: 0
+        waitSeconds: 0,
+        imported: true // US-0064 AC1: no tab behind it; startSession replaces the whole object, flag and all (AC3)
       };
       sessions.set(activity.sessionId, session);
       if (!importedSessions.has(projectId)) importedSessions.set(projectId, new Set());

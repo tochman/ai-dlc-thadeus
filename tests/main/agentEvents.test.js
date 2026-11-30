@@ -6,6 +6,7 @@ import path from 'node:path';
 import { createAgentEventStore } from '../../src/main/agentEvents.js';
 import { adapters } from '../../src/main/agentAdapters.js';
 import { t } from '../../src/shared/i18n.js';
+import { GONE_MS } from '../../src/shared/agentActivity.js';
 
 const FIX = path.resolve(__dirname, '../fixtures/agent-events');
 const body = (harness, name) => readFileSync(path.join(FIX, harness, `${name}.json`));
@@ -124,6 +125,26 @@ describe('order and lifecycle', () => {
     expect(store.activity('p1')).toEqual([]);
     store.ingestActivity(item);
     expect(store.activity('p1')).toMatchObject([{ sessionId: 'oc1', harness: 'opencode', state: 'tool', tool: 'read' }]);
+  });
+
+  // US-0064 AC1, AC4: an imported opencode session whose last event is GONE_MS old or older has no row.
+  it('leaves out an imported opencode session whose last event is GONE_MS old', () => {
+    store.ingestActivity({ projectId: 'p1', sessionId: 'oc1', harness: 'opencode', atMs: Date.now() - GONE_MS, name: 'idle' });
+    expect(store.activity('p1')).toEqual([]);
+  });
+
+  // US-0064 AC2: an imported session with an event inside GONE_MS keeps its main row.
+  it('keeps the main row of an imported opencode session with an event inside GONE_MS', () => {
+    store.ingestActivity({ projectId: 'p1', sessionId: 'oc1', harness: 'opencode', atMs: Date.now() - GONE_MS + 1000, name: 'idle' });
+    expect(store.activity('p1')).toMatchObject([{ sessionId: 'oc1', harness: 'opencode', kind: 'main' }]);
+  });
+
+  // US-0064 AC3: a main chat in an open agent tab keeps its row however long it is idle.
+  it('keeps the main row of a session started from an agent tab past GONE_MS', () => {
+    start('oc1', { harness: 'opencode' });
+    store.ingestActivity({ projectId: 'p1', sessionId: 'oc1', harness: 'opencode', atMs: Date.now(), name: 'idle' });
+    vi.advanceTimersByTime(GONE_MS * 2);
+    expect(store.activity('p1')).toMatchObject([{ sessionId: 'oc1', kind: 'main', state: 'idle' }]);
   });
 
   it('lists events from three sessions by arrival, then tab, then seq, never by name (NFR5.9, BR2.1, SCD2)', () => {

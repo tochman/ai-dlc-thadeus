@@ -718,5 +718,13 @@
     "scope": "ultra-express",
     "status": "complete",
     "request": "a1a3ec5d"
+  },
+  {
+    "uuid": "01a22ceb-6b38-7764-ad74-32ddb94caad1",
+    "slug": "stale-opencode-rows",
+    "dirName": "261130-stale-opencode-rows",
+    "scope": "quick-fix",
+    "status": "complete",
+    "request": "f0d28102"
   }
 ]
