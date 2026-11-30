@@ -1,5 +1,8 @@
 // US-0509 FR2.4, FR2.5, FR2.7, FR4.1, NFR1: what a change of plan means for an intent's stages, and the description that
 // tailors one. Pure, used by main's pipeline and by the renderer. The comparison is a preview: AI-DLC decides.
+import { oneLine } from './quoted.js';
+
+export { quoted } from './quoted.js'; // US-0511 FR0.1: callers keep importing it from here
 
 const DESCRIPTION_MAX = 500;
 const REVERSE_ENGINEERING = 'reverse-engineering';
@@ -40,12 +43,6 @@ export function planChange(pipeline, plan, { projectType } = {}) {
   };
 }
 
-/** US-0509 NFR1: one line for the agent tab: every control character, line and paragraph separator becomes a space. */
-const oneLine = (text) =>
-  String(text ?? '')
-    .replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, ' ')
-    .trim();
-
 /**
  * US-0509 FR2.7: the description as it is typed, one clean line, or why it cannot be.
  * @returns {{text: string} | {error: 'empty'|'tooLong'}}
@@ -54,9 +51,4 @@ export function checkDescription(text) {
   const line = oneLine(text);
   if (!line) return { error: 'empty' };
   return line.length > DESCRIPTION_MAX ? { error: 'tooLong' } : { text: line };
-}
-
-/** US-0509 NFR1 (and US-0903): the person's text as one quoted argument on the agent line, `\` and `"` escaped. */
-export function quoted(text) {
-  return `"${oneLine(text).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 }

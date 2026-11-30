@@ -2,12 +2,15 @@
 // US-0028: the note about runtime-graph.json shows only when stages are done and the file is not on this machine.
 // US-0509 FR4.1: after a plan switch a done stage stays done, and one the work has passed is "not run".
 // US-0412 FR1–FR3, FR5: the elbow card with its number, the power-up order, and the sweep, flash and level fill on a change.
+// US-0511 FR2, FR4, FR6: Go back here in the opened stage's panel, and the notice after AI-DLC's jump.
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatCost, formatDuration, formatTime, shortModel, stageStatusLabel, tokenBreakdown } from './format.js';
 import { t as translate } from '../shared/i18n.js';
 import { stageRuns } from '../shared/planChange.js';
 import Tooltip from './Tooltip.jsx';
+import GoBackDialog, { jumpNotice } from './GoBackDialog.jsx';
+import { useAgentAvailability } from './useAgentAvailability.js';
 
 const filesForStage = (groups, slug) => groups.filter((g) => g.dir === slug || g.dir.endsWith(`/${slug}`));
 /** Not a stage of the work: not in the plan, skipped, or passed without starting (the counts' rule, US-0509 FR4.1). */
@@ -175,13 +178,28 @@ function StageBlock({ stage, index, order, change, run, open, onToggle, stageCos
   );
 }
 
-/** Details and files of the opened stage, under its phase row. */
-function StageFiles({ files, details, onOpenFile }) {
+/** US-0511 FR2: a stage that is done, waiting or running can be gone back to; a skipped or unstarted one cannot. */
+export const canGoBack = (s) => stageRuns(s) && ['done', 'in-progress', 'revising', 'awaiting-approval'].includes(s.status);
+
+/** Details and files of the opened stage, under its phase row. US-0511 FR2, FR4: `goBack` adds Go back here. */
+function StageFiles({ files, details, onOpenFile, goBack }) {
   const { t } = useTranslation();
   const list = files.flatMap((g) => g.files.map((f) => ({ ...f, dir: g.dir })));
   return (
     <div className="stage-files">
       <p className="stage-files-meta">{details}</p>
+      {goBack && (
+        <Tooltip text={goBack.reason}>
+          <button
+            className="lcars-pill lcars-pill--primary"
+            onClick={() => !goBack.reason && goBack.open()}
+            aria-disabled={!!goBack.reason}
+            data-testid="pipeline-go-back"
+          >
+            {t('pipeline.goBack.label')}
+          </button>
+        </Tooltip>
+      )}
       {list.length === 0 ? (
         <p className="muted">{t('pipeline.noStageFiles')}</p>
       ) : (
@@ -222,11 +240,18 @@ function useStageEffects(pipeline) {
   return fx;
 }
 
-export default function Pipeline({ pipeline, files, hasGraph, onOpenFile, cost }) {
+/**
+ * US-0511: `goBackIntent` is the project's active intent when this pipeline is it, in flight and not parked; else null.
+ * ponytail: another intent offers no Go back here, since the line would jump the active one; Resume switches first.
+ */
+export default function Pipeline({ pipeline, files, hasGraph, onOpenFile, cost, goBackIntent = null, events = [] }) {
   const { t } = useTranslation();
   const [openSlug, setOpenSlug] = useState(null);
   const [showSkipped, setShowSkipped] = useState(false);
+  const [goBackSlug, setGoBackSlug] = useState(null);
+  const [jumped, setJumped] = useState(null);
   const fx = useStageEffects(pipeline);
+  const agent = useAgentAvailability(goBackIntent, { ownSession: true }); // US-0511 FR0, FR4
   const stageCost = new Map((cost?.byStage ?? []).map((r) => [r.name, r]));
   if (pipeline.phases.length === 0) return <p className="muted">{t('pipeline.noStages')}</p>;
 
@@ -245,9 +270,30 @@ export default function Pipeline({ pipeline, files, hasGraph, onOpenFile, cost }
   const detailsOf = (s) => stageDetails(s, cost?.stageModels[s.slug], fileCount(s.slug));
   // US-0028 FR1, FR2: a missing runtime-graph.json is normal on a new intent; say so only once stages are done without it.
   const timingsElsewhere = !hasGraph && pipeline.phases.some((p) => p.stages.some((s) => s.status === 'done'));
+  const goBackOf = (s) => agent.terminal && goBackIntent && canGoBack(s) && { reason: agent.reason, open: () => setGoBackSlug(s.slug) };
+  const goBackStage = pipeline.phases.flatMap((p) => p.stages).find((s) => s.slug === goBackSlug);
+  const invalidated = jumped && jumpNotice(events, jumped.slug, jumped.at);
+
+  /** US-0511 FR3, FR4: asked again at confirm time; the line waits for the person's Enter. */
+  function confirmGoBack(line) {
+    if (agent.missing ?? agent.working()) return;
+    agent.terminal.type('agent', line, { submit: false });
+    setJumped({ slug: goBackSlug, at: Date.now() });
+    setGoBackSlug(null);
+  }
 
   return (
     <div className="pipeline" data-testid="pipeline">
+      {invalidated && (
+        <div className="banner banner-warn" role="status" data-testid="pipeline-jump-notice">
+          <p>{t('pipeline.goBack.notice', { stage: jumped.slug })}</p>
+          <ul>
+            {invalidated.map((rel) => (
+              <li key={rel}>{rel}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {timingsElsewhere && (
         <p className="muted" data-testid="pipeline-timings-note">
           {t('pipeline.noGraph')}
@@ -279,7 +325,7 @@ export default function Pipeline({ pipeline, files, hasGraph, onOpenFile, cost }
                 ))}
               </ol>
             </div>
-            {opened && <StageFiles files={filesForStage(files, opened.slug)} details={detailsOf(opened)} onOpenFile={onOpenFile} />}
+            {opened && <StageFiles files={filesForStage(files, opened.slug)} details={detailsOf(opened)} onOpenFile={onOpenFile} goBack={goBackOf(opened)} />}
           </section>
         );
       })}
@@ -290,6 +336,17 @@ export default function Pipeline({ pipeline, files, hasGraph, onOpenFile, cost }
             {showSkipped ? t('common.hide') : t('common.show')}
           </button>
         </div>
+      )}
+      {goBackStage && (
+        <GoBackDialog
+          open
+          stage={goBackStage}
+          pipeline={pipeline}
+          files={files}
+          command={agent.command}
+          onClose={() => setGoBackSlug(null)}
+          onConfirm={confirmGoBack}
+        />
       )}
     </div>
   );

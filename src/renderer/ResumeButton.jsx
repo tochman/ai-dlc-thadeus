@@ -3,41 +3,20 @@
 // person's Enter (Q1: C).
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { agentTab, useTerminal } from './TerminalContext.jsx';
+import { agentTab } from './TerminalContext.jsx';
 import { t as translate } from '../shared/i18n.js';
-import { harnessCommand, harnessResumeCommand, selectableHarness } from '../shared/harnesses.js';
-import { ELSEWHERE_MS, workBlock } from '../shared/intentArchive.js';
+import { harnessResumeCommand, selectableHarness } from '../shared/harnesses.js';
+import { ELSEWHERE_MS } from '../shared/intentArchive.js';
 import Tooltip from './Tooltip.jsx';
 import { stageTitle } from './format.js';
+import { harnessNameOf, useAgentAvailability } from './useAgentAvailability.js';
 
 const SAFE_DIR_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 export { ELSEWHERE_MS };
+export { blockReason, missingCommandReason, workBlockOf } from './useAgentAvailability.js'; // US-0511 FR0: moved, same names
 
 /** The intent switch is submitted with Enter, so the folder name must not carry anything a terminal would act on. US-0509 FR3.2. */
 export const unsafeNameReason = (dirName) => (SAFE_DIR_NAME.test(dirName) ? null : translate('intents.resume.invalidName', { name: dirName }));
-
-/** The last agent tab's harness, as the texts name it. */
-const harnessNameOf = (terminal) => terminal.harness?.name ?? translate('terminal.agent');
-
-/** Why nothing can be typed: the harness table lacks the AI-DLC command, or detection runs (US-0801 FR4.2, US-0509 FR1.5). */
-export function missingCommandReason(terminal) {
-  if (harnessCommand(terminal.harness)) return null;
-  return terminal.harness ? translate('terminal.noCommand', { harness: harnessNameOf(terminal) }) : translate('terminal.checking');
-}
-
-/** The text for a block of the shared rule on the active intent's work (US-0501 FR2.4, US-0509 FR1.3, FR1.4). */
-export const blockReason = (terminal, block, activeIntent) =>
-  block && translate(`intents.resume.${block}`, { harness: harnessNameOf(terminal), intent: activeIntent?.slug ?? activeIntent?.dirName ?? '' });
-
-/** US-0513 FR1.4: the rule Resume and Archive share, asked of the project's agent tabs as they are now. */
-export const workBlockOf = (terminal, activeIntent) =>
-  workBlock({
-    busy: terminal?.anyBusy?.() ?? terminal?.state('agent') === 'busy',
-    asking: terminal?.asking?.() ?? false,
-    running: terminal?.running?.() ?? false,
-    activeIntent,
-    now: Date.now()
-  });
 
 /**
  * "Fortsätt vid <stage>", or "Fortsätt" without pipeline data (FR2.5). US-0037 FR3.2, FR3.4: a parked intent reads
@@ -57,7 +36,7 @@ export function resumeLabel(position, intent) {
  */
 export default function ResumeButton({ projectId, intent, activeDirName, activeIntent = null, position }) {
   const { t } = useTranslation();
-  const terminal = useTerminal();
+  const { terminal, command, missing, working: workingReason } = useAgentAvailability(activeIntent); // US-0511 FR0
   const [message, setMessage] = useState(null);
   const [destinations, setDestinations] = useState([]);
   const [destination, setDestination] = useState(terminal?.harness?.id ?? '');
@@ -92,8 +71,6 @@ export default function ResumeButton({ projectId, intent, activeDirName, activeI
   }, [intent?.parked, projectId]);
   if (!terminal || intent?.status !== 'in-flight') return null;
   const harnessName = harnessNameOf(terminal);
-  const command = harnessCommand(terminal.harness); // the harness's AI-DLC command (US-0801 FR4.1)
-  const missing = missingCommandReason(terminal);
   // Only an idle agent can pick up the work. While any agent tab works ("Arbetar"), or one waits on the person's answer,
   // the work is already running: the button waits, with the reason (FR2.4, EPIC-00 US-0005).
   // US-0510 FR4.4: a parked intent is unparked through main first, which needs the project.
@@ -114,9 +91,7 @@ export default function ResumeButton({ projectId, intent, activeDirName, activeI
 
   // A live agent session with the active intent in flight is running the work, even while it is quiet (waiting on a
   // subagent, between steps). Every Resume in the project waits: a switch typed into it is wrong too (US-0007).
-  function workingReason() {
-    return blockReason(terminal, workBlockOf(terminal, activeIntent), activeIntent);
-  }
+  // workingReason() comes from useAgentAvailability without ownSession, for exactly that reason.
 
   function resume(e) {
     e.stopPropagation();
