@@ -55,6 +55,7 @@
   --muted: #9aa3b8;
   --on-light: #000000;
   --alert: #ff3b3b; /* glowing red for a question left unanswered (US-0505 FR2.5); AA on --bg and with --on-light */
+  --go: #6fd08c; /* LCARS green for a stage the composer added (US-0907 FR3.1) */
 
   /* The same tokens with alpha, for glows, the light sweep and the dialog backdrop. */
   --steel-a0: rgba(79, 163, 217, 0);
@@ -2296,4 +2297,12 @@ a.lcars-pill { text-decoration: none; }
 .plan-designer-hook-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--gap-m); align-items: end; margin-top: var(--gap-m); }
 .plan-designer-preview pre { max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 720px) { .plan-designer-layout { grid-template-columns: 1fr; } .plan-designer-stage { flex-wrap: wrap; } }
+/* US-0907 FR1, FR3.1, FR4.1, NFR1: command bar, Before/After marking (also named by text tags via the toggle), dashed stages awaiting RECOMPOSED. */
+.plan-designer-command { display: flex; flex-direction: column; gap: var(--gap); margin-bottom: var(--gap-m); }
+.plan-designer-stage.mark-added { border-left-color: var(--go); }
+.plan-designer-stage.mark-removed { border-left-color: var(--alert); }
+.plan-designer-stage.mark-changed { border-left-color: var(--amber); }
+.plan-designer.is-animated .plan-designer-stage[class*='mark-'] { animation: plan-designer-arrive .4s ease-out; }
+.plan-designer-stage.is-skipped { border: 2px dashed var(--coral); border-left-width: 6px; }
+@keyframes plan-designer-arrive { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .plan-designer *, .plan-designer *::before, .plan-designer *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }

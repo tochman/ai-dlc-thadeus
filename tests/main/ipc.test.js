@@ -1739,6 +1739,16 @@ describe('feature docs and project settings', () => {
     cfg[0].onError(new Error('x'));
     expect(sender.send).toHaveBeenCalledWith('config:changed', { projectId });
   });
+
+  it('a plan file change also sends plan:composed and plan:recomposed, other config changes do not (US-0907 FR3, FR4.2)', async () => {
+    const { projectId, sender } = await openProject('/work/pc');
+    const cfg = svc.watchFiles.mock.calls.findLast((c) => c[0].root === '/work/pc' && c[0].paths[0] === 'aidlc.settings.json');
+    cfg[0].onChange(['aidlc.settings.json']);
+    expect(sender.send).not.toHaveBeenCalledWith('plan:composed', expect.anything());
+    cfg[0].onChange(['aidlc/scopes/demo.md']);
+    expect(sender.send).toHaveBeenCalledWith('plan:composed', { projectId, paths: ['aidlc/scopes/demo.md'] });
+    expect(sender.send).toHaveBeenCalledWith('plan:recomposed', { projectId, paths: ['aidlc/scopes/demo.md'] });
+  });
 });
 
 describe('terminal, window and menu', () => {

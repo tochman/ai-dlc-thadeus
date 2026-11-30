@@ -78,17 +78,17 @@
 
 ## Plan Steps
 
-1. [ ] Add command bar state (request text, composing flag, before/after toggle)
-2. [ ] Add command bar UI in side panel (input + Compose button, Cmd/Ctrl+K shortcut)
-3. [ ] Implement Compose handler: writes `<command> compose "<request>"` to agent tab
-4. [ ] Listen for custom event from agent channel for plan arrival
-5. [ ] Show Before/After toggle with color-coded stage marking (green/red/yellow)
-6. [ ] Implement --skip handler for in-flight intents (toggling stages off)
-7. [ ] Show skipped stages as dashed until RECOMPOSED event
-8. [ ] Detect RECOMPOSED via chokidar file change
-9. [ ] Apply reduced motion (no animation, instant marking)
-10. [ ] Add i18n keys to en.json and sv.json
-11. [ ] Write renderer tests
+1. [x] Add command bar state (request text, composing flag, before/after toggle)
+2. [x] Add command bar UI in side panel (input + Compose button, Cmd/Ctrl+K shortcut)
+3. [x] Implement Compose handler: writes `<command> compose "<request>"` to agent tab
+4. [x] Listen for custom event from agent channel for plan arrival
+5. [x] Show Before/After toggle with color-coded stage marking (green/red/yellow)
+6. [x] Implement --skip handler for in-flight intents (toggling stages off)
+7. [x] Show skipped stages as dashed until RECOMPOSED event
+8. [x] Detect RECOMPOSED via chokidar file change
+9. [x] Apply reduced motion (no animation, instant marking)
+10. [x] Add i18n keys to en.json and sv.json
+11. [x] Write renderer tests
 
 ## Story-to-Code Traceability
 

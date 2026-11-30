@@ -30,7 +30,7 @@ export default function Waterfall({ spans, cost, onEventClick }) {
   const rm = reducedMotion();
 
   const list = Array.isArray(spans) ? spans : [];
-  const bars = list.filter((s) => s && s.kind !== 'intent' || (s && s.kind === 'intent' && (s.endMs - s.startMs) > 0));
+  const bars = list.filter((s) => (s && s.kind !== 'intent') || (s && s.kind === 'intent' && s.endMs - s.startMs > 0));
   const hasBars = bars.length > 0 && !(bars.length === 1 && bars[0].kind === 'intent');
 
   if (!hasBars) {
@@ -67,7 +67,13 @@ export default function Waterfall({ spans, cost, onEventClick }) {
         <span data-testid="waterfall-total">{t('intents.waterfall.totalDuration', { value: `${Math.round(totalMs / 60000)} min` })}</span>
         <span data-testid="waterfall-waiting-share">{t('intents.waterfall.waitingShare', { value: '0%' })}</span>
       </header>
-      <svg width={WIDTH} height={MARGIN.top + list.length * ROW_H + MARGIN.bottom} data-testid="waterfall-svg" role="img" aria-label={t('intents.waterfall.header')}>
+      <svg
+        width={WIDTH}
+        height={MARGIN.top + list.length * ROW_H + MARGIN.bottom}
+        data-testid="waterfall-svg"
+        role="img"
+        aria-label={t('intents.waterfall.header')}
+      >
         <defs>
           <pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
             <line x1="0" y1="0" x2="0" y2="6" stroke="coral" strokeWidth="2" />
@@ -80,24 +86,23 @@ export default function Waterfall({ spans, cost, onEventClick }) {
             const gw = s.gateWaitMs ?? s.waitMs ?? s.wait ?? 0;
             const waitW = gw > 0 ? Math.max(2, scale((s.startMs ?? 0) + gw) - x) : 0;
             const kind = s.kind || 'stage';
-            const color = kind === 'phase' ? '#4a90d9' : kind === 'unit' ? '#7fb' : kind === 'agent' ? '#c9f' : '#f90';
+            const color = kind === 'phase' ? 'var(--steel)' : kind === 'unit' ? 'var(--go)' : kind === 'agent' ? 'var(--steel-light)' : 'var(--coral)';
             return (
               <Group key={i} top={i * ROW_H}>
-                <text x={-8} y={BAR_H / 2 + 4} textAnchor="end" fontSize="11" fill="currentColor">{s.name}</text>
+                <text x={-8} y={BAR_H / 2 + 4} textAnchor="end" fontSize="11" fill="currentColor">
+                  {s.name}
+                </text>
                 <Bar
                   x={x}
                   y={0}
                   width={w}
                   height={BAR_H}
-                  fill={color}
                   rx={2}
                   data-testid="waterfall-bar"
                   onClick={() => onEventClick?.(s.name)}
-                  style={reduced ? {} : { transition: 'width 0.2s ease' }}
+                  style={reduced ? { fill: color } : { fill: color, transition: 'width 0.2s ease' }}
                 />
-                {gw > 0 && (
-                  <rect x={x + (w - waitW)} y={0} width={waitW} height={BAR_H} fill="url(#hatch)" data-testid="waterfall-gate-wait" />
-                )}
+                {gw > 0 && <rect x={x + (w - waitW)} y={0} width={waitW} height={BAR_H} fill="url(#hatch)" data-testid="waterfall-gate-wait" />}
               </Group>
             );
           })}
