@@ -447,7 +447,7 @@
   - [x] Every text goes through `t()` in Swedish and English, in the LCARS look; no new dependency.
 - **Dependencies:** US-0419, US-0058
 
-**US-0421: Zoom into the Astrometrics ring, with stronger pulse lines** 📋 Planned
+**US-0421: Zoom into the Astrometrics ring, with stronger pulse lines** 📋 Planned, for v0.3.37
 - As a **developer watching Astrometrics**, in order to **follow what the agents do up close and feel the activity**, I would like **to zoom into the ring and see more prominent, more dynamic pulse lines**.
 - **Epic:** EPIC-04
 - **Priority:** Medium
