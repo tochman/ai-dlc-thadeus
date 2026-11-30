@@ -782,5 +782,13 @@
     "scope": "quick-fix",
     "status": "complete",
     "request": "55374805"
+  },
+  {
+    "uuid": "01a22e67-ad5c-7259-957b-a52304f6adb0",
+    "slug": "astrometrics-zoom-lightn",
+    "dirName": "261130-astrometrics-zoom-lightn",
+    "scope": "visual-express",
+    "status": "in-flight",
+    "request": "f3e17133"
   }
 ]

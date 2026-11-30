@@ -2,6 +2,7 @@
 // drawn against a stub 2D context so they count toward coverage.
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
+  DEFAULT_TILT,
   LABEL_SPACE,
   TILT,
   buildScene,
@@ -27,7 +28,11 @@ import {
   isOnRing,
   traceStyle,
   beadPosition,
-  BEAD_MS
+  BEAD_MS,
+  boltPath,
+  admitFlashes,
+  flashAlpha,
+  FLASH_CAP
 } from '../../src/renderer/pulse/scene.js';
 import { createRing } from '../../src/renderer/pulse/vendor/components/ring.js';
 import { drawCallouts } from '../../src/renderer/pulse/vendor/components/callouts.js';
@@ -173,6 +178,12 @@ describe('pulse scene adapter', () => {
 });
 
 describe('tilt projection', () => {
+  it('opens tilted by default: pitch +15, yaw -5, inside the drag limits (US-0422 FR8)', () => {
+    expect(DEFAULT_TILT).toEqual({ yaw: -5, pitch: 15 });
+    expect(Object.isFrozen(DEFAULT_TILT)).toBe(true);
+    expect(clampTilt(DEFAULT_TILT)).toEqual(DEFAULT_TILT);
+  });
+
   it('keeps neutral tilt unchanged and maps both directions to a bounded plane tilt', () => {
     expect(projectTilt(100, 50, { yaw: 0, pitch: 0 })).toEqual([100, 50]);
     expect(projectTilt(100, 0, { yaw: 20, pitch: 0 })[0]).toBeLessThan(100);
@@ -239,7 +250,10 @@ describe('drawing a frame with the vendored modules', () => {
     const cloud = drawFrame(fresh, scene, ring, geo, theme, NOW - 500, { motion: true });
     expect(cloud.map((w) => w.name)).toContain('main');
     expect(count(fresh, 'quadraticCurveTo')).toBeGreaterThan(0);
-    expect(count(fresh, 'lineTo')).toBe(0);
+    expect(count(fresh, 'lineTo')).toBeGreaterThan(0); // US-0422 FR5: the fresh touch's lightning flash, drawn as straight segments
+    const still = stubCtx();
+    drawFrame(still, scene, ring, geo, theme, NOW - 500, { motion: false });
+    expect(count(still, 'lineTo')).toBe(0); // US-0422 FR10: no flashes under reduced motion
     const late = stubCtx();
     drawFrame(late, scene, ring, geo, theme, NOW + 5000, { motion: true }); // the word and its lines are gone after 4 s
     expect(count(late, 'lineTo')).toBe(0);
@@ -573,5 +587,62 @@ describe('pulse line style (US-0421)', () => {
     expect(mid[1]).toBeCloseTo(50);
     expect(beadPosition(trace, 1000 + BEAD_MS)).toEqual([0, 0]);
     expect(beadPosition(trace, 1000 + BEAD_MS * 0.999)[0]).toBeGreaterThan(99);
+  });
+});
+
+describe('lightning flashes (US-0422)', () => {
+  const from = [0, 0];
+  const to = [100, 40];
+
+  it('builds the same branching bolt for one seed, ending at the file', () => {
+    const bolt = boltPath(42, from, to);
+    expect(boltPath(42, from, to)).toEqual(bolt);
+    expect(boltPath(43, from, to)).not.toEqual(bolt);
+    expect(bolt.core[0]).toEqual(from);
+    expect(bolt.core.at(-1)).toEqual(to);
+    expect(bolt.forks.length).toBeGreaterThanOrEqual(3);
+    expect(bolt.forks.length).toBeLessThanOrEqual(4);
+    for (const fork of bolt.forks) expect(fork.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('admits at most 8 flashes in any second and drops the rest', () => {
+    const events = Array.from({ length: 20 }, (_, i) => ({ at: 1000 + i * 10, key: `f${i}` }));
+    const shown = admitFlashes(events, 1300);
+    expect(FLASH_CAP).toBe(8);
+    expect(shown.map((e) => e.key)).toEqual(events.slice(0, 8).map((e) => e.key));
+    // a later frame keeps the same choice: a flash never appears half-way through its life
+    expect(admitFlashes(events, 1500).map((e) => e.key)).toEqual(shown.map((e) => e.key));
+  });
+
+  it('flashes one place at most twice per second (NFR3)', () => {
+    const events = [0, 100, 200, 300].map((t) => ({ at: 1000 + t, key: 'same' }));
+    expect(admitFlashes(events, 1400).map((e) => e.at)).toEqual([1000, 1100]);
+    expect(admitFlashes([...events, { at: 2150, key: 'same' }], 2200).map((e) => e.at)).toEqual([2150]);
+  });
+
+  it('keeps only live flashes, so the list stays bounded (NFR4)', () => {
+    const old = Array.from({ length: 500 }, (_, i) => ({ at: i, key: `o${i}` }));
+    const live = { at: 9000, key: 'new' };
+    expect(admitFlashes([...old, live], 9500)).toEqual([live]);
+    expect(admitFlashes([...old, live], 10_100)).toEqual([]);
+    expect(admitFlashes([{ at: 9000, key: 'x' }], 8000)).toEqual([]); // not yet happened
+  });
+
+  it('fades forks by 0.6 s and the core by 1 s, with capped alpha', () => {
+    const f = { at: 1000 };
+    const start = flashAlpha(f, 1000);
+    expect(start.core).toBeLessThanOrEqual(0.85);
+    expect(start.forks).toBeLessThanOrEqual(start.core);
+    expect(flashAlpha(f, 1500).forks).toBeGreaterThan(0);
+    expect(flashAlpha(f, 1600).forks).toBe(0);
+    expect(flashAlpha(f, 1900).core).toBeGreaterThan(0);
+    expect(flashAlpha(f, 2000)).toEqual({ core: 0, forks: 0 });
+  });
+
+  it('gives a soft flash half the alpha, gone by 0.4 s, with no forks (FR6)', () => {
+    const soft = { at: 1000, soft: true };
+    expect(flashAlpha(soft, 1000).core).toBeCloseTo(flashAlpha({ at: 1000 }, 1000).core / 2);
+    expect(flashAlpha(soft, 1000).forks).toBe(0);
+    expect(flashAlpha(soft, 1400).core).toBe(0);
   });
 });

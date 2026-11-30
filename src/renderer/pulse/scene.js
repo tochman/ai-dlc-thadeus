@@ -7,6 +7,7 @@ import { eventAngle } from './vendor/components/exhaust.js';
 import { layoutSectors } from './vendor/scene/layout.js';
 import { TAU, wrap } from './vendor/core/math.js';
 import { FONT, rgba } from './vendor/components/canvas.js';
+import { createRandom } from './vendor/core/random.js';
 
 const MIN = 60000;
 const FADE = 10 * MIN; // FR7.1: a file mark fades out over 10 minutes
@@ -15,6 +16,8 @@ export const LABEL_SPACE = 28;
 /** US-0419: vertical projection of the scope ring, leaving its text upright in screen space. */
 export const TILT = 0.62;
 export const MAX_VIEW_TILT = 25;
+/** US-0422 FR8: the ring opens slightly tilted so it reads as a space, inside the ±25° drag limits. */
+export const DEFAULT_TILT = Object.freeze({ yaw: -5, pitch: 15 });
 
 /** Clamp the two view angles to keep the ring readable. */
 export function clampTilt(tilt = {}) {
@@ -99,14 +102,18 @@ export function buildScene(snapshot, { name }) {
 
   // One bundle per touch, from its agent's word to its file mark (a file merged into its folder mark, FR7.2, ends there).
   const bundles = [];
+  const soft = [];
   for (const touch of snapshot.touches) {
     const file = byKey.get(keyOf(touch)) ?? (touch.path && byKey.get(dirOf(touch.path)));
-    if (!file) continue;
     const w = word.get(touch.agent) ?? '?';
-    bundles.push({ kind: touch.kind, failed: touch.kind === 'delete', t0: touch.at / 1000, at: touch.at, word: w, agent: touch.agent, a1: file.angle });
+    // US-0422 FR6: the pulse carries no token events, so a touch with no file mark is the activity that makes a soft flash.
+    if (!file) soft.push({ at: touch.at, key: `soft:${w}`, word: w, kind: touch.kind, soft: true });
+    else bundles.push({ kind: touch.kind, failed: touch.kind === 'delete', t0: touch.at / 1000, at: touch.at, word: w, agent: touch.agent, a1: file.angle });
   }
   bundles.sort((x, y) => x.at - y.at);
-  return { layout, fileLayout, agents, files, bundles };
+  // US-0422 FR5: one flash candidate per touch, keyed by its file so one place flashes at most twice a second.
+  const flashes = [...bundles.map((b) => ({ at: b.at, key: b.a1, word: b.word, kind: b.kind, a1: b.a1 })), ...soft].sort((x, y) => x.at - y.at);
+  return { layout, fileLayout, agents, files, bundles, flashes };
 }
 
 /** Step 14: the words of the cloud: touches in the last minute per word, gone 4 s after the last one, in order of first touch. */
@@ -451,6 +458,103 @@ function drawTraces(ctx, scene, placed, geo, themes, now) {
   ctx.shadowBlur = 0;
 }
 
+/** US-0422 NFR3: the most new flashes in any one second; the rest are dropped. */
+export const FLASH_CAP = 8;
+const FLASH_LIFE = 1000; // the core fades out over 1 s
+const FORK_LIFE = 600; // the forks over 0.6 s
+const SOFT_LIFE = 400; // a soft flash over 0.4 s
+const FLASH_ALPHA = 0.8; // NFR3: capped, never a full white
+
+/** US-0422 FR5: a seeded jagged bolt from `from` to `to` with 3 or 4 short forks; the same seed gives the same bolt. */
+export function boltPath(seed, from, to) {
+  const rnd = createRandom(seed);
+  const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+  const len = Math.hypot(dx, dy) || 1;
+  const [nx, ny] = [-dy / len, dx / len];
+  const steps = 7;
+  const core = [from];
+  for (let i = 1; i < steps; i++) {
+    const off = rnd.range(-0.12, 0.12) * len;
+    core.push([from[0] + (dx * i) / steps + nx * off, from[1] + (dy * i) / steps + ny * off]);
+  }
+  core.push(to);
+  const forks = [];
+  for (let n = rnd.int(3, 4); n > 0; n--) {
+    let p = core[rnd.int(1, steps - 1)];
+    const turn = rnd.range(0.4, 0.9) * (rnd.chance(0.5) ? 1 : -1);
+    const [fx, fy] = [Math.cos(turn) * dx - Math.sin(turn) * dy, Math.sin(turn) * dx + Math.cos(turn) * dy].map((v) => v / len);
+    const fork = [p];
+    for (let i = rnd.int(1, 2); i > 0; i--) {
+      const step = rnd.range(0.06, 0.14) * len;
+      p = [p[0] + fx * step + nx * rnd.range(-4, 4), p[1] + fy * step + ny * rnd.range(-4, 4)];
+      fork.push(p);
+    }
+    forks.push(fork);
+  }
+  return { core, forks };
+}
+
+/**
+ * US-0422 NFR3, NFR4: the flashes alive at `now` from the time-sorted candidates. Walking forwards from 2 s back, a
+ * candidate is admitted while fewer than FLASH_CAP were admitted in the second before it and its place had fewer than 2,
+ * so each frame makes the same choice and nothing is kept between frames.
+ * ponytail: the 2 s look-back can differ from a full replay at its edge under a sustained storm; harmless for a flash.
+ */
+export function admitFlashes(events, now) {
+  let start = events.length;
+  while (start > 0 && events[start - 1].at >= now - 2 * FLASH_LIFE) start--;
+  const admitted = [];
+  for (let i = start; i < events.length && events[i].at <= now; i++) {
+    const e = events[i];
+    const recent = admitted.filter((a) => a.at > e.at - FLASH_LIFE);
+    if (recent.length < FLASH_CAP && recent.filter((a) => a.key === e.key).length < 2) admitted.push(e);
+  }
+  return admitted.filter((e) => now - e.at < FLASH_LIFE);
+}
+
+/** US-0422 FR5, FR6: core and fork alpha of one flash at `now`; a soft flash is half as bright, short and has no forks. */
+export function flashAlpha(flash, now) {
+  const age = now - flash.at;
+  const life = flash.soft ? SOFT_LIFE : FLASH_LIFE;
+  if (age < 0 || age >= life) return { core: 0, forks: 0 };
+  const core = (flash.soft ? FLASH_ALPHA / 2 : FLASH_ALPHA) * (1 - age / life);
+  const forks = flash.soft || age >= FORK_LIFE ? 0 : FLASH_ALPHA * 0.75 * (1 - age / FORK_LIFE);
+  return { core, forks };
+}
+
+const strokePath = (ctx, pts) => {
+  ctx.beginPath();
+  ctx.moveTo(...pts[0]);
+  for (const p of pts.slice(1)) ctx.lineTo(...p);
+  ctx.stroke();
+};
+
+/** US-0422 FR5, FR6: each admitted flash as a bolt from its word to its file, or a short soft one beside the word. */
+function drawFlashes(ctx, scene, placed, geo, themes, now) {
+  const byName = new Map(placed.map((w) => [w.name, w]));
+  ctx.lineJoin = 'round';
+  for (const f of admitFlashes(scene.flashes ?? [], now)) {
+    const w = byName.get(f.word);
+    if (!w) continue;
+    const { core, forks } = flashAlpha(f, now);
+    const rgb = themes.trace?.[f.kind] ?? colourOf(f, themes);
+    const seed = strHash(`${f.key}:${f.at}`);
+    const to = f.soft ? [w.x + 24 * Math.cos(seed), w.y + 24 * Math.sin(seed) * TILT] : [Math.cos(f.a1) * geo.ri, Math.sin(f.a1) * geo.ri * TILT];
+    const bolt = boltPath(seed, [w.x, w.y], to);
+    ctx.shadowColor = rgba(rgb, core);
+    ctx.shadowBlur = f.soft ? 4 : 12;
+    ctx.strokeStyle = rgba(rgb, core);
+    ctx.lineWidth = f.soft ? 1 : 2;
+    strokePath(ctx, bolt.core);
+    if (forks > 0) {
+      ctx.strokeStyle = rgba(rgb, forks);
+      ctx.lineWidth = 1;
+      for (const fork of bolt.forks) strokePath(ctx, fork);
+    }
+  }
+  ctx.shadowBlur = 0;
+}
+
 /** The point at p on the quadratic curve a-c-b. */
 const at = (a, c, b, p) => [0, 1].map((i) => (1 - p) * (1 - p) * a[i] + 2 * (1 - p) * p * c[i] + p * p * b[i]);
 
@@ -581,6 +685,7 @@ export function drawFrame(ctx, scene, ring, geo, themes, now, { motion, hover, t
   if (motion) drawTraces(ctx, scene, placed, geo, themes, now);
   drawWords(ctx, placed, themes);
   if (motion) drawAsteroids(ctx, scene, placed, ring, geo, themes, now);
+  if (motion) drawFlashes(ctx, scene, placed, geo, themes, now); // US-0422 FR9, FR10: none under reduced motion
   ctx.restore();
   if (hover) {
     const anchorAt = hover.at ?? [Math.cos(hover.angle) * geo.ri, Math.sin(hover.angle) * geo.ri * TILT];
