@@ -26,7 +26,7 @@
 
 **Stories:** US-0901–US-0907
 
-**Status (2026-11-29):** ✅ US-0901–US-0904 released (v0.2.2–v0.2.4). ✅ US-0905 released in v0.2.14. ✅ US-0906 released in v0.3.33 (first tagged v0.3.4). 📋 US-0907 planned, for v0.3.35. Each story names its release.
+**Status (2026-11-30):** ✅ US-0901–US-0904 released (v0.2.2–v0.2.4). ✅ US-0905 released in v0.2.14. ✅ US-0906 released in v0.3.33 (first tagged v0.3.4). ✅ US-0907 done, for v0.3.35. Each story names its release.
 
 ---
 
@@ -212,7 +212,7 @@ The CLI refuses a harness that the project hasn't installed.
 - **Notes:** The issue suggests React Flow (xyflow, MIT); the dependency is chosen at the build. The AI-DLC adapter comes first. Built in intent `261127-release-034`; merged in #173.
 - **Dependencies:** US-0903, US-0905, US-1401, US-1403
 
-**US-0907: Compose a plan from a sentence in the designer, and change a running plan directly** 📋 Planned, for v0.3.35
+**US-0907: Compose a plan from a sentence in the designer, and change a running plan directly** ✅ Done, for v0.3.35
 - As a **developer**, in order to **get a plan from a sentence and then adjust it by hand**, I would like **a command bar in the plan designer that asks AI-DLC's composer for a plan and shows the proposal arriving on the canvas**.
 - **Epic:** EPIC-09
 - **Priority:** Medium
@@ -220,9 +220,9 @@ The CLI refuses a harness that the project hasn't installed.
 - **Source:** GitHub issue [#105](https://github.com/tochman/ai-dlc-thadeus/issues/105)
 - **Background:** AI-DLC already has `/aidlc compose "<request>"`, and `--skip` / `--add` to change a running plan. Changing a running intent's plan from its detail is US-0509; this story adds the designer's way to do it.
 - **Acceptance Criteria:**
-  - [ ] **When** I type a request in the command bar (also `Cmd/Ctrl+K`) and press Compose, **then** the agent tab holds `<command> compose "<request>"`, safely quoted and not submitted.
-  - [ ] **Given** the composer writes an approved plan, **then** the designer shows it arriving, and a Before / After toggle marks added, removed and changed stages against the previous plan.
-  - [ ] **Given** the active intent is in flight, **when** I toggle two stages off, **then** the agent tab holds `<command> --skip a,b`, and the stages show dashed until a `RECOMPOSED` event confirms it.
-  - [ ] **Given** reduced or no motion, **then** the plan appears without animation, and the Before / After marking still shows.
-  - [ ] The command bar writes no plan file itself; every change goes through AI-DLC. Every text through `t()` in Swedish and English, in the LCARS look.
+  - [x] **When** I type a request in the command bar (also `Cmd/Ctrl+K`) and press Compose, **then** the agent tab holds `<command> compose "<request>"`, safely quoted and not submitted.
+  - [x] **Given** the composer writes an approved plan, **then** the designer shows it arriving, and a Before / After toggle marks added, removed and changed stages against the previous plan.
+  - [x] **Given** the active intent is in flight, **when** I toggle two stages off, **then** the agent tab holds `<command> --skip a,b`, and the stages show dashed until a `RECOMPOSED` event confirms it.
+  - [x] **Given** reduced or no motion, **then** the plan appears without animation, and the Before / After marking still shows.
+  - [x] The command bar writes no plan file itself; every change goes through AI-DLC. Every text through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-0906, US-0509
