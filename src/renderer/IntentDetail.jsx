@@ -285,6 +285,8 @@ export default function IntentDetail({
 
   const entering = useEntrance(`intent:${detail.dirName}`); // US-0417: the shared entrance, each time an intent is shown
   const live = isInFlight(intent?.status);
+  // US-0511, US-0512 FR10: Go back here and Fix this only on the active intent in flight, not parked
+  const agentIntent = intent?.dirName === activeDirName && live && !intent.parked ? (activeIntent ?? intent) : null;
 
   // A re-read detail (a change on disk) is the token detail's refreshKey: it asks for the agent progress again (US-0507 FR5.1).
   if (showTokens) {
@@ -455,8 +457,7 @@ export default function IntentDetail({
               hasGraph={!!detail.graph}
               onOpenFile={showFile}
               cost={intentCost}
-              // US-0511: Go back here only on the active intent in flight, not parked
-              goBackIntent={intent?.dirName === activeDirName && isInFlight(intent.status) && !intent.parked ? (activeIntent ?? intent) : null}
+              goBackIntent={agentIntent}
               events={detail.events}
             />
           )}
@@ -479,7 +480,7 @@ export default function IntentDetail({
               finished={isFinished({ status: intent?.status, stateStatus: state?.currentStatus, archivedFrom: state?.archivedFrom })}
             />
           )}
-          {tab === 'timeline' && <Timeline events={detail.events} newKeys={newKeys} />}
+          {tab === 'timeline' && <Timeline events={detail.events} newKeys={newKeys} agentIntent={agentIntent} />}
           {tab === 'units' && <BoltDag dag={detail.graph?.boltDag ?? null} statuses={detail.units} />}
           {tab === 'waterfall' && (
             <Waterfall
@@ -490,7 +491,9 @@ export default function IntentDetail({
               }}
             />
           )}
-          {tab === 'comments' && <StoryComments projectId={projectId} space={space} dirName={detail.dirName} files={detail.files} onOpenFile={showFile} />}
+          {tab === 'comments' && (
+            <StoryComments projectId={projectId} space={space} dirName={detail.dirName} files={detail.files} onOpenFile={showFile} agentIntent={agentIntent} />
+          )}
           {tab === 'files' && <ArtifactReader projectId={projectId} groups={detail.files} selected={openFile} onSelect={setOpenFile} />}
         </TabIn>
       </DiagonalFrame>
