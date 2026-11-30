@@ -1,0 +1,8 @@
+{
+  "story": "US-0070",
+  "links": [
+    { "ac": "AC1", "code": "src/main/thadeusSync.js#readOrNull", "test": "tests/main/thadeusSync.test.js (US-0070 AC1)" },
+    { "ac": "AC2", "code": "src/main/thadeusSync.js#watchThadeus", "test": "tests/main/thadeusSync.test.js (US-0070 AC2)" },
+    { "ac": "AC3", "code": "src/main/thadeusSync.js", "test": "tests/main/thadeusSync.test.js (US-0070 AC1, AC2; red before, green after)" }
+  ]
+}

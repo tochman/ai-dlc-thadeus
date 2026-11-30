@@ -1,0 +1,8 @@
+{
+  "story": "US-0067",
+  "links": [
+    { "requirement": "US-0067 AC1", "code": ["src/main/planningSync.js#recordStep"], "tests": ["tests/main/planningSync.test.js#US-0067 AC1"] },
+    { "requirement": "US-0067 AC2", "code": [], "tests": ["tests/main/planningSync.test.js#FR3"] },
+    { "requirement": "US-0067 AC3", "code": [], "tests": ["tests/main/planningSync.test.js#US-0067 AC1"] }
+  ]
+}

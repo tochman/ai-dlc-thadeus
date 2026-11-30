@@ -1,0 +1,1 @@
+"US-0069 (docs/features/epic-00-fixes.md, EPIC-00, for v0.3.36): Push now also pushes the app files. The features:pushPlanning handler in src/main/ipc.js runs only planning.pushNow; app files (kind thadeus) wait for the idle or interval run of thadeusSyncer. Make Push now also run thadeusSyncer.pushNow(projectId). Test first."

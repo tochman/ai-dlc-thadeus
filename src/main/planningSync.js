@@ -14,7 +14,7 @@ import { runFixed } from './exec.js';
 import { openRoot, readText, resolveInRoot } from './projectAccess.js';
 import { writeAtomic } from './fileWrite.js';
 import { loadFeatures, plansDir } from './features.js';
-import { applyChange, splitChange, storyIdsIn } from './parsers/features.js';
+import { applyChange, splitChange, storyBlocks, storyIdsIn } from './parsers/features.js';
 import { createRelease, deleteRelease, setStoryRelease } from './releases.js';
 import { currentBranch, listReleaseTags, originUrl, pushRef, worktreeAdd, worktreeRemove } from './git.js';
 import {
@@ -445,13 +445,15 @@ async function restoreKeep(ctx, file, head, keep, work) {
 
 /**
  * US-0608 FR2.1, FR3: every changed feature doc in the checkout that the record does not hold yet. US-0056 FR1: nothing
- * while a merge is in progress; FR2: a file with conflict markers is skipped and named.
+ * while a merge is in progress; FR2: a file with conflict markers is skipped and named. US-0067 FR1: on a branch with no
+ * story of its own (`docs/…`, `chore/…`), nothing is recorded: the branch's own pull request carries its doc changes.
  */
 async function recordStep(ctx) {
   if (await inMerge(ctx.root, ctx)) return { recorded: 0, error: { kind: 'merge' } };
   const record = await readRecord(ctx.userData, ctx.root);
   const place = await placeOf(ctx, record);
   if (!place.branch) return { recorded: 0 }; // a detached HEAD: nothing is the story's or the target's
+  if (!place.inPlace && ownStories(ctx, place.branch).length === 0) return { recorded: 0 };
   let recorded = 0;
   const marked = [];
   for (const file of (await changedDocs(ctx.root, ctx)).filter((f) => underDocs(ctx.featuresPath, f))) {
@@ -525,14 +527,33 @@ export function planAction(ctx, { kind, storyIds = [], version = null }, hashes 
 }
 
 /**
- * US-0036 FR2.3: an entry whose text the read ref's file already had at an earlier commit is an older copy, nothing newer.
+ * US-0036 FR2.3, US-0068: an entry is stale, nothing newer, when every story block it changes against the read ref's
+ * file is blank, is that block as the file had it at an earlier commit, or was changed on the ref after the entry was
+ * queued (the target has moved past it).
  * ponytail: only the last 20 commits of the file are compared; an older copy than that still becomes a conflict.
  */
 async function olderCopy(ctx, ref, entry) {
   if (!ref) return false;
-  const commits = lines(await git(ctx.root, ['log', '-n', '20', '--format=%H', ref, '--', entry.file], ctx).catch(() => ''));
-  for (const commit of commits) if ((await showAt(ctx, commit, entry.file)) === entry.content) return true;
-  return false;
+  const log = lines(await git(ctx.root, ['log', '-n', '20', '--format=%H %ct', ref, '--', entry.file], ctx).catch(() => ''));
+  if (!log.length) return false;
+  const history = [];
+  for (const row of log) {
+    const [commit, ct] = row.split(' ');
+    const text = await showAt(ctx, commit, entry.file);
+    history.push({ at: Number(ct) * 1000, blocks: new Map(storyBlocks(text ?? '').map((b) => [b.key, b.text])) });
+  }
+  const now = await showAt(ctx, ref, entry.file);
+  const queued = Date.parse(entry.at);
+  const blank = (text) => !text?.trim();
+  return splitChange(now ?? '', entry.content, []).changes.every((c) => {
+    if (blank(c.before) && blank(c.after)) return true;
+    if (c.after !== null && history.some((h) => h.blocks.get(c.key) === c.after)) return true;
+    // The commit the ref's block arrived in: the oldest of the newest run that has it. The oldest commit looked at is
+    // no arrival, since the block may be older still.
+    let i = 0;
+    while (i < history.length && history[i].blocks.get(c.key) === (c.before ?? undefined)) i++;
+    return i > 0 && i < history.length && history[i - 1].at > queued;
+  });
 }
 
 /** US-0038 FR1.2: a release counts as tagged when its tag `vX.Y.Z` exists. */
@@ -564,7 +585,7 @@ async function dropTagged(ctx, record, tags) {
  * US-0607 FR1.3, US-0608 FR4, FR5.2, FR6: every waiting change again, where it belongs; once the window has passed since
  * the last change, one commit. A content entry whose file moved on is marked a conflict and left alone, unless it only
  * holds an older copy of the file, which is dropped (US-0036 FR2.3). A change already at HEAD is marked committed, not
- * named in the commit (US-0053 FR1).
+ * named in the commit (US-0053 FR1). A conflict the target has since moved past is dropped (US-0068).
  */
 async function replayStep(ctx) {
   if (await inMerge(ctx.root, ctx)) return { reapplied: 0, error: { kind: 'merge' } }; // US-0056 FR1
@@ -574,8 +595,11 @@ async function replayStep(ctx) {
   const pending = live.filter((a) => a.state === 'pending');
   const quiet = pending.every((a) => Date.now() - Date.parse(a.at) >= windowOf(ctx));
   const place = await placeOf(ctx, record);
-  if (!place.inPlace && !(quiet && pending.length)) return { reapplied: 0 };
   const readRef = await targetRef(ctx, place.target);
+  const passed = [];
+  for (const a of record.actions) if (a.state === 'conflict' && a.kind === 'content' && (await olderCopy(ctx, readRef, a))) passed.push(a.id);
+  if (passed.length) await removeActions(ctx.userData, ctx.root, passed);
+  if (!place.inPlace && !(quiet && pending.length)) return { reapplied: 0 };
   const work = async (cwd) => {
     // US-0053 FR1: a waiting change whose text is already at HEAD was committed outside the app; it is not replayed or named.
     const done = [];

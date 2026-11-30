@@ -1,0 +1,1 @@
+"US-0070 from docs/features/epic-00-fixes.md: the app-file sync skips folders. readOrNull in src/main/thadeusSync.js treats EISDIR like a missing file so a folder entry is dropped, and watchThadeus no longer records folders. Test first, for v0.3.36."

@@ -1,0 +1,1 @@
+"Fix US-0067 from docs/features/epic-00-fixes.md for v0.3.36: the planning sync must not record feature-doc changes made on a branch whose name holds no story id (docs/, chore/, release/ branches); story branches keep the US-0608 FR3.2 behaviour. Test first, on branch fix/US-0067, its own squash-merged pull request into main."
