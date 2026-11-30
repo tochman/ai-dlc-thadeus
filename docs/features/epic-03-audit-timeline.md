@@ -8,7 +8,7 @@
 
 **Stories:** US-0301–US-0308, US-0309, US-0310
 
-**Status (2026-11-30):** ✅ US-0301–US-0302 released in v0.2.0. ✅ US-0303 released in v0.2.9. ✅ US-0304 released in v0.3.35 (partly built, see US-0309). ✅ US-0305 released in v0.3.35 (partly built, see US-0310). 📋 US-0306–US-0307 planned, for v0.3.38. 📋 US-0308 planned, for v0.3.38. ✅ US-0309 Done, for v0.3.37. 📋 US-0310 planned, for v0.3.38. Each story names its release.
+**Status (2026-12-01):** ✅ US-0301–US-0302 released in v0.2.0. ✅ US-0303 released in v0.2.9. ✅ US-0304 released in v0.3.35 (partly built, see US-0309). ✅ US-0305 released in v0.3.35 (partly built, see US-0310). 📋 US-0306–US-0307 planned, for v0.3.38. 📋 US-0308 planned, for v0.3.38. ✅ US-0309 released in v0.3.37. 📋 US-0310 planned, for v0.3.38. Each story names its release.
 
 **Dependency choice (Q1):** `@tanstack/react-virtual` `3.14.24`, pinned exactly. Hand-rolled windowing with variable row heights, measurement after expand and scroll anchoring would be more code to keep correct than this small, well-maintained library.
 
@@ -139,7 +139,7 @@
 - **Notes:** The issue splits this into scrubber, graph, waterfall and ghosts; that split is made at Units Generation. Recording a replay to a video file (the issue's stretch) is left out for now.
 - **Dependencies:** US-0304, US-0305, US-0306
 
-**US-0309: Intent spans: finish what v0.3.35 left out** ✅ Done, for v0.3.37
+**US-0309: Intent spans: finish what v0.3.35 left out** ✅ Released in v0.3.37
 - **Built:** PR #193 on `feat/US-0309`, intent `261130-intent-spans-finish`. The spec-kit shard and its state file are read in place from their committed intent record, not copied into the fixtures.
 - As a **developer of THADEUS**, in order to **build the Waterfall, live graph and lenses on a complete reading of the audit log**, I would like **the parts of US-0304 that did not ship**.
 - **Epic:** EPIC-03
