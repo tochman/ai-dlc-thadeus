@@ -411,7 +411,7 @@ describe('PulseView', () => {
     expect(screen.getByTestId('pulse-tooltip').textContent).toContain('Claude Code [CLD]');
   });
 
-  it('shows tags only and a short key in a narrow stage, names kept in the title and the accessible text (US-0423 FR7)', async () => {
+  it('shows tags only and a short key in a narrow stage, names kept in the tooltip and the accessible text (US-0423 FR7)', async () => {
     let fire;
     vi.stubGlobal(
       'ResizeObserver',
@@ -433,7 +433,11 @@ describe('PulseView', () => {
     await act(async () => fire(600, 400));
     expect(stage.classList.contains('pulse-hud--compact')).toBe(true);
     const claude = [...screen.getByTestId('pulse-hud-tools').querySelectorAll('li')].find((li) => li.textContent.includes('CLD'));
-    expect(claude.getAttribute('title')).toBe('Claude Code');
+    // US-0414 FR2.1: no native title; the shared Tooltip shows the name.
+    expect(claude.hasAttribute('title')).toBe(false);
+    fireEvent.focus(claude);
+    expect(screen.getByRole('tooltip').textContent).toBe('Claude Code');
+    fireEvent.blur(claude);
     expect(claude.textContent).toContain('Claude Code');
     const key = screen.getByTestId('pulse-hud-activity').querySelector('.pulse-hud-key');
     expect(key.textContent).toBe(['read', 'write', 'delete'].map((k) => t(`pulse.kindShort.${k}`)).join(''));

@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DiagonalFrame, Pill, useEntrance } from './Lcars.jsx';
+import Tooltip from './Tooltip.jsx';
 import { useEditor } from './editor/EditorContext.jsx';
 import {
   DEFAULT_TILT,
@@ -474,20 +475,24 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
                   <p className="pulse-empty-hint">{t('pulse.emptyHint')}</p>
                 </div>
               )}
-              {/* US-0423 FR1, FR5, NFR1: the tools panel lies in the stage's bottom-left black, a list with each name kept as title. */}
+              {/* US-0423 FR1, FR5, NFR1: the tools panel lies in the stage's bottom-left black, a list with each name in the shared Tooltip (US-0414: no native title). */}
               <div className="pulse-hud pulse-hud--tools" data-testid="pulse-hud-tools">
                 <span className="pulse-hud-title">{t('pulse.tools')}</span>
                 <ul aria-label={t('pulse.harnessLegend')}>
                   {HARNESSES.map((h) => (
-                    <li className={`pulse-harness pulse-harness--${h.id}`} key={h.id} title={h.label}>
-                      <i>{harnessTag(h.id)}</i>
-                      <span className="pulse-hud-name">{h.label}</span>
-                    </li>
+                    <Tooltip text={h.label} key={h.id}>
+                      <li className={`pulse-harness pulse-harness--${h.id}`}>
+                        <i>{harnessTag(h.id)}</i>
+                        <span className="pulse-hud-name">{h.label}</span>
+                      </li>
+                    </Tooltip>
                   ))}
-                  <li className="pulse-harness pulse-harness--unknown" title={t('pulse.unknownHarness')}>
-                    <i>UNK</i>
-                    <span className="pulse-hud-name">{t('pulse.unknownHarness')}</span>
-                  </li>
+                  <Tooltip text={t('pulse.unknownHarness')}>
+                    <li className="pulse-harness pulse-harness--unknown">
+                      <i>UNK</i>
+                      <span className="pulse-hud-name">{t('pulse.unknownHarness')}</span>
+                    </li>
+                  </Tooltip>
                 </ul>
               </div>
               {/* US-0423 FR2: the activity panel in the bottom-right black; an idle ring has none. */}
