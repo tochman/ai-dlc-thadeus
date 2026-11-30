@@ -10,7 +10,7 @@ vi.mock('../../src/renderer/pulse/vendor/components/ring.js', async (orig) => {
 });
 const { createRing } = await import('../../src/renderer/pulse/vendor/components/ring.js');
 const { default: PulseView } = await import('../../src/renderer/PulseView.jsx');
-const { buildScene, cloudWords, fitRing, placeCloud, projectTilt, TILT } = await import('../../src/renderer/pulse/scene.js');
+const { buildScene, cloudWords, DEFAULT_TILT, fitRing, placeCloud, projectTilt, TILT } = await import('../../src/renderer/pulse/scene.js');
 
 const MIN = 60000;
 const NOW = Date.UTC(2026, 10, 27, 12);
@@ -66,7 +66,7 @@ function mount(snapshot = SNAP, open = vi.fn(), intents = []) {
 }
 
 /** Points at a file's angle on the canvas (1080 x 720 logical, the stub rect is the same size). */
-function pointAt(snapshot, pick, tilt = { yaw: 0, pitch: 0 }) {
+function pointAt(snapshot, pick, tilt = DEFAULT_TILT) {
   const scene = buildScene(snapshot, { name: (a) => a.label ?? t('pulse.unattributed') });
   const f = scene.files.find(pick);
   const { cx, cy, ri } = fitRing(1080, 720);
@@ -474,7 +474,7 @@ describe('PulseView', () => {
     fireEvent.pointerDown(canvas, { ...start, pointerId: 12, button: 0, pointerType: 'mouse' });
     fireEvent.pointerMove(canvas, { ...start, clientX: start.clientX + 32, clientY: start.clientY - 20, pointerId: 12 });
     fireEvent.pointerUp(canvas, { ...start, clientX: start.clientX + 32, clientY: start.clientY - 20, pointerId: 12 });
-    const projectedFile = pointAt(SNAP, (entry) => entry.path === 'src/a.js', { yaw: 8, pitch: 5 });
+    const projectedFile = pointAt(SNAP, (entry) => entry.path === 'src/a.js', { yaw: DEFAULT_TILT.yaw + 8, pitch: DEFAULT_TILT.pitch + 5 });
     fireEvent.pointerDown(canvas, { ...projectedFile, pointerId: 13, button: 0, pointerType: 'mouse' });
     fireEvent.pointerUp(canvas, { ...projectedFile, pointerId: 13 });
     fireEvent.click(canvas, projectedFile);
@@ -656,6 +656,53 @@ describe('PulseView zoom (US-0421)', () => {
     expect(open).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('pulse-zoom-reset'));
     expect(lastTranslate()).toEqual([cx, cy]);
+  });
+
+  // US-0422 FR8: the ring opens tilted; a double-click on the ring puts the tilt back and leaves zoom and pan alone.
+  const lastAxes = () =>
+    ctx.calls
+      .filter((c) => c[0] === 'transform')
+      .at(-1)
+      .slice(1, 5);
+  const defaultAxes = () => [...projectTilt(1, 0, DEFAULT_TILT), ...projectTilt(0, 1, DEFAULT_TILT)];
+
+  it('opens with the default tilt (US-0422 FR8)', async () => {
+    mount();
+    await settle();
+    lastAxes().forEach((v, i) => expect(v).toBeCloseTo(defaultAxes()[i]));
+  });
+
+  it('restores the default tilt on a double-click on the ring, keeping zoom and pan (US-0422 FR8)', async () => {
+    mount();
+    await settle();
+    const canvas = screen.getByTestId('pulse-canvas');
+    canvas.setPointerCapture = vi.fn();
+    const start = pointOnRing();
+    fireEvent.pointerDown(canvas, { ...start, pointerId: 32, button: 0, pointerType: 'mouse' });
+    fireEvent.pointerMove(canvas, { ...start, clientX: start.clientX + 40, clientY: start.clientY - 30, pointerId: 32 });
+    fireEvent.pointerUp(canvas, { ...start, clientX: start.clientX + 40, clientY: start.clientY - 30, pointerId: 32 });
+    expect(lastAxes()).not.toEqual(defaultAxes());
+    fireEvent.click(screen.getByTestId('pulse-zoom-in'));
+    const view = lastTranslate();
+    // The ring's middle at 125 %, zoomed around the centre.
+    fireEvent.doubleClick(canvas, pointOnRing(1.25));
+    lastAxes().forEach((v, i) => expect(v).toBeCloseTo(defaultAxes()[i]));
+    expect(level()).toBe('125 %');
+    expect(lastTranslate()).toEqual(view);
+  });
+
+  it('does not reset the tilt on a double-click away from the ring (US-0422 FR8)', async () => {
+    mount();
+    await settle();
+    const canvas = screen.getByTestId('pulse-canvas');
+    canvas.setPointerCapture = vi.fn();
+    const start = pointOnRing();
+    fireEvent.pointerDown(canvas, { ...start, pointerId: 33, button: 0, pointerType: 'mouse' });
+    fireEvent.pointerMove(canvas, { ...start, clientX: start.clientX + 40, pointerId: 33 });
+    fireEvent.pointerUp(canvas, { ...start, clientX: start.clientX + 40, pointerId: 33 });
+    const tilted = lastAxes();
+    fireEvent.doubleClick(canvas, { clientX: 540, clientY: 245 });
+    expect(lastAxes()).toEqual(tilted);
   });
 
   it('hides the zoom block on an empty ring', async () => {

@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { DiagonalFrame, Pill, useEntrance } from './Lcars.jsx';
 import { useEditor } from './editor/EditorContext.jsx';
 import {
+  DEFAULT_TILT,
   MAX_ZOOM,
   MIN_ZOOM,
   NO_VIEW,
@@ -80,7 +81,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
   const [snap, setSnap] = useState(null);
   const [error, setError] = useState(null);
   const [hover, setHover] = useState(null);
-  const [tilt, setTilt] = useState({ yaw: 0, pitch: 0 });
+  const [tilt, setTilt] = useState(DEFAULT_TILT); // US-0422 FR8
   const [focusKey, setFocusKey] = useState('');
   const dragRef = useRef(null);
   const suppressClickRef = useRef(false);
@@ -335,6 +336,11 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     if (!drag.dragging) setHover(at(e));
     if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
   };
+  /** US-0422 FR8: a double-click on the ring puts the tilt back to its default; zoom and pan stay. */
+  const onDoubleClick = (e) => {
+    const [x, y] = canvasPoint(e);
+    if (isOnRing(x, y, geo, tilt, view)) setTilt(DEFAULT_TILT);
+  };
   const onClick = (e) => {
     if (suppressClickRef.current) {
       suppressClickRef.current = false;
@@ -423,6 +429,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
                 onLostPointerCapture={finishDrag}
                 onPointerLeave={() => !dragRef.current && setHover(null)}
                 onClick={onClick}
+                onDoubleClick={onDoubleClick}
                 onKeyDown={onKeyDown}
               />
               {!empty && (
