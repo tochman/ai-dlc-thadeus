@@ -222,7 +222,8 @@ The CLI refuses a harness that the project hasn't installed.
 - **Acceptance Criteria:**
   - [x] **When** I type a request in the command bar (also `Cmd/Ctrl+K`) and press Compose, **then** the agent tab holds `<command> compose "<request>"`, safely quoted and not submitted.
   - [x] **Given** the composer writes an approved plan, **then** the designer shows it arriving, and a Before / After toggle marks added, removed and changed stages against the previous plan.
-  - [x] **Given** the active intent is in flight, **when** I toggle two stages off, **then** the agent tab holds `<command> --skip a,b`, and the stages show dashed until a `RECOMPOSED` event confirms it.
+  - [ ] **Given** the active intent is in flight, **when** I toggle two stages off, **then** the agent tab holds `<command> --skip a,b`, and the stages show dashed until a `RECOMPOSED` event confirms it.
   - [x] **Given** reduced or no motion, **then** the plan appears without animation, and the Before / After marking still shows.
   - [x] The command bar writes no plan file itself; every change goes through AI-DLC. Every text through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-0906, US-0509
+- **Audit 2026-11-30:** criterion 3 is not met. Each toggle types its own `--skip`, so two toggles give `/aidlc --skip a/aidlc --skip b`, and the dashed state waits for a `RECOMPOSED` that `--skip` never causes. Fixed in US-0066.

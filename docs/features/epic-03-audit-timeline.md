@@ -8,7 +8,7 @@
 
 **Stories:** US-0301–US-0308
 
-**Status (2026-11-30):** ✅ US-0301–US-0302 released in v0.2.0. ✅ US-0303 released in v0.2.9. ✅ US-0304 released in v0.3.35. ✅ US-0305 released in v0.3.35. 📋 US-0306–US-0307 planned, for v0.3.36. 📋 US-0308 planned, for v0.3.37. Each story names its release.
+**Status (2026-11-30):** ✅ US-0301–US-0302 released in v0.2.0. ✅ US-0303 released in v0.2.9. 🚧 US-0304 in progress, for v0.3.36 (shipped partly in v0.3.35). 🚧 US-0305 in progress, for v0.3.36 (shipped partly in v0.3.35). 📋 US-0306–US-0307 planned, for v0.3.36. 📋 US-0308 planned, for v0.3.37. Each story names its release.
 
 **Dependency choice (Q1):** `@tanstack/react-virtual` `3.14.24`, pinned exactly. Hand-rolled windowing with variable row heights, measurement after expand and scroll anchoring would be more code to keep correct than this small, well-maintained library.
 
@@ -55,7 +55,7 @@
   - [x] Every text goes through `t()` in Swedish and English.
 - **Dependencies:** US-0104, US-0201 (cost per run, shown beside velocity)
 
-**US-0304: Intent spans: one shared reading of the audit log** ✅ Released in v0.3.35
+**US-0304: Intent spans: one shared reading of the audit log** 🚧 In progress, for v0.3.36
 - As a **developer of THADEUS**, in order to **build every time based view on one agreed reading of the audit log**, I would like **one pure module that turns an intent's audit events into spans, and says what the intent looked like at any moment**.
 - **Epic:** EPIC-03
 - **Priority:** High
@@ -70,23 +70,25 @@
   - [ ] **Given** the audit shard of `261119-spec-kit-framework` (23,647 lines), copied as a fixture, **then** `buildSpans` runs in under 50 ms.
   - [ ] Unknown events and blocks without a timestamp never throw. The module has no `fs` or Electron imports and at least 90% line coverage. `loadIntentDetail` adds `detail.spans`.
 - **Dependencies:** US-0104, US-0507
+- **Left to do (audit 2026-11-30):** v0.3.35 shipped only part of this story. `workingAgents` runs on `buildSpans` and `detail.spans` is set. Missing: gate, question and park spans; the fixture set under `tests/fixtures/audit/spans/` (only `basic.md`); `timeShare` returns one elapsed number, not parts; the 50 ms test on the large shard; `spans.js` coverage is 79.66%, under the 90% asked.
 
-**US-0305: Waterfall: stages, units and agents on one time axis, with waiting time and cost** ✅ Released in v0.3.35
+**US-0305: Waterfall: stages, units and agents on one time axis, with waiting time and cost** 🚧 In progress, for v0.3.36
 - As a **developer**, in order to **see where an intent's time went, and how much of it was waiting for me**, I would like **a waterfall of every stage, unit and agent on one time axis, with waiting time marked inside each bar and the cost drawn underneath**.
 - **Epic:** EPIC-03
 - **Priority:** High
 - **Complexity:** Large
 - **Source:** GitHub issue [#100](https://github.com/tochman/ai-dlc-thadeus/issues/100)
 - **Acceptance Criteria:**
-  - [x] **Given** an intent with `detail.spans`, **when** I open the new Waterfall tab, **then** phases, stages, units and agents show on one time axis, one bar per span.
-  - [x] **Given** a stage that waited 12 minutes at its gate, **then** its bar shows a 12 minute hatched coral segment, and the panel says `Waiting for approval 12 min`.
-  - [x] The header readout equals `timeShare` for the whole intent; the waiting share leaves parked time out.
-  - [x] **Given** recorded token readings, **then** the cost track ends at the Cost tab's total, within one cent.
+  - [ ] **Given** an intent with `detail.spans`, **when** I open the new Waterfall tab, **then** phases, stages, units and agents show on one time axis, one bar per span.
+  - [ ] **Given** a stage that waited 12 minutes at its gate, **then** its bar shows a 12 minute hatched coral segment, and the panel says `Waiting for approval 12 min`.
+  - [ ] The header readout equals `timeShare` for the whole intent; the waiting share leaves parked time out.
+  - [ ] **Given** recorded token readings, **then** the cost track ends at the Cost tab's total, within one cent.
   - [ ] **Given** a complete intent with a pause longer than 30 minutes (for example overnight), **then** the pause is folded with its length, and the toggle shows it at full width.
-  - [x] **When** I click an event in the panel, **then** the Timeline tab opens with that row expanded and in view.
+  - [ ] **When** I click an event in the panel, **then** the Timeline tab opens with that row expanded and in view.
   - [ ] **Given** an intent in flight, **then** running bars grow live and stop when the stage completes. **Given** a backward jump, **then** the stage shows two attempt rows and a jump marker.
-  - [x] Drawn with the `@visx/*` packages already installed. Keyboard and screen reader access, colour never the only signal, every text through `t()` in Swedish and English, in the LCARS look.
+  - [ ] Drawn with the `@visx/*` packages already installed. Keyboard and screen reader access, colour never the only signal, every text through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-0304, US-0301, US-0208, US-0215
+- **Left to do (audit 2026-11-30):** v0.3.35 shipped the Waterfall tab, but none of its criteria are fully met. The header waiting share is a fixed `0%`; the cost track takes the first intent in `cost.perIntent`, not this one (fixed in US-0065); there are no phase bars; the hatch reads `gateWaitMs`, which `buildSpans` never sets (waits on US-0304); clicking an event only switches tab; no keyboard access, and the hatch colour is fixed. Folding and live growth are not built.
 
 **US-0306: Live unit graph: node states, agents, cost and edge pulses** 📋 Planned, for v0.3.36
 - As a **developer**, in order to **see Construction at work in one glance**, I would like **the unit graph to show each unit's state, agent and cost live, with edges lighting up as work moves on**.
