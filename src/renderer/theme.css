@@ -2159,24 +2159,28 @@ button.tool-row-path:hover { color: var(--steel-text); }
 .pulse-controls .field { display: flex; align-items: center; gap: 10px; margin: 0; }
 .pulse-controls .field-label { color: var(--steel-text); font: 12px var(--font-head); letter-spacing: 0.08em; text-transform: uppercase; }
 .pulse-controls .lcars-select { min-width: 220px; }
-.pulse-harness-legend { display: flex; flex-wrap: nowrap; gap: 8px; margin: 10px 0 0; overflow: hidden; } /* US-0063 FR7: one line, so a narrow window keeps the ring's size */
-.pulse-harness { flex: none; }
-.pulse-harness { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px 4px 4px; border-left: 3px solid var(--steel); background: var(--slate-2); color: var(--text); font: 11px var(--font-head); letter-spacing: 0.05em; text-transform: uppercase; }
-.pulse-harness i { min-width: 32px; padding: 3px 4px; background: var(--steel-deep); color: var(--steel-light); font-style: normal; text-align: center; }
-.pulse-harness--claude { border-color: var(--slate-5); }
-.pulse-harness--claude i { background: var(--slate-5); color: var(--bg); }
-.pulse-harness--opencode { border-color: var(--steel); }
-.pulse-harness--opencode i { background: var(--steel); color: var(--bg); }
-.pulse-harness--codex { border-color: var(--coral); }
-.pulse-harness--codex i { background: var(--coral); color: var(--bg); }
-.pulse-harness--kiro { border-color: var(--slate-4); }
-.pulse-harness--kiro i { background: var(--slate-4); color: var(--bg); }
-.pulse-harness--cursor { border-color: var(--coral-soft); }
-.pulse-harness--cursor i { background: var(--coral-soft); color: var(--bg); }
-.pulse-harness--copilot { border-color: var(--slate-5); }
-.pulse-harness--copilot i { background: var(--slate-5); color: var(--bg); }
-.pulse-harness--unknown { border-color: var(--slate-4); }
-.pulse-harness--unknown i { background: var(--slate-4); color: var(--bg); }
+/* US-0423: HUD panels in the stage's bottom corners, over the black around the ring: 1 px corner brackets, no fills (FR3, FR5).
+   Warm corner in --coral-soft, since amber is kept for the mark and focus ring (US-0417). The tag colours are the harness colours, used as text. */
+.pulse-hud { position: absolute; bottom: 12px; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; pointer-events: none; font: 11px var(--font-head); letter-spacing: 0.05em; text-transform: uppercase; }
+.pulse-hud::before { content: ''; position: absolute; bottom: 0; width: 14px; height: 14px; border-bottom: 1px solid; }
+.pulse-hud--tools { left: 12px; }
+.pulse-hud--tools::before { left: 0; border-left: 1px solid; border-color: var(--coral-soft); }
+.pulse-hud--activity { right: 12px; align-items: flex-end; }
+.pulse-hud--activity::before { right: 0; border-right: 1px solid; border-color: var(--steel-text); }
+.pulse-hud-title { font-size: 10px; letter-spacing: 0.1em; }
+.pulse-hud--tools .pulse-hud-title { color: var(--coral-soft); }
+.pulse-hud--activity .pulse-hud-title { color: var(--steel-text); }
+.pulse-hud ul { display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.pulse-harness { display: flex; gap: 8px; color: var(--slate-5); }
+.pulse-harness i { min-width: 28px; font-style: normal; color: var(--slate-4); }
+.pulse-harness--claude i, .pulse-harness--copilot i { color: var(--slate-5); }
+.pulse-harness--opencode i { color: var(--steel); }
+.pulse-harness--codex i { color: var(--coral); }
+.pulse-harness--cursor i { color: var(--coral-soft); }
+.pulse-hud--activity .pulse-bars { width: 200px; height: 28px; margin: 0; }
+.pulse-hud-key { display: flex; gap: 10px; color: var(--muted); }
+/* US-0423 FR7: a narrow stage shows tags only; the names stay for screen readers and in the title. */
+.pulse-hud--compact .pulse-hud-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* US-0419: the quiet ring gets an LCARS standby panel. US-0063 FR5: it sits in the stage's top-left corner, clear of the ring. */
 .pulse-stage { position: relative; }
 .pulse-empty { position: absolute; left: 12px; top: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: min(300px, calc(100% - 24px)); padding: 12px 16px 14px; background: color-mix(in srgb, var(--slate-2) 94%, transparent); border-left: 4px solid var(--steel-deep); box-shadow: 0 12px 36px var(--bg); }
@@ -2185,15 +2189,10 @@ button.tool-row-path:hover { color: var(--steel-text); }
 .pulse-empty-title { margin: 2px 0 0; font-family: var(--font-head); font-size: 18px; letter-spacing: 0.04em; color: var(--steel-light); }
 .pulse-empty-text { margin: 0; color: var(--text-2); }
 .pulse-empty-hint { margin: 0; font-size: 13px; color: var(--muted); }
-/* US-0419: the fifteen-minute bars are a footer strip, with the action colours named. US-0063 FR6: it lies over the stage's bottom. */
-.pulse-foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 8px 12px 8px 10px; background: var(--slate-2); border-left: 4px solid var(--steel-deep); }
-.pulse-foot-label { flex: none; padding-left: 10px; font-family: var(--font-head); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--steel-text); }
-.pulse-foot .pulse-bars { flex: 1 1 220px; min-width: 0; margin: 0; }
-.pulse-legend { flex: none; display: flex; align-items: center; gap: 12px; font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
-.pulse-key { display: inline-block; width: 9px; height: 9px; margin-right: 5px; vertical-align: middle; }
-.pulse-key--read { background: var(--steel-text); }
-.pulse-key--write { background: var(--text); }
-.pulse-key--delete { background: var(--coral); }
+.pulse-key { display: inline-block; width: 8px; height: 8px; margin-right: 5px; vertical-align: middle; border: 1px solid; box-sizing: border-box; }
+.pulse-key--read { border-color: var(--steel-text); }
+.pulse-key--write { border-color: var(--text); }
+.pulse-key--delete { border-color: var(--coral); }
 .pulse-view .lcars-df-in { --df-top: 104px; min-height: 420px; }
 /* US-0063 FR10: a short window gets the narrow frame's layout (the arm as a row above the stage), so the frame never
    grows past the foot bar. Mirrors the @container (max-width: 560px) rules above. */

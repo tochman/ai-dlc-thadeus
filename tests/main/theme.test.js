@@ -404,13 +404,13 @@ describe('Astrometrics layout (US-0063)', () => {
     expect(card).not.toMatch(/translate/);
   });
 
-  it('lays the foot strip over the bottom of the stage (FR6)', () => {
-    const foot = rule('.pulse-foot');
-    expect(foot).toMatch(/position:\s*absolute/);
-    expect(foot).toMatch(/bottom:\s*0/);
-  });
-
-  it('keeps the harness legend on one line, so a narrow window does not shrink the ring (FR7)', () => {
-    expect(rule('.pulse-harness-legend')).toMatch(/flex-wrap:\s*nowrap/);
+  it('lays the HUD panels over the stage, clear of the pointer, with no fill (US-0423 FR3, FR5)', () => {
+    const hud = rule('.pulse-hud');
+    expect(hud).toMatch(/position:\s*absolute/);
+    expect(hud).toMatch(/pointer-events:\s*none/);
+    expect(hud).not.toMatch(/background/);
+    expect(rule('.pulse-hud--tools')).toMatch(/left:\s*12px/);
+    expect(rule('.pulse-hud--activity')).toMatch(/right:\s*12px/);
+    expect(css).not.toMatch(/\.pulse-foot|\.pulse-harness-legend/);
   });
 });

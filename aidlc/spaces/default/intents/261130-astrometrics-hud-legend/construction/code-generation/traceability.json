@@ -1,0 +1,15 @@
+{
+  "story": "US-0423",
+  "links": [
+    { "req": "FR1", "code": "src/renderer/PulseView.jsx (pulse-hud-tools)", "test": "tests/renderer/PulseView.test.jsx (legend in the tools HUD)" },
+    { "req": "FR2", "code": "src/renderer/PulseView.jsx (pulse-hud-activity)", "test": "tests/renderer/PulseView.test.jsx (activity HUD, idle has none)" },
+    { "req": "FR3", "code": "src/renderer/theme.css (.pulse-hud)", "test": "tests/main/theme.test.js (HUD panels)" },
+    { "req": "FR4", "code": "src/renderer/PulseView.jsx#fit", "test": "tests/renderer/PulseView.test.jsx (fittedHeight)" },
+    { "req": "FR5", "code": "src/renderer/PulseView.jsx (.pulse-stage children)", "test": "tests/renderer/PulseView.test.jsx (FR5)" },
+    { "req": "FR6", "code": "src/renderer/pulse/scene.js#fitRing", "test": "tests/renderer/pulseScene.test.jsx (US-0423 FR6)" },
+    { "req": "FR7", "code": "src/renderer/PulseView.jsx (pulse-hud--compact), theme.css", "test": "tests/renderer/PulseView.test.jsx (FR7)" },
+    { "req": "NFR1", "code": "src/renderer/PulseView.jsx (ul aria-label, aria-hidden key)", "test": "tests/renderer/PulseView.test.jsx" },
+    { "req": "NFR3", "code": "no new files or dependencies", "test": "n/a" },
+    { "req": "NFR4", "code": "src/renderer/theme.css (no motion in .pulse-hud)", "test": "tests/main/theme.test.js" }
+  ]
+}

@@ -476,6 +476,12 @@
     "idle": "Vilande",
     "window": "Senaste 15 minuterna",
     "agents": "{n, plural, one {# agent} other {# agenter}}",
+    "tools": "Verktyg",
+    "kindShort": {
+      "read": "L",
+      "write": "S",
+      "delete": "T"
+    },
     "kind": {
       "read": "läser",
       "write": "skriver",
