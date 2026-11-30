@@ -363,8 +363,15 @@ function watchConfig(projectId) {
     p.configWatcher = watchFiles({
       root: p.root,
       paths: [...CONFIG_WATCH_PATHS, INFLIGHT_PATH], // the inflight file changes "Arbetar nu"
-      onChange: () => {
-        if (!p.sender.isDestroyed()) p.sender.send('config:changed', { projectId });
+      onChange: (list = []) => {
+        if (p.sender.isDestroyed()) return;
+        p.sender.send('config:changed', { projectId });
+        // US-0907 FR3, FR4.2: a changed plan file is the composed plan (or the RECOMPOSED confirmation) arriving.
+        // ponytail: any plan file write counts, a hand edit too; switch to a composer event when AI-DLC emits one.
+        const paths = list.filter((path) => /(^|\/)scopes\//.test(path));
+        if (!paths.length) return;
+        p.sender.send('plan:composed', { projectId, paths });
+        p.sender.send('plan:recomposed', { projectId, paths });
       },
       onError: (err) => console.error(`Bevakning av AI-DLC-konfigurationen misslyckades för ${p.root}:`, err)
     });
