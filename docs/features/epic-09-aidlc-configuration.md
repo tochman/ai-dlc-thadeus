@@ -26,7 +26,7 @@
 
 **Stories:** US-0901–US-0907
 
-**Status (2026-11-30):** ✅ US-0901–US-0904 released (v0.2.2–v0.2.4). ✅ US-0905 released in v0.2.14. ✅ US-0906 released in v0.3.33 (first tagged v0.3.4). ✅ US-0907 done, for v0.3.35. Each story names its release.
+**Status (2026-11-30):** ✅ US-0901–US-0904 released (v0.2.2–v0.2.4). ✅ US-0905 released in v0.2.14. ✅ US-0906 released in v0.3.33 (first tagged v0.3.4). ✅ US-0907 released in v0.3.35. Each story names its release.
 
 ---
 
@@ -212,7 +212,7 @@ The CLI refuses a harness that the project hasn't installed.
 - **Notes:** The issue suggests React Flow (xyflow, MIT); the dependency is chosen at the build. The AI-DLC adapter comes first. Built in intent `261127-release-034`; merged in #173.
 - **Dependencies:** US-0903, US-0905, US-1401, US-1403
 
-**US-0907: Compose a plan from a sentence in the designer, and change a running plan directly** ✅ Done, for v0.3.35
+**US-0907: Compose a plan from a sentence in the designer, and change a running plan directly** ✅ Released in v0.3.35
 - As a **developer**, in order to **get a plan from a sentence and then adjust it by hand**, I would like **a command bar in the plan designer that asks AI-DLC's composer for a plan and shows the proposal arriving on the canvas**.
 - **Epic:** EPIC-09
 - **Priority:** Medium
