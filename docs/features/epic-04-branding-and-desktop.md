@@ -6,9 +6,9 @@
 
 > Auctum AIDLC Control should look and behave like a proper Auctum desktop app wherever it shows up: in the Dock, the application menu, the window switcher, the installer and the Linux launcher. Inside the app it should feel like a living bridge console. EPIC-01 added the name, splash screen, in-app logo and the restrained LCARS theme. This epic covers the parts of the operating system that still show Electron defaults, and the motion and light that make the theme come alive without hurting readability.
 
-**Stories:** US-0401, US-0402, US-0403, US-0404, US-0405, US-0406, US-0407, US-0408, US-0409, US-0410, US-0411, US-0412, US-0413, US-0414, US-0415, US-0416, US-0417, US-0418, US-0419, US-0420, US-0421
+**Stories:** US-0401, US-0402, US-0403, US-0404, US-0405, US-0406, US-0407, US-0408, US-0409, US-0410, US-0411, US-0412, US-0413, US-0414, US-0415, US-0416, US-0417, US-0418, US-0419, US-0420, US-0421, US-0422
 
-**Status (2026-11-29):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. 📋 US-0421 planned. Each story names its release.
+**Status (2026-11-30):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. 📋 US-0421 planned. 📋 US-0422 planned, for v0.3.37. Each story names its release.
 
 ---
 
@@ -460,3 +460,20 @@
   - [ ] No emojis anywhere in the Astrometrics ring (labels, marks, tooltips).
   - [ ] Every text goes through `t()` in Swedish and English, in the LCARS look; no new dependency.
 - **Dependencies:** US-0063, US-0420
+
+**US-0422: Astrometrics lightning: flashes for activity, and a tilted ring by default** 📋 Planned, for v0.3.37
+- As a **developer watching Astrometrics**, in order to **feel at a glance when and where the agents are working**, I would like **lightning-like lines and flashes inside the ring when something happens, strong for file actions and softer for token use and other activity, and the ring tilted from the start**.
+- **Epic:** EPIC-04
+- **Priority:** Medium
+- **Complexity:** Medium
+- **Background:** Asked for 2026-11-30, with a plasma-ball picture as the model: branching lines of light that fork from the centre out to the rim. Today the ring opens flat and must be dragged to get the tilted view the person likes (the screenshot of 2026-11-30 shows it). Related to US-0421, which makes the existing pulse lines stronger; this story adds the flashes and the default tilt and can ship without it.
+- **Acceptance Criteria:**
+  - [ ] **Given** a read, write or delete, **when** it arrives, **then** a branching line of light flashes from the agent towards the file's place on the ring and fades out within about a second; it keeps the read, write and delete colours.
+  - [ ] **Given** token use, or activity in an intent or a free agent that touches no file, **then** a softer, thinner flash shows near that agent, clearly weaker than a file flash.
+  - [ ] Many events at once never stack into a solid block: flashes are capped per second, and the ring, labels and hover callouts stay readable behind them.
+  - [ ] The ring opens tilted, as in the 2026-11-30 screenshot, instead of flat; dragging still tilts it within the same bounds, and a double-click puts it back to the default tilt.
+  - [ ] The flashes follow the ring's tilt, and hit-testing of files and agents stays correct with the default tilt.
+  - [ ] Under reduced motion there are no flashes; the ring is a still frame, still tilted.
+  - [ ] Drawn on the existing canvas in the LCARS look, with no new dependency; any new text goes through `t()` in Swedish and English.
+- **Dependencies:** US-0419, US-0420
+
