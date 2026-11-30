@@ -55,7 +55,7 @@
   - [x] Every text goes through `t()` in Swedish and English.
 - **Dependencies:** US-0104, US-0201 (cost per run, shown beside velocity)
 
-**US-0304: Intent spans: one shared reading of the audit log** 📋 Planned, for v0.3.35
+**US-0304: Intent spans: one shared reading of the audit log** ✅ Done, for v0.3.35
 - As a **developer of THADEUS**, in order to **build every time based view on one agreed reading of the audit log**, I would like **one pure module that turns an intent's audit events into spans, and says what the intent looked like at any moment**.
 - **Epic:** EPIC-03
 - **Priority:** High
