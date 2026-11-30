@@ -766,5 +766,13 @@
     "scope": "quick-fix",
     "status": "complete",
     "request": "79bf51a2"
+  },
+  {
+    "uuid": "01a22e14-608a-7f22-bbdf-5b855d48b262",
+    "slug": "sync-skips-folders",
+    "dirName": "261130-sync-skips-folders",
+    "scope": "quick-fix",
+    "status": "complete",
+    "request": "55374805"
   }
 ]

@@ -42,7 +42,7 @@ async function readOrNull(root, rel) {
   try {
     return await readText(root, rel);
   } catch (err) {
-    if (err.code === 'ENOENT') return null;
+    if (err.code === 'ENOENT' || err.code === 'EISDIR') return null; // US-0070 AC1: a folder is no file to sync
     throw err;
   }
 }
@@ -215,9 +215,9 @@ export function watchThadeus(root, onChange, { onError = console.error, debounce
   const seen = new Set();
   let timer = null;
   const watcher = chokidar.watch(base, { ignoreInitial: true, ignored: (p) => !keep(relOf(p)) });
-  watcher.on('all', (_event, p) => {
+  watcher.on('all', (event, p) => {
     const rel = relOf(p);
-    if (!ours(rel)) return;
+    if (event === 'addDir' || event === 'unlinkDir' || !ours(rel)) return; // US-0070 AC2: files only
     seen.add(rel);
     clearTimeout(timer);
     timer = setTimeout(() => {
