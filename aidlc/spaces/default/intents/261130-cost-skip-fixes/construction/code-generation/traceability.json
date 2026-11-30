@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "stories": {
+    "US-0065": {
+      "code": ["src/renderer/Waterfall.jsx", "src/renderer/IntentDetail.jsx"],
+      "tests": ["tests/renderer/Waterfall.test.jsx"]
+    },
+    "US-0066": {
+      "code": ["src/renderer/PlanDesigner.jsx"],
+      "tests": ["tests/renderer/PlanDesigner.test.jsx"]
+    },
+    "US-0512": {
+      "code": [],
+      "tests": ["tests/main/fixRequest.test.js", "tests/renderer/Timeline.test.jsx"]
+    }
+  }
+}
