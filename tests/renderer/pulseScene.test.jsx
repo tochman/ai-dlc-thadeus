@@ -432,6 +432,16 @@ describe('the rework: fit, names, colours and marks (steps 10-12)', () => {
     expect(g.ri).toBeGreaterThan(1.5 * ((300 - LABEL_SPACE - 4) / 1.15));
   });
 
+  it('keeps the ring clear of the HUD panels in the bottom corners (US-0423 FR6)', () => {
+    const hud = { w: 220, h: 80 };
+    // Narrow stage: the ring reaches the corners, so it stops above the taller panel plus 12 px.
+    const g = fitRing(600, 500, hud);
+    expect(g.cy + (g.ro + LABEL_SPACE) * TILT).toBeLessThanOrEqual(500 - hud.h - 12 + 1e-6);
+    expect([g.cx, g.cy]).toEqual([300, 250]);
+    // Wide stage: the corners are clear of the ring, so the panels cost it nothing.
+    expect(fitRing(1600, 500, hud).ri).toBeCloseTo(fitRing(1600, 500).ri);
+  });
+
   it('hit-tests against the fitted ring (step 10)', () => {
     const scene = buildScene(SNAP, { name });
     const g = fitRing(600, 900);

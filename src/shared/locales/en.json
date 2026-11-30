@@ -476,6 +476,12 @@
     "idle": "Idle",
     "window": "Last 15 minutes",
     "agents": "{n, plural, one {# agent} other {# agents}}",
+    "tools": "Tools",
+    "kindShort": {
+      "read": "R",
+      "write": "W",
+      "delete": "D"
+    },
     "kind": {
       "read": "read",
       "write": "write",

@@ -48,6 +48,7 @@ export function unprojectTilt(x, y, tilt = {}) {
   return [(d * x - b * y) / determinant, (a * y - c * x) / determinant];
 }
 const MARGIN = 4; // step 15: as small as it can be
+const HUD_GAP = 12; // US-0423: the HUD panels' distance from the stage edges
 const FADE_IN = 1500; // a word fades in over 1.5 s from its first touch
 const WORD_LIFE = 4000; // and out over 4 s after its last
 const LINK = 1500; // an asteroid flies for 1.5 s
@@ -165,8 +166,11 @@ export function placeCloud(words, ri, measure) {
  * Steps 10, 15, US-0063 FR4: a centred ring that fits a w x h canvas with its scale and a 4 px margin. The ring is
  * drawn squashed by TILT, so its height is (ro + scale) * TILT: it fills the tighter of the width and height / TILT.
  */
-export function fitRing(w, h) {
-  const outer = Math.min(w / 2 - MARGIN, (h / 2 - MARGIN) / TILT);
+export function fitRing(w, h, hud = { w: 0, h: 0 }) {
+  let outer = Math.min(w / 2 - MARGIN, (h / 2 - MARGIN) / TILT);
+  // US-0423 FR6: when the ring reaches the bottom-corner HUD panels, it stops above the taller one plus 12 px.
+  // ponytail: tests the ring's bounding box, not the ellipse, so a ring that only grazes a corner shrinks a little early.
+  if (hud.h && outer > w / 2 - HUD_GAP - hud.w) outer = Math.min(outer, (h / 2 - hud.h - HUD_GAP) / TILT);
   const ri = Math.max(1, (outer - LABEL_SPACE) / 1.15);
   return { w, h, cx: w / 2, cy: h / 2, ri, ro: ri * 1.15, facing: null };
 }

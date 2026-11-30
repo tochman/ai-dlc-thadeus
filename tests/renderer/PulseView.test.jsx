@@ -190,8 +190,8 @@ describe('PulseView', () => {
       'terminal-footbar': { top: footTop, height: 28 },
       'lcars-df-arm': { height: 300 },
       'pulse-stage': { top: 200 },
-      'pulse-harness-legend': { height: 40 },
-      'pulse-foot': { height: 60 }
+      'pulse-hud-tools': { height: 40 },
+      'pulse-hud-activity': { height: 60 }
     };
     const orig = HTMLElement.prototype.getBoundingClientRect;
     HTMLElement.prototype.getBoundingClientRect = function () {
@@ -218,20 +218,22 @@ describe('PulseView', () => {
     }
   };
 
-  it('takes the harness legend off the stage, so nothing goes past the window (US-0063 FR1)', async () => {
-    // 900 less the gap of 14, less the stage top 200, less the legend 40 (no margins or padding in jsdom)
-    expect(await fittedHeight(SNAP)).toBe('646px');
+  it('takes no row under the stage off it: the HUD lies inside the stage (US-0423 FR4, FR6)', async () => {
+    // 900 less the gap of 14, less the stage top 200; the 40 and 60 px HUD panels take nothing
+    expect(await fittedHeight(SNAP)).toBe('686px');
   });
 
-  it('lays the foot strip over the bottom of the stage, so it takes no height from the ring (US-0063 FR6)', async () => {
+  it('puts both HUD panels inside the stage, over the black around the ring (US-0423 FR5)', async () => {
     mount();
     await settle();
-    expect(screen.getByTestId('pulse-foot').parentElement).toBe(screen.getByTestId('pulse-canvas').parentElement);
+    const stage = screen.getByTestId('pulse-canvas').parentElement;
+    expect(screen.getByTestId('pulse-hud-tools').parentElement).toBe(stage);
+    expect(screen.getByTestId('pulse-hud-activity').parentElement).toBe(stage);
   });
 
   it("takes the frame's bottom padding off the stage, so the frame ends above the foot bar (US-0063 FR3)", async () => {
-    // 646 from FR1, less the frame's 70 px bottom padding that holds the LCARS bottom bar
-    expect(await fittedHeight(SNAP, '70px')).toBe('576px');
+    // 686 from US-0423 FR4, less the frame's 70 px bottom padding that holds the LCARS bottom bar
+    expect(await fittedHeight(SNAP, '70px')).toBe('616px');
   });
 
   it('switches to the short layout when the side arm would push the frame past the foot bar (US-0063 FR10)', async () => {
@@ -330,19 +332,23 @@ describe('PulseView', () => {
     expect(screen.getByTestId('pulse-empty')).toBeTruthy();
     expect(screen.getByText(t('pulse.emptyTitle'))).toBeTruthy();
     expect(screen.getByText(t('pulse.empty'))).toBeTruthy();
-    // US-0063 FR6: the strip lies over the stage, so an idle ring shows no strip and keeps no space for it.
+    // US-0423 FR2: an idle ring shows no activity panel.
+    expect(screen.queryByTestId('pulse-hud-activity')).toBeNull();
     expect(screen.queryByTestId('pulse-foot')).toBeNull();
   });
 
-  it('puts the fifteen-minute bars in the footer with their legend (US-0419)', async () => {
+  it('puts the fifteen-minute bars and their key in the activity HUD panel (US-0419, US-0423 FR2)', async () => {
     mount();
     await settle();
-    const foot = screen.getByTestId('pulse-foot');
-    expect(foot.querySelector('[data-testid="pulse-bars"]')).not.toBeNull();
-    expect(foot.textContent).toContain(t('pulse.window'));
-    expect(foot.textContent).toContain(t('pulse.kind.read'));
-    expect(foot.textContent).toContain(t('pulse.kind.write'));
-    expect(foot.textContent).toContain(t('pulse.kind.delete'));
+    const hud = screen.getByTestId('pulse-hud-activity');
+    expect(screen.queryByTestId('pulse-foot')).toBeNull();
+    expect(hud.querySelector('[data-testid="pulse-bars"]')).not.toBeNull();
+    expect(hud.textContent).toContain(t('pulse.window'));
+    const key = hud.querySelector('.pulse-hud-key');
+    expect(key.getAttribute('aria-hidden')).toBe('true');
+    expect(key.textContent).toContain(t('pulse.kind.read'));
+    expect(key.textContent).toContain(t('pulse.kind.write'));
+    expect(key.textContent).toContain(t('pulse.kind.delete'));
     expect(screen.getByText((_, el) => el.classList.contains('lcars-tagbox')).textContent).toContain(t('pulse.live'));
     expect(screen.getByText((_, el) => el.classList.contains('lcars-tagbox')).textContent).toContain(t('pulse.agents', { n: SNAP.agents.length }));
   });
@@ -405,13 +411,50 @@ describe('PulseView', () => {
     expect(screen.getByTestId('pulse-tooltip').textContent).toContain('Claude Code [CLD]');
   });
 
+  it('shows tags only and a short key in a narrow stage, names kept in the tooltip and the accessible text (US-0423 FR7)', async () => {
+    let fire;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb) {
+          this.cb = cb;
+        }
+        observe(target) {
+          if (target.classList.contains('pulse-stage')) fire = (w, h) => this.cb([{ target, contentRect: { width: w, height: h } }]);
+        }
+        disconnect() {}
+      }
+    );
+    mount();
+    await settle();
+    const stage = screen.getByTestId('pulse-canvas').parentElement;
+    await act(async () => fire(900, 600));
+    expect(stage.classList.contains('pulse-hud--compact')).toBe(false);
+    await act(async () => fire(600, 400));
+    expect(stage.classList.contains('pulse-hud--compact')).toBe(true);
+    const claude = [...screen.getByTestId('pulse-hud-tools').querySelectorAll('li')].find((li) => li.textContent.includes('CLD'));
+    // US-0414 FR2.1: no native title; the shared Tooltip shows the name.
+    expect(claude.hasAttribute('title')).toBe(false);
+    fireEvent.focus(claude);
+    expect(screen.getByRole('tooltip').textContent).toBe('Claude Code');
+    fireEvent.blur(claude);
+    expect(claude.textContent).toContain('Claude Code');
+    const key = screen.getByTestId('pulse-hud-activity').querySelector('.pulse-hud-key');
+    expect(key.textContent).toBe(['read', 'write', 'delete'].map((k) => t(`pulse.kindShort.${k}`)).join(''));
+    vi.unstubAllGlobals();
+  });
+
   it('shows a harness legend with an Unknown fallback and can focus one intent or a free session', async () => {
     mount(SNAP, vi.fn(), [{ dirName: 'intent-a', slug: 'Astro' }]);
     await settle();
-    const legend = screen.getByTestId('pulse-harness-legend');
-    expect(legend.textContent).toContain('Claude');
-    expect(legend.textContent).toContain('opencode');
-    expect(legend.textContent).toContain(t('pulse.unknownHarness'));
+    // US-0423 FR1, NFR1: a HUD list titled Tools, one item per harness plus Unknown.
+    expect(screen.queryByTestId('pulse-harness-legend')).toBeNull();
+    const hud = screen.getByTestId('pulse-hud-tools');
+    expect(hud.textContent).toContain(t('pulse.tools'));
+    const list = hud.querySelector('ul');
+    expect(list.getAttribute('aria-label')).toBe(t('pulse.harnessLegend'));
+    const items = [...list.querySelectorAll('li')];
+    expect(items.map((li) => li.textContent)).toEqual(expect.arrayContaining(['CLDClaude Code', 'OPNopencode', `UNK${t('pulse.unknownHarness')}`]));
     const focus = screen.getByTestId('pulse-focus-select');
     expect(focus.options[1].textContent).toContain('Astro');
     fireEvent.change(focus, { target: { value: 'intent:intent-a' } });

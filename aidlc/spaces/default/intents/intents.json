@@ -790,5 +790,13 @@
     "scope": "visual-express",
     "status": "complete",
     "request": "f3e17133"
+  },
+  {
+    "uuid": "01a22e8f-4735-773b-8226-ae90fc73fdff",
+    "slug": "astrometrics-hud-legend",
+    "dirName": "261130-astrometrics-hud-legend",
+    "scope": "visual-express",
+    "status": "complete",
+    "request": "b2f0abdf"
   }
 ]

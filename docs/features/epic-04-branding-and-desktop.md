@@ -8,7 +8,7 @@
 
 **Stories:** US-0401, US-0402, US-0403, US-0404, US-0405, US-0406, US-0407, US-0408, US-0409, US-0410, US-0411, US-0412, US-0413, US-0414, US-0415, US-0416, US-0417, US-0418, US-0419, US-0420, US-0421, US-0422, US-0423
 
-**Status (2026-11-30):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. ✅ US-0421 and US-0422 done, for v0.3.37. 🚧 US-0423 in progress, for v0.3.37. Each story names its release.
+**Status (2026-12-01):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. ✅ US-0421 and US-0422 done, for v0.3.37. ✅ US-0423 done, for v0.3.37. Each story names its release.
 
 ---
 
@@ -477,18 +477,18 @@
   - [x] Drawn on the existing canvas in the LCARS look, with no new dependency; any new text goes through `t()` in Swedish and English.
 - **Dependencies:** US-0419, US-0420
 
-**US-0423: Astrometrics legend as a HUD around the ring** 🚧 In progress, for v0.3.37
+**US-0423: Astrometrics legend as a HUD around the ring** ✅ Done, for v0.3.37
 - As a **developer watching Astrometrics**, in order to **give the ring more room and read the legend without looking away from it**, I would like **the legend shown HUD-style in the dark corners around the ring instead of in the bars at the bottom**.
 - **Epic:** EPIC-04
 - **Priority:** Medium
 - **Complexity:** Medium
 - **Background:** Asked for 2026-11-30, with a screenshot. Today the "Last 15 minutes" strip with its read, write and delete key, and a row of tool chips (CLD, OPN, CDX, KRO, CUR, CPL, UNK), sit in bars under the ring and take height from it, while the dark corners around the ring are empty.
 - **Acceptance Criteria:**
-  - [ ] **Given** the Astrometrics view, **then** the tool legend and the read, write and delete key are drawn HUD-style in the dark areas around the ring (thin lines, corner brackets, small LCARS labels), not in bars under it.
-  - [ ] The bottom bars no longer hold the legend, and the ring gets the height they freed.
-  - [ ] The HUD never covers the ring, its labels, the hover callout or the Activity Focus picker, at the app's smallest window size and at larger ones.
-  - [ ] The legend still shows the same information: each tool's tag and name in its colour, and the read, write and delete colours; the "Last 15 minutes" activity strip keeps a place in the HUD.
-  - [ ] Zoom, pan, tilt and the flashes from US-0421 and US-0422 work as before, and the HUD stays fixed on screen while the ring zooms and pans.
-  - [ ] In the LCARS look, with no new dependency; any new text goes through `t()` in Swedish and English.
+  - [x] **Given** the Astrometrics view, **then** the tool legend and the read, write and delete key are drawn HUD-style in the dark areas around the ring (thin lines, corner brackets, small LCARS labels), not in bars under it.
+  - [x] The bottom bars no longer hold the legend, and the ring gets the height they freed.
+  - [x] The HUD never covers the ring, its labels, the hover callout or the Activity Focus picker, at the app's smallest window size and at larger ones.
+  - [x] The legend still shows the same information: each tool's tag and name in its colour, and the read, write and delete colours; the "Last 15 minutes" activity strip keeps a place in the HUD.
+  - [x] Zoom, pan, tilt and the flashes from US-0421 and US-0422 work as before, and the HUD stays fixed on screen while the ring zooms and pans.
+  - [x] In the LCARS look, with no new dependency; any new text goes through `t()` in Swedish and English.
 - **Dependencies:** US-0421, US-0422
 
