@@ -113,6 +113,28 @@ describe('PlanDesigner command bar (US-0907)', () => {
     expect(screen.getByTestId('plan-designer-stage-code-generation').className).not.toContain('is-skipped');
   });
 
+  // US-0066 (US-0907 criterion 3): every stage turned off goes into one --skip line.
+  const all = { 'workspace-scaffold': 'EXECUTE', 'scope-definition': 'EXECUTE', 'code-generation': 'EXECUTE' };
+
+  it('in flight, turning two stages off types one --skip a,b line in place of the first, without Enter (US-0066)', () => {
+    listen();
+    render(designer({ inFlight: true, stages: all }));
+    fireEvent.click(screen.getByTestId('plan-designer-toggle-scope-definition'));
+    fireEvent.click(screen.getByTestId('plan-designer-toggle-code-generation'));
+    expect(terminal.type).toHaveBeenCalledTimes(2);
+    expect(terminal.type).toHaveBeenLastCalledWith('agent', `\x15${CLAUDE.commands.aidlc} --skip scope-definition,code-generation`, { submit: false });
+  });
+
+  it('clears a dashed stage once the stage map records it as SKIP (US-0066)', () => {
+    listen();
+    const { rerender } = render(designer({ inFlight: true, stages: all }));
+    fireEvent.click(screen.getByTestId('plan-designer-toggle-scope-definition'));
+    fireEvent.click(screen.getByTestId('plan-designer-toggle-code-generation'));
+    rerender(designer({ inFlight: true, stages: { ...all, 'scope-definition': 'SKIP' } }));
+    expect(screen.getByTestId('plan-designer-stage-scope-definition').className).not.toContain('is-skipped');
+    expect(screen.getByTestId('plan-designer-stage-code-generation').className).toContain('is-skipped');
+  });
+
   it('shows the marking instantly under reduced motion (NFR1)', () => {
     const orig = window.matchMedia;
     window.matchMedia = (q) => ({ matches: q.includes('reduce') });
