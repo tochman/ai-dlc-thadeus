@@ -11,7 +11,7 @@ import path from 'node:path';
 import { defaultExec } from '../../src/main/exec.js';
 import { splice } from '../../src/main/agentHooks.js';
 import { addThadeus, readRecord, recordFile } from '../../src/main/planningRecord.js';
-import { isThadeusPath, syncCycle } from '../../src/main/thadeusSync.js';
+import { isThadeusPath, syncCycle, watchThadeus } from '../../src/main/thadeusSync.js';
 
 const env = { ...process.env, GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@example.com' };
 const run = (cwd, ...args) => execFileSync('git', ['-c', 'init.defaultBranch=main', ...args], { cwd, env, encoding: 'utf8' }).trim();
@@ -218,6 +218,29 @@ describe('the sync cycle (US-0609 FR3)', () => {
     expect(atOrigin(LOG)).toBe(read(LOG));
     expect(run(origin, 'show', '--name-only', '--format=', 'main')).toBe(LOG);
     expect((await readRecord(userData, clone)).actions).toEqual([]);
+  });
+
+  it('drops a folder in the waiting list and pushes the rest (US-0070 AC1)', async () => {
+    await write('.thadeus/usage/machine.json', '{}');
+    await write(LOG, JSON.stringify([reading()]));
+    await waiting('.thadeus/usage');
+    await waiting(LOG);
+
+    expect(await syncCycle(ctx)).toMatchObject({ pushed: true, pending: 0 });
+
+    expect(atOrigin(LOG)).toBe(read(LOG));
+    expect((await readRecord(userData, clone)).actions).toEqual([]);
+  });
+
+  it('reports a new file under .thadeus/ but not its new folder (US-0070 AC2)', async () => {
+    const seen = [];
+    const w = watchThadeus(clone, (files) => seen.push(...files.map((f) => f.file)), { debounceMs: 50 });
+    await w.ready;
+    await write('.thadeus/fresh/a.json', '{}');
+    await vi.waitFor(() => expect(seen).toContain('.thadeus/fresh/a.json'), { timeout: 3000 });
+    await w.close();
+
+    expect(seen).not.toContain('.thadeus/fresh');
   });
 
   it('commits nothing when only a file that is on neither side waits (US-0047 AC2)', async () => {
