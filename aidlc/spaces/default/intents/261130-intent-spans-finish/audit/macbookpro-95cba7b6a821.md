@@ -514,3 +514,97 @@
 **Message Id**: 6836e3e2
 
 ---
+
+## Human Turn
+**Timestamp**: 2026-11-30T18:45:11Z
+**Event**: HUMAN_TURN
+**Session**: 3a5d9cb1-04d4-4710-b6c6-46569f4a2814
+**Origin**: person
+**Source**: picker
+**Picked**: ["Move the tag (Recommended)"]
+**Message Id**: f240e733
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261130-intent-spans-finish/construction/code-generation/code-generation-questions.md","entries":{"Plan Approval":"216dcfa051732ec9"}}
+
+---
+
+## Question Replied
+**Timestamp**: 2026-11-30T18:45:12Z
+**Event**: QUESTION_REPLIED
+**Session**: 3a5d9cb1-04d4-4710-b6c6-46569f4a2814
+**Question**: The v0.3.35 tag is on GitHub, but its release run failed in verify, so no release was published. The cause was a missing heading in the release plan, and the fix is PR #194 (CI running). After it merges, how should v0.3.35 get released?
+**Reply**: Move the tag (Recommended)
+**Options**: ["Move the tag (Recommended)","Release as v0.3.36"]
+
+---
+
+## Human Turn
+**Timestamp**: 2026-11-30T18:45:50Z
+**Event**: HUMAN_TURN
+**Session**: 3a5d9cb1-04d4-4710-b6c6-46569f4a2814
+**Origin**: person
+**Source**: typed
+**Message Id**: 0d7e7edd
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261130-intent-spans-finish/construction/code-generation/code-generation-questions.md","entries":{"Plan Approval":"216dcfa051732ec9"}}
+
+---
+
+## Plan Approval Blocked
+**Timestamp**: 2026-11-30T18:46:12Z
+**Event**: PLAN_APPROVAL_BLOCKED
+**Guard**: plan-approval-guard
+**Reason**: plan-approval
+**Tool**: Bash
+**Session**: 3a5d9cb1-04d4-4710-b6c6-46569f4a2814
+**Stage**: code-generation
+**Unit**: (missing marker)
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-11-30T18:46:12Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: code-generation
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-11-30T18:46:45Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: a3e84fd5f752ad4b5
+**Message**: <analysis>\nHere is what happened, in order.\n\n1. **Resuming the US-0309 build.** I picked up the plan to re-issue the developer dispatch for the US-0309 build. I pulled the refused hook input out of th
+
+---
+
+## Host Turn
+**Timestamp**: 2026-11-30T18:55:32Z
+**Event**: HOST_TURN
+**Session**: 3a5d9cb1-04d4-4710-b6c6-46569f4a2814
+**Origin**: host
+**Reason**: claude task notification
+**Source**: template
+
+---
+
+## Plan Approval Blocked
+**Timestamp**: 2026-11-30T18:55:47Z
+**Event**: PLAN_APPROVAL_BLOCKED
+**Guard**: plan-approval-guard
+**Reason**: plan-approval
+**Tool**: Bash
+**Session**: 3a5d9cb1-04d4-4710-b6c6-46569f4a2814
+**Stage**: code-generation
+**Unit**: (missing marker)
+
+---
+
+## Host Turn
+**Timestamp**: 2026-11-30T19:10:31Z
+**Event**: HOST_TURN
+**Session**: 3a5d9cb1-04d4-4710-b6c6-46569f4a2814
+**Origin**: host
+**Reason**: claude task notification
+**Source**: template
+
+---
