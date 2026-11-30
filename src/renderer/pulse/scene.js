@@ -171,10 +171,12 @@ export const labelTurn = (a) => (Math.sin(a) > 0 ? -Math.PI / 2 : Math.PI / 2);
 export const ringKey = (scene) => scene.layout.sectors.map((s) => `${s.kind}:${s.name}`).join('|');
 
 /** FR8: what the pointer at (x, y), relative to the ring's centre, is over: a placed word, else a file, else nothing. */
-export function hitTest(scene, x, y, ri, words = [], tilt = {}) {
-  [x, y] = unprojectTilt(x, y, tilt);
+export function hitTest(scene, x, y, ri, words = [], tilt = {}, view = NO_VIEW) {
+  // US-0421 FR1.5: undo pan and tilt; words are placed in zoomed space, files on the unzoomed ring.
+  [x, y] = unprojectTilt(x - view.pan.x, y - view.pan.y, tilt);
   const word = words.find((w) => Math.abs(x - w.x) <= w.w / 2 && Math.abs(y - w.y) <= w.h / 2);
   if (word) return { word };
+  [x, y] = [x / view.zoom, y / view.zoom];
   const projectedY = y / TILT;
   const d = Math.hypot(x, projectedY);
   if (d < ri * 0.5 || d > ri * 1.4) return null;
@@ -188,9 +190,37 @@ export function hitTest(scene, x, y, ri, words = [], tilt = {}) {
   return best ? { file: best } : null;
 }
 
+/** US-0421 FR1.4: the zoom limits and the unzoomed, centred view. */
+export const MIN_ZOOM = 1;
+export const MAX_ZOOM = 4;
+export const NO_VIEW = Object.freeze({ zoom: 1, pan: Object.freeze({ x: 0, y: 0 }) });
+
+/** US-0421 FR1.4: zoom kept within 1 to 4. */
+export function clampZoom(zoom) {
+  return Number.isFinite(zoom) ? Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom)) : MIN_ZOOM;
+}
+
+/** US-0421 FR1.4: the ring centre stays inside the stage; at zoom 1 the ring sits centred again. */
+export function clampPan(pan, geo, zoom) {
+  if (zoom <= MIN_ZOOM) return { x: 0, y: 0 };
+  const clamp = (n, max) => Math.max(-max, Math.min(max, n));
+  return { x: clamp(pan.x, geo.w / 2), y: clamp(pan.y, geo.h / 2) };
+}
+
+/** US-0421 FR1.1: the pan that keeps the point under the pointer (relative to the stage centre) fixed while zooming. */
+export function zoomAt(p, pan, zoom, next) {
+  const k = next / zoom;
+  return { x: p.x - (p.x - pan.x) * k, y: p.y - (p.y - pan.y) * k };
+}
+
+/** US-0421 FR1.5: a stage point (relative to the centre) back to unzoomed, unpanned ring space. Tilt is undone separately. */
+export function screenToScene(x, y, view = NO_VIEW) {
+  return [(x - view.pan.x) / view.zoom, (y - view.pan.y) / view.zoom];
+}
+
 /** True when a pointer lies on the ring band or its adjacent instrument ticks after undoing both projections. */
-export function isOnRing(x, y, geo, tilt = {}) {
-  const [localX, projectedY] = unprojectTilt(x, y, tilt);
+export function isOnRing(x, y, geo, tilt = {}, view = NO_VIEW) {
+  const [localX, projectedY] = unprojectTilt(...screenToScene(x, y, view), tilt);
   const radius = Math.hypot(localX, projectedY / TILT);
   return radius >= geo.ri - 4 && radius <= geo.ro + 12;
 }
@@ -232,7 +262,8 @@ export function lcarsTheme(read) {
     tints: []
   };
   const kinds = { read: toRgb(read('--steel')), write: toRgb(read('--amber')), delete: toRgb(read('--coral')) };
-  return { base, kinds, read: { ...base, ink: kinds.read }, write: { ...base, ink: kinds.write }, delete: { ...base, ink: kinds.delete } };
+  const trace = Object.fromEntries(['read', 'write', 'delete'].map((k) => [k, toRgb(read(traceStyle(k).token))])); // US-0421: the legend's colours
+  return { base, kinds, trace, read: { ...base, ink: kinds.read }, write: { ...base, ink: kinds.write }, delete: { ...base, ink: kinds.delete } };
 }
 
 /** Step 12, FR7.1: one mark per file in the ring band, in its kind's colour (coral once deleted); a fresh one is larger and glows. */
@@ -363,28 +394,61 @@ function drawSweep(ctx, geo, themes, t) {
 /** The bend of the path from a word to the file at angle a1. */
 const bend = (a1, ri) => [Math.cos(a1 - 0.5) * ri * 0.55, Math.sin(a1 - 0.5) * ri * 0.55];
 
+/** US-0421 FR3.1, FR3.3: a pulse line's legend colour token, its dash pattern and its width, by kind. */
+const TRACE_STYLES = {
+  read: { token: '--steel-text', dash: [10, 6] },
+  write: { token: '--text', dash: [18, 6] },
+  delete: { token: '--coral', dash: [4, 4] }
+};
+export function traceStyle(kind) {
+  return { ...(TRACE_STYLES[kind] ?? TRACE_STYLES.read), width: 2.5 };
+}
+
+/** US-0421 FR3.2: one bead run from the word to the file takes this long, then starts again. */
+export const BEAD_MS = 1200;
+
+/** US-0421 FR3.2: where the bead is on a trace (`from`, `ctrl`, `to` of its curve, started `at`) at `now`. */
+export function beadPosition(trace, now) {
+  const p = ((((now - trace.at) % BEAD_MS) + BEAD_MS) % BEAD_MS) / BEAD_MS;
+  return at(trace.from, trace.ctrl, trace.to, p);
+}
+
 /**
- * Motion only: a line from each word to every file it touched in the last minute, fading with the word and the touch.
- * US-0063 FR9: bright enough to see, and dashed with the dashes flowing out to the ring, so the ring feels alive.
+ * Motion only (FR10): a line from each word to every file it touched in the last minute, fading with the word and the touch.
+ * US-0063 FR9 and US-0421 FR3: about 2.5 px with a soft glow, coloured and dashed by kind as the legend shows; the
+ * dashes flow out to the ring and a bead runs along each line.
  */
 function drawTraces(ctx, scene, placed, geo, themes, now) {
   const byName = new Map(placed.map((w) => [w.name, w]));
-  ctx.lineWidth = 1.25;
-  ctx.setLineDash([6, 5]);
-  ctx.lineDashOffset = -(now / 40) % 11; // one dash and gap every 440 ms, moving from the word to the file
   for (const b of scene.bundles) {
     const w = byName.get(b.word);
     if (!w || b.at > now || now - b.at >= MIN) continue;
-    const c = bend(b.a1, geo.ri);
-    c[1] *= TILT;
-    ctx.strokeStyle = rgba(colourOf(b, themes), (0.25 + 0.3 * (1 - (now - b.at) / MIN)) * w.alpha);
+    const style = traceStyle(b.deleted ? 'delete' : b.kind);
+    const rgb = themes.trace?.[b.deleted ? 'delete' : b.kind] ?? colourOf(b, themes);
+    const alpha = (0.45 + 0.4 * (1 - (now - b.at) / MIN)) * w.alpha;
+    const ctrl = bend(b.a1, geo.ri);
+    ctrl[1] *= TILT;
+    const to = [Math.cos(b.a1) * geo.ri, Math.sin(b.a1) * geo.ri * TILT];
+    ctx.lineWidth = style.width;
+    ctx.setLineDash(style.dash);
+    ctx.lineDashOffset = -(now / 40) % (style.dash[0] + style.dash[1]); // dashes move from the word to the file
+    ctx.shadowColor = rgba(rgb, 0.8);
+    ctx.shadowBlur = 6;
+    ctx.strokeStyle = rgba(rgb, alpha);
     ctx.beginPath();
     ctx.moveTo(w.x, w.y);
-    ctx.quadraticCurveTo(c[0], c[1], Math.cos(b.a1) * geo.ri, Math.sin(b.a1) * geo.ri * TILT);
+    ctx.quadraticCurveTo(ctrl[0], ctrl[1], to[0], to[1]);
     ctx.stroke();
+    const [x, y] = beadPosition({ from: [w.x, w.y], ctrl, to, at: b.at }, now);
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = rgba(rgb, Math.min(1, alpha + 0.3));
+    ctx.beginPath();
+    ctx.arc(x, y, 3, 0, TAU);
+    ctx.fill();
   }
   ctx.setLineDash([]);
   ctx.lineDashOffset = 0;
+  ctx.shadowBlur = 0;
 }
 
 /** The point at p on the quadratic curve a-c-b. */
@@ -445,7 +509,12 @@ function drawAsteroids(ctx, scene, placed, ring, geo, themes, now) {
       ctx.quadraticCurveTo(ctl[0], ctl[1], next[0], next[1]);
     }
     ctx.fill();
-    if (p > 0.8) ring.flash(ctx, b.a1, (p - 0.8) / 0.2, b.failed);
+    if (p > 0.8) {
+      ctx.save();
+      ctx.scale(geo.zoom ?? 1, geo.zoom ?? 1);
+      ring.flash(ctx, b.a1, (p - 0.8) / 0.2, b.failed);
+      ctx.restore();
+    }
   }
   ctx.shadowBlur = 0;
 }
@@ -466,8 +535,11 @@ const TIP_WRAP = 220;
  * One frame. `now` is in milliseconds; with motion off (NFR3) nothing flies or pulses and the cloud stands still.
  * Returns the placed words, for hit-testing.
  */
-export function drawFrame(ctx, scene, ring, geo, themes, now, { motion, hover, tilt = {} } = {}) {
+export function drawFrame(ctx, scene, ring, geo, themes, now, { motion, hover, tilt = {}, view = NO_VIEW } = {}) {
   const t = now / 1000;
+  const brackets = geo;
+  // US-0421 FR2: zoom moves and spreads the geometry only; text, marks and the callout keep their size on screen.
+  geo = { ...geo, ri: geo.ri * view.zoom, ro: geo.ro * view.zoom, zoom: view.zoom };
   const measure = (s, size) => {
     ctx.font = `bold ${size}px ${FONT}`;
     return ctx.measureText(s).width;
@@ -476,8 +548,8 @@ export function drawFrame(ctx, scene, ring, geo, themes, now, { motion, hover, t
   ctx.save();
   ctx.fillStyle = themes.base.bg;
   ctx.fillRect(0, 0, geo.w, geo.h);
-  drawBrackets(ctx, geo, themes); // US-0419
-  ctx.translate(geo.cx, geo.cy);
+  drawBrackets(ctx, brackets, themes); // US-0419
+  ctx.translate(geo.cx + view.pan.x, geo.cy + view.pan.y);
   const xAxis = projectTilt(1, 0, tilt);
   const yAxis = projectTilt(0, 1, tilt);
   ctx.save();
@@ -488,7 +560,10 @@ export function drawFrame(ctx, scene, ring, geo, themes, now, { motion, hover, t
   ctx.shadowColor = rgba(themes.base.ink, 0.45);
   ctx.shadowBlur = 18;
   ctx.shadowOffsetY = 12;
+  ctx.save();
+  ctx.scale(geo.zoom, geo.zoom);
   ring.draw(ctx, 0); // US-0419: projected into an ellipse, with a soft instrument shadow for depth
+  ctx.restore();
   ctx.shadowColor = 'transparent';
   ctx.shadowBlur = 0;
   ctx.shadowOffsetY = 0;
@@ -498,6 +573,7 @@ export function drawFrame(ctx, scene, ring, geo, themes, now, { motion, hover, t
     ctx.save();
     ctx.scale(1, TILT);
     drawSweep(ctx, geo, themes, t);
+    ctx.scale(geo.zoom, geo.zoom);
     ring.pulse(ctx, t, 1, Math.min(1, scene.bundles.filter((b) => b.at <= now && now - b.at < MIN).length / 30));
     ctx.restore();
   }

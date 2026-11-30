@@ -4,11 +4,28 @@
 // the readouts and fifteen one-minute bars of reads, writes and deletes (FR9). With reduced motion the canvas is drawn
 // once per change as a still frame (NFR3). Step 10: the canvas takes its frame's content size and the ring is fitted to it.
 // US-0419: Back and the live state sit in the LCARS title bar, bars are the footer, and the stage counts both when it fits.
+// US-0421 FR1, FR4: zoom (pills, wheel, keys) and pan (empty-space drag when zoomed); zoom scales geometry only.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DiagonalFrame, Pill, useEntrance } from './Lcars.jsx';
 import { useEditor } from './editor/EditorContext.jsx';
-import { buildScene, clampTilt, drawFrame, fitRing, hitTest, isOnRing, lcarsTheme, readouts, ringKey } from './pulse/scene.js';
+import {
+  MAX_ZOOM,
+  MIN_ZOOM,
+  NO_VIEW,
+  buildScene,
+  clampPan,
+  clampTilt,
+  clampZoom,
+  drawFrame,
+  fitRing,
+  hitTest,
+  isOnRing,
+  lcarsTheme,
+  readouts,
+  ringKey,
+  zoomAt
+} from './pulse/scene.js';
 import { createRing } from './pulse/vendor/components/ring.js';
 import { createRandom } from './pulse/vendor/core/random.js';
 import { HARNESSES } from '../shared/harnesses.js';
@@ -20,6 +37,8 @@ const STAGE_MIN = 160;
 const BAR_H = 40;
 const DRAG_THRESHOLD = 4;
 const DEGREES_PER_DRAG_PIXEL = 0.25;
+const ZOOM_STEP = 1.25; // US-0421 FR1.2: the pills and keys
+const WHEEL_STEP = 1.1; // US-0421 FR1.1: one wheel notch
 
 const errorText = (err) => String(err?.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 const keyOf = (x) => (x.outside ? 'outside' : x.path);
@@ -71,6 +90,18 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
   const cloudRef = useRef([]);
   const [size, setSize] = useState(START);
   const geo = useMemo(() => fitRing(size.w, size.h), [size]);
+  const [view, setView] = useState(NO_VIEW); // US-0421 FR1: { zoom, pan } relative to the stage centre
+  /** US-0421 FR1.1, FR1.4: zoom by a factor around p (relative to the centre), clamped, pan kept inside the stage. */
+  const zoomBy = useCallback(
+    (factor, p = { x: 0, y: 0 }) =>
+      setView((v) => {
+        const zoom = factor ? clampZoom(v.zoom * factor) : MIN_ZOOM;
+        return { zoom, pan: clampPan(zoomAt(p, v.pan, v.zoom, zoom), geo, zoom) };
+      }),
+    [geo]
+  );
+  // US-0421 FR1.4: a resize keeps the pan inside the new stage.
+  useEffect(() => setView((v) => ({ ...v, pan: clampPan(v.pan, geo, v.zoom) })), [geo]);
   const entering = useEntrance(`pulse:${projectId}`);
   const [short, setShort] = useState(false); // US-0063 FR10
   // US-0418 step 15: the main session has no agent type; name it, so "other" stays for changes no one can be tied to.
@@ -229,7 +260,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     if (ringRef.current?.key !== key) ringRef.current = { key, ring: createRing(geo, scene.layout, themes.base, createRandom(7)) };
     const { ring } = ringRef.current;
     const motion = document.documentElement.dataset.motion === 'full';
-    const frame = () => (cloudRef.current = drawFrame(ctx, scene, ring, geo, themes, Date.now(), { motion, hover: tip, tilt }));
+    const frame = () => (cloudRef.current = drawFrame(ctx, scene, ring, geo, themes, Date.now(), { motion, hover: tip, tilt, view }));
     frame();
     if (!motion) return undefined; // NFR3: one still frame per change
     let id = requestAnimationFrame(function tick() {
@@ -237,7 +268,21 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
       id = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(id);
-  }, [scene, themes, tip, geo, tilt]);
+  }, [scene, themes, tip, geo, tilt, view]);
+
+  // US-0421 FR1.1: React's wheel listener is passive, so preventDefault needs a native one.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return undefined;
+    const onWheel = (e) => {
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const s = geo.w / (rect.width || geo.w);
+      zoomBy(e.deltaY < 0 ? WHEEL_STEP : 1 / WHEEL_STEP, { x: (e.clientX - rect.left) * s - geo.cx, y: (e.clientY - rect.top) * s - geo.cy });
+    };
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', onWheel);
+  }, [geo, zoomBy, hasCanvas]);
 
   /** Pointer coordinates relative to the ring centre in canvas CSS-pixel coordinates. */
   const canvasPoint = (e) => {
@@ -248,14 +293,16 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
   /** The pointer in canvas coordinates; hitTest inverts the current view and ellipse projections. */
   const at = (e) => {
     const [x, y] = canvasPoint(e);
-    return scene && hitTest(scene, x, y, geo.ri, cloudRef.current, tilt);
+    return scene && hitTest(scene, x, y, geo.ri, cloudRef.current, tilt, view);
   };
   const onPointerDown = (e) => {
     if (!scene || e.button !== 0) return;
     const [x, y] = canvasPoint(e);
-    if (!isOnRing(x, y, geo, tilt)) return;
+    // US-0421 FR1.3: the ring tilts; empty space pans when zoomed and does nothing at zoom 1.
+    const pan = !isOnRing(x, y, geo, tilt, view);
+    if (pan && view.zoom <= MIN_ZOOM) return;
     suppressClickRef.current = false;
-    dragRef.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, initialTilt: tilt, dragging: false };
+    dragRef.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, initialTilt: tilt, initialPan: view.pan, pan, dragging: false };
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
   const onPointerMove = (e) => {
@@ -269,6 +316,12 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
       }
       drag.dragging = true;
       setHover(null);
+      if (drag.pan) {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const s = geo.w / (rect.width || geo.w);
+        setView((v) => ({ ...v, pan: clampPan({ x: drag.initialPan.x + dx * s, y: drag.initialPan.y + dy * s }, geo, v.zoom) }));
+        return;
+      }
       setTilt(clampTilt({ yaw: drag.initialTilt.yaw + dx * DEGREES_PER_DRAG_PIXEL, pitch: drag.initialTilt.pitch - dy * DEGREES_PER_DRAG_PIXEL }));
       return;
     }
@@ -290,6 +343,14 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     }
     const f = at(e)?.file; // FR8.2: the outside mark, deleted files and folder marks have nothing to open.
     if (f && !f.outside && !f.deleted && !f.folder) editor?.open(f.path);
+  };
+
+  /** US-0421 FR1.2: + and = zoom in, - zooms out, 0 resets, on the focused canvas. */
+  const onKeyDown = (e) => {
+    const factor = { '+': ZOOM_STEP, '=': ZOOM_STEP, '-': 1 / ZOOM_STEP, 0: 0 }[e.key];
+    if (factor === undefined) return;
+    e.preventDefault();
+    zoomBy(factor);
   };
 
   const r = focusedSnap && readouts(focusedSnap, Date.now(), name);
@@ -348,7 +409,8 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
             <div className="pulse-stage" ref={stageRef}>
               <canvas
                 ref={canvasRef}
-                className="pulse-canvas"
+                className={`pulse-canvas${view.zoom > MIN_ZOOM ? ' is-pannable' : ''}`}
+                tabIndex={0}
                 width={geo.w}
                 height={geo.h}
                 role="img"
@@ -361,7 +423,36 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
                 onLostPointerCapture={finishDrag}
                 onPointerLeave={() => !dragRef.current && setHover(null)}
                 onClick={onClick}
+                onKeyDown={onKeyDown}
               />
+              {!empty && (
+                <div className="pulse-zoom" role="group" aria-label={t('pulse.zoom.group')}>
+                  <Pill
+                    className="pulse-zoom-btn"
+                    onClick={() => zoomBy(ZOOM_STEP)}
+                    disabled={view.zoom >= MAX_ZOOM}
+                    aria-label={t('pulse.zoom.in')}
+                    data-testid="pulse-zoom-in"
+                  >
+                    +
+                  </Pill>
+                  <span className="pulse-zoom-level" aria-live="polite" data-testid="pulse-zoom-level">
+                    {t('pulse.zoom.level', { pct: Math.round(view.zoom * 100) })}
+                  </span>
+                  <Pill
+                    className="pulse-zoom-btn"
+                    onClick={() => zoomBy(1 / ZOOM_STEP)}
+                    disabled={view.zoom <= MIN_ZOOM}
+                    aria-label={t('pulse.zoom.out')}
+                    data-testid="pulse-zoom-out"
+                  >
+                    -
+                  </Pill>
+                  <Pill className="pulse-zoom-btn" onClick={() => zoomBy(0)} aria-label={t('pulse.zoom.reset')} data-testid="pulse-zoom-reset">
+                    1:1
+                  </Pill>
+                </div>
+              )}
               {empty && (
                 <div className="pulse-empty" data-testid="pulse-empty">
                   <span className="pulse-empty-state" aria-hidden="true">

@@ -485,6 +485,13 @@
       "rate": "Last minute",
       "files": "Files",
       "busiest": "Busiest"
+    },
+    "zoom": {
+      "group": "Zoom",
+      "in": "Zoom in",
+      "out": "Zoom out",
+      "reset": "Reset zoom",
+      "level": "{pct} %"
     }
   },
   "velocity": {
