@@ -485,7 +485,7 @@ export default function IntentDetail({
           {tab === 'waterfall' && (
             <Waterfall
               spans={detail.spans}
-              cost={cost}
+              cost={intentCost}
               onEventClick={() => {
                 setTab('timeline');
               }}

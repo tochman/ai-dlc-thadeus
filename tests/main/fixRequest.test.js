@@ -39,6 +39,12 @@ describe('errorLine', () => {
     expect(errorLine('a'.repeat(400))).toHaveLength(300);
   });
 
+  it('makes a 2,000-character multi-line error one line of 300 characters (US-0512)', () => {
+    const line = errorLine(Array.from({ length: 40 }, (_, i) => `line ${i} ${'x'.repeat(42)}`).join('\n'));
+    expect(line).toHaveLength(300);
+    expect(line).not.toMatch(/[\r\n]/);
+  });
+
   it('removes control characters', () => {
     expect(errorLine(`bad${String.fromCharCode(7)}\u2028thing`)).toBe('bad thing');
   });
