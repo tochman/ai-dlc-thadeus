@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import Pipeline, { pipelineSteps } from './Pipeline.jsx';
 import Timeline from './Timeline.jsx';
 import BoltDag from './BoltDag.jsx';
+import Waterfall from './Waterfall.jsx';
 import ArtifactReader from './ArtifactReader.jsx';
 import CostTab from './CostTab.jsx';
 import ResumeButton from './ResumeButton.jsx';
@@ -25,6 +26,7 @@ const TABS = [
   { id: 'pipeline' },
   { id: 'timeline', tone: 'dark' },
   { id: 'units', tone: 'steel' },
+  { id: 'waterfall', tone: 'steel' },
   { id: 'cost' },
   { id: 'velocity', tone: 'dark' }, // US-0303 FR1.5
   { id: 'comments' }, // US-1201 AC-4
@@ -469,6 +471,7 @@ export default function IntentDetail({
           )}
           {tab === 'timeline' && <Timeline events={detail.events} newKeys={newKeys} />}
           {tab === 'units' && <BoltDag dag={detail.graph?.boltDag ?? null} statuses={detail.units} />}
+          {tab === 'waterfall' && <Waterfall spans={detail.spans} cost={cost} onEventClick={() => { setTab('timeline'); }} />}
           {tab === 'comments' && <StoryComments projectId={projectId} space={space} dirName={detail.dirName} files={detail.files} onOpenFile={showFile} />}
           {tab === 'files' && <ArtifactReader projectId={projectId} groups={detail.files} selected={openFile} onSelect={setOpenFile} />}
         </TabIn>

@@ -1,0 +1,145 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": [
+    "FR1",
+    "FR1.1",
+    "FR1.2",
+    "FR2",
+    "FR2.1",
+    "FR3",
+    "FR4",
+    "FR4.1",
+    "FR5",
+    "FR5.1",
+    "FR6",
+    "FR7",
+    "FR7.1",
+    "FR7.2",
+    "FR8",
+    "FR9",
+    "FR10",
+    "FR10.1",
+    "NFR2",
+    "NFR3",
+    "NFR4",
+    "NFR5",
+    "NFR1"
+  ],
+  "coverage": [
+    {
+      "id": "FR1",
+      "status": "OK",
+      "target": "src/renderer/Waterfall.jsx"
+    },
+    {
+      "id": "FR1.1",
+      "status": "OK",
+      "target": "src/renderer/Waterfall.jsx"
+    },
+    {
+      "id": "FR1.2",
+      "status": "OK",
+      "target": "src/renderer/Waterfall.jsx"
+    },
+    {
+      "id": "FR2",
+      "status": "OK",
+      "target": "src/renderer/Waterfall.jsx"
+    },
+    {
+      "id": "FR2.1",
+      "status": "OK",
+      "target": "src/renderer/Waterfall.jsx"
+    },
+    {
+      "id": "FR3",
+      "status": "OK",
+      "target": "src/renderer/Waterfall.jsx"
+    },
+    {
+      "id": "FR4",
+      "status": "OK",
+      "target": "src/renderer/Waterfall.jsx"
+    },
+    {
+      "id": "FR4.1",
+      "status": "OK",
+      "target": "src/renderer/Waterfall.jsx"
+    },
+    {
+      "id": "FR5",
+      "status": "OK",
+      "target": "src/renderer/Waterfall.jsx"
+    },
+    {
+      "id": "FR5.1",
+      "status": "OK",
+      "target": "src/renderer/Waterfall.jsx"
+    },
+    {
+      "id": "FR6",
+      "status": "OK",
+      "target": "src/renderer/Waterfall.jsx"
+    },
+    {
+      "id": "FR7",
+      "status": "OK",
+      "target": "src/renderer/Waterfall.jsx"
+    },
+    {
+      "id": "FR7.1",
+      "status": "OK",
+      "target": "src/renderer/Waterfall.jsx"
+    },
+    {
+      "id": "FR7.2",
+      "status": "OK",
+      "target": "src/renderer/Waterfall.jsx"
+    },
+    {
+      "id": "FR8",
+      "status": "OK",
+      "target": "src/renderer/Waterfall.jsx"
+    },
+    {
+      "id": "FR9",
+      "status": "OK",
+      "target": "src/renderer/Waterfall.jsx"
+    },
+    {
+      "id": "FR10",
+      "status": "OK",
+      "target": "src/renderer/Waterfall.jsx"
+    },
+    {
+      "id": "FR10.1",
+      "status": "OK",
+      "target": "src/renderer/Waterfall.jsx"
+    },
+    {
+      "id": "NFR2",
+      "status": "OK",
+      "target": "src/renderer/Waterfall.jsx"
+    },
+    {
+      "id": "NFR3",
+      "status": "OK",
+      "target": "src/renderer/Waterfall.jsx"
+    },
+    {
+      "id": "NFR4",
+      "status": "OK",
+      "target": "src/renderer/Waterfall.jsx"
+    },
+    {
+      "id": "NFR5",
+      "status": "OK",
+      "target": "src/renderer/Waterfall.jsx"
+    },
+    {
+      "id": "NFR1",
+      "status": "OK",
+      "target": "package.json"
+    }
+  ]
+}

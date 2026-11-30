@@ -330,7 +330,8 @@
       "cost": "Cost",
       "velocity": "Velocity",
       "comments": "Review",
-      "files": "Files"
+      "files": "Files",
+      "waterfall": "Waterfall"
     },
     "tabsLabel": "Intent views",
     "mode": {
@@ -404,6 +405,17 @@
       "newCount": "{n, plural, one {# new event} other {# new events}}",
       "none": "No audit events were found in audit/.",
       "listLabel": "Audit events"
+    },
+    "waterfall": {
+      "empty": "No timeline data yet",
+      "waitingForApproval": "Waiting for approval {n} min",
+      "totalDuration": "Total duration {value}",
+      "waitingShare": "Waiting share {value}",
+      "costTrack": "Cost track",
+      "pauseFolded": "Pause {value} (folded)",
+      "expand": "Expand",
+      "collapse": "Collapse",
+      "header": "Waterfall"
     }
   },
   "pipeline": {
@@ -1571,11 +1583,18 @@
     "help": "When an intent starts on a critical plan, the app offers to switch to the critical profile. When the last critical intent ends, it switches back to the economy profile.",
     "loading": "Reading plans and models…",
     "active": "Active profile: {profile}",
-    "profile": { "critical": "critical", "economy": "economy", "none": "not set" },
+    "profile": {
+      "critical": "critical",
+      "economy": "economy",
+      "none": "not set"
+    },
     "plansLegend": "Critical plans",
     "critical": "Critical",
     "noPlans": "No plans found.",
-    "kindLegend": { "critical": "Critical profile", "economy": "Economy profile" },
+    "kindLegend": {
+      "critical": "Critical profile",
+      "economy": "Economy profile"
+    },
     "from": "AI-DLC saved profile (effort per group)",
     "fromNone": "None",
     "saveAsHint": "No saved AI-DLC profile yet. Save one with: aidlc config models --save-as <name>",
@@ -1597,7 +1616,11 @@
     "help": "A short block of rules that makes each intent cheaper. The app writes only between its markers in project.md and phases/construction.md of every space, and rebuilds AI-DLC afterwards.",
     "loading": "Reading the cost rules…",
     "spacesTitle": "Spaces written to",
-    "state": { "present": "Present", "absent": "Absent", "broken": "Broken" },
+    "state": {
+      "present": "Present",
+      "absent": "Absent",
+      "broken": "Broken"
+    },
     "problem": {
       "missing": "the file is missing",
       "onlyStart": "only the start marker is there",
@@ -1606,7 +1629,10 @@
       "twice": "the markers are there more than once"
     },
     "modeLegend": "Cost rules",
-    "mode": { "on": "On", "off": "Off" },
+    "mode": {
+      "on": "On",
+      "off": "Off"
+    },
     "linesFor": "Rules in {file} (one per line)",
     "missingTitle": "New rules in the pack that the block lacks",
     "addMissing": "Add them",

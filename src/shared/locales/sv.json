@@ -330,7 +330,8 @@
       "cost": "Kostnad",
       "velocity": "Takt",
       "comments": "Granskning",
-      "files": "Filer"
+      "files": "Filer",
+      "waterfall": "Waterfall"
     },
     "tabsLabel": "Intent-vyer",
     "mode": {
@@ -404,6 +405,17 @@
       "newCount": "{n, plural, one {# ny händelse} other {# nya händelser}}",
       "none": "Inga audit-händelser hittades i audit/.",
       "listLabel": "Audit-händelser"
+    },
+    "waterfall": {
+      "empty": "Ingen tidslinjedata ännu",
+      "waitingForApproval": "Väntar på godkännande {n} min",
+      "totalDuration": "Total varaktighet {value}",
+      "waitingShare": "Väntetidsandel {value}",
+      "costTrack": "Kostnadsspår",
+      "pauseFolded": "Paus {value} (hopfälld)",
+      "expand": "Expandera",
+      "collapse": "Fäll ihop",
+      "header": "Vattenfall"
     }
   },
   "pipeline": {
@@ -1571,11 +1583,18 @@
     "help": "När en intent startar på en kritisk plan erbjuder appen att byta till den kritiska profilen. När den sista kritiska intenten är klar byter den tillbaka till ekonomiprofilen.",
     "loading": "Läser planer och modeller…",
     "active": "Aktiv profil: {profile}",
-    "profile": { "critical": "kritisk", "economy": "ekonomi", "none": "inte satt" },
+    "profile": {
+      "critical": "kritisk",
+      "economy": "ekonomi",
+      "none": "inte satt"
+    },
     "plansLegend": "Kritiska planer",
     "critical": "Kritisk",
     "noPlans": "Inga planer hittades.",
-    "kindLegend": { "critical": "Kritisk profil", "economy": "Ekonomiprofil" },
+    "kindLegend": {
+      "critical": "Kritisk profil",
+      "economy": "Ekonomiprofil"
+    },
     "from": "Sparad AI-DLC-profil (insats per grupp)",
     "fromNone": "Ingen",
     "saveAsHint": "Ingen sparad AI-DLC-profil än. Spara en med: aidlc config models --save-as <namn>",
@@ -1597,7 +1616,11 @@
     "help": "Ett kort block med regler som gör varje intent billigare. Appen skriver bara mellan sina markörer i project.md och phases/construction.md i varje space, och bygger om AI-DLC efteråt.",
     "loading": "Läser kostnadsreglerna…",
     "spacesTitle": "Spaces som skrivs",
-    "state": { "present": "Finns", "absent": "Saknas", "broken": "Trasig" },
+    "state": {
+      "present": "Finns",
+      "absent": "Saknas",
+      "broken": "Trasig"
+    },
     "problem": {
       "missing": "filen saknas",
       "onlyStart": "bara startmarkören finns",
@@ -1606,7 +1629,10 @@
       "twice": "markörerna finns mer än en gång"
     },
     "modeLegend": "Kostnadsregler",
-    "mode": { "on": "På", "off": "Av" },
+    "mode": {
+      "on": "På",
+      "off": "Av"
+    },
     "linesFor": "Regler i {file} (en per rad)",
     "missingTitle": "Nya regler i paketet som blocket saknar",
     "addMissing": "Lägg till dem",
