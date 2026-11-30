@@ -121,6 +121,18 @@ describe('Fix this on a logged error (US-0512 FR8, FR10)', () => {
     expect(terminal.type).toHaveBeenCalledWith('agent', '/aidlc "Fix this error: said \\"no\\""', { submit: false });
   });
 
+  it("opens the reason's tooltip right below its Fix this button (US-0512)", () => {
+    terminal.anyBusy = () => true;
+    render(<Timeline events={events()} newKeys={null} agentIntent={INTENT} />);
+    const fix = screen.getByTestId('timeline-fix');
+    fireEvent.focus(fix);
+    const tip = screen.getByRole('tooltip');
+    expect(fix.getAttribute('aria-describedby')).toBe(tip.id);
+    // the stand-in layout gives the button a 34px box at the top left: the tip opens 4px below it, 4px in from the edge.
+    expect(tip.style.top).toBe('38px');
+    expect(tip.style.left).toBe('4px');
+  });
+
   it('cannot be used while the agent works, and is not offered for an intent that is not the active one', () => {
     terminal.anyBusy = () => true;
     render(<Timeline events={events()} newKeys={null} agentIntent={INTENT} />);

@@ -5,6 +5,7 @@ import { Group } from '@visx/group';
 import { scaleLinear } from '@visx/scale';
 import { AxisBottom } from '@visx/axis';
 import { Bar } from '@visx/shape';
+import { formatCostPair } from './format.js';
 
 const WIDTH = 900;
 const ROW_H = 24;
@@ -14,14 +15,6 @@ const PAUSE_THRESHOLD = 30 * 60 * 1000;
 
 function reducedMotion() {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-}
-
-function costTotal(cost) {
-  if (!cost || !cost.available || !cost.perIntent) return null;
-  const vals = Object.values(cost.perIntent);
-  if (!vals.length) return null;
-  const t = vals[0]?.total;
-  return typeof t === 'number' ? t : null;
 }
 
 export default function Waterfall({ spans, cost, onEventClick }) {
@@ -56,8 +49,8 @@ export default function Waterfall({ spans, cost, onEventClick }) {
     if (boundaries[i] - boundaries[i - 1] > PAUSE_THRESHOLD) pauses.push({ start: boundaries[i - 1], end: boundaries[i] });
   }
 
-  const ct = costTotal(cost);
-  const showCost = ct !== null;
+  // US-0065: `cost` is this intent's cost entry; no number means no readings, so no track.
+  const showCost = typeof cost?.total?.usd === 'number';
 
   const reduced = rm;
 
@@ -129,7 +122,7 @@ export default function Waterfall({ spans, cost, onEventClick }) {
       )}
       {showCost && (
         <div className="waterfall-cost-track" data-testid="waterfall-cost-track">
-          {t('intents.waterfall.costTrack')}: {ct}
+          {t('intents.waterfall.costTrack')}: {formatCostPair(cost.total)}
         </div>
       )}
     </div>
