@@ -445,13 +445,15 @@ async function restoreKeep(ctx, file, head, keep, work) {
 
 /**
  * US-0608 FR2.1, FR3: every changed feature doc in the checkout that the record does not hold yet. US-0056 FR1: nothing
- * while a merge is in progress; FR2: a file with conflict markers is skipped and named.
+ * while a merge is in progress; FR2: a file with conflict markers is skipped and named. US-0067 FR1: on a branch with no
+ * story of its own (`docs/…`, `chore/…`), nothing is recorded: the branch's own pull request carries its doc changes.
  */
 async function recordStep(ctx) {
   if (await inMerge(ctx.root, ctx)) return { recorded: 0, error: { kind: 'merge' } };
   const record = await readRecord(ctx.userData, ctx.root);
   const place = await placeOf(ctx, record);
   if (!place.branch) return { recorded: 0 }; // a detached HEAD: nothing is the story's or the target's
+  if (!place.inPlace && ownStories(ctx, place.branch).length === 0) return { recorded: 0 };
   let recorded = 0;
   const marked = [];
   for (const file of (await changedDocs(ctx.root, ctx)).filter((f) => underDocs(ctx.featuresPath, f))) {

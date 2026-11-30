@@ -332,6 +332,15 @@ describe('every planning change is kept until it is on the target (US-0608)', ()
     expect({ epic: read(EPIC), branch: run(clone, 'rev-parse', '--abbrev-ref', 'HEAD') }).toEqual({ epic: own, branch: 'feat/US-0101' });
   });
 
+  it('US-0067 AC1: on a branch with no story, a changed epic is not recorded and stays in the tree for its own pull request', async () => {
+    storyBranch('docs/x');
+    const edited = EPIC_TEXT.replace('**US-0102: Second story** 📋 Planned', '**US-0102: Second story** 🚧 In progress');
+    write(EPIC, edited);
+    await recordTree(ctx);
+    expect(read(EPIC)).toBe(edited);
+    expect((await readRecord(userData, clone)).actions).toEqual([]);
+  });
+
   it('FR4.1: after a discard, a stash, a restart and a branch switch, the next cycle applies every waiting change again', async () => {
     hook(path.join(clone, '.git'), 'pre-commit', 'exit 1'); // nothing commits, so every change keeps waiting
     await setRelease('US-0101', 'v1.0.0');
