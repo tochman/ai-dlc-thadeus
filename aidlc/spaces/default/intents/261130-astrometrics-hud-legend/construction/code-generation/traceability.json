@@ -16,47 +16,58 @@
   "coverage": [
     {
       "id": "FR1",
-      "status": "COVERED"
+      "status": "OK",
+      "target": "src/renderer/PulseView.jsx"
     },
     {
       "id": "FR2",
-      "status": "COVERED"
+      "status": "OK",
+      "target": "src/renderer/PulseView.jsx"
     },
     {
       "id": "FR3",
-      "status": "COVERED"
+      "status": "OK",
+      "target": "src/renderer/theme.css"
     },
     {
       "id": "FR4",
-      "status": "COVERED"
+      "status": "OK",
+      "target": "src/renderer/PulseView.jsx"
     },
     {
       "id": "FR5",
-      "status": "COVERED"
+      "status": "OK",
+      "target": "src/renderer/PulseView.jsx"
     },
     {
       "id": "FR6",
-      "status": "COVERED"
+      "status": "OK",
+      "target": "src/renderer/pulse/scene.js"
     },
     {
       "id": "FR7",
-      "status": "COVERED"
+      "status": "OK",
+      "target": "src/renderer/PulseView.jsx"
     },
     {
       "id": "NFR1",
-      "status": "COVERED"
+      "status": "OK",
+      "target": "src/renderer/PulseView.jsx"
     },
     {
       "id": "NFR2",
-      "status": "COVERED"
+      "status": "OK",
+      "target": "src/shared/locales/en.json"
     },
     {
       "id": "NFR3",
-      "status": "COVERED"
+      "status": "OK",
+      "target": "src/renderer/PulseView.jsx"
     },
     {
       "id": "NFR4",
-      "status": "COVERED"
+      "status": "OK",
+      "target": "src/renderer/theme.css"
     }
   ],
   "links": [
