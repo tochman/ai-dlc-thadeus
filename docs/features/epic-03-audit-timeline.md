@@ -8,7 +8,7 @@
 
 **Stories:** US-0301–US-0308, US-0309, US-0310
 
-**Status (2026-11-30):** ✅ US-0301–US-0302 released in v0.2.0. ✅ US-0303 released in v0.2.9. ✅ US-0304 released in v0.3.35 (partly built, see US-0309). ✅ US-0305 released in v0.3.35 (partly built, see US-0310). 📋 US-0306–US-0307 planned, for v0.3.36. 📋 US-0308 planned, for v0.3.37. 🚧 US-0309 in progress (draft PR #193), for v0.3.36. 📋 US-0310 planned, for v0.3.36. Each story names its release.
+**Status (2026-11-30):** ✅ US-0301–US-0302 released in v0.2.0. ✅ US-0303 released in v0.2.9. ✅ US-0304 released in v0.3.35 (partly built, see US-0309). ✅ US-0305 released in v0.3.35 (partly built, see US-0310). 📋 US-0306–US-0307 planned, for v0.3.37. 📋 US-0308 planned, for v0.3.37. 🚧 US-0309 in progress (draft PR #193), for v0.3.37. 📋 US-0310 planned, for v0.3.37. Each story names its release.
 
 **Dependency choice (Q1):** `@tanstack/react-virtual` `3.14.24`, pinned exactly. Hand-rolled windowing with variable row heights, measurement after expand and scroll anchoring would be more code to keep correct than this small, well-maintained library.
 
@@ -90,7 +90,7 @@
 - **Dependencies:** US-0304, US-0301, US-0208, US-0215
 - **Audit 2026-11-30:** v0.3.35 shipped the Waterfall tab (the rest is US-0310), but none of its criteria are fully met. The header waiting share is a fixed `0%`; the cost track takes the first intent in `cost.perIntent`, not this one (fixed in US-0065); there are no phase bars; the hatch reads `gateWaitMs`, which `buildSpans` never sets (waits on US-0304); clicking an event only switches tab; no keyboard access, and the hatch colour is fixed. Folding and live growth are not built.
 
-**US-0306: Live unit graph: node states, agents, cost and edge pulses** 📋 Planned, for v0.3.36
+**US-0306: Live unit graph: node states, agents, cost and edge pulses** 📋 Planned, for v0.3.37
 - As a **developer**, in order to **see Construction at work in one glance**, I would like **the unit graph to show each unit's state, agent and cost live, with edges lighting up as work moves on**.
 - **Epic:** EPIC-03
 - **Priority:** Medium
@@ -106,7 +106,7 @@
 - **Notes:** Moving the graph onto the plan designer's canvas (US-0906) is a later choice, not part of this story.
 - **Dependencies:** US-0304
 
-**US-0307: Timeline lenses: Compact, Timeline and Full, with event groups** 📋 Planned, for v0.3.36
+**US-0307: Timeline lenses: Compact, Timeline and Full, with event groups** 📋 Planned, for v0.3.37
 - As a **developer**, in order to **read an intent's history at the level of detail I need right now**, I would like **the Timeline to offer three lenses and to group events that belong together**.
 - **Epic:** EPIC-03
 - **Priority:** Medium
@@ -139,7 +139,7 @@
 - **Notes:** The issue splits this into scrubber, graph, waterfall and ghosts; that split is made at Units Generation. Recording a replay to a video file (the issue's stretch) is left out for now.
 - **Dependencies:** US-0304, US-0305, US-0306
 
-**US-0309: Intent spans: finish what v0.3.35 left out** 🚧 In progress, for v0.3.36
+**US-0309: Intent spans: finish what v0.3.35 left out** 🚧 In progress, for v0.3.37
 - **Work in progress:** draft PR #193 on `feat/US-0309`, intent `261130-intent-spans-finish`, parked at Code Generation on 2026-11-30 with the code plan approved. Check out the branch, merge `main` and run `/aidlc` to pick it up.
 - As a **developer of THADEUS**, in order to **build the Waterfall, live graph and lenses on a complete reading of the audit log**, I would like **the parts of US-0304 that did not ship**.
 - **Epic:** EPIC-03
@@ -154,7 +154,7 @@
   - [ ] `buildSpans` runs the 23,647-line shard in under 50 ms, and `spans.js` has at least 90% line coverage.
 - **Dependencies:** US-0304
 
-**US-0310: Waterfall: finish what v0.3.35 left out** 📋 Planned, for v0.3.36
+**US-0310: Waterfall: finish what v0.3.35 left out** 📋 Planned, for v0.3.37
 - As a **developer**, in order to **see where an intent's time went, and how much of it was waiting for me**, I would like **the parts of US-0305 that did not ship**.
 - **Epic:** EPIC-03
 - **Priority:** High
