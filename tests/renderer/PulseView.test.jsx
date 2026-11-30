@@ -571,3 +571,96 @@ describe('PulseView', () => {
     expect(screen.getByRole('alert').textContent).toBe(t('pulse.loadFailed', { error: 'gone' }));
   });
 });
+
+// US-0421 FR1.1–FR1.4, FR4: the zoom block, its limits, keys, wheel and pan.
+describe('PulseView zoom (US-0421)', () => {
+  const level = () => screen.getByTestId('pulse-zoom-level').textContent;
+  // The frame's centre translate is the first one after the last full-stage fill (file labels translate later).
+  const lastTranslate = () => {
+    const start = ctx.calls.findLastIndex((c) => c[0] === 'fillRect' && c[1] === 0 && c[2] === 0);
+    return ctx.calls
+      .slice(start)
+      .find((c) => c[0] === 'translate')
+      .slice(1, 3);
+  };
+
+  it('shows an LCARS zoom block with translated labels and a live readout', async () => {
+    mount();
+    await settle();
+    const group = screen.getByRole('group', { name: t('pulse.zoom.group') });
+    expect(group.classList.contains('pulse-zoom')).toBe(true);
+    expect(screen.getByTestId('pulse-zoom-in').getAttribute('aria-label')).toBe(t('pulse.zoom.in'));
+    expect(screen.getByTestId('pulse-zoom-out').getAttribute('aria-label')).toBe(t('pulse.zoom.out'));
+    expect(screen.getByTestId('pulse-zoom-reset').getAttribute('aria-label')).toBe(t('pulse.zoom.reset'));
+    expect(screen.getByTestId('pulse-zoom-level').getAttribute('aria-live')).toBe('polite');
+    expect(level()).toBe('100 %');
+    expect(group.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
+  });
+
+  it('steps by 1.25 and disables the pill that cannot act at a limit', async () => {
+    mount();
+    await settle();
+    expect(screen.getByTestId('pulse-zoom-out').disabled).toBe(true);
+    fireEvent.click(screen.getByTestId('pulse-zoom-in'));
+    expect(level()).toBe('125 %');
+    expect(screen.getByTestId('pulse-zoom-out').disabled).toBe(false);
+    for (let i = 0; i < 10; i++) fireEvent.click(screen.getByTestId('pulse-zoom-in'));
+    expect(level()).toBe('400 %');
+    expect(screen.getByTestId('pulse-zoom-in').disabled).toBe(true);
+    fireEvent.click(screen.getByTestId('pulse-zoom-reset'));
+    expect(level()).toBe('100 %');
+  });
+
+  it('answers the keys +, - and 0 on the focused canvas', async () => {
+    mount();
+    await settle();
+    const canvas = screen.getByTestId('pulse-canvas');
+    expect(canvas.tabIndex).toBe(0);
+    fireEvent.keyDown(canvas, { key: '+' });
+    fireEvent.keyDown(canvas, { key: '+' });
+    expect(level()).toBe('156 %');
+    fireEvent.keyDown(canvas, { key: '-' });
+    expect(level()).toBe('125 %');
+    fireEvent.keyDown(canvas, { key: '0' });
+    expect(level()).toBe('100 %');
+  });
+
+  it('zooms around the pointer on the wheel and keeps the page from scrolling', async () => {
+    mount();
+    await settle();
+    const canvas = screen.getByTestId('pulse-canvas');
+    const wheel = new WheelEvent('wheel', { deltaY: -100, clientX: 640, clientY: 360, bubbles: true, cancelable: true });
+    act(() => canvas.dispatchEvent(wheel));
+    expect(wheel.defaultPrevented).toBe(true);
+    expect(level()).toBe('110 %');
+    const { cx, cy } = fitRing(1080, 720);
+    // The point 100 px right of the centre stays put: pan = 100 - 100 * 1.1.
+    expect(lastTranslate()[0]).toBeCloseTo(cx - 10);
+    expect(lastTranslate()[1]).toBeCloseTo(cy);
+  });
+
+  it('pans from an empty-space drag when zoomed and opens no file afterwards', async () => {
+    const open = mount();
+    await settle();
+    const canvas = screen.getByTestId('pulse-canvas');
+    canvas.setPointerCapture = vi.fn();
+    fireEvent.click(screen.getByTestId('pulse-zoom-in'));
+    const start = { clientX: 540, clientY: 360 };
+    fireEvent.pointerDown(canvas, { ...start, pointerId: 21, button: 0, pointerType: 'mouse' });
+    expect(canvas.classList.contains('is-pannable')).toBe(true);
+    fireEvent.pointerMove(canvas, { clientX: 580, clientY: 390, pointerId: 21 });
+    fireEvent.pointerUp(canvas, { clientX: 580, clientY: 390, pointerId: 21 });
+    fireEvent.click(canvas, { clientX: 580, clientY: 390 });
+    const { cx, cy } = fitRing(1080, 720);
+    expect(lastTranslate()).toEqual([cx + 40, cy + 30]);
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('pulse-zoom-reset'));
+    expect(lastTranslate()).toEqual([cx, cy]);
+  });
+
+  it('hides the zoom block on an empty ring', async () => {
+    mount({ agents: [], files: [], touches: [] });
+    await settle();
+    expect(screen.queryByTestId('pulse-zoom-in')).toBeNull();
+  });
+});

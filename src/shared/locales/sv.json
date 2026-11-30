@@ -485,6 +485,13 @@
       "rate": "Senaste minuten",
       "files": "Filer",
       "busiest": "Flitigast"
+    },
+    "zoom": {
+      "group": "Zoom",
+      "in": "Zooma in",
+      "out": "Zooma ut",
+      "reset": "Återställ zoom",
+      "level": "{pct} %"
     }
   },
   "velocity": {

@@ -19,7 +19,15 @@ import {
   placeCloud,
   wrapPath,
   readouts,
-  ringKey
+  ringKey,
+  zoomAt,
+  clampZoom,
+  clampPan,
+  screenToScene,
+  isOnRing,
+  traceStyle,
+  beadPosition,
+  BEAD_MS
 } from '../../src/renderer/pulse/scene.js';
 import { createRing } from '../../src/renderer/pulse/vendor/components/ring.js';
 import { drawCallouts } from '../../src/renderer/pulse/vendor/components/callouts.js';
@@ -276,6 +284,19 @@ describe('drawing a frame with the vendored modules', () => {
     expect(dashes.at(-1)[1]).toEqual([]);
   });
 
+  it('zooms and pans the geometry only, so text keeps its size (US-0421 FR2)', () => {
+    const scene = buildScene(SNAP, { name });
+    const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
+    const flat = stubCtx();
+    drawFrame(flat, scene, ring, geo, theme, NOW, { motion: false });
+    const zoomed = stubCtx();
+    drawFrame(zoomed, scene, ring, geo, theme, NOW, { motion: false, view: { zoom: 2, pan: { x: 30, y: -20 } } });
+    expect(zoomed.calls.find((c) => c[0] === 'translate').slice(1)).toEqual([geo.cx + 30, geo.cy - 20]);
+    expect(zoomed.calls.some((c) => c[0] === 'scale' && c[1] === 2 && c[2] === 2)).toBe(true);
+    const fonts = (ctx) => ctx.calls.filter((c) => c[0] === 'fillText').length;
+    expect(fonts(zoomed)).toBe(fonts(flat));
+  });
+
   it('draws no ribbons with reduced motion (NFR3)', () => {
     const scene = buildScene(SNAP, { name });
     const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
@@ -475,5 +496,82 @@ describe('the rework: fit, names, colours and marks (steps 10-12)', () => {
     drawMarks(gone, [{ kind: 'delete', deleted: true, angle: 1, lastAt: NOW }], NOW, geo, themes);
     expect(gone.fillStyle).toBe('rgba(238,108,86,1)');
     expect(mark(10 * MIN + 1)).toBeUndefined();
+  });
+});
+
+// US-0421 FR1.1, FR1.4, FR1.5: zoom around the pointer, kept within limits, with hit-testing that agrees at every view.
+describe('zoom and pan view (US-0421)', () => {
+  const geo = fitRing(1080, 720);
+
+  it('keeps the point under the pointer fixed when zooming (FR1.1)', () => {
+    const p = { x: 120, y: -80 };
+    const pan = { x: 10, y: 5 };
+    const before = screenToScene(p.x, p.y, { zoom: 1.5, pan });
+    const next = zoomAt(p, pan, 1.5, 2.4);
+    const after = screenToScene(p.x, p.y, { zoom: 2.4, pan: next });
+    expect(after[0]).toBeCloseTo(before[0]);
+    expect(after[1]).toBeCloseTo(before[1]);
+  });
+
+  it('limits zoom to 1 to 4 (FR1.4)', () => {
+    expect(clampZoom(0.5)).toBe(1);
+    expect(clampZoom(2.5)).toBe(2.5);
+    expect(clampZoom(9)).toBe(4);
+    expect(clampZoom(NaN)).toBe(1);
+  });
+
+  it('keeps the ring centre inside the stage and drops the pan at zoom 1 (FR1.4)', () => {
+    expect(clampPan({ x: 5000, y: -5000 }, geo, 2)).toEqual({ x: 540, y: -360 });
+    expect(clampPan({ x: 30, y: -20 }, geo, 2)).toEqual({ x: 30, y: -20 });
+    expect(clampPan({ x: 30, y: -20 }, geo, 1)).toEqual({ x: 0, y: 0 });
+  });
+
+  it('inverts the zoom and pan transform (FR1.5)', () => {
+    const view = { zoom: 2, pan: { x: 40, y: -10 } };
+    const [x, y] = screenToScene(40 + 2 * 15, -10 + 2 * 25, view);
+    expect(x).toBeCloseTo(15);
+    expect(y).toBeCloseTo(25);
+    expect(screenToScene(7, 9)).toEqual([7, 9]);
+  });
+
+  it('hit-tests the same file and word at zoom, pan and tilt (FR1.5)', () => {
+    const scene = buildScene(SNAP, { name });
+    const f = scene.files.find((file) => file.path === 'src/a.js');
+    const tilt = { yaw: -10, pitch: 15 };
+    const view = { zoom: 2.5, pan: { x: 60, y: -30 } };
+    const local = projectTilt(Math.cos(f.angle) * geo.ri * view.zoom, Math.sin(f.angle) * geo.ri * view.zoom * TILT, tilt);
+    const point = [local[0] + view.pan.x, local[1] + view.pan.y];
+    expect(hitTest(scene, ...point, geo.ri, [], tilt, view)?.file).toBe(f);
+    expect(hitTest(scene, ...point, geo.ri, [], tilt)?.file).not.toBe(f);
+    expect(isOnRing(...point, geo, tilt, view)).toBe(true);
+    const word = { name: 'main', x: 100, y: 50, w: 40, h: 16 };
+    const wp = projectTilt(100, 50, tilt);
+    expect(hitTest(scene, wp[0] + view.pan.x, wp[1] + view.pan.y, geo.ri, [word], tilt, view)?.word).toBe(word);
+  });
+});
+
+// US-0421 FR3.1 to FR3.3: stronger pulse lines, told apart by dash as well as colour, with a bead running word to file.
+describe('pulse line style (US-0421)', () => {
+  it('gives each kind its legend colour token, its own dash and a line about 2.5 wide (FR3.1, FR3.2)', () => {
+    expect(traceStyle('read')).toEqual({ token: '--steel-text', dash: [10, 6], width: 2.5 });
+    expect(traceStyle('write')).toEqual({ token: '--text', dash: [18, 6], width: 2.5 });
+    expect(traceStyle('delete')).toEqual({ token: '--coral', dash: [4, 4], width: 2.5 });
+    expect(traceStyle('other').dash).toEqual([10, 6]);
+  });
+
+  it('reads the trace colours from the same tokens as the legend', () => {
+    const tokens = { '--steel-text': '#7cc0ea', '--text': '#e6e9f2', '--coral': '#ee6c56' };
+    const theme = lcarsTheme((k) => tokens[k] ?? '');
+    expect(theme.trace).toEqual({ read: '124,192,234', write: '230,233,242', delete: '238,108,86' });
+  });
+
+  it('runs a bead from the word to the file and starts again (FR3.3)', () => {
+    const trace = { from: [0, 0], ctrl: [50, 100], to: [100, 0], at: 1000 };
+    expect(beadPosition(trace, 1000)).toEqual([0, 0]);
+    const mid = beadPosition(trace, 1000 + BEAD_MS / 2);
+    expect(mid[0]).toBeCloseTo(50);
+    expect(mid[1]).toBeCloseTo(50);
+    expect(beadPosition(trace, 1000 + BEAD_MS)).toEqual([0, 0]);
+    expect(beadPosition(trace, 1000 + BEAD_MS * 0.999)[0]).toBeGreaterThan(99);
   });
 });
