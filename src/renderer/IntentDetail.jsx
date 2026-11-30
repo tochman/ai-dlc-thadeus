@@ -448,7 +448,17 @@ export default function IntentDetail({
         <TabIn tab={tab} className="detail-body" role="tabpanel" data-testid="intent-detail-tab-content">
           {/* US-0412 FR2.2: keyed by intent, so another intent's pipeline mounts fresh and powers up without a sweep. */}
           {tab === 'pipeline' && (
-            <Pipeline key={detail.dirName} pipeline={pipeline} files={detail.files} hasGraph={!!detail.graph} onOpenFile={showFile} cost={intentCost} />
+            <Pipeline
+              key={detail.dirName}
+              pipeline={pipeline}
+              files={detail.files}
+              hasGraph={!!detail.graph}
+              onOpenFile={showFile}
+              cost={intentCost}
+              // US-0511: Go back here only on the active intent in flight, not parked
+              goBackIntent={intent?.dirName === activeDirName && isInFlight(intent.status) && !intent.parked ? (activeIntent ?? intent) : null}
+              events={detail.events}
+            />
           )}
           {tab === 'cost' && (
             <CostTab

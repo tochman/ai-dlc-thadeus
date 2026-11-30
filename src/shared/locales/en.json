@@ -433,7 +433,20 @@
     "noStageFiles": "No files for this stage.",
     "noStages": "aidlc-state.md is missing or has no stages yet.",
     "noGraph": "Timings are kept only on the machine that ran the work. Status comes from aidlc-state.md.",
-    "skipped": "{list} {n, plural, one {stage is} other {stages are}} not included"
+    "skipped": "{list} {n, plural, one {stage is} other {stages are}} not included",
+    "goBack": {
+      "label": "Go back here",
+      "title": "Go back to {stage}",
+      "unit": "Unit",
+      "everyUnit": "Every unit",
+      "instruction": "What should be done differently?",
+      "previewTitle": "Later files that may be redone",
+      "expectation": "This is the app's expectation from the folders, not AI-DLC's decision. AI-DLC decides what it redoes.",
+      "previewNone": "No later files yet.",
+      "line": "Typed into the agent tab, not sent: press Enter there to go back",
+      "confirm": "Type the line",
+      "notice": "AI-DLC went back to {stage} and marked these files as out of date:"
+    }
   },
   "pulse": {
     "open": "Astrometrics ›",

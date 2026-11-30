@@ -433,7 +433,20 @@
     "noStageFiles": "Inga filer för den här stagen.",
     "noStages": "aidlc-state.md saknas eller har inga stages ännu.",
     "noGraph": "Tidsuppgifter finns bara på den dator som körde arbetet. Status kommer från aidlc-state.md.",
-    "skipped": "{list} {n, plural, one {stage ingår} other {stages ingår}} inte"
+    "skipped": "{list} {n, plural, one {stage ingår} other {stages ingår}} inte",
+    "goBack": {
+      "label": "Gå tillbaka hit",
+      "title": "Gå tillbaka till {stage}",
+      "unit": "Enhet",
+      "everyUnit": "Alla enheter",
+      "instruction": "Vad ska göras annorlunda?",
+      "previewTitle": "Senare filer som kan göras om",
+      "expectation": "Detta är appens förväntan utifrån mapparna, inte AI-DLC:s beslut. AI-DLC avgör vad som görs om.",
+      "previewNone": "Inga senare filer ännu.",
+      "line": "Skrivs i agentfliken, skickas inte: tryck Enter där för att gå tillbaka",
+      "confirm": "Skriv raden",
+      "notice": "AI-DLC gick tillbaka till {stage} och markerade de här filerna som inaktuella:"
+    }
   },
   "pulse": {
     "open": "Astrometrik ›",
