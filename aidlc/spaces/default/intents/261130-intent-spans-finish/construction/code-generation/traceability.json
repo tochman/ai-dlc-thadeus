@@ -1,24 +1,20 @@
 {
-  "story": "US-0309",
-  "requirements": {
-    "FR1.1": { "code": ["src/main/parsers/spans.js#buildSpans"], "tests": ["gate waits: one span per wait, summed into gateWaitMs (FR1.1)"] },
-    "FR1.2": {
-      "code": ["src/main/parsers/spans.js#buildSpans"],
-      "tests": ["questions paired by Question Id, answered out of order; a repeat show is not a new question (FR1.2)", "a question without Id ends at the next answer in its stage (FR1.2)"]
-    },
-    "FR1.3": { "code": ["src/main/parsers/spans.js#buildSpans"], "tests": ["park spans; a span open at the last event ends there and stays open (FR1.3, FR1.5)"] },
-    "FR1.4": {
-      "code": ["src/main/parsers/spans.js#buildSpans"],
-      "tests": ["a backward jump closes the source stage and opens attempt 2 of the target (FR1.4)", "a redo opens attempt 2 and attempt 1 keeps its times (FR1.4)"]
-    },
-    "FR1.5": { "code": ["src/main/parsers/spans.js#buildSpans"], "tests": ["an unfinished dispatch stays open to the last event (FR1.5)"] },
-    "FR2": { "code": ["tests/fixtures/audit/spans/"], "tests": ["buildSpans fixtures (US-0309 FR1, FR2)"] },
-    "FR3": { "code": ["src/main/parsers/spans.js#timeShare"], "tests": ["timeShare (US-0309 FR3)"] },
-    "FR4": { "code": ["src/main/parsers/spans.js#stateAt"], "tests": ["stateAt (US-0309 FR4)"] },
-    "NFR1": { "code": ["src/main/parsers/spans.js#buildSpans"], "tests": ["performance (US-0309 NFR1)"] },
-    "NFR2": { "code": ["src/main/parsers/spans.js#normTime"], "tests": ["robustness (US-0309 NFR2)", "unknown events do not throw"] },
-    "NFR3": { "code": ["src/main/parsers/spans.js"], "tests": [] },
-    "NFR4": { "code": ["src/main/parsers/spans.js"], "tests": ["coverage 95.67% lines"] },
-    "NFR5": { "code": [], "tests": ["tests/main/workingAgents.test.js", "tests/renderer/Waterfall.test.jsx"] }
-  }
+  "stage": "code-generation",
+  "upstream_ids": ["FR1", "FR1.1", "FR1.2", "FR1.3", "FR1.4", "FR1.5", "FR2", "FR3", "FR4", "NFR1", "NFR2", "NFR3", "NFR4", "NFR5"],
+  "coverage": [
+    { "id": "FR1", "status": "OK", "target": "src/main/parsers/spans.js" },
+    { "id": "FR1.1", "status": "OK", "target": "src/main/parsers/spans.js" },
+    { "id": "FR1.2", "status": "OK", "target": "src/main/parsers/spans.js" },
+    { "id": "FR1.3", "status": "OK", "target": "src/main/parsers/spans.js" },
+    { "id": "FR1.4", "status": "OK", "target": "src/main/parsers/spans.js" },
+    { "id": "FR1.5", "status": "OK", "target": "src/main/parsers/spans.js" },
+    { "id": "FR2", "status": "OK", "target": "tests/main/spans.test.js" },
+    { "id": "FR3", "status": "OK", "target": "src/main/parsers/spans.js" },
+    { "id": "FR4", "status": "OK", "target": "src/main/parsers/spans.js" },
+    { "id": "NFR1", "status": "OK", "target": "tests/main/spans.test.js" },
+    { "id": "NFR2", "status": "OK", "target": "src/main/parsers/spans.js" },
+    { "id": "NFR3", "status": "OK", "target": "src/main/parsers/spans.js" },
+    { "id": "NFR4", "status": "OK", "target": "tests/main/spans.test.js" },
+    { "id": "NFR5", "status": "OK", "target": "tests/main/workingAgents.test.js" }
+  ]
 }
