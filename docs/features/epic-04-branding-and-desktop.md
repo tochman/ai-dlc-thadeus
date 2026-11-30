@@ -8,7 +8,7 @@
 
 **Stories:** US-0401, US-0402, US-0403, US-0404, US-0405, US-0406, US-0407, US-0408, US-0409, US-0410, US-0411, US-0412, US-0413, US-0414, US-0415, US-0416, US-0417, US-0418, US-0419, US-0420, US-0421, US-0422, US-0423
 
-**Status (2026-11-30):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. 🚧 US-0421 and US-0422 in progress, for v0.3.37. 📋 US-0423 planned for v0.3.37. Each story names its release.
+**Status (2026-11-30):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. ✅ US-0421 and US-0422 done, for v0.3.37. 📋 US-0423 planned for v0.3.37. Each story names its release.
 
 ---
 
@@ -447,34 +447,34 @@
   - [x] Every text goes through `t()` in Swedish and English, in the LCARS look; no new dependency.
 - **Dependencies:** US-0419, US-0058
 
-**US-0421: Zoom into the Astrometrics ring, with stronger pulse lines** 🚧 In progress, for v0.3.37
+**US-0421: Zoom into the Astrometrics ring, with stronger pulse lines** ✅ Done, for v0.3.37
 - As a **developer watching Astrometrics**, in order to **follow what the agents do up close and feel the activity**, I would like **to zoom into the ring and see more prominent, more dynamic pulse lines**.
 - **Epic:** EPIC-04
 - **Priority:** Medium
 - **Complexity:** Medium
 - **Background:** Asked for 2026-11-29, after US-0063. The ring shows the whole project at one scale, and the pulse lines are thin next to the ring segments. The person wants a more sci-fi, dynamic feel.
 - **Acceptance Criteria:**
-  - [ ] The ring can be zoomed in and out (scroll or pinch, and on-screen controls), centred on the pointer, and reset to the whole ring in one step.
-  - [ ] Labels and marks stay readable at every zoom level; the hover callout still names the agent, the file and the harness.
-  - [ ] The pulse lines are clearly more prominent than today (thicker, brighter, with motion along the line), and still tell read, write and delete apart.
-  - [ ] No emojis anywhere in the Astrometrics ring (labels, marks, tooltips).
-  - [ ] Every text goes through `t()` in Swedish and English, in the LCARS look; no new dependency.
+  - [x] The ring can be zoomed in and out (scroll or pinch, and on-screen controls), centred on the pointer, and reset to the whole ring in one step.
+  - [x] Labels and marks stay readable at every zoom level; the hover callout still names the agent, the file and the harness.
+  - [x] The pulse lines are clearly more prominent than today (thicker, brighter, with motion along the line), and still tell read, write and delete apart.
+  - [x] No emojis anywhere in the Astrometrics ring (labels, marks, tooltips).
+  - [x] Every text goes through `t()` in Swedish and English, in the LCARS look; no new dependency.
 - **Dependencies:** US-0063, US-0420
 
-**US-0422: Astrometrics lightning: flashes for activity, and a tilted ring by default** 🚧 In progress, for v0.3.37
+**US-0422: Astrometrics lightning: flashes for activity, and a tilted ring by default** ✅ Done, for v0.3.37
 - As a **developer watching Astrometrics**, in order to **feel at a glance when and where the agents are working**, I would like **lightning-like lines and flashes inside the ring when something happens, strong for file actions and softer for token use and other activity, and the ring tilted from the start**.
 - **Epic:** EPIC-04
 - **Priority:** Medium
 - **Complexity:** Medium
 - **Background:** Asked for 2026-11-30, with a plasma-ball picture as the model: branching lines of light that fork from the centre out to the rim. Today the ring opens flat and must be dragged to get the tilted view the person likes (the screenshot of 2026-11-30 shows it). Related to US-0421, which makes the existing pulse lines stronger; this story adds the flashes and the default tilt and can ship without it.
 - **Acceptance Criteria:**
-  - [ ] **Given** a read, write or delete, **when** it arrives, **then** a branching line of light flashes from the agent towards the file's place on the ring and fades out within about a second; it keeps the read, write and delete colours.
-  - [ ] **Given** token use, or activity in an intent or a free agent that touches no file, **then** a softer, thinner flash shows near that agent, clearly weaker than a file flash.
-  - [ ] Many events at once never stack into a solid block: flashes are capped per second, and the ring, labels and hover callouts stay readable behind them.
-  - [ ] The ring opens tilted, as in the 2026-11-30 screenshot, instead of flat; dragging still tilts it within the same bounds, and a double-click puts it back to the default tilt.
-  - [ ] The flashes follow the ring's tilt, and hit-testing of files and agents stays correct with the default tilt.
-  - [ ] Under reduced motion there are no flashes; the ring is a still frame, still tilted.
-  - [ ] Drawn on the existing canvas in the LCARS look, with no new dependency; any new text goes through `t()` in Swedish and English.
+  - [x] **Given** a read, write or delete, **when** it arrives, **then** a branching line of light flashes from the agent towards the file's place on the ring and fades out within about a second; it keeps the read, write and delete colours.
+  - [x] **Given** token use, or activity in an intent or a free agent that touches no file, **then** a softer, thinner flash shows near that agent, clearly weaker than a file flash.
+  - [x] Many events at once never stack into a solid block: flashes are capped per second, and the ring, labels and hover callouts stay readable behind them.
+  - [x] The ring opens tilted, as in the 2026-11-30 screenshot, instead of flat; dragging still tilts it within the same bounds, and a double-click puts it back to the default tilt.
+  - [x] The flashes follow the ring's tilt, and hit-testing of files and agents stays correct with the default tilt.
+  - [x] Under reduced motion there are no flashes; the ring is a still frame, still tilted.
+  - [x] Drawn on the existing canvas in the LCARS look, with no new dependency; any new text goes through `t()` in Swedish and English.
 - **Dependencies:** US-0419, US-0420
 
 **US-0423: Astrometrics legend as a HUD around the ring** 📋 Planned for v0.3.37
