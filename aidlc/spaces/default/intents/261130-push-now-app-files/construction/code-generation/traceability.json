@@ -1,0 +1,7 @@
+{
+  "story": "US-0069",
+  "links": [
+    { "ac": "AC1", "code": "src/main/ipc.js#features:pushPlanning", "test": "tests/main/ipc.test.js (US-0069 AC1, AC2)" },
+    { "ac": "AC2", "code": "src/main/ipc.js#features:pushPlanning", "test": "tests/main/ipc.test.js (US-0069 AC1, AC2)" }
+  ]
+}

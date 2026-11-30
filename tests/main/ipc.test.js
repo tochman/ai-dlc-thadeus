@@ -100,6 +100,7 @@ const m = vi.hoisted(() => {
       setStoryRelease: vi.fn(async () => ({ ok: true })),
       planAction: vi.fn(async () => ({ ok: true, inPlace: true })),
       runCycle: vi.fn(async () => ({ reapplied: 0, pending: 0, pushed: true })),
+      syncCycle: vi.fn(async () => ({ pending: 0 })), // US-0069: the app-file sync's cycle
       reapplyLost: vi.fn(async () => ({ reapplied: 0 })),
       // US-0608: the record's other ways in, and the waiting list.
       recordContent: vi.fn(async () => null),
@@ -414,7 +415,11 @@ vi.mock('../../src/main/menu.js', () => ({
 }));
 vi.mock('../../src/main/i18n.js', () => ({ currentLanguage: m.svc.currentLanguage, setLanguageFromSettings: m.svc.setLanguageFromSettings }));
 vi.mock('../../src/main/intentNames.js', () => ({ NAMES_PATH: '.thadeus/intent-names.json', setIntentName: m.svc.setIntentName }));
-vi.mock('../../src/main/thadeusSync.js', async (importOriginal) => ({ ...(await importOriginal()), watchThadeus: m.svc.watchThadeus }));
+vi.mock('../../src/main/thadeusSync.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  watchThadeus: m.svc.watchThadeus,
+  syncCycle: (...a) => m.svc.syncCycle(...a)
+}));
 
 // US-0804: the real check, so an unknown id meets its real refusal; a test answers for a known one.
 vi.mock('../../src/main/signIn.js', async (importOriginal) => {
@@ -1680,6 +1685,16 @@ describe('feature docs and project settings', () => {
     });
     // US-0608 FR7.1: Push now commits what waits at once, without the 30-second window.
     expect(svc.runCycle).toHaveBeenLastCalledWith(expect.objectContaining({ root: '/work/plan', windowMs: 0 }));
+  });
+
+  // US-0069: Push now also runs the app-file sync at once, so `.thadeus/` files do not wait for idle or the interval.
+  it('runs the app-file sync as well as planning sync on Push now (US-0069 AC1, AC2)', async () => {
+    const { projectId } = await openProject('/work/pushall');
+    svc.runCycle.mockClear();
+    svc.syncCycle.mockClear();
+    await call('features:pushPlanning', {}, projectId);
+    expect(svc.runCycle).toHaveBeenCalledTimes(1);
+    expect(svc.syncCycle).toHaveBeenCalledWith(expect.objectContaining({ root: '/work/pushall' }));
   });
 
   // US-0608 AC1.2.1: an editor save of a feature doc is in the record before the file is written.
