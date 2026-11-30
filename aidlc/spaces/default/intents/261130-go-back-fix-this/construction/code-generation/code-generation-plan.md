@@ -104,7 +104,7 @@ No data model, repository or API layer changes: renderer and shared code only. T
 
 12. [x] i18n keys in sv.json and en.json (NFR1); kebab-case `data-testid`s and the LCARS look (NFR2).
 13. [x] Refactor with the targeted tests green; ESLint and Prettier clean (NFR4).
-14. [ ] Feature docs: both stories 🚧 at the start, ✅ at the end, "for v0.3.35".
+14. [x] Feature docs: both stories 🚧 at the start, ✅ at the end, "for v0.3.35".
 
 ## Story-to-Code Traceability
 
