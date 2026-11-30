@@ -1,6 +1,11 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import Timeline from '../../src/renderer/Timeline.jsx';
+import { HARNESSES } from '../../src/shared/harnesses.js';
+
+// US-0512: Fix this types into the agent tab; a stand-in terminal.
+const terminal = { state: vi.fn(() => 'idle'), type: vi.fn(), sequence: vi.fn(), harness: HARNESSES.find((h) => h.id === 'claude') };
+vi.mock('../../src/renderer/TerminalContext.jsx', () => ({ useTerminal: () => terminal }));
+const { default: Timeline } = await import('../../src/renderer/Timeline.jsx');
 import { categoryOf, mergeAudits } from '../../src/main/parsers/audit.js';
 
 // jsdom has no layout: give the scroll container ~600px and every row 34px so the virtualiser can compute a window.
@@ -93,5 +98,38 @@ describe('Timeline', () => {
     const rows = screen.getAllByTestId('timeline-event');
     expect(rows[2].getAttribute('aria-expanded')).toBe('true'); // same event, now third
     expect(rows[0].getAttribute('aria-expanded')).toBe('false');
+  });
+});
+
+describe('Fix this on a logged error (US-0512 FR8, FR10)', () => {
+  const INTENT = { dirName: '261113-a', slug: 'a', status: 'in-flight' };
+  const error = {
+    source: 'a.md',
+    text: `## ERROR_LOGGED\n**Timestamp**: 2026-11-13T00:05:00.000Z\n**Event**: ERROR_LOGGED\n**Stage**: build-and-test\n**Error**: said "no"\n`
+  };
+  const events = () => toEvents([shard('b.md', [1]), error]);
+  afterEach(() => {
+    terminal.type.mockClear();
+    delete terminal.anyBusy;
+  });
+
+  it('is offered on error rows only, and types the cleaned error without Enter', () => {
+    render(<Timeline events={events()} newKeys={null} agentIntent={INTENT} />);
+    const fixes = screen.getAllByTestId('timeline-fix');
+    expect(fixes).toHaveLength(1);
+    fireEvent.click(fixes[0]);
+    expect(terminal.type).toHaveBeenCalledWith('agent', '/aidlc "Fix this error: said \\"no\\""', { submit: false });
+  });
+
+  it('cannot be used while the agent works, and is not offered for an intent that is not the active one', () => {
+    terminal.anyBusy = () => true;
+    render(<Timeline events={events()} newKeys={null} agentIntent={INTENT} />);
+    const fix = screen.getByTestId('timeline-fix');
+    expect(fix.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(fix);
+    expect(terminal.type).not.toHaveBeenCalled();
+    cleanup();
+    render(<Timeline events={events()} newKeys={null} agentIntent={null} />);
+    expect(screen.queryByTestId('timeline-fix')).toBeNull();
   });
 });

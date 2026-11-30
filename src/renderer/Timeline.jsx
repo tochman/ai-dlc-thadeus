@@ -3,13 +3,34 @@ import { useTranslation } from 'react-i18next';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { categoryLabel, formatTime } from './format.js';
 import { NOISY_EVENTS as NOISY } from '../main/parsers/audit.js'; // pure module, safe to bundle
+import Tooltip from './Tooltip.jsx';
+import { useAgentAvailability } from './useAgentAvailability.js';
+import { fixErrorLine } from '../shared/fixRequest.js';
 
 const ALL = '';
 const ROW_ESTIMATE = 34; // px, a collapsed row
 const AT_NEWEST = 40; // px from the top that still counts as "at the newest end" (FR1.5)
 const NAV_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End']);
 
-function EventRow({ e, pos, total, isNew, open, onToggle }) {
+/** US-0512 FR8, FR10: Fix this on a logged error types the cleaned error into the agent tab, never submitted. */
+function FixError({ e, agentIntent }) {
+  const { t } = useTranslation();
+  const agent = useAgentAvailability(agentIntent, { ownSession: true });
+  if (!agent.terminal || !agentIntent) return null;
+  const fix = () => {
+    if (agent.missing ?? agent.working()) return;
+    agent.terminal.type('agent', fixErrorLine(agent.command, e.fields.Error ?? e.title), { submit: false });
+  };
+  return (
+    <Tooltip text={agent.reason}>
+      <button className="lcars-pill lcars-pill--primary" onClick={fix} aria-disabled={!!agent.reason} data-testid="timeline-fix">
+        {t('intents.timeline.fix')}
+      </button>
+    </Tooltip>
+  );
+}
+
+function EventRow({ e, pos, total, isNew, open, onToggle, agentIntent }) {
   const { t } = useTranslation();
   const values = { pos, total, type: e.event ?? t('intents.timeline.untyped'), time: formatTime(e.timestamp) };
   const label = isNew ? t('intents.timeline.eventLabelNew', values) : t('intents.timeline.eventLabel', values);
@@ -24,6 +45,7 @@ function EventRow({ e, pos, total, isNew, open, onToggle }) {
         </span>
         <span className="event-title">{e.fields.Stage ? `${e.fields.Stage}` : e.title}</span>
       </button>
+      {e.event === 'ERROR_LOGGED' && <FixError e={e} agentIntent={agentIntent} />}
       {open && (
         // US-0050 item 7: the fields open with the shared fold. ponytail: an open row scrolled back into view
         // remounts and unfolds once more (virtualized); track the last toggled key if that ever bothers anyone.
@@ -48,7 +70,7 @@ function EventRow({ e, pos, total, isNew, open, onToggle }) {
   );
 }
 
-export default function Timeline({ events, newKeys }) {
+export default function Timeline({ events, newKeys, agentIntent }) {
   const { t } = useTranslation();
   const [showNoise, setShowNoise] = useState(false);
   const [type, setType] = useState(ALL);
@@ -222,7 +244,15 @@ export default function Timeline({ events, newKeys }) {
                 className={`event cat-${e.category} ${isNew ? 'is-new' : ''}`}
                 style={{ transform: `translateY(${item.start}px)` }}
               >
-                <EventRow e={e} pos={item.index + 1} total={visible.length} isNew={isNew} open={openKeys.has(e.key)} onToggle={toggle} />
+                <EventRow
+                  e={e}
+                  pos={item.index + 1}
+                  total={visible.length}
+                  isNew={isNew}
+                  open={openKeys.has(e.key)}
+                  onToggle={toggle}
+                  agentIntent={agentIntent}
+                />
               </li>
             );
           })}

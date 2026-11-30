@@ -96,9 +96,9 @@ No data model, repository or API layer changes: renderer and shared code only. T
 
 ### US-0512 Fix this (feat/US-0512)
 
-9. [ ] Red, Green: `src/shared/fixRequest.js` with `reviewPath(files, stage, round)` (two-digit name, newest-file fallback, none) and `errorLine(text)` (one line, at most 300 characters) (FR7, FR7.1, FR8, FR11). `reviewFile()` in StoryComments uses `reviewPath`, so there is one rule.
-10. [ ] Red, Green: Fix this on each standing NOT-READY finding, and Open the review into the artifact reader (FR7, FR9); unavailable with the FR0 reason (FR10).
-11. [ ] Red, Green: Fix this on ERROR_LOGGED rows in the Timeline (FR8, FR10).
+9. [x] Red, Green: `src/shared/fixRequest.js` with `reviewPath(files, stage, round)` (two-digit name, newest-file fallback, none) and `errorLine(text)` (one line, at most 300 characters) (FR7, FR7.1, FR8, FR11). `reviewFile()` in StoryComments uses `reviewPath`, so there is one rule.
+10. [x] Red, Green: Fix this on each standing NOT-READY finding, and Open the review into the artifact reader (FR7, FR9); unavailable with the FR0 reason (FR10).
+11. [x] Red, Green: Fix this on ERROR_LOGGED rows in the Timeline (FR8, FR10).
 
 ### Both
 

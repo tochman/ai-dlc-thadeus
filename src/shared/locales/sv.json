@@ -387,6 +387,7 @@
       "unknownKind": "okänd typ"
     },
     "timeline": {
+      "fix": "Fixa detta",
       "eventLabel": "Händelse {pos} av {total}: {type}, {time}",
       "eventLabelNew": "Händelse {pos} av {total}, ny: {type}, {time}",
       "untyped": "utan typ",
@@ -846,6 +847,8 @@
       "action": {
         "answer": "Svara i filen",
         "readReview": "Läs granskningen",
+        "fix": "Fixa detta",
+        "noReviewFile": "Granskningsfilen finns inte bland stegets filer",
         "open": "Öppna på {platform}"
       },
       "pullTitle": "Pull request",

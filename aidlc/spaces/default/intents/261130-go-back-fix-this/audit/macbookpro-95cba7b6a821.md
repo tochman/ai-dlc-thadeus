@@ -595,3 +595,193 @@
 **Source**: template
 
 ---
+
+## Session Compacted
+**Timestamp**: 2026-11-30T15:35:21Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: code-generation
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-11-30T15:35:44Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: a27093266ded250f5
+**Message**: <analysis>\nThe session continued from an earlier summary. I re-issued the developer-agent dispatch for US-0511, and this time auto mode accepted it. The agent built steps 1–8, 12 and 13 and reported b
+
+---
+
+## Subagent Dispatched
+**Timestamp**: 2026-11-30T15:36:40Z
+**Event**: SUBAGENT_DISPATCHED
+**Agent Type**: aidlc-developer-agent
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-11-30T15:36:41Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: plan-approval
+**Authority**: instruction
+**Grant**: none
+**Actor**: subagent
+**Stage**: code-generation
+**Tool**: Agent
+**Details**: dispatch of aidlc-developer-agent
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-11-30T15:36:41Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: code-generation
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-11-30T15:37:03Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: a498bb5567f3cb677
+**Message**: <analysis>\nThe summary has to carry three things forward:\n- The workflow line exactly as the instructions give it.\n- The state after the US-0511 pull request merged.\n- That the remote branch delete fa
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-11-30T15:37:18Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: code-generation
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-11-30T15:37:44Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: a860e2ba4d8b74bbe
+**Message**: <analysis>\nThe session continues work from an earlier compaction. The workflow line given in the additional instructions refers to intent 261130-compose-plan-designer (US-0907, already done and merged
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-11-30T15:38:50Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: code-generation
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-11-30T15:39:20Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: ac1a8a70ca262dcc0
+**Message**: <analysis>\nAfter the previous summary, I continued with step 9 on feat/US-0512. I only read files and edited nothing. I told the user: "Building US-0512 now: first the shared helpers (tests first), th
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-11-30T15:40:21Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: code-generation
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-11-30T15:40:47Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: a5c011ed6f452815a
+**Message**: <analysis>\nSince the last summary, I have done the following:\n- Wrote tests/main/fixRequest.test.js with the Write tool. The heredoc was refused by the old bash.\n- Ran it and saw it fail (Red).\n- Read
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-11-30T15:41:04Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: code-generation
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-11-30T15:41:30Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: a74cbf4f22d8d6bd4
+**Message**: <analysis>\nI continued US-0512 on branch feat/US-0512. I added a test for the unit folder to fixRequest.test.js, and all 11 tests pass. I looked at StoryComments.jsx: `reviewFile` is used only in that
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-11-30T15:41:47Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: code-generation
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-11-30T15:42:11Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: a8d8aa6cf36a127e1
+**Message**: <analysis>\nThe session continues the US-0512 build on feat/US-0512. Since the last compaction I re-read teamActivity.js lines 135–160, the whole of StoryComments.jsx, useAgentAvailability.js, and the 
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-11-30T15:42:36Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: code-generation
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-11-30T15:43:03Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: a1ba950781bf49f0e
+**Message**: <analysis>\nSince the last summary I only read files and made no edits. I now know the exact insertion points and the patterns to follow. The plan is unchanged.\n</analysis>\n\n<summary>\n1. Primary Reques
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-11-30T15:43:55Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: code-generation
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-11-30T15:44:24Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: a5f3d1870edf699f1
+**Message**: <analysis>\nSince the last summary, I have only read code. I made no edits. New facts:\n- `useTerminal` is `useContext(TerminalCtx)`, which defaults to null. Without a provider, `useAgentAvailability` r
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-11-30T15:45:05Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: code-generation
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-11-30T15:45:35Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: ab67017ded914ec02
+**Message**: <analysis>\nSince the last summary I added failing tests to StoryComments.test.jsx and Timeline.test.jsx. Both files now load their component with a dynamic import, under a TerminalContext mock. Five n
+
+---

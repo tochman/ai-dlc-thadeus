@@ -387,6 +387,7 @@
       "unknownKind": "unknown kind"
     },
     "timeline": {
+      "fix": "Fix this",
       "eventLabel": "Event {pos} of {total}: {type}, {time}",
       "eventLabelNew": "Event {pos} of {total}, new: {type}, {time}",
       "untyped": "no type",
@@ -846,6 +847,8 @@
       "action": {
         "answer": "Answer in the file",
         "readReview": "Read the review",
+        "fix": "Fix this",
+        "noReviewFile": "The review file is not among the stage's files",
         "open": "Open on {platform}"
       },
       "pullTitle": "Pull request",
