@@ -98,6 +98,13 @@ export default function PlanDesigner({
       off?.();
     };
   }, [projectId, framework, harness, planName, onReload]);
+  // US-0066: a dashed stage clears once the stage map records it as SKIP.
+  useEffect(() => {
+    setSkipped((current) => {
+      const left = [...current].filter((slug) => stageMap[slug] !== 'SKIP');
+      return left.length === current.size ? current : new Set(left);
+    });
+  }, [stageMap]);
   useEffect(() => {
     setAvailable(graph.filter((item) => stageMap[item.slug] !== 'EXECUTE' && item.phase !== 'initialization').map((item) => item.slug));
   }, [graph, stageMap]);
@@ -284,10 +291,15 @@ export default function PlanDesigner({
     setArrived(false);
     setShowBefore(false);
   }
-  /** US-0907 FR4, FR4.1: --skip in the agent tab; the stage stays dashed until RECOMPOSED. */
+  /**
+   * US-0907 FR4, FR4.1, US-0066: one --skip line for every stage turned off, unsent; a later toggle clears the
+   * typed line with Ctrl-U and types the whole set again. The stage stays dashed until the plan records the skip.
+   */
   function skipStages(slugs) {
-    terminal?.type('agent', [agentBase, `--skip ${slugs.join(',')}`].filter(Boolean).join(' '), { submit: false });
-    setSkipped((current) => new Set([...current, ...slugs]));
+    const all = [...new Set([...skipped, ...slugs])];
+    const line = [agentBase, `--skip ${all.join(',')}`].filter(Boolean).join(' ');
+    terminal?.type('agent', skipped.size ? `\x15${line}` : line, { submit: false });
+    setSkipped(new Set(all));
   }
   function handleStageKeyDown(event, slug) {
     if (event.target !== event.currentTarget) return;
