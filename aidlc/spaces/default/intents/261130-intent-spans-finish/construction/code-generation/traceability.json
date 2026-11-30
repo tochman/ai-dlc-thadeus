@@ -1,0 +1,20 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": ["FR1", "FR1.1", "FR1.2", "FR1.3", "FR1.4", "FR1.5", "FR2", "FR3", "FR4", "NFR1", "NFR2", "NFR3", "NFR4", "NFR5"],
+  "coverage": [
+    { "id": "FR1", "status": "OK", "target": "src/main/parsers/spans.js" },
+    { "id": "FR1.1", "status": "OK", "target": "src/main/parsers/spans.js" },
+    { "id": "FR1.2", "status": "OK", "target": "src/main/parsers/spans.js" },
+    { "id": "FR1.3", "status": "OK", "target": "src/main/parsers/spans.js" },
+    { "id": "FR1.4", "status": "OK", "target": "src/main/parsers/spans.js" },
+    { "id": "FR1.5", "status": "OK", "target": "src/main/parsers/spans.js" },
+    { "id": "FR2", "status": "OK", "target": "tests/main/spans.test.js" },
+    { "id": "FR3", "status": "OK", "target": "src/main/parsers/spans.js" },
+    { "id": "FR4", "status": "OK", "target": "src/main/parsers/spans.js" },
+    { "id": "NFR1", "status": "OK", "target": "tests/main/spans.test.js" },
+    { "id": "NFR2", "status": "OK", "target": "src/main/parsers/spans.js" },
+    { "id": "NFR3", "status": "OK", "target": "src/main/parsers/spans.js" },
+    { "id": "NFR4", "status": "OK", "target": "tests/main/spans.test.js" },
+    { "id": "NFR5", "status": "OK", "target": "tests/main/workingAgents.test.js" }
+  ]
+}

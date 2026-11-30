@@ -8,7 +8,7 @@
 
 **Stories:** US-0301–US-0308, US-0309, US-0310
 
-**Status (2026-11-30):** ✅ US-0301–US-0302 released in v0.2.0. ✅ US-0303 released in v0.2.9. ✅ US-0304 released in v0.3.35 (partly built, see US-0309). ✅ US-0305 released in v0.3.35 (partly built, see US-0310). 📋 US-0306–US-0307 planned, for v0.3.37. 📋 US-0308 planned, for v0.3.37. 🚧 US-0309 in progress (draft PR #193), for v0.3.37. 📋 US-0310 planned, for v0.3.37. Each story names its release.
+**Status (2026-11-30):** ✅ US-0301–US-0302 released in v0.2.0. ✅ US-0303 released in v0.2.9. ✅ US-0304 released in v0.3.35 (partly built, see US-0309). ✅ US-0305 released in v0.3.35 (partly built, see US-0310). 📋 US-0306–US-0307 planned, for v0.3.37. 📋 US-0308 planned, for v0.3.37. ✅ US-0309 Done, for v0.3.37. 📋 US-0310 planned, for v0.3.37. Each story names its release.
 
 **Dependency choice (Q1):** `@tanstack/react-virtual` `3.14.24`, pinned exactly. Hand-rolled windowing with variable row heights, measurement after expand and scroll anchoring would be more code to keep correct than this small, well-maintained library.
 
@@ -139,19 +139,19 @@
 - **Notes:** The issue splits this into scrubber, graph, waterfall and ghosts; that split is made at Units Generation. Recording a replay to a video file (the issue's stretch) is left out for now.
 - **Dependencies:** US-0304, US-0305, US-0306
 
-**US-0309: Intent spans: finish what v0.3.35 left out** 🚧 In progress, for v0.3.37
-- **Work in progress:** draft PR #193 on `feat/US-0309`, intent `261130-intent-spans-finish`, parked at Code Generation on 2026-11-30 with the code plan approved. Check out the branch, merge `main` and run `/aidlc` to pick it up.
+**US-0309: Intent spans: finish what v0.3.35 left out** ✅ Done, for v0.3.37
+- **Built:** PR #193 on `feat/US-0309`, intent `261130-intent-spans-finish`. The spec-kit shard and its state file are read in place from their committed intent record, not copied into the fixtures.
 - As a **developer of THADEUS**, in order to **build the Waterfall, live graph and lenses on a complete reading of the audit log**, I would like **the parts of US-0304 that did not ship**.
 - **Epic:** EPIC-03
 - **Priority:** High
 - **Complexity:** Large
 - **Background:** The v0.3.35 audit (2026-11-30) found US-0304 shipped partly: `workingAgents` runs on `buildSpans` and `detail.spans` is set, nothing more. US-0304's acceptance criteria apply unchanged.
 - **Acceptance Criteria:**
-  - [ ] `buildSpans` returns gate wait, question and park spans, and stage spans carry their gate wait.
-  - [ ] The fixtures under `tests/fixtures/audit/spans/` listed in US-0304 exist, and `buildSpans` returns each one's expected spans.
-  - [ ] `timeShare` gives working, waiting and parked parts that add up to the span's length, to the millisecond.
-  - [ ] `stateAt` at the last event matches the parsed `aidlc-state.md`.
-  - [ ] `buildSpans` runs the 23,647-line shard in under 50 ms, and `spans.js` has at least 90% line coverage.
+  - [x] `buildSpans` returns gate wait, question and park spans, and stage spans carry their gate wait.
+  - [x] The fixtures under `tests/fixtures/audit/spans/` listed in US-0304 exist, and `buildSpans` returns each one's expected spans.
+  - [x] `timeShare` gives working, waiting and parked parts that add up to the span's length, to the millisecond.
+  - [x] `stateAt` at the last event matches the parsed `aidlc-state.md`.
+  - [x] `buildSpans` runs the 23,647-line shard in under 50 ms, and `spans.js` has at least 90% line coverage.
 - **Dependencies:** US-0304
 
 **US-0310: Waterfall: finish what v0.3.35 left out** 📋 Planned, for v0.3.37

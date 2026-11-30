@@ -1,28 +1,23 @@
 // US-0304 FR1: turn an intent's audit events into spans (intent, stage, unit, agent) with start/end times.
-// Pure module: no fs, no Electron.
+// US-0309 FR1-FR4: adds gate, question and park spans, stage attempts, a working/waiting/parked timeShare and stateAt over attempts.
+// Pure module: no fs, no Electron (US-0309 NFR3).
 
+// US-0309 NFR2: an event's time, or the fallback when it has none (timeMs may be -Infinity or NaN).
 function normTime(e, fallback) {
-  let t = e?.timeMs;
-  if (typeof t !== 'number' || Number.isNaN(t)) {
-    if (e?.timestamp) {
-      const p = Date.parse(e.timestamp);
-      if (!Number.isNaN(p)) t = p;
-    }
-  }
-  if (typeof t !== 'number' || Number.isNaN(t)) t = fallback;
-  return t;
+  if (Number.isFinite(e?.timeMs)) return e.timeMs;
+  const p = e?.timestamp ? Date.parse(e.timestamp) : NaN;
+  return Number.isFinite(p) ? p : fallback;
 }
 
 export function buildSpans(events) {
   const evs = Array.isArray(events) ? events : [];
   const norm = [];
-  let last = 0;
-  let hasLast = false;
+  // Untimed blocks take the previous event's time; leading ones take the first real time.
+  let last = evs.reduce((f, e) => (Number.isFinite(f) ? f : normTime(e, NaN)), NaN);
+  if (!Number.isFinite(last)) last = 0;
   for (const e of evs) {
-    const t = normTime(e, hasLast ? last : 0);
-    last = t;
-    hasLast = true;
-    norm.push({ e, t });
+    last = normTime(e, last);
+    norm.push({ e, t: last });
   }
 
   const spans = [];
@@ -37,7 +32,39 @@ export function buildSpans(events) {
   const openStages = [];
   const openUnits = [];
   const openAgents = [];
+  const openGates = [];
+  const openQuestions = [];
+  const openParks = [];
+  const gateOf = new Map(); // gate span -> the stage span it waits in (US-0309 FR1.1)
   let stage = null;
+
+  const openSpan = (list, sp) => {
+    spans.push(sp);
+    list.push(sp);
+    return sp;
+  };
+  const closeAt = (list, i, t) => {
+    if (i < 0) return;
+    list[i].endMs = t;
+    list[i].open = false;
+    list.splice(i, 1);
+  };
+  // US-0309 FR1.4: a stage started again after it closed (a redo or a backward jump) opens its next attempt.
+  const attempts = new Map();
+  const openStage = (name, t) => {
+    if (openStages.some((s) => s.name === name)) return;
+    const attempt = (attempts.get(name) ?? 0) + 1;
+    attempts.set(name, attempt);
+    openSpan(openStages, { kind: 'stage', name, startMs: t, endMs: null, open: true, stage: name, attempt, gateWaitMs: 0 });
+  };
+  const closeStage = (name, t) => {
+    closeAt(
+      openStages,
+      openStages.findLastIndex((s) => s.name === name),
+      t
+    );
+    for (let i = openAgents.length - 1; i >= 0; i--) if (openAgents[i].stage === name) closeAt(openAgents, i, t);
+  };
 
   for (const { e, t } of norm) {
     const f = e?.fields ?? {};
@@ -45,37 +72,51 @@ export function buildSpans(events) {
 
     if (ev === 'STAGE_STARTED' && f.Stage) {
       stage = f.Stage;
-      const sp = { kind: 'stage', name: f.Stage, startMs: t, endMs: null, open: true, stage: f.Stage };
-      spans.push(sp);
-      openStages.push(sp);
-    } else if (e?.category === 'stage' && f.Stage && ev !== 'STAGE_COMPLETED' && ev !== 'STAGE_STARTED') {
-      if (stage !== f.Stage) {
-        stage = f.Stage;
-        const sp = { kind: 'stage', name: f.Stage, startMs: t, endMs: null, open: true, stage: f.Stage };
-        spans.push(sp);
-        openStages.push(sp);
-      }
+      openStage(f.Stage, t);
+    } else if (ev === 'STAGE_JUMPED' && f.Target) {
+      if (f.Source) closeStage(f.Source, t);
+      stage = f.Target;
+      openStage(f.Target, t);
+    } else if (e?.category === 'stage' && f.Stage && ev !== 'STAGE_COMPLETED' && stage !== f.Stage) {
+      // A log without STAGE_STARTED: the first event naming a stage opens it, but never a second attempt.
+      stage = f.Stage;
+      if (!attempts.has(f.Stage)) openStage(f.Stage, t);
     }
 
-    if (ev === 'STAGE_COMPLETED' && f.Stage) {
-      // close stage spans
-      for (let i = openStages.length - 1; i >= 0; i--) {
-        if (openStages[i].name === f.Stage) {
-          openStages[i].endMs = t;
-          openStages[i].open = false;
-          openStages.splice(i, 1);
-          break;
-        }
-      }
-      // close agent spans in that stage
-      for (let i = openAgents.length - 1; i >= 0; i--) {
-        if (openAgents[i].stage === f.Stage) {
-          openAgents[i].endMs = t;
-          openAgents[i].open = false;
-          openAgents.splice(i, 1);
-        }
-      }
+    // US-0309 FR1.1: a gate waits from STAGE_AWAITING_APPROVAL to the stage's next approval, rejection or completion.
+    if (ev === 'STAGE_AWAITING_APPROVAL' && f.Stage && !openGates.some((g) => g.stage === f.Stage)) {
+      const g = openSpan(openGates, { kind: 'gate', name: f.Stage, stage: f.Stage, startMs: t, endMs: null, open: true });
+      const owner = spans.findLast((s) => s.kind === 'stage' && s.name === f.Stage);
+      if (owner) gateOf.set(g, owner);
+    } else if ((ev === 'GATE_APPROVED' || ev === 'GATE_REJECTED' || ev === 'STAGE_COMPLETED') && f.Stage) {
+      closeAt(
+        openGates,
+        openGates.findIndex((g) => g.stage === f.Stage),
+        t
+      );
     }
+
+    // US-0309 FR1.2: a question waits until its answer, paired by Question Id, else by the next answer in the stage.
+    const qid = f['Question Id'];
+    const qStage = f.Stage ?? stage;
+    if ((ev === 'QUESTION_ASKED' || ev === 'QUESTION_SHOWN') && !(qid && openQuestions.some((q) => q.name === qid))) {
+      openSpan(openQuestions, { kind: 'question', name: qid ?? 'question', stage: qStage, startMs: t, endMs: null, open: true });
+    } else if (ev === 'QUESTION_ANSWERED' || ev === 'QUESTION_REPLIED') {
+      closeAt(
+        openQuestions,
+        openQuestions.findIndex((q) => (qid ? q.name === qid : q.stage === qStage)),
+        t
+      );
+    }
+
+    // US-0309 FR1.3: park from WORKFLOW_PARKED to the next WORKFLOW_UNPARKED.
+    if (ev === 'WORKFLOW_PARKED' && openParks.length === 0) {
+      openSpan(openParks, { kind: 'park', name: 'park', stage: f.Stage ?? stage, startMs: t, endMs: null, open: true });
+    } else if (ev === 'WORKFLOW_UNPARKED') {
+      closeAt(openParks, 0, t);
+    }
+
+    if (ev === 'STAGE_COMPLETED' && f.Stage) closeStage(f.Stage, t);
 
     const unitField = f.Unit ?? f.unit;
     if (ev === 'UNIT_STARTED' && unitField) {
@@ -123,17 +164,48 @@ export function buildSpans(events) {
     if (e?.category === 'stage' && f.Stage) stage = f.Stage;
   }
 
-  for (const s of [...openStages, ...openUnits, ...openAgents]) {
-    s.endMs = lastT;
-    // open stays true
-  }
+  // US-0309 FR1.5: a span still open ends at the last event and keeps open: true.
+  for (const s of [...openStages, ...openUnits, ...openAgents, ...openGates, ...openQuestions, ...openParks]) s.endMs = lastT;
+  for (const [g, owner] of gateOf) owner.gateWaitMs += g.endMs - g.startMs;
   return spans;
 }
 
-export function timeShare(span) {
+// Sorted, merged [start, end] intervals of the given kinds, clipped to [a, b].
+function unionIn(spans, kinds, a, b) {
+  const iv = spans
+    .filter((s) => kinds.includes(s?.kind))
+    .map((s) => [Math.max(a, s.startMs), Math.min(b, s.endMs)])
+    .filter(([s, e]) => e > s)
+    .sort((x, y) => x[0] - y[0]);
+  const out = [];
+  for (const [s, e] of iv) {
+    const last = out[out.length - 1];
+    if (last && s <= last[1]) last[1] = Math.max(last[1], e);
+    else out.push([s, e]);
+  }
+  return out;
+}
+const total = (iv) => iv.reduce((n, [s, e]) => n + e - s, 0);
+
+// US-0309 FR3: split a span into working, waiting (gates and questions, overlaps counted once) and parked time.
+// Park beats waiting; the rest is working. The one-argument call has no waits, so it is all working.
+// ponytail: O(w*p) overlap of the two unions, fine for the handful of waits in one stage.
+export function timeShare(span, spans = []) {
   if (!span) return [];
-  const len = Math.max(0, (span.endMs ?? 0) - (span.startMs ?? 0));
-  return [{ label: 'elapsed', ms: len }];
+  const a = span.startMs ?? 0;
+  const b = span.endMs ?? 0;
+  const len = Math.max(0, b - a);
+  const waits = unionIn(spans, ['gate', 'question'], a, b);
+  const parks = unionIn(spans, ['park'], a, b);
+  let both = 0;
+  for (const [ws, we] of waits) for (const [ps, pe] of parks) both += Math.max(0, Math.min(we, pe) - Math.max(ws, ps));
+  const parked = total(parks);
+  const waiting = total(waits) - both;
+  return [
+    { label: 'working', ms: len - waiting - parked },
+    { label: 'waiting', ms: waiting },
+    { label: 'parked', ms: parked }
+  ];
 }
 
 export function stateAt(eventsOrSpans, t) {
@@ -165,11 +237,13 @@ export function stateAt(eventsOrSpans, t) {
     }
     for (const s of started) res[s] = completed.has(s) ? 'done' : 'in-progress';
   } else {
+    // US-0309 FR4: over all attempts, a span holding t (an open one runs on) wins, else one ended by t.
+    const rank = { 'not-started': 0, done: 1, 'in-progress': 2 };
     for (const s of arr) {
       if (!s || s.kind !== 'stage') continue;
-      if (time < s.startMs) res[s.name] = 'not-started';
-      else if (time >= s.endMs) res[s.name] = 'done';
-      else res[s.name] = 'in-progress';
+      let st = 'not-started';
+      if (time >= s.startMs) st = s.open || time < s.endMs ? 'in-progress' : 'done';
+      if (!(s.name in res) || rank[st] > rank[res[s.name]]) res[s.name] = st;
     }
   }
   return res;
