@@ -2,6 +2,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { checkHookEdit, checkStageEdit, SPECKIT_SPINE } from '../shared/planDesign.js';
+import { useTerminal } from './TerminalContext.jsx';
+import { harnessCommand } from '../shared/harnesses.js';
+import { quoted } from '../shared/planChange.js';
 
 const errorText = (error) => String(error?.message ?? error).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 const EMPTY_GRAPH = [];
@@ -21,7 +24,15 @@ export default function PlanDesigner({
   onReload
 }) {
   const { t } = useTranslation();
+  const terminal = useTerminal();
+  const agentBase = harnessCommand(terminal?.harness);
   const [stageMap, setStageMap] = useState(stages);
+  const [request, setRequest] = useState('');
+  const [composing, setComposing] = useState(false);
+  const [beforeAfter, setBeforeAfter] = useState(false);
+  const [marking, setMarking] = useState({});
+  const [skipped, setSkipped] = useState(new Set());
+  const reducedMotion = (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) ?? false;
   const [available, setAvailable] = useState([]);
   const [candidate, setCandidate] = useState('');
   const [preview, setPreview] = useState(null);
@@ -37,6 +48,20 @@ export default function PlanDesigner({
     setStageMap(stages);
     setPreview(null);
   }, [stages]);
+  useEffect(() => {
+    const offPlan = window.bridge.onPlanComposed?.((event) => {
+      if (event?.projectId && event.projectId !== projectId) return;
+      setBeforeAfter(true);
+    });
+    const offRecomposed = window.bridge.onRecomposed?.((event) => {
+      if (event?.projectId && event.projectId !== projectId) return;
+      recomposed();
+    });
+    return () => {
+      offPlan?.();
+      offRecomposed?.();
+    };
+  }, [projectId]);
   useEffect(() => {
     const off = window.bridge.onConfigChanged?.((event) => {
       if (event?.projectId !== projectId) return;
@@ -57,6 +82,16 @@ export default function PlanDesigner({
   useEffect(() => {
     setAvailable(graph.filter((item) => stageMap[item.slug] !== 'EXECUTE' && item.phase !== 'initialization').map((item) => item.slug));
   }, [graph, stageMap]);
+  useEffect(() => {
+    function onKeyDown(event) {
+      if ((event.metaKey || event.ctrlKey) && (event.key === 'k' || event.key === 'K')) {
+        event.preventDefault();
+        document.querySelector('[data-testid="plan-designer-command-input"]')?.focus();
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   async function showPreview(edit, valid) {
     if (!valid.ok) {
@@ -218,6 +253,23 @@ export default function PlanDesigner({
     const next = { ...stageMap };
     delete next[slug];
     showPreview({ stages: next }, checkStageEdit(graph, stageMap, { slug, action: 'remove' }));
+  }
+  async function composePlan() {
+    if (!request.trim()) return;
+    setComposing(true);
+    try {
+      await terminal?.type('agent', [agentBase, `compose ${quoted(request)}`].filter(Boolean).join(' '), { submit: false });
+    } finally {
+      setComposing(false);
+    }
+  }
+  function skipStages(slugs) {
+    if (!slugs?.length) return;
+    terminal?.type('agent', [agentBase, `--skip ${slugs.join(',')}`].filter(Boolean).join(' '), { submit: false });
+    setSkipped(new Set(slugs));
+  }
+  function recomposed() {
+    setSkipped(new Set());
   }
   function handleStageKeyDown(event, slug) {
     if (event.target !== event.currentTarget) return;
