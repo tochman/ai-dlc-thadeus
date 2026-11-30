@@ -471,6 +471,38 @@ describe('where the planning is read from, and stale queued changes (US-0036)', 
     expect(await runCycle(ctx)).toMatchObject({ conflicts: 1, pending: 1 });
   });
 
+  // US-0068: a change already marked a conflict is checked again on every cycle, block by block.
+  const first = (text) => text.replace('**US-0101: First story** 📋 Planned', '**US-0101: First story** 🚧 In progress');
+  const conflictEntry = (content) => addContent(userData, clone, { file: EPIC, baseHash: sha(`${EPIC_TEXT}base\n`), content, state: 'conflict' });
+
+  it('US-0068 AC1: a conflict whose changed blocks are all older copies on origin/main is dropped', async () => {
+    storyBranch('fix/US-9001');
+    await moveMain(EPIC, first(newer));
+    run(clone, 'fetch', '-q');
+    // US-0101 as main has it, US-0102 as main had it: the whole file is on no commit, each changed block is.
+    await conflictEntry(first(EPIC_TEXT));
+    expect(await runCycle(ctx)).toMatchObject({ conflicts: 0, pending: 0 });
+  });
+
+  it('US-0068 AC2: a conflict whose block main changed after it was queued is dropped', async () => {
+    storyBranch('fix/US-9001');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() - 60_000);
+    await conflictEntry(`${EPIC_TEXT}- mine\n`);
+    vi.useRealTimers();
+    await moveMain(EPIC, newer);
+    run(clone, 'fetch', '-q');
+    expect(await runCycle(ctx)).toMatchObject({ conflicts: 0, pending: 0 });
+  });
+
+  it('US-0068 AC3: a conflict with a block that is new stays a conflict', async () => {
+    storyBranch('fix/US-9001');
+    await moveMain(EPIC, newer);
+    run(clone, 'fetch', '-q');
+    await conflictEntry(`${EPIC_TEXT}- mine\n`);
+    expect(await runCycle(ctx)).toMatchObject({ conflicts: 1, pending: 1 });
+  });
+
   it('AC2.1.3: a cycle whose fetch moves origin/main says so with `moved`', async () => {
     storyBranch('fix/US-9001');
     await setRelease('US-0101', 'v1.0.0');

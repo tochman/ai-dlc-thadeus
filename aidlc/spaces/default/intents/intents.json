@@ -750,5 +750,13 @@
     "scope": "quick-fix",
     "status": "complete",
     "request": "b6a75c34"
+  },
+  {
+    "uuid": "01a22df7-71b5-704c-9eae-c297de95eebd",
+    "slug": "stale-conflict-drop",
+    "dirName": "261130-stale-conflict-drop",
+    "scope": "quick-fix",
+    "status": "complete",
+    "request": "88734079"
   }
 ]

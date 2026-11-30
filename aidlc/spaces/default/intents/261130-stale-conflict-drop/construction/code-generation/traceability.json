@@ -1,0 +1,8 @@
+{
+  "story": "US-0068",
+  "links": [
+    { "ac": "AC1", "code": "src/main/planningSync.js#olderCopy", "test": "tests/main/planningSync.test.js (US-0068 AC1)" },
+    { "ac": "AC2", "code": "src/main/planningSync.js#olderCopy,replayStep", "test": "tests/main/planningSync.test.js (US-0068 AC2)" },
+    { "ac": "AC3", "code": "src/main/planningSync.js#olderCopy", "test": "tests/main/planningSync.test.js (US-0068 AC3)" }
+  ]
+}
