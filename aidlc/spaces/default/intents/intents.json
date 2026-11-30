@@ -742,5 +742,13 @@
     "scope": "quick-fix",
     "status": "complete",
     "request": "bf6e63f1"
+  },
+  {
+    "uuid": "01a22d84-4891-788d-8943-fb08e689b82a",
+    "slug": "intent-spans-finish",
+    "dirName": "261130-intent-spans-finish",
+    "scope": "ultra-express",
+    "status": "in-flight",
+    "request": "93faf7ba"
   }
 ]
