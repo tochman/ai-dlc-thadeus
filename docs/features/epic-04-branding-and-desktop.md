@@ -447,7 +447,7 @@
   - [x] Every text goes through `t()` in Swedish and English, in the LCARS look; no new dependency.
 - **Dependencies:** US-0419, US-0058
 
-**US-0421: Zoom into the Astrometrics ring, with stronger pulse lines** ✅ Done, for v0.3.37
+**US-0421: Zoom into the Astrometrics ring, with stronger pulse lines** ✅ Released in v0.3.37
 - As a **developer watching Astrometrics**, in order to **follow what the agents do up close and feel the activity**, I would like **to zoom into the ring and see more prominent, more dynamic pulse lines**.
 - **Epic:** EPIC-04
 - **Priority:** Medium
@@ -461,7 +461,7 @@
   - [x] Every text goes through `t()` in Swedish and English, in the LCARS look; no new dependency.
 - **Dependencies:** US-0063, US-0420
 
-**US-0422: Astrometrics lightning: flashes for activity, and a tilted ring by default** ✅ Done, for v0.3.37
+**US-0422: Astrometrics lightning: flashes for activity, and a tilted ring by default** ✅ Released in v0.3.37
 - As a **developer watching Astrometrics**, in order to **feel at a glance when and where the agents are working**, I would like **lightning-like lines and flashes inside the ring when something happens, strong for file actions and softer for token use and other activity, and the ring tilted from the start**.
 - **Epic:** EPIC-04
 - **Priority:** Medium
