@@ -1822,6 +1822,7 @@ const handlers = {
   'features:pushPlanning': async (_event, projectId) => {
     project(projectId);
     await planning.pushNow(projectId);
+    await thadeusSyncer.pushNow(projectId); // US-0069 FR1: the app files go too, without waiting for idle or the interval
     return planningStatus(projectId);
   },
   // US-0608 FR5.3: "Use mine" or "Keep theirs" for a conflicting change; an id and a fixed word, checked in planningSync.
