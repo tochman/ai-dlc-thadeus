@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import PlanDesigner from '../../src/renderer/PlanDesigner.jsx';
+import { HARNESSES } from '../../src/shared/harnesses.js';
+
+const CLAUDE = HARNESSES.find((h) => h.id === 'claude');
+const terminal = { type: vi.fn(), harness: CLAUDE };
+vi.mock('../../src/renderer/TerminalContext.jsx', () => ({ useTerminal: () => terminal }));
 
 const graph = [
   { slug: 'workspace-scaffold', phase: 'initialization' },
@@ -16,8 +21,110 @@ beforeEach(() => {
     previewSpeckitHookEdit: vi.fn(async () => ({ file: '.specify/extensions.yml', diff: 'hook diff' })),
     applySpeckitHookEdit: vi.fn(async () => ({ ok: true }))
   };
+  terminal.type.mockClear();
 });
 afterEach(cleanup);
+
+describe('PlanDesigner command bar (US-0907)', () => {
+  const listen = () => {
+    const on = {};
+    window.bridge.onPlanComposed = vi.fn((listener) => ((on.composed = listener), () => {}));
+    window.bridge.onRecomposed = vi.fn((listener) => ((on.recomposed = listener), () => {}));
+    return on;
+  };
+  const designer = (props = {}) => (
+    <PlanDesigner
+      projectId="p"
+      planName="demo"
+      framework="aidlc"
+      graph={graph}
+      stages={{ 'workspace-scaffold': 'EXECUTE', 'code-generation': 'EXECUTE' }}
+      {...props}
+    />
+  );
+
+  it('shows the command bar in the side panel above the defaults, and Compose waits for a request (FR1, FR1.1)', () => {
+    render(designer());
+    const aside = screen.getByTestId('plan-designer-defaults');
+    const input = screen.getByTestId('plan-designer-command-input');
+    expect(aside.contains(input)).toBe(true);
+    expect(screen.getByLabelText(/plan/i)).toBe(input);
+    expect(screen.getByTestId('plan-designer-compose').disabled).toBe(true);
+  });
+
+  it('types the quoted compose command in the agent tab without submitting it, and writes no plan (FR2, FR5)', () => {
+    render(designer());
+    fireEvent.change(screen.getByTestId('plan-designer-command-input'), { target: { value: 'add "security" review' } });
+    fireEvent.click(screen.getByTestId('plan-designer-compose'));
+    expect(terminal.type).toHaveBeenCalledWith('agent', `${CLAUDE.commands.aidlc} compose "add \\"security\\" review"`, { submit: false });
+    expect(window.bridge.previewPlanEdit).not.toHaveBeenCalled();
+    expect(window.bridge.applyPlanEdit).not.toHaveBeenCalled();
+  });
+
+  it('focuses the command bar with Cmd+K and Ctrl+K (FR1.1, NFR2)', () => {
+    render(designer());
+    const input = screen.getByTestId('plan-designer-command-input');
+    fireEvent.keyDown(window, { key: 'k', metaKey: true });
+    expect(document.activeElement).toBe(input);
+    input.blur();
+    fireEvent.keyDown(window, { key: 'K', ctrlKey: true });
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('marks added, removed and changed stages after a composed plan arrives, with a Before/After toggle (FR3, FR3.1)', () => {
+    const on = listen();
+    const { rerender } = render(designer());
+    expect(screen.queryByTestId('plan-designer-before-after')).toBeNull();
+    fireEvent.change(screen.getByTestId('plan-designer-command-input'), { target: { value: 'lighter plan' } });
+    fireEvent.click(screen.getByTestId('plan-designer-compose'));
+    rerender(designer({ stages: { 'workspace-scaffold': 'EXECUTE', 'scope-definition': 'EXECUTE', 'code-generation': 'SKIP' } }));
+    act(() => on.composed({ projectId: 'other' }));
+    expect(screen.queryByTestId('plan-designer-before-after')).toBeNull();
+    act(() => on.composed({ projectId: 'p' }));
+    const toggle = screen.getByTestId('plan-designer-before-after');
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByTestId('plan-designer-stage-scope-definition').className).toContain('mark-added');
+    expect(screen.getByTestId('plan-designer-stage-code-generation').className).toContain('mark-removed');
+    expect(screen.getByTestId('plan-designer-stage-workspace-scaffold').className).not.toMatch(/mark-/);
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('plan-designer-stage-scope-definition').textContent).toContain('Av');
+    expect(screen.getByTestId('plan-designer-stage-code-generation').textContent).toContain('På');
+  });
+
+  it('marks a stage whose setting changed without turning on or off as changed (FR3.1)', () => {
+    const on = listen();
+    const { rerender } = render(designer({ stages: { 'workspace-scaffold': 'EXECUTE', 'code-generation': 'EXECUTE' } }));
+    fireEvent.change(screen.getByTestId('plan-designer-command-input'), { target: { value: 'x' } });
+    fireEvent.click(screen.getByTestId('plan-designer-compose'));
+    rerender(designer({ stages: { 'workspace-scaffold': 'EXECUTE', 'scope-definition': 'SKIP', 'code-generation': 'EXECUTE' } }));
+    act(() => on.composed({ projectId: 'p' }));
+    expect(screen.getByTestId('plan-designer-stage-scope-definition').className).toContain('mark-changed');
+  });
+
+  it('in flight, turning a stage off types --skip, shows it dashed until RECOMPOSED, and opens no preview (FR4, FR4.1, FR5)', () => {
+    const on = listen();
+    render(designer({ inFlight: true }));
+    fireEvent.click(screen.getByTestId('plan-designer-toggle-code-generation'));
+    expect(terminal.type).toHaveBeenCalledWith('agent', `${CLAUDE.commands.aidlc} --skip code-generation`, { submit: false });
+    expect(window.bridge.previewPlanEdit).not.toHaveBeenCalled();
+    expect(screen.getByTestId('plan-designer-stage-code-generation').className).toContain('is-skipped');
+    act(() => on.recomposed({ projectId: 'p' }));
+    expect(screen.getByTestId('plan-designer-stage-code-generation').className).not.toContain('is-skipped');
+  });
+
+  it('shows the marking instantly under reduced motion (NFR1)', () => {
+    const orig = window.matchMedia;
+    window.matchMedia = (q) => ({ matches: q.includes('reduce') });
+    render(designer());
+    expect(screen.getByTestId('plan-designer-root').className).toContain('is-instant');
+    cleanup();
+    window.matchMedia = () => ({ matches: false });
+    render(designer());
+    expect(screen.getByTestId('plan-designer-root').className).toContain('is-animated');
+    window.matchMedia = orig;
+  });
+});
 
 describe('PlanDesigner (US-0906)', () => {
   it('shows ordered framework stages, marks skipped stages off, and keeps defaults in a side panel', () => {

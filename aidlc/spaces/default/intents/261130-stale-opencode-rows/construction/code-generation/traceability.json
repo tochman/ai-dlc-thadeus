@@ -1,0 +1,12 @@
+{
+  "stage": "code-generation",
+  "unit": null,
+  "upstream_ids": ["AC1", "AC2", "AC3", "AC4"],
+  "coverage": [
+    { "id": "AC1", "status": "OK", "target": "src/main/agentEvents.js activityOf + ingestActivity imported flag; test 'leaves out an imported opencode session whose last event is GONE_MS old'" },
+    { "id": "AC2", "status": "OK", "target": "src/main/agentEvents.js activityOf; test 'keeps the main row of an imported opencode session with an event inside GONE_MS'" },
+    { "id": "AC3", "status": "OK", "target": "src/main/agentEvents.js startSession replaces the session (no imported flag); test 'keeps the main row of a session started from an agent tab past GONE_MS'" },
+    { "id": "AC4", "status": "OK", "target": "tests/main/agentEvents.test.js AC1 test failed before the fix (1 failed, 99 passed) and passes after (100 passed)" }
+  ],
+  "reverse": []
+}

@@ -1,0 +1,1 @@
+"US-0064: Agent progress does not list old opencode sessions. Imported opencode main rows age out after GONE_MS; a main row with an open agent tab keeps its row."

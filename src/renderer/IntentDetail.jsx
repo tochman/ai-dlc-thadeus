@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import Pipeline, { pipelineSteps } from './Pipeline.jsx';
 import Timeline from './Timeline.jsx';
 import BoltDag from './BoltDag.jsx';
+import Waterfall from './Waterfall.jsx';
 import ArtifactReader from './ArtifactReader.jsx';
 import CostTab from './CostTab.jsx';
 import ResumeButton from './ResumeButton.jsx';
@@ -25,6 +26,7 @@ const TABS = [
   { id: 'pipeline' },
   { id: 'timeline', tone: 'dark' },
   { id: 'units', tone: 'steel' },
+  { id: 'waterfall', tone: 'steel' },
   { id: 'cost' },
   { id: 'velocity', tone: 'dark' }, // US-0303 FR1.5
   { id: 'comments' }, // US-1201 AC-4
@@ -283,6 +285,8 @@ export default function IntentDetail({
 
   const entering = useEntrance(`intent:${detail.dirName}`); // US-0417: the shared entrance, each time an intent is shown
   const live = isInFlight(intent?.status);
+  // US-0511, US-0512 FR10: Go back here and Fix this only on the active intent in flight, not parked
+  const agentIntent = intent?.dirName === activeDirName && live && !intent.parked ? (activeIntent ?? intent) : null;
 
   // A re-read detail (a change on disk) is the token detail's refreshKey: it asks for the agent progress again (US-0507 FR5.1).
   if (showTokens) {
@@ -446,7 +450,16 @@ export default function IntentDetail({
         <TabIn tab={tab} className="detail-body" role="tabpanel" data-testid="intent-detail-tab-content">
           {/* US-0412 FR2.2: keyed by intent, so another intent's pipeline mounts fresh and powers up without a sweep. */}
           {tab === 'pipeline' && (
-            <Pipeline key={detail.dirName} pipeline={pipeline} files={detail.files} hasGraph={!!detail.graph} onOpenFile={showFile} cost={intentCost} />
+            <Pipeline
+              key={detail.dirName}
+              pipeline={pipeline}
+              files={detail.files}
+              hasGraph={!!detail.graph}
+              onOpenFile={showFile}
+              cost={intentCost}
+              goBackIntent={agentIntent}
+              events={detail.events}
+            />
           )}
           {tab === 'cost' && (
             <CostTab
@@ -467,9 +480,20 @@ export default function IntentDetail({
               finished={isFinished({ status: intent?.status, stateStatus: state?.currentStatus, archivedFrom: state?.archivedFrom })}
             />
           )}
-          {tab === 'timeline' && <Timeline events={detail.events} newKeys={newKeys} />}
+          {tab === 'timeline' && <Timeline events={detail.events} newKeys={newKeys} agentIntent={agentIntent} />}
           {tab === 'units' && <BoltDag dag={detail.graph?.boltDag ?? null} statuses={detail.units} />}
-          {tab === 'comments' && <StoryComments projectId={projectId} space={space} dirName={detail.dirName} files={detail.files} onOpenFile={showFile} />}
+          {tab === 'waterfall' && (
+            <Waterfall
+              spans={detail.spans}
+              cost={cost}
+              onEventClick={() => {
+                setTab('timeline');
+              }}
+            />
+          )}
+          {tab === 'comments' && (
+            <StoryComments projectId={projectId} space={space} dirName={detail.dirName} files={detail.files} onOpenFile={showFile} agentIntent={agentIntent} />
+          )}
           {tab === 'files' && <ArtifactReader projectId={projectId} groups={detail.files} selected={openFile} onSelect={setOpenFile} />}
         </TabIn>
       </DiagonalFrame>

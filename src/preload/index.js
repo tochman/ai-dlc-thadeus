@@ -163,6 +163,8 @@ contextBridge.exposeInMainWorld('bridge', {
   revealUpdate: call('update:reveal'),
   onUpdateState: subscribe('update:state'),
   onConfigChanged: subscribe('config:changed'),
+  onPlanComposed: subscribe('plan:composed'), // US-0907 FR3: { projectId, paths }
+  onRecomposed: subscribe('plan:recomposed'), // US-0907 FR4.2: { projectId, paths }
   onGitHeadChanged: subscribe('git:headChanged'), // US-0015
   onFeaturesChanged: subscribe('features:changed'),
   speckitFeatures: call('speckit:features'), // US-1402 FR6 (C5): a Spec Kit project's features, read-only

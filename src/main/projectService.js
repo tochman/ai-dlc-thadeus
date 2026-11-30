@@ -6,6 +6,7 @@ import { readIntentNames } from './intentNames.js';
 import { parseState } from './parsers/state.js';
 import { parseRuntimeGraph } from './parsers/runtimeGraph.js';
 import { mergeAudits, categoryOf } from './parsers/audit.js';
+import { buildSpans } from './parsers/spans.js';
 import { mergePipeline } from './parsers/pipeline.js';
 import { unitStatuses } from './parsers/units.js';
 import { pendingQuestions } from './questions.js';
@@ -217,23 +218,12 @@ export async function loadAuditEvents(root, base) {
  * @returns {Array<{agent: string, name: string, startedMs: number, stage: string|null}>}
  */
 export function workingAgents(events) {
-  // ponytail: one open dispatch per agent type and stage, so parallel same-type agents in one stage show as one; Unit builds have their own rows.
-  let open = []; // dispatches not yet completed, oldest first
-  let stage = null;
-  for (const e of events) {
-    if (e.category === 'stage' && e.fields?.Stage) stage = e.fields.Stage;
-    if (e.event === 'STAGE_COMPLETED') open = open.filter((d) => d.stage !== e.fields?.Stage);
-    const agent = e.fields?.['Agent Type'];
-    if (!agent || agent === 'unknown') continue;
-    if (e.event === 'SUBAGENT_DISPATCHED') {
-      open = open.filter((d) => d.agent !== agent || d.stage !== stage);
-      open.push({ agent, name: agentName(agent), startedMs: e.timeMs, stage });
-    } else if (e.event === 'SUBAGENT_COMPLETED') {
-      const i = open.findIndex((d) => d.agent === agent);
-      if (i !== -1) open.splice(i, 1);
-    }
-  }
-  return open.sort((a, b) => b.startedMs - a.startedMs);
+  // Rewritten on top of buildSpans (US-0304 FR2): open agent spans, newest first.
+  const spans = buildSpans(events);
+  return spans
+    .filter((s) => s.kind === 'agent' && s.open)
+    .map((s) => ({ agent: s.agent, name: agentName(s.agent), startedMs: s.startMs, stage: s.stage }))
+    .sort((a, b) => b.startedMs - a.startedMs);
 }
 
 /** How many agents run now: the entries of AI-DLC's inflight file, 0 when it is missing or broken. */
@@ -327,7 +317,8 @@ async function buildDetail(root, space, dirName, prev) {
     units: graph?.boltDag ? unitStatuses(graph.boltDag, events) : null,
     directive: directiveRes.ok ? directiveRes.value : (prev?.directive ?? null),
     files: await listArtifacts(root, base),
-    warnings
+    warnings,
+    spans: buildSpans(events)
   };
 }
 

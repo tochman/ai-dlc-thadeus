@@ -373,6 +373,7 @@ export default function PlansView({ projectId, visible, harness }) {
                         graph={open.graph}
                         stages={Object.fromEntries(open.stages.ordered.map((slug) => [slug, open.stages.execute.includes(slug) ? 'EXECUTE' : 'SKIP']))}
                         defaults={{ ...p.defaults, depth: p.depth }}
+                        inFlight={users.length > 0}
                         onReload={load}
                       />
                     )}

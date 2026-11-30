@@ -330,7 +330,8 @@
       "cost": "Cost",
       "velocity": "Velocity",
       "comments": "Review",
-      "files": "Files"
+      "files": "Files",
+      "waterfall": "Waterfall"
     },
     "tabsLabel": "Intent views",
     "mode": {
@@ -386,6 +387,7 @@
       "unknownKind": "unknown kind"
     },
     "timeline": {
+      "fix": "Fix this",
       "eventLabel": "Event {pos} of {total}: {type}, {time}",
       "eventLabelNew": "Event {pos} of {total}, new: {type}, {time}",
       "untyped": "no type",
@@ -404,6 +406,17 @@
       "newCount": "{n, plural, one {# new event} other {# new events}}",
       "none": "No audit events were found in audit/.",
       "listLabel": "Audit events"
+    },
+    "waterfall": {
+      "empty": "No timeline data yet",
+      "waitingForApproval": "Waiting for approval {n} min",
+      "totalDuration": "Total duration {value}",
+      "waitingShare": "Waiting share {value}",
+      "costTrack": "Cost track",
+      "pauseFolded": "Pause {value} (folded)",
+      "expand": "Expand",
+      "collapse": "Collapse",
+      "header": "Waterfall"
     }
   },
   "pipeline": {
@@ -421,7 +434,20 @@
     "noStageFiles": "No files for this stage.",
     "noStages": "aidlc-state.md is missing or has no stages yet.",
     "noGraph": "Timings are kept only on the machine that ran the work. Status comes from aidlc-state.md.",
-    "skipped": "{list} {n, plural, one {stage is} other {stages are}} not included"
+    "skipped": "{list} {n, plural, one {stage is} other {stages are}} not included",
+    "goBack": {
+      "label": "Go back here",
+      "title": "Go back to {stage}",
+      "unit": "Unit",
+      "everyUnit": "Every unit",
+      "instruction": "What should be done differently?",
+      "previewTitle": "Later files that may be redone",
+      "expectation": "This is the app's expectation from the folders, not AI-DLC's decision. AI-DLC decides what it redoes.",
+      "previewNone": "No later files yet.",
+      "line": "Typed into the agent tab, not sent: press Enter there to go back",
+      "confirm": "Type the line",
+      "notice": "AI-DLC went back to {stage} and marked these files as out of date:"
+    }
   },
   "pulse": {
     "open": "Astrometrics ›",
@@ -821,6 +847,8 @@
       "action": {
         "answer": "Answer in the file",
         "readReview": "Read the review",
+        "fix": "Fix this",
+        "noReviewFile": "The review file is not among the stage's files",
         "open": "Open on {platform}"
       },
       "pullTitle": "Pull request",
@@ -1531,6 +1559,15 @@
     "off": "Off",
     "locked": "Required",
     "defaults": "Plan defaults",
+    "commandLabel": "Describe the plan you want",
+    "commandPlaceholder": "e.g. a quick fix with tests only",
+    "compose": "Compose",
+    "showingAfter": "Showing after: show before",
+    "showingBefore": "Showing before: show after",
+    "mark-added": "Added",
+    "mark-removed": "Removed",
+    "mark-changed": "Changed",
+    "awaitingRecompose": "Skip sent, waiting for AI-DLC",
     "addStage": "Add stage",
     "removeStage": "Remove",
     "preview": "Preview changes",
@@ -1571,11 +1608,18 @@
     "help": "When an intent starts on a critical plan, the app offers to switch to the critical profile. When the last critical intent ends, it switches back to the economy profile.",
     "loading": "Reading plans and models…",
     "active": "Active profile: {profile}",
-    "profile": { "critical": "critical", "economy": "economy", "none": "not set" },
+    "profile": {
+      "critical": "critical",
+      "economy": "economy",
+      "none": "not set"
+    },
     "plansLegend": "Critical plans",
     "critical": "Critical",
     "noPlans": "No plans found.",
-    "kindLegend": { "critical": "Critical profile", "economy": "Economy profile" },
+    "kindLegend": {
+      "critical": "Critical profile",
+      "economy": "Economy profile"
+    },
     "from": "AI-DLC saved profile (effort per group)",
     "fromNone": "None",
     "saveAsHint": "No saved AI-DLC profile yet. Save one with: aidlc config models --save-as <name>",
@@ -1597,7 +1641,11 @@
     "help": "A short block of rules that makes each intent cheaper. The app writes only between its markers in project.md and phases/construction.md of every space, and rebuilds AI-DLC afterwards.",
     "loading": "Reading the cost rules…",
     "spacesTitle": "Spaces written to",
-    "state": { "present": "Present", "absent": "Absent", "broken": "Broken" },
+    "state": {
+      "present": "Present",
+      "absent": "Absent",
+      "broken": "Broken"
+    },
     "problem": {
       "missing": "the file is missing",
       "onlyStart": "only the start marker is there",
@@ -1606,7 +1654,10 @@
       "twice": "the markers are there more than once"
     },
     "modeLegend": "Cost rules",
-    "mode": { "on": "On", "off": "Off" },
+    "mode": {
+      "on": "On",
+      "off": "Off"
+    },
     "linesFor": "Rules in {file} (one per line)",
     "missingTitle": "New rules in the pack that the block lacks",
     "addMissing": "Add them",

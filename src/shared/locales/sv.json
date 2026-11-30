@@ -330,7 +330,8 @@
       "cost": "Kostnad",
       "velocity": "Takt",
       "comments": "Granskning",
-      "files": "Filer"
+      "files": "Filer",
+      "waterfall": "Waterfall"
     },
     "tabsLabel": "Intent-vyer",
     "mode": {
@@ -386,6 +387,7 @@
       "unknownKind": "okänd typ"
     },
     "timeline": {
+      "fix": "Fixa detta",
       "eventLabel": "Händelse {pos} av {total}: {type}, {time}",
       "eventLabelNew": "Händelse {pos} av {total}, ny: {type}, {time}",
       "untyped": "utan typ",
@@ -404,6 +406,17 @@
       "newCount": "{n, plural, one {# ny händelse} other {# nya händelser}}",
       "none": "Inga audit-händelser hittades i audit/.",
       "listLabel": "Audit-händelser"
+    },
+    "waterfall": {
+      "empty": "Ingen tidslinjedata ännu",
+      "waitingForApproval": "Väntar på godkännande {n} min",
+      "totalDuration": "Total varaktighet {value}",
+      "waitingShare": "Väntetidsandel {value}",
+      "costTrack": "Kostnadsspår",
+      "pauseFolded": "Paus {value} (hopfälld)",
+      "expand": "Expandera",
+      "collapse": "Fäll ihop",
+      "header": "Vattenfall"
     }
   },
   "pipeline": {
@@ -421,7 +434,20 @@
     "noStageFiles": "Inga filer för den här stagen.",
     "noStages": "aidlc-state.md saknas eller har inga stages ännu.",
     "noGraph": "Tidsuppgifter finns bara på den dator som körde arbetet. Status kommer från aidlc-state.md.",
-    "skipped": "{list} {n, plural, one {stage ingår} other {stages ingår}} inte"
+    "skipped": "{list} {n, plural, one {stage ingår} other {stages ingår}} inte",
+    "goBack": {
+      "label": "Gå tillbaka hit",
+      "title": "Gå tillbaka till {stage}",
+      "unit": "Enhet",
+      "everyUnit": "Alla enheter",
+      "instruction": "Vad ska göras annorlunda?",
+      "previewTitle": "Senare filer som kan göras om",
+      "expectation": "Detta är appens förväntan utifrån mapparna, inte AI-DLC:s beslut. AI-DLC avgör vad som görs om.",
+      "previewNone": "Inga senare filer ännu.",
+      "line": "Skrivs i agentfliken, skickas inte: tryck Enter där för att gå tillbaka",
+      "confirm": "Skriv raden",
+      "notice": "AI-DLC gick tillbaka till {stage} och markerade de här filerna som inaktuella:"
+    }
   },
   "pulse": {
     "open": "Astrometrik ›",
@@ -821,6 +847,8 @@
       "action": {
         "answer": "Svara i filen",
         "readReview": "Läs granskningen",
+        "fix": "Fixa detta",
+        "noReviewFile": "Granskningsfilen finns inte bland stegets filer",
         "open": "Öppna på {platform}"
       },
       "pullTitle": "Pull request",
@@ -1531,6 +1559,15 @@
     "off": "Av",
     "locked": "Obligatoriskt",
     "defaults": "Planens standardvärden",
+    "commandLabel": "Beskriv planen du vill ha",
+    "commandPlaceholder": "t.ex. en snabb rättning med bara tester",
+    "compose": "Komponera",
+    "showingAfter": "Visar efter: visa före",
+    "showingBefore": "Visar före: visa efter",
+    "mark-added": "Tillagt",
+    "mark-removed": "Borttaget",
+    "mark-changed": "Ändrat",
+    "awaitingRecompose": "Hoppa över skickat, väntar på AI-DLC",
     "addStage": "Lägg till steg",
     "removeStage": "Ta bort",
     "preview": "Förhandsgranska ändringar",
@@ -1571,11 +1608,18 @@
     "help": "När en intent startar på en kritisk plan erbjuder appen att byta till den kritiska profilen. När den sista kritiska intenten är klar byter den tillbaka till ekonomiprofilen.",
     "loading": "Läser planer och modeller…",
     "active": "Aktiv profil: {profile}",
-    "profile": { "critical": "kritisk", "economy": "ekonomi", "none": "inte satt" },
+    "profile": {
+      "critical": "kritisk",
+      "economy": "ekonomi",
+      "none": "inte satt"
+    },
     "plansLegend": "Kritiska planer",
     "critical": "Kritisk",
     "noPlans": "Inga planer hittades.",
-    "kindLegend": { "critical": "Kritisk profil", "economy": "Ekonomiprofil" },
+    "kindLegend": {
+      "critical": "Kritisk profil",
+      "economy": "Ekonomiprofil"
+    },
     "from": "Sparad AI-DLC-profil (insats per grupp)",
     "fromNone": "Ingen",
     "saveAsHint": "Ingen sparad AI-DLC-profil än. Spara en med: aidlc config models --save-as <namn>",
@@ -1597,7 +1641,11 @@
     "help": "Ett kort block med regler som gör varje intent billigare. Appen skriver bara mellan sina markörer i project.md och phases/construction.md i varje space, och bygger om AI-DLC efteråt.",
     "loading": "Läser kostnadsreglerna…",
     "spacesTitle": "Spaces som skrivs",
-    "state": { "present": "Finns", "absent": "Saknas", "broken": "Trasig" },
+    "state": {
+      "present": "Finns",
+      "absent": "Saknas",
+      "broken": "Trasig"
+    },
     "problem": {
       "missing": "filen saknas",
       "onlyStart": "bara startmarkören finns",
@@ -1606,7 +1654,10 @@
       "twice": "markörerna finns mer än en gång"
     },
     "modeLegend": "Kostnadsregler",
-    "mode": { "on": "På", "off": "Av" },
+    "mode": {
+      "on": "På",
+      "off": "Av"
+    },
     "linesFor": "Regler i {file} (en per rad)",
     "missingTitle": "Nya regler i paketet som blocket saknar",
     "addMissing": "Lägg till dem",

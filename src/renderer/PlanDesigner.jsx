@@ -2,6 +2,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { checkHookEdit, checkStageEdit, SPECKIT_SPINE } from '../shared/planDesign.js';
+import { useTerminal } from './TerminalContext.jsx';
+import { harnessCommand } from '../shared/harnesses.js';
+import { quoted } from '../shared/planChange.js';
 
 const errorText = (error) => String(error?.message ?? error).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 const EMPTY_GRAPH = [];
@@ -18,10 +21,21 @@ export default function PlanDesigner({
   stages = EMPTY_OBJECT,
   defaults = EMPTY_OBJECT,
   extensions = EMPTY_ARRAY,
+  inFlight = false,
   onReload
 }) {
   const { t } = useTranslation();
+  const terminal = useTerminal();
+  const agentBase = harnessCommand(terminal?.harness);
   const [stageMap, setStageMap] = useState(stages);
+  // US-0907 FR1–FR4: the command bar's request, the plan as it was before Compose, whether the new plan arrived,
+  // which view the Before/After toggle shows, and the stages sent with --skip that wait for RECOMPOSED.
+  const [request, setRequest] = useState('');
+  const [before, setBefore] = useState(null);
+  const [arrived, setArrived] = useState(false);
+  const [showBefore, setShowBefore] = useState(false);
+  const [skipped, setSkipped] = useState(() => new Set());
+  const reducedMotion = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
   const [available, setAvailable] = useState([]);
   const [candidate, setCandidate] = useState('');
   const [preview, setPreview] = useState(null);
@@ -31,12 +45,42 @@ export default function PlanDesigner({
   const [target, setTarget] = useState(SPECKIT_SPINE[1]);
   const [position, setPosition] = useState('before');
   const [mode, setMode] = useState('optional');
-  const nodes = useMemo(() => graph.map(({ slug, phase }) => ({ slug, phase, enabled: stageMap[slug] === 'EXECUTE' })), [graph, stageMap]);
+  const shown = showBefore && before ? before : stageMap;
+  const nodes = useMemo(() => graph.map(({ slug, phase }) => ({ slug, phase, enabled: shown[slug] === 'EXECUTE' })), [graph, shown]);
+  /** US-0907 FR3.1: added (off to on), removed (on to off) or changed (another setting) since Compose. */
+  const marks = useMemo(() => {
+    if (!before || !arrived) return {};
+    return Object.fromEntries(
+      graph
+        .map(({ slug }) => {
+          const was = before[slug] === 'EXECUTE';
+          const now = stageMap[slug] === 'EXECUTE';
+          if (!was && now) return [slug, 'mark-added'];
+          if (was && !now) return [slug, 'mark-removed'];
+          return [slug, before[slug] !== stageMap[slug] ? 'mark-changed' : ''];
+        })
+        .filter(([, mark]) => mark)
+    );
+  }, [graph, before, arrived, stageMap]);
 
   useEffect(() => {
     setStageMap(stages);
     setPreview(null);
   }, [stages]);
+  useEffect(() => {
+    const offPlan = window.bridge.onPlanComposed?.((event) => {
+      if (event?.projectId !== projectId) return;
+      setArrived(true);
+    });
+    const offRecomposed = window.bridge.onRecomposed?.((event) => {
+      if (event?.projectId !== projectId) return;
+      setSkipped(new Set());
+    });
+    return () => {
+      offPlan?.();
+      offRecomposed?.();
+    };
+  }, [projectId]);
   useEffect(() => {
     const off = window.bridge.onConfigChanged?.((event) => {
       if (event?.projectId !== projectId) return;
@@ -57,6 +101,16 @@ export default function PlanDesigner({
   useEffect(() => {
     setAvailable(graph.filter((item) => stageMap[item.slug] !== 'EXECUTE' && item.phase !== 'initialization').map((item) => item.slug));
   }, [graph, stageMap]);
+  useEffect(() => {
+    function onKeyDown(event) {
+      if ((event.metaKey || event.ctrlKey) && (event.key === 'k' || event.key === 'K')) {
+        event.preventDefault();
+        document.querySelector('[data-testid="plan-designer-command-input"]')?.focus();
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   async function showPreview(edit, valid) {
     if (!valid.ok) {
@@ -206,6 +260,8 @@ export default function PlanDesigner({
   }
 
   function toggle(slug, enabled) {
+    // US-0907 FR4, FR5: a running plan changes through AI-DLC, never through a plan file write.
+    if (inFlight && !enabled) return skipStages([slug]);
     const edit = { stages: { ...stageMap, [slug]: enabled ? 'EXECUTE' : 'SKIP' } };
     showPreview(edit, checkStageEdit(graph, stageMap, { slug, enabled }));
   }
@@ -218,6 +274,20 @@ export default function PlanDesigner({
     const next = { ...stageMap };
     delete next[slug];
     showPreview({ stages: next }, checkStageEdit(graph, stageMap, { slug, action: 'remove' }));
+  }
+  /** US-0907 FR2, FR5: the agent tab holds the quoted compose command, unsent; the designer writes nothing. */
+  function composePlan(event) {
+    event.preventDefault();
+    if (!request.trim()) return;
+    terminal?.type('agent', [agentBase, `compose ${quoted(request)}`].filter(Boolean).join(' '), { submit: false });
+    setBefore(stageMap);
+    setArrived(false);
+    setShowBefore(false);
+  }
+  /** US-0907 FR4, FR4.1: --skip in the agent tab; the stage stays dashed until RECOMPOSED. */
+  function skipStages(slugs) {
+    terminal?.type('agent', [agentBase, `--skip ${slugs.join(',')}`].filter(Boolean).join(' '), { submit: false });
+    setSkipped((current) => new Set([...current, ...slugs]));
   }
   function handleStageKeyDown(event, slug) {
     if (event.target !== event.currentTarget) return;
@@ -233,7 +303,7 @@ export default function PlanDesigner({
   }
 
   return (
-    <section className="plan-designer lcars-panel" data-testid="plan-designer-root">
+    <section className={`plan-designer lcars-panel ${reducedMotion ? 'is-instant' : 'is-animated'}`} data-testid="plan-designer-root">
       <h3 className="section-title">{t('planDesigner.title')}</h3>
       <div className="plan-designer-layout">
         <div>
@@ -242,7 +312,9 @@ export default function PlanDesigner({
             {nodes.map((node) => (
               <li
                 key={node.slug}
-                className={`plan-designer-stage ${node.enabled ? 'is-on' : 'is-off'}`}
+                className={['plan-designer-stage', node.enabled ? 'is-on' : 'is-off', marks[node.slug], skipped.has(node.slug) && 'is-skipped']
+                  .filter(Boolean)
+                  .join(' ')}
                 data-testid={`plan-designer-stage-${node.slug}`}
                 data-stage={node.slug}
                 tabIndex={0}
@@ -250,6 +322,8 @@ export default function PlanDesigner({
                 onKeyDown={(event) => handleStageKeyDown(event, node.slug)}
               >
                 <code>{node.slug}</code>
+                {marks[node.slug] && <span className="tag">{t(`planDesigner.${marks[node.slug]}`)}</span>}
+                {skipped.has(node.slug) && <span className="tag">{t('planDesigner.awaitingRecompose')}</span>}
                 <span className="tag">{node.phase === 'initialization' ? t('planDesigner.locked') : t(`planDesigner.${node.enabled ? 'on' : 'off'}`)}</span>
                 <button
                   type="button"
@@ -293,6 +367,33 @@ export default function PlanDesigner({
           </div>
         </div>
         <aside className="plan-designer-defaults" data-testid="plan-designer-defaults">
+          <form className="plan-designer-command" onSubmit={composePlan}>
+            <label className="field">
+              <span className="field-label">{t('planDesigner.commandLabel')}</span>
+              <input
+                type="text"
+                value={request}
+                onChange={(event) => setRequest(event.target.value)}
+                placeholder={t('planDesigner.commandPlaceholder')}
+                aria-keyshortcuts="Meta+K Control+K"
+                data-testid="plan-designer-command-input"
+              />
+            </label>
+            <button type="submit" className="btn btn-accent" disabled={!request.trim()} data-testid="plan-designer-compose">
+              {t('planDesigner.compose')}
+            </button>
+          </form>
+          {before && arrived && (
+            <button
+              type="button"
+              className="btn"
+              aria-pressed={showBefore}
+              onClick={() => setShowBefore((value) => !value)}
+              data-testid="plan-designer-before-after"
+            >
+              {t(showBefore ? 'planDesigner.showingBefore' : 'planDesigner.showingAfter')}
+            </button>
+          )}
           <h4>{t('planDesigner.defaults')}</h4>
           <dl>
             {Object.entries(defaults)

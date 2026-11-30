@@ -694,5 +694,45 @@
     "scope": "quick-fix",
     "status": "complete",
     "request": "3395c9a5"
+  },
+  {
+    "uuid": "01a22983-6fb1-7297-bc26-531c3b9d48e4",
+    "slug": "intent-spans",
+    "dirName": "261129-intent-spans",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "eb1cd2a4"
+  },
+  {
+    "uuid": "01a22b4a-4239-7a18-a320-8107cc963ff5",
+    "slug": "waterfall-view",
+    "dirName": "261130-waterfall-view",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "ae9c6117"
+  },
+  {
+    "uuid": "01a22ba5-908b-7a9f-82b5-a0932d4384b0",
+    "slug": "compose-plan-designer",
+    "dirName": "261130-compose-plan-designer",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "a1a3ec5d"
+  },
+  {
+    "uuid": "01a22ceb-6b38-7764-ad74-32ddb94caad1",
+    "slug": "stale-opencode-rows",
+    "dirName": "261130-stale-opencode-rows",
+    "scope": "quick-fix",
+    "status": "complete",
+    "request": "f0d28102"
+  },
+  {
+    "uuid": "01a22d03-1e22-794c-b75b-3bed7a47e56c",
+    "slug": "go-back-fix-this",
+    "dirName": "261130-go-back-fix-this",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "e2bbae2b"
   }
 ]
