@@ -82,19 +82,19 @@ Only the business-logic layer applies: `spans.js` is a pure parser. No data mode
 
 ## Steps
 
-- [ ] **Step 1** Branch `feat/US-0309` from the pushed `main`; set US-0309 to 🚧 in the docs (step 13 lists where).
-- [ ] **Step 2** Runner check: vitest 5.1.0 (`vitest.config.mjs`, project `main`); the scoped command is in `unit-test-instructions.md`.
-- [ ] **Step 3** Fixtures (FR2): one small audit file per case under `tests/fixtures/audit/spans/` (stage, gate wait, question with Id, question without Id, park, backward jump, redo, overlapping dispatches, unfinished dispatch, two shards), each with its expected spans in the test. Copy the `261119-spec-kit-framework` audit shard and its `aidlc-state.md` in as `spec-kit/`. Read the shard first to confirm the event names it uses.
-- [ ] **Step 4** Red, wait spans (FR1.1–FR1.3, FR1.5): tests that `buildSpans` returns `gate` spans and the stage's `gateWaitMs`, `question` spans paired by `Question Id` or by the next answer in the stage, `park` spans, and open spans ending at the last event with `open: true`. Record the failing output.
-- [ ] **Step 5** Green: add the gate, question and park spans to `buildSpans`.
-- [ ] **Step 6** Red, attempts (FR1.4): a backward `STAGE_JUMPED` and a redo give a second stage span with `attempt: 2`; the first keeps its times. Record the failing output.
-- [ ] **Step 7** Green: open a new attempt span when a stage starts again after it closed or was jumped away from.
-- [ ] **Step 8** Red, `timeShare(span, spans)` (FR3): parts `working`, `waiting`, `parked` sum to the span's length; overlapping waits count once; park is not waiting; old one-argument call still works. Record the failing output.
-- [ ] **Step 9** Green: merge the wait intervals inside the span, subtract park time, rest is working.
-- [ ] **Step 10** Red/Green, `stateAt` (FR4) and robustness (NFR2): at the last event of the spec-kit shard, each stage's status matches its `aidlc-state.md`; unknown events and blocks without a timestamp do not throw. Fix test-first if a test fails.
-- [ ] **Step 11** Performance (NFR1): `buildSpans` on the spec-kit shard runs in under 50 ms (parsing excluded, best of three runs).
-- [ ] **Step 12** Refactor with the suite green; existing `spans`, `workingAgents` and `Waterfall` tests unchanged and green (NFR5); `spans.js` line coverage at least 90% (NFR4); ESLint and Prettier on the changed files.
-- [ ] **Step 13** Docs: US-0309 ✅ with its ticked criteria in `docs/features/epic-03-audit-timeline.md`, the epic status line, the `docs/FEATURES.md` row and the Progress table in `docs/releases/0.3.36.md`. Write `code-summary.md` and `traceability.json`.
+- [x] **Step 1** Branch `feat/US-0309` from the pushed `main`; set US-0309 to 🚧 in the docs (step 13 lists where).
+- [x] **Step 2** Runner check: vitest 5.1.0 (`vitest.config.mjs`, project `main`); the scoped command is in `unit-test-instructions.md`.
+- [x] **Step 3** Fixtures (FR2): one small audit file per case under `tests/fixtures/audit/spans/` (stage, gate wait, question with Id, question without Id, park, backward jump, redo, overlapping dispatches, unfinished dispatch, two shards), each with its expected spans in the test. Copy the `261119-spec-kit-framework` audit shard and its `aidlc-state.md` in as `spec-kit/`. Read the shard first to confirm the event names it uses.
+- [x] **Step 4** Red, wait spans (FR1.1–FR1.3, FR1.5): tests that `buildSpans` returns `gate` spans and the stage's `gateWaitMs`, `question` spans paired by `Question Id` or by the next answer in the stage, `park` spans, and open spans ending at the last event with `open: true`. Record the failing output.
+- [x] **Step 5** Green: add the gate, question and park spans to `buildSpans`.
+- [x] **Step 6** Red, attempts (FR1.4): a backward `STAGE_JUMPED` and a redo give a second stage span with `attempt: 2`; the first keeps its times. Record the failing output.
+- [x] **Step 7** Green: open a new attempt span when a stage starts again after it closed or was jumped away from.
+- [x] **Step 8** Red, `timeShare(span, spans)` (FR3): parts `working`, `waiting`, `parked` sum to the span's length; overlapping waits count once; park is not waiting; old one-argument call still works. Record the failing output.
+- [x] **Step 9** Green: merge the wait intervals inside the span, subtract park time, rest is working.
+- [x] **Step 10** Red/Green, `stateAt` (FR4) and robustness (NFR2): at the last event of the spec-kit shard, each stage's status matches its `aidlc-state.md`; unknown events and blocks without a timestamp do not throw. Fix test-first if a test fails.
+- [x] **Step 11** Performance (NFR1): `buildSpans` on the spec-kit shard runs in under 50 ms (parsing excluded, best of three runs).
+- [x] **Step 12** Refactor with the suite green; existing `spans`, `workingAgents` and `Waterfall` tests unchanged and green (NFR5); `spans.js` line coverage at least 90% (NFR4); ESLint and Prettier on the changed files.
+- [x] **Step 13** Docs: US-0309 ✅ with its ticked criteria in `docs/features/epic-03-audit-timeline.md`, the epic status line, the `docs/FEATURES.md` row and the Progress table in `docs/releases/0.3.36.md`. Write `code-summary.md` and `traceability.json`.
 
 ## Story traceability
 
