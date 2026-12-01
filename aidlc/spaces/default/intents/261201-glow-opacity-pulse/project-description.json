@@ -1,0 +1,1 @@
+"US-0071: the endless glow animations (lcars-breathe, lcars-attn, lcars-dot) animate box-shadow and repaint every frame, so the US-0050 (b) frame check fails on the slower CI Mac. Pulse them by fading a fixed shadow (opacity) instead."
