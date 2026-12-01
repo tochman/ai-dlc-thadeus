@@ -10,6 +10,7 @@ import { promises as fs, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
+import { p95, median } from './frameStats.js';
 import { standInTools } from './standInTools.js';
 
 const DIR = '261112-epic29-small-k2-fixes'; // the fixture's in-flight intent, which gets the 2,000 events
@@ -115,35 +116,41 @@ test('US-0050 (a): a switched intent tab’s content runs the tab transition und
 for (const cpu of [1, 6]) {
   test(`US-0050 (b): entering the intent list and the Timeline with 25 intents and 2,000 events keeps p95 frames at or under 20 ms (CPU ${cpu}×)`, async () => {
     const page = await open('full');
-    await page.getByTestId('project-view-switch-config').click();
-    await page.waitForTimeout(1200);
     if (cpu > 1) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: cpu });
-    await page.evaluate(() => {
-      const frames = [];
-      let last = null;
-      window.__motionFrames = frames;
-      window.__motionRun = true;
-      const tick = (now) => {
-        if (last != null) frames.push(now - last);
-        last = now;
-        if (window.__motionRun) requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
-    });
-    await page.getByTestId('project-view-switch-intents').click(); // the list enters
-    await page.waitForTimeout(1200);
-    await page.getByTestId('intent-detail-tab-timeline').click(); // 2,000 events, virtualized
-    await expect(page.getByTestId('timeline-event').first()).toBeVisible();
-    await page.waitForTimeout(1200);
-    const frames = await page.evaluate(() => {
-      window.__motionRun = false;
-      return window.__motionFrames;
-    });
-    const sorted = [...frames].sort((a, b) => a - b);
-    const p95 = sorted[Math.floor(sorted.length * 0.95)];
-    console.log(`US-0050 (CPU ${cpu}×) frames: ${frames.length}, p95 ${p95.toFixed(1)} ms, max ${sorted.at(-1).toFixed(1)} ms`);
-    expect(frames.length).toBeGreaterThan(60);
-    expect(p95).toBeLessThanOrEqual(20);
+    // US-0057 FR1: three runs in one session; the median p95 is checked, so one slow run alone cannot fail it.
+    const runs = [];
+    for (let run = 1; run <= 3; run++) {
+      await page.getByTestId('project-view-switch-config').click();
+      await page.waitForTimeout(1200);
+      await page.evaluate(() => {
+        const frames = [];
+        let last = null;
+        window.__motionFrames = frames;
+        window.__motionRun = true;
+        const tick = (now) => {
+          if (last != null) frames.push(now - last);
+          last = now;
+          if (window.__motionRun) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+      await page.getByTestId('project-view-switch-intents').click(); // the list enters
+      await page.waitForTimeout(1200);
+      await page.getByTestId('intent-detail-tab-timeline').click(); // 2,000 events, virtualized
+      await expect(page.getByTestId('timeline-event').first()).toBeVisible();
+      await page.waitForTimeout(1200);
+      const frames = await page.evaluate(() => {
+        window.__motionRun = false;
+        return window.__motionFrames;
+      });
+      console.log(`US-0050 (CPU ${cpu}×) run ${run}: frames ${frames.length}, p95 ${p95(frames).toFixed(1)} ms, max ${Math.max(...frames).toFixed(1)} ms`);
+      expect(frames.length).toBeGreaterThan(60);
+      runs.push(p95(frames));
+      await page.getByTestId('intent-detail-tab-velocity').click(); // leave the Timeline before the next run
+    }
+    console.log(`US-0050 (CPU ${cpu}×) median p95 ${median(runs).toFixed(1)} ms`);
+    expect(median(runs)).toBeLessThanOrEqual(20);
+    await page.getByTestId('intent-detail-tab-timeline').click();
     expect(await page.evaluate(() => document.querySelectorAll('[data-testid="timeline-event"]').length)).toBeLessThan(200); // still virtualized
   });
 }
