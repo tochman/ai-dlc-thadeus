@@ -798,5 +798,13 @@
     "scope": "visual-express",
     "status": "complete",
     "request": "b2f0abdf"
+  },
+  {
+    "uuid": "01a2305c-e542-7205-8507-72ebbbaa026d",
+    "slug": "glow-opacity-pulse",
+    "dirName": "261201-glow-opacity-pulse",
+    "scope": "quick-fix",
+    "status": "complete",
+    "request": "77192952"
   }
 ]
