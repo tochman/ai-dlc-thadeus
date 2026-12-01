@@ -112,14 +112,25 @@ describe('terminal elbow', () => {
 
 describe('busy glow keeps block edges aligned', () => {
   it('draws the 1px ring of the breathing glow inside the block, never outside it', () => {
-    const keyframes = /@keyframes lcars-breathe\s*\{([\s\S]*?)\n\}/.exec(css)?.[1];
-    expect(keyframes).toBeTruthy();
-    const shadows = [...keyframes.matchAll(/box-shadow:([^;]+);/g), ...css.matchAll(/\.is-breathing\s*\{[^}]*box-shadow:([^;]+);/g)].map((m) => m[1]);
+    // US-0071: the resting shadow sits on the element, the peak on ::after (faded by opacity).
+    const shadows = [...css.matchAll(/\.is-breathing(?:::after)?[^{]*\{[^}]*box-shadow:([^;]+);/g)].map((m) => m[1]);
     expect(shadows.length).toBeGreaterThanOrEqual(3);
     for (const s of shadows) {
       expect(s).not.toMatch(/(^|,)\s*0 0 0 1px/);
       expect(s).toMatch(/inset 0 0 0 1px/);
     }
+  });
+});
+
+describe('endless glows run on the compositor (US-0071 AC1, AC4)', () => {
+  it('never animates box-shadow in a keyframe that an infinite animation plays', () => {
+    const names = new Set([...css.matchAll(/animation(?:-name)?:\s*([\w-]+)[^;]*infinite/g)].map((m) => m[1]));
+    expect(names.size).toBeGreaterThan(0);
+    const painted = [...names].filter((name) => {
+      const body = new RegExp(`@keyframes ${name}\\s*\\{([\\s\\S]*?)\\n\\}`).exec(css)?.[1] ?? '';
+      return /box-shadow/.test(body);
+    });
+    expect(painted).toEqual([]);
   });
 });
 
