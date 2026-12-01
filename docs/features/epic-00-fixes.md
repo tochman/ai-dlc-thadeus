@@ -8,7 +8,7 @@
 
 **Stories:** US-0001, US-0002, US-0003, US-0004, US-0005, US-0006, US-0007, US-0008, US-0009, US-0010, US-0011, US-0012, US-0013, US-0014, US-0015, US-0016, US-0017, US-0018, US-0019, US-0020, US-0021, US-0022, US-0023, US-0024, US-0025, US-0026, US-0027, US-0028, US-0029, US-0030, US-0031, US-0032, US-0033, US-0034, US-0035, US-0036, US-0037, US-0038, US-0039, US-0040, US-0041, US-0042, US-0043, US-0044, US-0045, US-0046, US-0047, US-0048, US-0049, US-0050, US-0051, US-0052, US-0053, US-0054, US-0055, US-0056, US-0057, US-0058, US-0059, US-0060, US-0061, US-0062, US-0063, US-0064, US-0065, US-0066, US-0067, US-0068, US-0069, US-0070, US-0071
 
-**Status (2026-12-01):** ✅ US-0001–US-0020 released (v0.2.3–v0.2.6). ✅ US-0021–US-0023 released in v0.2.7. ✅ US-0024 released in v0.2.8. ✅ US-0025 released in v0.2.9. ✅ US-0026 released in v0.2.9. ✅ US-0027 released in v0.2.9. ✅ US-0028 released in v0.2.10. ✅ US-0029 released in v0.2.10. ✅ US-0030 released in v0.2.10. ✅ US-0031 released in v0.2.10. ✅ US-0032 released in v0.2.11. ✅ US-0033 released in v0.2.11. ✅ US-0034 released in v0.2.12. ✅ US-0035 and US-0036 released in v0.2.13. ✅ US-0037, US-0038, US-0039, US-0040, US-0041 and US-0042 released in v0.2.14. ✅ US-0043 released in v0.2.15. ✅ US-0044 released in v0.2.15. ✅ US-0045 released in v0.2.15. ✅ US-0046 released in v0.2.15. ✅ US-0047 released in v0.3.0. ✅ US-0048 released in v0.3.0. ✅ US-0049 released in v0.3.0. ✅ US-0050, US-0051, US-0052, US-0053 and US-0054 released in v0.3.1. ✅ US-0055 released in v0.3.2. ✅ US-0056 released in v0.3.2. 📋 US-0057 planned. ✅ US-0058 released in v0.3.32. 📋 US-0059 planned. 📋 US-0060 planned. ✅ US-0061 released in v0.3.33 (first tagged v0.3.4). 📋 US-0062 planned. ✅ US-0063 released in v0.3.34. ✅ US-0064 released in v0.3.35. ✅ US-0065 released in v0.3.35. ✅ US-0066 released in v0.3.35. ✅ US-0067 released in v0.3.36. ✅ US-0068 released in v0.3.36. ✅ US-0069 released in v0.3.36. ✅ US-0070 released in v0.3.36. ✅ US-0071 released in v0.3.37. Each story names its release.
+**Status (2026-12-01):** ✅ US-0001–US-0020 released (v0.2.3–v0.2.6). ✅ US-0021–US-0023 released in v0.2.7. ✅ US-0024 released in v0.2.8. ✅ US-0025 released in v0.2.9. ✅ US-0026 released in v0.2.9. ✅ US-0027 released in v0.2.9. ✅ US-0028 released in v0.2.10. ✅ US-0029 released in v0.2.10. ✅ US-0030 released in v0.2.10. ✅ US-0031 released in v0.2.10. ✅ US-0032 released in v0.2.11. ✅ US-0033 released in v0.2.11. ✅ US-0034 released in v0.2.12. ✅ US-0035 and US-0036 released in v0.2.13. ✅ US-0037, US-0038, US-0039, US-0040, US-0041 and US-0042 released in v0.2.14. ✅ US-0043 released in v0.2.15. ✅ US-0044 released in v0.2.15. ✅ US-0045 released in v0.2.15. ✅ US-0046 released in v0.2.15. ✅ US-0047 released in v0.3.0. ✅ US-0048 released in v0.3.0. ✅ US-0049 released in v0.3.0. ✅ US-0050, US-0051, US-0052, US-0053 and US-0054 released in v0.3.1. ✅ US-0055 released in v0.3.2. ✅ US-0056 released in v0.3.2. 📋 US-0057 planned for v0.3.38 for v0.3.38. ✅ US-0058 released in v0.3.32. 📋 US-0059 planned for v0.3.38 for v0.3.38. 📋 US-0060 planned for v0.3.38 for v0.3.38. ✅ US-0061 released in v0.3.33 (first tagged v0.3.4). 📋 US-0062 planned for v0.3.38 for v0.3.38. ✅ US-0063 released in v0.3.34. ✅ US-0064 released in v0.3.35. ✅ US-0065 released in v0.3.35. ✅ US-0066 released in v0.3.35. ✅ US-0067 released in v0.3.36. ✅ US-0068 released in v0.3.36. ✅ US-0069 released in v0.3.36. ✅ US-0070 released in v0.3.36. ✅ US-0071 released in v0.3.37. Each story names its release.
 
 ---
 
@@ -904,7 +904,7 @@
 - **Dependencies:** US-0053, US-0608
 
 
-**US-0057: The frame-timing check in the built-app tests gives the same answer on a slow machine** 📋 Planned
+**US-0057: The frame-timing check in the built-app tests gives the same answer on a slow machine** 📋 Planned for v0.3.38
 - As a **developer releasing the app**, in order to **not have a release stopped by a slow CI machine**, I would like **the US-0050 (b) frame-timing check to measure in a way that a single slow run cannot fail, while still catching a real slowdown**.
 - **Epic:** EPIC-00
 - **Priority:** Medium
@@ -931,7 +931,7 @@
 - **Notes:** Cause (found 2026-11-28, opencode 2.1.4): opencode 2 runs plugins inside a shared `opencode serve` process that it starts on its own. The TUI only connects to it, so the plugin never sees `THADEUS_SESSION_DIR` and stays silent. AI-DLC has no opencode ledger writer either. Cost reads opencode's own database `~/.local/share/opencode/opencode.db` read-only (`src/main/opencodeDb.js`), attributing messages to the intent whose audit was active when recorded (`src/main/parsers/opencodeUsage.js`). Velocity continues to read the audit and Git. Activity and Astrometrics map the database's persisted assistant/tool timeline into text-free shared Activity events and supported project-relative Pulse touches; project close removes imported rows and deduplication state. Regression tests cover timestamp mapping, privacy, project scoping and close-during-refresh. The failing-test criterion is covered by mapper and IPC/store regressions; the full Build and Test suite passed. The timing-test reliability follow-up is recorded in this intent's `construction/build-and-test/test-results.md`.
 - **Dependencies:** US-0506, US-0214
 
-**US-0059: A story added to a release from a story branch shows in the release list** 📋 Planned
+**US-0059: A story added to a release from a story branch shows in the release list** 📋 Planned for v0.3.38
 - As a **developer planning a release while a story branch is checked out**, in order to **see what goes into the release**, I would like **a story I pick in a planned release's "Add story…" list to show in that release right away**.
 - **Epic:** EPIC-00
 - **Priority:** High
@@ -946,7 +946,7 @@
 - **Notes:** This is the quick fix for the reported case. US-0610 later replaces the read side for every planning change; it refers to this story and does not repeat it.
 - **Dependencies:** US-0605, US-0032, US-0609
 
-**US-0060: An intent whose record lives on another branch is not shown as "Missing in intents.json"** 📋 Planned
+**US-0060: An intent whose record lives on another branch is not shown as "Missing in intents.json"** 📋 Planned for v0.3.38
 - As a **developer with an intent parked on another branch**, in order to **trust the intent list**, I would like **a folder that holds only the files git ignores to show as an intent on another branch, or not at all, instead of as a broken intent**.
 - **Epic:** EPIC-00
 - **Priority:** Medium
@@ -972,7 +972,7 @@
   - [x] A failing test shows the missing events before the fix, and passes after it.
 - **Dependencies:** US-0058
 
-**US-0062: The Releases view lists versions by number, newest first** 📋 Planned
+**US-0062: The Releases view lists versions by number, newest first** 📋 Planned for v0.3.38
 - As a **developer reading the Releases view**, in order to **see the newest release at the top**, I would like **releases sorted by their version numbers, not as text**.
 - **Epic:** EPIC-00
 - **Priority:** Medium
