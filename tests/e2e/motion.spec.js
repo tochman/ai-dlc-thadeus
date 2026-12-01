@@ -10,7 +10,7 @@ import { promises as fs, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
-import { p95, median } from './frameStats.js';
+import { p95, median, frameLimitApplies } from './frameStats.js';
 import { standInTools } from './standInTools.js';
 
 const DIR = '261112-epic29-small-k2-fixes'; // the fixture's in-flight intent, which gets the 2,000 events
@@ -148,8 +148,10 @@ for (const cpu of [1, 6]) {
       runs.push(p95(frames));
       await page.getByTestId('intent-detail-tab-velocity').click(); // leave the Timeline before the next run
     }
-    console.log(`US-0050 (CPU ${cpu}×) median p95 ${median(runs).toFixed(1)} ms`);
-    expect(median(runs)).toBeLessThanOrEqual(20);
+    // US-0072: on the CI Mac a slowed CPU measures the runner, so the median is reported there, not enforced.
+    const enforced = frameLimitApplies(cpu, process.env, process.platform);
+    console.log(`US-0050 (CPU ${cpu}×) median p95 ${median(runs).toFixed(1)} ms${enforced ? '' : ' (reported, not enforced on the CI Mac)'}`);
+    if (enforced) expect(median(runs)).toBeLessThanOrEqual(20);
     await page.getByTestId('intent-detail-tab-timeline').click();
     expect(await page.evaluate(() => document.querySelectorAll('[data-testid="timeline-event"]').length)).toBeLessThan(200); // still virtualized
   });

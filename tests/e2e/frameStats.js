@@ -11,3 +11,11 @@ export function median(values) {
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.floor(sorted.length / 2)];
 }
+
+/**
+ * US-0072 AC1-AC3: whether the 20 ms limit fails the build. A slowed CPU on the shared CI Mac runner measures the
+ * runner, not the app, so there the result is only logged; CPU 1× and every other machine keep the limit.
+ */
+export function frameLimitApplies(cpu, env, platform) {
+  return cpu <= 1 || !(env.CI && platform === 'darwin');
+}
