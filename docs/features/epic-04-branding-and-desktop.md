@@ -8,7 +8,7 @@
 
 **Stories:** US-0401, US-0402, US-0403, US-0404, US-0405, US-0406, US-0407, US-0408, US-0409, US-0410, US-0411, US-0412, US-0413, US-0414, US-0415, US-0416, US-0417, US-0418, US-0419, US-0420, US-0421, US-0422, US-0423
 
-**Status (2026-12-01):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. ✅ US-0421 and US-0422 released in v0.3.37. ✅ US-0423 released in v0.3.37. Each story names its release.
+**Status (2026-12-01):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. ✅ US-0421 and US-0422 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0423 released in v0.3.38 (tagged v0.3.37, not published). Each story names its release.
 
 ---
 
@@ -447,7 +447,7 @@
   - [x] Every text goes through `t()` in Swedish and English, in the LCARS look; no new dependency.
 - **Dependencies:** US-0419, US-0058
 
-**US-0421: Zoom into the Astrometrics ring, with stronger pulse lines** ✅ Released in v0.3.37
+**US-0421: Zoom into the Astrometrics ring, with stronger pulse lines** ✅ Released in v0.3.38 (tagged v0.3.37, not published)
 - As a **developer watching Astrometrics**, in order to **follow what the agents do up close and feel the activity**, I would like **to zoom into the ring and see more prominent, more dynamic pulse lines**.
 - **Epic:** EPIC-04
 - **Priority:** Medium
@@ -461,7 +461,7 @@
   - [x] Every text goes through `t()` in Swedish and English, in the LCARS look; no new dependency.
 - **Dependencies:** US-0063, US-0420
 
-**US-0422: Astrometrics lightning: flashes for activity, and a tilted ring by default** ✅ Released in v0.3.37
+**US-0422: Astrometrics lightning: flashes for activity, and a tilted ring by default** ✅ Released in v0.3.38 (tagged v0.3.37, not published)
 - As a **developer watching Astrometrics**, in order to **feel at a glance when and where the agents are working**, I would like **lightning-like lines and flashes inside the ring when something happens, strong for file actions and softer for token use and other activity, and the ring tilted from the start**.
 - **Epic:** EPIC-04
 - **Priority:** Medium
@@ -477,7 +477,7 @@
   - [x] Drawn on the existing canvas in the LCARS look, with no new dependency; any new text goes through `t()` in Swedish and English.
 - **Dependencies:** US-0419, US-0420
 
-**US-0423: Astrometrics legend as a HUD around the ring** ✅ Released in v0.3.37
+**US-0423: Astrometrics legend as a HUD around the ring** ✅ Released in v0.3.38 (tagged v0.3.37, not published)
 - As a **developer watching Astrometrics**, in order to **give the ring more room and read the legend without looking away from it**, I would like **the legend shown HUD-style in the dark corners around the ring instead of in the bars at the bottom**.
 - **Epic:** EPIC-04
 - **Priority:** Medium

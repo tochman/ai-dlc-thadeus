@@ -931,7 +931,7 @@
 - **Notes:** Cause (found 2026-11-28, opencode 2.1.4): opencode 2 runs plugins inside a shared `opencode serve` process that it starts on its own. The TUI only connects to it, so the plugin never sees `THADEUS_SESSION_DIR` and stays silent. AI-DLC has no opencode ledger writer either. Cost reads opencode's own database `~/.local/share/opencode/opencode.db` read-only (`src/main/opencodeDb.js`), attributing messages to the intent whose audit was active when recorded (`src/main/parsers/opencodeUsage.js`). Velocity continues to read the audit and Git. Activity and Astrometrics map the database's persisted assistant/tool timeline into text-free shared Activity events and supported project-relative Pulse touches; project close removes imported rows and deduplication state. Regression tests cover timestamp mapping, privacy, project scoping and close-during-refresh. The failing-test criterion is covered by mapper and IPC/store regressions; the full Build and Test suite passed. The timing-test reliability follow-up is recorded in this intent's `construction/build-and-test/test-results.md`.
 - **Dependencies:** US-0506, US-0214
 
-**US-0059: A story added to a release from a story branch shows in the release list** 📋 Planned for v0.3.38
+**US-0059: A story added to a release from a story branch shows in the release list** 📋 Planned for v0.3.39
 - As a **developer planning a release while a story branch is checked out**, in order to **see what goes into the release**, I would like **a story I pick in a planned release's "Add story…" list to show in that release right away**.
 - **Epic:** EPIC-00
 - **Priority:** High
@@ -946,7 +946,7 @@
 - **Notes:** This is the quick fix for the reported case. US-0610 later replaces the read side for every planning change; it refers to this story and does not repeat it.
 - **Dependencies:** US-0605, US-0032, US-0609
 
-**US-0060: An intent whose record lives on another branch is not shown as "Missing in intents.json"** 📋 Planned for v0.3.38
+**US-0060: An intent whose record lives on another branch is not shown as "Missing in intents.json"** 📋 Planned for v0.3.39
 - As a **developer with an intent parked on another branch**, in order to **trust the intent list**, I would like **a folder that holds only the files git ignores to show as an intent on another branch, or not at all, instead of as a broken intent**.
 - **Epic:** EPIC-00
 - **Priority:** Medium
@@ -972,7 +972,7 @@
   - [x] A failing test shows the missing events before the fix, and passes after it.
 - **Dependencies:** US-0058
 
-**US-0062: The Releases view lists versions by number, newest first** ✅ Done for v0.3.38
+**US-0062: The Releases view lists versions by number, newest first** ✅ Released in v0.3.38
 - As a **developer reading the Releases view**, in order to **see the newest release at the top**, I would like **releases sorted by their version numbers, not as text**.
 - **Epic:** EPIC-00
 - **Priority:** Medium
@@ -1081,7 +1081,7 @@
   - [x] A failing test shows the sync stopping on a folder before the fix, and passes after it.
 - **Dependencies:** US-0609, US-0069
 
-**US-0071: The pulsing glows no longer drop frames on a slow machine** ✅ Released in v0.3.37
+**US-0071: The pulsing glows no longer drop frames on a slow machine** ✅ Released in v0.3.38 (tagged v0.3.37, not published)
 - As a **developer releasing the app**, in order to **keep the app smooth on slower Macs and have the release checks pass**, I would like **the busy, attention and current-dot glows to pulse without repainting the screen every frame**.
 - **Epic:** EPIC-00
 - **Priority:** High
