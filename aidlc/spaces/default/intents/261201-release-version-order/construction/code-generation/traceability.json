@@ -1,0 +1,8 @@
+{
+  "story": "US-0062",
+  "requirements": [
+    { "id": "AC1", "text": "v0.3.33, v0.3.32, v0.3.4, v0.3.3 in that order", "code": ["src/main/parsers/releases.js#byVersionDesc"], "tests": ["tests/main/releases.test.js#lists versions by number, newest first (US-0062)"] },
+    { "id": "AC2", "text": "v0.4.0 and v1.0.0 above every v0.3.x", "code": ["src/main/parsers/releases.js#byVersionDesc"], "tests": ["tests/main/releases.test.js#lists versions by number, newest first (US-0062)"] },
+    { "id": "AC3", "text": "failing test before the fix", "code": [], "tests": ["tests/main/releases.test.js#lists versions by number, newest first (US-0062)"] }
+  ]
+}
