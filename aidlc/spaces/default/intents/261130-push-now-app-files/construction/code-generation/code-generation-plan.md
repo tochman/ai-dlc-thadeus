@@ -4,9 +4,9 @@ Push now also runs the app-file sync at once, so `.thadeus/` files no longer wai
 
 ## Steps
 
-- [ ] 1. Failing test in `tests/main/ipc.test.js`: `features:pushPlanning` runs Planning Sync and also `syncCycle` for the project's root. Mock `syncCycle` from `thadeusSync.js`.
-- [ ] 2. `src/main/ipc.js` `features:pushPlanning`: after `planning.pushNow(projectId)`, also `await thadeusSyncer.pushNow(projectId)` (forced, whether or not the app is idle).
-- [ ] 3. Targeted vitest, ESLint, Prettier.
+- [x] 1. Failing test in `tests/main/ipc.test.js`: `features:pushPlanning` runs Planning Sync and also `syncCycle` for the project's root. Mock `syncCycle` from `thadeusSync.js`.
+- [x] 2. `src/main/ipc.js` `features:pushPlanning`: after `planning.pushNow(projectId)`, also `await thadeusSyncer.pushNow(projectId)` (forced, whether or not the app is idle).
+- [x] 3. Targeted vitest, ESLint, Prettier.
 
 ## Files
 
