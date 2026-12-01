@@ -1,0 +1,1 @@
+"US-0072: on the CI Mac runner, the CPU 6x frame check (tests/e2e/motion.spec.js, US-0050 (b)) logs its result without failing the build; CPU 1x keeps the 20 ms limit everywhere, and CPU 6x still fails on Linux CI and locally."

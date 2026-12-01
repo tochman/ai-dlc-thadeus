@@ -822,5 +822,13 @@
     "scope": "quick-fix",
     "status": "complete",
     "request": "ef66ac4e"
+  },
+  {
+    "uuid": "01a230b9-6e7c-7a06-a0dc-a1cb498c107d",
+    "slug": "mac-frame-report",
+    "dirName": "261201-mac-frame-report",
+    "scope": "quick-fix",
+    "status": "complete",
+    "request": "69263e73"
   }
 ]
