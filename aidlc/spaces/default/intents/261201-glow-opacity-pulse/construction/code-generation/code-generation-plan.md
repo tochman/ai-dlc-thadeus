@@ -10,14 +10,14 @@
 - Root cause found: with the CPU slowed 6×, US-0050 (b) p95 is 33 ms with the glows on and 19 ms with them off; `box-shadow` repaints every frame.
 
 ## Steps
-1. [ ] Structure: no new files; work in the existing stylesheet and tests.
-2. [ ] Runner: vitest `main` project exists; unit-scoped command `npx vitest run --project main tests/main/theme.test.js`.
-3. [ ] Data model, repository, business logic, API layers: not touched (CSS only).
-4. [ ] Frontend - Red: in `theme.test.js`, a test that no keyframes used by an `infinite` animation animate `box-shadow` (AC1, AC4). Record the failing output.
-5. [ ] Frontend - Green: `.is-breathing`, `.is-attn`, `.lcars-dot--current`, `.lcars-live-dot` and `.update-dialog-run` keep a fixed resting shadow and get an `::after` with the peak shadow, faded by a new `lcars-pulse` opacity keyframe at the same durations; remove `lcars-breathe`, `lcars-attn`, `lcars-dot` (AC1). Reduced and off keep their still look (AC2).
-6. [ ] Frontend - Refactor: update "busy glow keeps block edges aligned" and the update-run reduced-motion test to read the new rules; check `position: relative` does not move any layout; renderer tests that query the classes stay green.
-7. [ ] Throttled check: add a CPU-throttled (6×) run of US-0050 (b) to `motion.spec.js`, p95 ≤ 20 ms (AC3); delete the scratch `tests/e2e/zzthrottle.spec.js`.
-8. [ ] Docs and traceability: `code-summary.md`, `traceability.json`; US-0071 status in the feature docs.
+1. [x] Structure: no new files; work in the existing stylesheet and tests.
+2. [x] Runner: vitest `main` project exists; unit-scoped command `npx vitest run --project main tests/main/theme.test.js`.
+3. [x] Data model, repository, business logic, API layers: not touched (CSS only).
+4. [x] Frontend - Red: in `theme.test.js`, a test that no keyframes used by an `infinite` animation animate `box-shadow` (AC1, AC4). Record the failing output.
+5. [x] Frontend - Green: `.is-breathing`, `.is-attn`, `.lcars-dot--current`, `.lcars-live-dot` and `.update-dialog-run` keep a fixed resting shadow and get an `::after` with the peak shadow, faded by a new `lcars-pulse` opacity keyframe at the same durations; remove `lcars-breathe`, `lcars-attn`, `lcars-dot` (AC1). Reduced and off keep their still look (AC2).
+6. [x] Frontend - Refactor: update "busy glow keeps block edges aligned" and the update-run reduced-motion test to read the new rules; check `position: relative` does not move any layout; renderer tests that query the classes stay green.
+7. [x] Throttled check: add a CPU-throttled (6×) run of US-0050 (b) to `motion.spec.js`, p95 ≤ 20 ms (AC3); delete the scratch `tests/e2e/zzthrottle.spec.js`.
+8. [x] Docs and traceability: `code-summary.md`, `traceability.json`; US-0071 status in the feature docs.
 
 ## Testing Contract
 
