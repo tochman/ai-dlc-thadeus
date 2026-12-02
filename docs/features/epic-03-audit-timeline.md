@@ -8,7 +8,7 @@
 
 **Stories:** US-0301–US-0308, US-0309, US-0310
 
-**Status (2026-12-01):** ✅ US-0301–US-0302 released in v0.2.0. ✅ US-0303 released in v0.2.9. ✅ US-0304 released in v0.3.35 (partly built, finished in v0.3.38). ✅ US-0305 released in v0.3.35 (partly built, see US-0310). 📋 US-0306–US-0307 planned, for v0.3.39. 📋 US-0308 planned, for v0.3.39. ✅ US-0309 released in v0.3.38 (tagged v0.3.37, not published). 📋 US-0310 planned, for v0.3.39. Each story names its release.
+**Status (2026-12-02):** ✅ US-0301–US-0302 released in v0.2.0. ✅ US-0303 released in v0.2.9. ✅ US-0304 released in v0.3.35 (partly built, finished in v0.3.38). ✅ US-0305 released in v0.3.35 (partly built, see US-0310). 📋 US-0306–US-0307 planned, for v0.3.39. 📋 US-0308 planned, for v0.3.39. ✅ US-0309 released in v0.3.38 (tagged v0.3.37, not published). 🚧 US-0310 in progress, for v0.3.39. Each story names its release.
 
 **Dependency choice (Q1):** `@tanstack/react-virtual` `3.14.24`, pinned exactly. Hand-rolled windowing with variable row heights, measurement after expand and scroll anchoring would be more code to keep correct than this small, well-maintained library.
 
@@ -154,7 +154,7 @@
   - [x] `buildSpans` runs the 23,647-line shard in under 50 ms, and `spans.js` has at least 90% line coverage.
 - **Dependencies:** US-0304
 
-**US-0310: Waterfall: finish what v0.3.35 left out** 📋 Planned, for v0.3.39
+**US-0310: Waterfall: finish what v0.3.35 left out** 🚧 In progress, for v0.3.39
 - As a **developer**, in order to **see where an intent's time went, and how much of it was waiting for me**, I would like **the parts of US-0305 that did not ship**.
 - **Epic:** EPIC-03
 - **Priority:** High
