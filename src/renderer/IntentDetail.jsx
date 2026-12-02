@@ -240,8 +240,10 @@ export default function IntentDetail({
 }) {
   const { t } = useTranslation();
   const [tab, setTab] = useState('pipeline');
+  const [focusKey, setFocusKey] = useState(null); // US-0310 FR5: the event a Waterfall bar opens in the timeline
   const [openFile, setOpenFile] = useState(null);
   const { state, pipeline } = detail;
+  const finished = isFinished({ status: intent?.status, stateStatus: state?.currentStatus, archivedFrom: state?.archivedFrom });
   const intentCost = cost?.available ? (cost.perIntent[detail.dirName] ?? null) : null;
   const position = stagePosition(state?.currentStage, pipeline.done, pipeline.executed);
   const steps = pipelineSteps(pipeline);
@@ -474,19 +476,16 @@ export default function IntentDetail({
               onView={onView}
             />
           )}
-          {tab === 'velocity' && (
-            <IntentVelocity
-              events={detail.events}
-              finished={isFinished({ status: intent?.status, stateStatus: state?.currentStatus, archivedFrom: state?.archivedFrom })}
-            />
-          )}
-          {tab === 'timeline' && <Timeline events={detail.events} newKeys={newKeys} agentIntent={agentIntent} />}
+          {tab === 'velocity' && <IntentVelocity events={detail.events} finished={finished} />}
+          {tab === 'timeline' && <Timeline events={detail.events} newKeys={newKeys} agentIntent={agentIntent} focusKey={focusKey} />}
           {tab === 'units' && <BoltDag dag={detail.graph?.boltDag ?? null} statuses={detail.units} />}
           {tab === 'waterfall' && (
             <Waterfall
               spans={detail.spans}
               cost={intentCost}
-              onEventClick={() => {
+              finished={finished}
+              onEventClick={(key) => {
+                setFocusKey(key);
                 setTab('timeline');
               }}
             />

@@ -416,7 +416,12 @@
       "pauseFolded": "Paus {value} (hopfälld)",
       "expand": "Expandera",
       "collapse": "Fäll ihop",
-      "header": "Vattenfall"
+      "header": "Vattenfall",
+      "working": "Arbetar {value}",
+      "waiting": "Väntar {value}",
+      "parked": "Parkerad {value}",
+      "attempt": "{name} (försök {n})",
+      "jump": "Hopp"
     }
   },
   "pipeline": {

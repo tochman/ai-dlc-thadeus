@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { categoryLabel, formatTime } from './format.js';
@@ -70,7 +70,7 @@ function EventRow({ e, pos, total, isNew, open, onToggle, agentIntent }) {
   );
 }
 
-export default function Timeline({ events, newKeys, agentIntent }) {
+export default function Timeline({ events, newKeys, agentIntent, focusKey }) {
   const { t } = useTranslation();
   const [showNoise, setShowNoise] = useState(false);
   const [type, setType] = useState(ALL);
@@ -79,6 +79,7 @@ export default function Timeline({ events, newKeys, agentIntent }) {
   const scrollRef = useRef(null);
   const anchor = useRef(null); // {key, offset} of the first row in view; null at the newest end
   const pendingFocus = useRef(null);
+  const pendingReveal = useRef(null); // US-0310 FR5: the focused event's key until its row is in view
   const seenNew = useRef(new Set());
 
   const types = useMemo(() => [...new Set(events.map((e) => e.event).filter(Boolean))].sort(), [events]);
@@ -133,6 +134,29 @@ export default function Timeline({ events, newKeys, agentIntent }) {
     if (btn) {
       btn.focus({ preventScroll: true });
       pendingFocus.current = null;
+    }
+  });
+
+  // US-0310 FR5, A3: a Waterfall bar click opens its event here, clearing filters that hide it.
+  useEffect(() => {
+    const e = focusKey && events.find((x) => x.key === focusKey);
+    if (!e) return;
+    if (stage !== ALL && e.fields.Stage !== stage) setStage(ALL);
+    if (type !== ALL && e.event !== type) setType(ALL);
+    if (NOISY.has(e.event)) setShowNoise(true);
+    setOpenKeys((prev) => new Set(prev).add(focusKey));
+    pendingReveal.current = focusKey;
+  }, [focusKey]); // eslint-disable-line react-hooks/exhaustive-deps -- only a new focusKey reveals; later filter changes are the user's
+
+  useLayoutEffect(() => {
+    if (pendingReveal.current == null) return;
+    const i = visible.findIndex((e) => e.key === pendingReveal.current);
+    if (i < 0) return;
+    virtualizer.scrollToIndex(i, { align: 'start' });
+    const row = scrollRef.current?.querySelector(`[data-index="${i}"]`);
+    if (row) {
+      row.scrollIntoView({ block: 'nearest' });
+      pendingReveal.current = null;
     }
   });
 

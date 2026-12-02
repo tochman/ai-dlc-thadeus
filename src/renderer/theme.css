@@ -45,6 +45,7 @@
   --steel-mid: #2f6f9f; /* cache write 5 m in the token detail (US-0208) */
   --steel-text: #7cc0ea;
   --steel-light: #a9d6f2;
+  --waterfall-wait: var(--coral);
   --steel-meta: #a9b9cf; /* meta text on --steel-deep */
   --coral: #ee6c56;
   --coral-soft: #f2a389;
@@ -2304,3 +2305,5 @@ a.lcars-pill { text-decoration: none; }
 .plan-designer-stage.is-skipped { border: 2px dashed var(--coral); border-left-width: 6px; }
 @keyframes plan-designer-arrive { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .plan-designer *, .plan-designer *::before, .plan-designer *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+/* US-0310 FR6: open bars grow smoothly, unless the person asked for less motion. */
+@media (prefers-reduced-motion: no-preference) { .waterfall [data-testid='waterfall-bar'] { transition: width 0.2s ease; } }

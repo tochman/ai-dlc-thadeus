@@ -47,12 +47,12 @@ const agent = (name, stageName, from, to, extra = {}) => span('agent', name, sta
 
 describe('buildSpans fixtures (US-0309 FR1, FR2)', () => {
   it('one stage', async () => {
-    expect(buildSpans(await load('stage.md'))).toEqual([intent('10:00:00', '10:05:00'), stage('requirements-analysis', '10:00:00', '10:05:00')]);
+    expect(buildSpans(await load('stage.md'))).toMatchObject([intent('10:00:00', '10:05:00'), stage('requirements-analysis', '10:00:00', '10:05:00')]);
   });
 
   it('gate waits: one span per wait, summed into gateWaitMs (FR1.1)', async () => {
     const s = 'requirements-analysis';
-    expect(buildSpans(await load('gate.md'))).toEqual([
+    expect(buildSpans(await load('gate.md'))).toMatchObject([
       intent('10:00:00', '10:07:00'),
       stage(s, '10:00:00', '10:07:00', { gateWaitMs: 3 * 60000 }),
       span('gate', s, s, '10:02:00', '10:03:00'),
@@ -62,7 +62,7 @@ describe('buildSpans fixtures (US-0309 FR1, FR2)', () => {
 
   it('questions paired by Question Id, answered out of order; a repeat show is not a new question (FR1.2)', async () => {
     const s = 'functional-design';
-    expect(buildSpans(await load('question-id.md'))).toEqual([
+    expect(buildSpans(await load('question-id.md'))).toMatchObject([
       intent('10:00:00', '10:05:00'),
       stage(s, '10:00:00', '10:05:00'),
       span('question', 'q1', s, '10:01:00', '10:04:00'),
@@ -72,7 +72,7 @@ describe('buildSpans fixtures (US-0309 FR1, FR2)', () => {
 
   it('a question without Id ends at the next answer in its stage (FR1.2)', async () => {
     const s = 'functional-design';
-    expect(buildSpans(await load('question-no-id.md'))).toEqual([
+    expect(buildSpans(await load('question-no-id.md'))).toMatchObject([
       intent('10:00:00', '10:03:00'),
       stage(s, '10:00:00', '10:03:00'),
       span('question', 'question', s, '10:01:00', '10:02:00')
@@ -81,7 +81,7 @@ describe('buildSpans fixtures (US-0309 FR1, FR2)', () => {
 
   it('park spans; a span open at the last event ends there and stays open (FR1.3, FR1.5)', async () => {
     const s = 'code-generation';
-    expect(buildSpans(await load('park.md'))).toEqual([
+    expect(buildSpans(await load('park.md'))).toMatchObject([
       intent('10:00:00', '11:20:00'),
       stage(s, '10:00:00', '11:20:00', { open: true }),
       span('park', 'park', s, '10:01:00', '11:00:00'),
@@ -90,7 +90,7 @@ describe('buildSpans fixtures (US-0309 FR1, FR2)', () => {
   });
 
   it('a backward jump closes the source stage and opens attempt 2 of the target (FR1.4)', async () => {
-    expect(buildSpans(await load('jump.md'))).toEqual([
+    expect(buildSpans(await load('jump.md'))).toMatchObject([
       intent('10:00:00', '10:12:00'),
       stage('code-generation', '10:00:00', '10:05:00'),
       stage('build-and-test', '10:06:00', '10:08:00'),
@@ -100,7 +100,7 @@ describe('buildSpans fixtures (US-0309 FR1, FR2)', () => {
   });
 
   it('a redo opens attempt 2 and attempt 1 keeps its times (FR1.4)', async () => {
-    expect(buildSpans(await load('redo.md'))).toEqual([
+    expect(buildSpans(await load('redo.md'))).toMatchObject([
       intent('10:00:00', '10:04:00'),
       stage('user-stories', '10:00:00', '10:02:00'),
       stage('user-stories', '10:03:00', '10:04:00', { attempt: 2 })
@@ -109,7 +109,7 @@ describe('buildSpans fixtures (US-0309 FR1, FR2)', () => {
 
   it('overlapping dispatches give one span per agent', async () => {
     const s = 'code-generation';
-    expect(buildSpans(await load('overlap.md'))).toEqual([
+    expect(buildSpans(await load('overlap.md'))).toMatchObject([
       intent('10:00:00', '10:05:00'),
       stage(s, '10:00:00', '10:05:00'),
       agent('aidlc-developer-agent', s, '10:01:00', '10:03:00'),
@@ -119,7 +119,7 @@ describe('buildSpans fixtures (US-0309 FR1, FR2)', () => {
 
   it('an unfinished dispatch stays open to the last event (FR1.5)', async () => {
     const s = 'code-generation';
-    expect(buildSpans(await load('unfinished.md'))).toEqual([
+    expect(buildSpans(await load('unfinished.md'))).toMatchObject([
       intent('10:00:00', '10:09:00'),
       stage(s, '10:00:00', '10:09:00', { open: true }),
       agent('aidlc-developer-agent', s, '10:01:00', '10:09:00', { open: true })
@@ -128,7 +128,7 @@ describe('buildSpans fixtures (US-0309 FR1, FR2)', () => {
 
   it('two interleaved shards make one timeline', async () => {
     const s = 'code-generation';
-    expect(buildSpans(await load('two-shards/a.md', 'two-shards/b.md'))).toEqual([
+    expect(buildSpans(await load('two-shards/a.md', 'two-shards/b.md'))).toMatchObject([
       intent('10:00:00', '10:05:00'),
       stage(s, '10:00:00', '10:05:00'),
       agent('aidlc-developer-agent', s, '10:01:00', '10:04:00')
@@ -230,5 +230,56 @@ describe('robustness (US-0309 NFR2)', () => {
     expect(spans.every((s) => Number.isFinite(s.startMs) && Number.isFinite(s.endMs))).toBe(true);
     expect(() => buildSpans([{ event: 'STAGE_STARTED', fields: { Stage: 'a' }, timeMs: -Infinity }, null, { event: 'X' }])).not.toThrow();
     expect(() => stateAt(events, at('10:00:00'))).not.toThrow();
+  });
+});
+
+// US-0310 FR1, FR5, FR6.1: phase spans, an eventKey on each span, attempts at the jump.
+describe('buildSpans for the waterfall (US-0310)', () => {
+  const M = 60000;
+  const ev = (i, event, fields, category) => ({ event, fields, category, timeMs: i * M, key: `a.md#${i}` });
+  const events = [
+    ev(0, 'STAGE_STARTED', { Stage: 'intent-capture', Phase: 'ideation' }, 'stage'),
+    ev(5, 'STAGE_COMPLETED', { Stage: 'intent-capture', Phase: 'ideation' }, 'stage'),
+    ev(6, 'STAGE_STARTED', { Stage: 'code-generation', Phase: 'construction' }, 'stage'),
+    ev(7, 'SUBAGENT_DISPATCHED', { 'Agent Type': 'aidlc-developer-agent', Stage: 'code-generation' }, 'agent'),
+    ev(8, 'UNIT_STARTED', { Unit: 'u1' }, 'unit'),
+    ev(9, 'UNIT_COMPLETED', { Unit: 'u1' }, 'unit'),
+    ev(10, 'SUBAGENT_COMPLETED', { 'Agent Type': 'aidlc-developer-agent' }, 'agent'),
+    ev(11, 'STAGE_AWAITING_APPROVAL', { Stage: 'code-generation', Phase: 'construction' }, 'stage'),
+    ev(15, 'GATE_APPROVED', { Stage: 'code-generation' }, 'gate'),
+    ev(16, 'STAGE_COMPLETED', { Stage: 'code-generation', Phase: 'construction' }, 'stage')
+  ];
+
+  it('one phase span per Phase, from its first to its last event (FR1)', () => {
+    const phases = buildSpans(events).filter((s) => s.kind === 'phase');
+    expect(phases.map((p) => [p.name, p.startMs / M, p.endMs / M])).toEqual([
+      ['ideation', 0, 5],
+      ['construction', 6, 16]
+    ]);
+  });
+
+  it('each span carries the key of the event that opened it (FR5)', () => {
+    const spans = buildSpans(events);
+    const key = (kind) => spans.find((s) => s.kind === kind).eventKey;
+    expect(key('phase')).toBe('a.md#0');
+    expect(spans.find((s) => s.kind === 'stage' && s.name === 'code-generation').eventKey).toBe('a.md#6');
+    expect(key('agent')).toBe('a.md#7');
+    expect(key('unit')).toBe('a.md#8');
+    expect(key('gate')).toBe('a.md#11');
+  });
+
+  it('a backward jump keeps attempt numbers; attempt 2 opens at the jump (FR6.1)', () => {
+    const jumped = [
+      ev(0, 'STAGE_STARTED', { Stage: 'a' }, 'stage'),
+      ev(2, 'STAGE_COMPLETED', { Stage: 'a' }, 'stage'),
+      ev(3, 'STAGE_STARTED', { Stage: 'b' }, 'stage'),
+      ev(4, 'STAGE_JUMPED', { Source: 'b', Target: 'a' }, 'stage'),
+      ev(6, 'STAGE_COMPLETED', { Stage: 'a' }, 'stage')
+    ];
+    const a = buildSpans(jumped).filter((s) => s.kind === 'stage' && s.name === 'a');
+    expect(a.map((s) => [s.attempt, s.startMs / M, s.eventKey])).toEqual([
+      [1, 0, 'a.md#0'],
+      [2, 4, 'a.md#4']
+    ]);
   });
 });
