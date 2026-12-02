@@ -1,5 +1,6 @@
 // US-0304 FR1: turn an intent's audit events into spans (intent, stage, unit, agent) with start/end times.
 // US-0309 FR1-FR4: adds gate, question and park spans, stage attempts, a working/waiting/parked timeShare and stateAt over attempts.
+// US-0310 FR1, FR5: adds phase spans and an eventKey (the opening event's key) on every span.
 // Pure module: no fs, no Electron (US-0309 NFR3).
 
 // US-0309 NFR2: an event's time, or the fallback when it has none (timeMs may be -Infinity or NaN).
@@ -51,11 +52,11 @@ export function buildSpans(events) {
   };
   // US-0309 FR1.4: a stage started again after it closed (a redo or a backward jump) opens its next attempt.
   const attempts = new Map();
-  const openStage = (name, t) => {
+  const openStage = (name, t, eventKey) => {
     if (openStages.some((s) => s.name === name)) return;
     const attempt = (attempts.get(name) ?? 0) + 1;
     attempts.set(name, attempt);
-    openSpan(openStages, { kind: 'stage', name, startMs: t, endMs: null, open: true, stage: name, attempt, gateWaitMs: 0 });
+    openSpan(openStages, { kind: 'stage', name, startMs: t, endMs: null, open: true, stage: name, attempt, gateWaitMs: 0, eventKey });
   };
   const closeStage = (name, t) => {
     closeAt(
@@ -66,26 +67,40 @@ export function buildSpans(events) {
     for (let i = openAgents.length - 1; i >= 0; i--) if (openAgents[i].stage === name) closeAt(openAgents, i, t);
   };
 
+  // US-0310 FR1: a phase runs from the first to the last event that names it.
+  const phases = new Map();
+
   for (const { e, t } of norm) {
     const f = e?.fields ?? {};
     const ev = String(e?.event ?? '').toUpperCase();
+    const eventKey = e?.key;
+
+    if (f.Phase) {
+      const p = phases.get(f.Phase);
+      if (p) p.endMs = t;
+      else {
+        const sp = { kind: 'phase', name: f.Phase, startMs: t, endMs: t, open: false, eventKey };
+        spans.push(sp);
+        phases.set(f.Phase, sp);
+      }
+    }
 
     if (ev === 'STAGE_STARTED' && f.Stage) {
       stage = f.Stage;
-      openStage(f.Stage, t);
+      openStage(f.Stage, t, eventKey);
     } else if (ev === 'STAGE_JUMPED' && f.Target) {
       if (f.Source) closeStage(f.Source, t);
       stage = f.Target;
-      openStage(f.Target, t);
+      openStage(f.Target, t, eventKey);
     } else if (e?.category === 'stage' && f.Stage && ev !== 'STAGE_COMPLETED' && stage !== f.Stage) {
       // A log without STAGE_STARTED: the first event naming a stage opens it, but never a second attempt.
       stage = f.Stage;
-      if (!attempts.has(f.Stage)) openStage(f.Stage, t);
+      if (!attempts.has(f.Stage)) openStage(f.Stage, t, eventKey);
     }
 
     // US-0309 FR1.1: a gate waits from STAGE_AWAITING_APPROVAL to the stage's next approval, rejection or completion.
     if (ev === 'STAGE_AWAITING_APPROVAL' && f.Stage && !openGates.some((g) => g.stage === f.Stage)) {
-      const g = openSpan(openGates, { kind: 'gate', name: f.Stage, stage: f.Stage, startMs: t, endMs: null, open: true });
+      const g = openSpan(openGates, { kind: 'gate', name: f.Stage, stage: f.Stage, startMs: t, endMs: null, open: true, eventKey });
       const owner = spans.findLast((s) => s.kind === 'stage' && s.name === f.Stage);
       if (owner) gateOf.set(g, owner);
     } else if ((ev === 'GATE_APPROVED' || ev === 'GATE_REJECTED' || ev === 'STAGE_COMPLETED') && f.Stage) {
@@ -100,7 +115,7 @@ export function buildSpans(events) {
     const qid = f['Question Id'];
     const qStage = f.Stage ?? stage;
     if ((ev === 'QUESTION_ASKED' || ev === 'QUESTION_SHOWN') && !(qid && openQuestions.some((q) => q.name === qid))) {
-      openSpan(openQuestions, { kind: 'question', name: qid ?? 'question', stage: qStage, startMs: t, endMs: null, open: true });
+      openSpan(openQuestions, { kind: 'question', name: qid ?? 'question', stage: qStage, startMs: t, endMs: null, open: true, eventKey });
     } else if (ev === 'QUESTION_ANSWERED' || ev === 'QUESTION_REPLIED') {
       closeAt(
         openQuestions,
@@ -111,7 +126,7 @@ export function buildSpans(events) {
 
     // US-0309 FR1.3: park from WORKFLOW_PARKED to the next WORKFLOW_UNPARKED.
     if (ev === 'WORKFLOW_PARKED' && openParks.length === 0) {
-      openSpan(openParks, { kind: 'park', name: 'park', stage: f.Stage ?? stage, startMs: t, endMs: null, open: true });
+      openSpan(openParks, { kind: 'park', name: 'park', stage: f.Stage ?? stage, startMs: t, endMs: null, open: true, eventKey });
     } else if (ev === 'WORKFLOW_UNPARKED') {
       closeAt(openParks, 0, t);
     }
@@ -120,44 +135,27 @@ export function buildSpans(events) {
 
     const unitField = f.Unit ?? f.unit;
     if (ev === 'UNIT_STARTED' && unitField) {
-      const sp = { kind: 'unit', name: unitField, startMs: t, endMs: null, open: true, stage };
-      spans.push(sp);
-      openUnits.push(sp);
-    }
-    if (ev === 'UNIT_COMPLETED' && unitField) {
-      for (let i = openUnits.length - 1; i >= 0; i--) {
-        if (openUnits[i].name === unitField) {
-          openUnits[i].endMs = t;
-          openUnits[i].open = false;
-          openUnits.splice(i, 1);
-          break;
-        }
-      }
+      openSpan(openUnits, { kind: 'unit', name: unitField, startMs: t, endMs: null, open: true, stage, eventKey });
+    } else if (ev === 'UNIT_COMPLETED' && unitField) {
+      closeAt(
+        openUnits,
+        openUnits.findLastIndex((u) => u.name === unitField),
+        t
+      );
     }
 
     const agent = f['Agent Type'];
     if (agent && agent !== 'unknown') {
       if (ev === 'SUBAGENT_DISPATCHED') {
-        // replace older open dispatches of same agent+stage
-        for (let i = openAgents.length - 1; i >= 0; i--) {
-          if (openAgents[i].agent === agent && openAgents[i].stage === stage) {
-            openAgents[i].endMs = t;
-            openAgents[i].open = false;
-            openAgents.splice(i, 1);
-          }
-        }
-        const sp = { kind: 'agent', name: agent, agent, stage, startMs: t, endMs: null, open: true };
-        spans.push(sp);
-        openAgents.push(sp);
+        // A new dispatch of the same agent in the same stage replaces the older open one.
+        for (let i = openAgents.length - 1; i >= 0; i--) if (openAgents[i].agent === agent && openAgents[i].stage === stage) closeAt(openAgents, i, t);
+        openSpan(openAgents, { kind: 'agent', name: agent, agent, stage, startMs: t, endMs: null, open: true, eventKey });
       } else if (ev === 'SUBAGENT_COMPLETED') {
-        for (let i = 0; i < openAgents.length; i++) {
-          if (openAgents[i].agent === agent) {
-            openAgents[i].endMs = t;
-            openAgents[i].open = false;
-            openAgents.splice(i, 1);
-            break;
-          }
-        }
+        closeAt(
+          openAgents,
+          openAgents.findIndex((a) => a.agent === agent),
+          t
+        );
       }
     }
 

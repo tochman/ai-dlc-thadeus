@@ -8,7 +8,7 @@
 
 **Stories:** US-0301–US-0308, US-0309, US-0310
 
-**Status (2026-12-01):** ✅ US-0301–US-0302 released in v0.2.0. ✅ US-0303 released in v0.2.9. ✅ US-0304 released in v0.3.35 (partly built, finished in v0.3.38). ✅ US-0305 released in v0.3.35 (partly built, see US-0310). 📋 US-0306–US-0307 planned, for v0.3.39. 📋 US-0308 planned, for v0.3.39. ✅ US-0309 released in v0.3.38 (tagged v0.3.37, not published). 📋 US-0310 planned, for v0.3.39. Each story names its release.
+**Status (2026-12-02):** ✅ US-0301–US-0302 released in v0.2.0. ✅ US-0303 released in v0.2.9. ✅ US-0304 released in v0.3.35 (partly built, finished in v0.3.38). ✅ US-0305 released in v0.3.35 (partly built, see US-0310). 📋 US-0306–US-0307 planned, for v0.3.39. 📋 US-0308 planned, for v0.3.39. ✅ US-0309 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0310 done, for v0.3.39. Each story names its release.
 
 **Dependency choice (Q1):** `@tanstack/react-virtual` `3.14.24`, pinned exactly. Hand-rolled windowing with variable row heights, measurement after expand and scroll anchoring would be more code to keep correct than this small, well-maintained library.
 
@@ -154,17 +154,17 @@
   - [x] `buildSpans` runs the 23,647-line shard in under 50 ms, and `spans.js` has at least 90% line coverage.
 - **Dependencies:** US-0304
 
-**US-0310: Waterfall: finish what v0.3.35 left out** 📋 Planned, for v0.3.39
+**US-0310: Waterfall: finish what v0.3.35 left out** ✅ Done, for v0.3.39
 - As a **developer**, in order to **see where an intent's time went, and how much of it was waiting for me**, I would like **the parts of US-0305 that did not ship**.
 - **Epic:** EPIC-03
 - **Priority:** High
 - **Complexity:** Large
 - **Background:** The v0.3.35 audit (2026-11-30) found only the Waterfall tab itself works. The waiting share is a fixed `0%`, there are no phase bars, the hatch never shows (US-0309), clicking an event only switches tab, and there is no keyboard access. The cost track bug is US-0065. US-0305's acceptance criteria apply unchanged.
 - **Acceptance Criteria:**
-  - [ ] Phases, stages, units and agents show on one time axis, one bar per span, and a 12-minute gate wait shows as a hatched segment with `Waiting for approval 12 min`.
-  - [ ] The header readout equals `timeShare` for the whole intent; the waiting share leaves parked time out.
-  - [ ] A pause longer than 30 minutes is folded with its length, and the toggle shows it at full width.
-  - [ ] Clicking an event opens the Timeline tab with that row expanded and in view.
-  - [ ] Running bars grow live and stop when the stage completes; a backward jump shows two attempt rows and a jump marker.
-  - [ ] Keyboard and screen reader access, colour never the only signal, the hatch colour from the LCARS theme.
+  - [x] Phases, stages, units and agents show on one time axis, one bar per span, and a 12-minute gate wait shows as a hatched segment with `Waiting for approval 12 min`.
+  - [x] The header readout equals `timeShare` for the whole intent; the waiting share leaves parked time out.
+  - [x] A pause longer than 30 minutes is folded with its length, and the toggle shows it at full width.
+  - [x] Clicking an event opens the Timeline tab with that row expanded and in view.
+  - [x] Running bars grow live and stop when the stage completes; a backward jump shows two attempt rows and a jump marker.
+  - [x] Keyboard and screen reader access, colour never the only signal, the hatch colour from the LCARS theme.
 - **Dependencies:** US-0309, US-0305, US-0065

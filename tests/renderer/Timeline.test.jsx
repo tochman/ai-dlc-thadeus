@@ -99,6 +99,47 @@ describe('Timeline', () => {
     expect(rows[2].getAttribute('aria-expanded')).toBe('true'); // same event, now third
     expect(rows[0].getAttribute('aria-expanded')).toBe('false');
   });
+
+  // US-0310 FR5, A3: a bar click in the Waterfall opens its event here.
+  describe('focusKey (US-0310 FR5)', () => {
+    const staged = (source, rows) => ({
+      source,
+      text: rows.map(([stage, m]) => block('STAGE_STARTED', m).replace('**Stage**: code-generation', `**Stage**: ${stage}`)).join('---\n')
+    });
+    const evs = () =>
+      toEvents([
+        staged('a.md', [
+          ['design', 10],
+          ['code-generation', 20],
+          ['code-generation', 30]
+        ])
+      ]);
+    const expanded = () => screen.getAllByTestId('timeline-event').filter((r) => r.getAttribute('aria-expanded') === 'true');
+
+    it('opens the focused event and scrolls it into view', () => {
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      const { rerender } = render(<Timeline events={evs()} newKeys={null} />);
+      expect(expanded()).toHaveLength(0);
+      rerender(<Timeline events={evs()} newKeys={null} focusKey="a.md#0" />);
+      expect(expanded()).toHaveLength(1);
+      expect(expanded()[0].textContent).toContain('design');
+      expect(scroll).toHaveBeenCalled();
+      delete Element.prototype.scrollIntoView;
+    });
+
+    it('clears a stage filter that hides the focused event', () => {
+      Element.prototype.scrollIntoView = vi.fn();
+      const { rerender } = render(<Timeline events={evs()} newKeys={null} />);
+      fireEvent.change(screen.getByTestId('timeline-stage-filter'), { target: { value: 'code-generation' } });
+      expect(screen.getAllByTestId('timeline-event')).toHaveLength(2);
+      rerender(<Timeline events={evs()} newKeys={null} focusKey="a.md#0" />);
+      expect(screen.getByTestId('timeline-stage-filter').value).not.toBe('code-generation');
+      expect(screen.getAllByTestId('timeline-event')).toHaveLength(3);
+      expect(expanded()).toHaveLength(1);
+      delete Element.prototype.scrollIntoView;
+    });
+  });
 });
 
 describe('Fix this on a logged error (US-0512 FR8, FR10)', () => {

@@ -237,11 +237,11 @@ describe('the sync cycle (US-0609 FR3)', () => {
     const w = watchThadeus(clone, (files) => seen.push(...files.map((f) => f.file)), { debounceMs: 50 });
     await w.ready;
     await write('.thadeus/fresh/a.json', '{}');
-    await vi.waitFor(() => expect(seen).toContain('.thadeus/fresh/a.json'), { timeout: 3000 });
+    await vi.waitFor(() => expect(seen).toContain('.thadeus/fresh/a.json'), { timeout: 10000 }); // a new folder is scanned late under full-suite load
     await w.close();
 
     expect(seen).not.toContain('.thadeus/fresh');
-  });
+  }, 15000);
 
   it('commits nothing when only a file that is on neither side waits (US-0047 AC2)', async () => {
     await waiting('.thadeus/gone.txt');

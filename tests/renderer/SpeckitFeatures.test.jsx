@@ -229,6 +229,7 @@ describe('SpeckitFeatures: archived features (US-1411)', () => {
     const onMeta = vi.fn();
     render(<SpeckitFeatures projectId="p1" onMeta={onMeta} />);
     await screen.findByTestId('speckit-features-list');
+    await waitFor(() => expect(onMeta).toHaveBeenCalled()); // the count effect runs after the list paints; slow under full-suite load
     return onMeta;
   }
 

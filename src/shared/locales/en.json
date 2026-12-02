@@ -416,7 +416,12 @@
       "pauseFolded": "Pause {value} (folded)",
       "expand": "Expand",
       "collapse": "Collapse",
-      "header": "Waterfall"
+      "header": "Waterfall",
+      "working": "Working {value}",
+      "waiting": "Waiting {value}",
+      "parked": "Parked {value}",
+      "attempt": "{name} (attempt {n})",
+      "jump": "Jump"
     }
   },
   "pipeline": {
