@@ -79,6 +79,18 @@ describe('project settings', () => {
     expect(projectSettings['/p/e'].delivery).toBe('releases');
   });
 
+  it('keeps the AI share setting per project: off until turned on, booleans only (US-1306 FR1.1, AC1.1.1)', async () => {
+    expect((await getProjectSettings('/p/s')).aiShare).toBeUndefined(); // absent reads as off
+    expect(await setProjectSettings('/p/s', { aiShare: true })).toMatchObject({ aiShare: true });
+    expect((await getProjectSettings('/p/s')).aiShare).toBe(true);
+    expect((await setProjectSettings('/p/s', { aiShare: false })).aiShare).toBe(false);
+    await expect(setProjectSettings('/p/s', { aiShare: 'yes' })).rejects.toThrow(/aiShare/);
+    await fs.writeFile(FILE, JSON.stringify({ projectSettings: { '/p/s': { aiShare: 'yes' }, '/p/t': { aiShare: true } } }));
+    const { projectSettings } = await getSettings();
+    expect(projectSettings['/p/s'].aiShare).toBeUndefined();
+    expect(projectSettings['/p/t'].aiShare).toBe(true);
+  });
+
   it('keeps the harness per project and drops an invalid one, so the default applies (EPIC-08 US-0801 FR2.3, FR2.4)', async () => {
     expect(await setProjectSettings('/p/a', { harness: 'opencode' })).toMatchObject({ harness: 'opencode' });
     expect(await getProjectSettings('/p/b')).not.toHaveProperty('harness'); // project B keeps the default

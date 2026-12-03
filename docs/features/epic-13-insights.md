@@ -8,7 +8,7 @@
 
 **Stories:** US-1301–US-1307
 
-**Status (2026-12-01):** ✅ US-1301, US-1302, US-1303, US-1304 and US-1305 released in v0.3.2. 📋 US-1306 and US-1307 planned, for v0.3.39.
+**Status (2026-12-03):** ✅ US-1301, US-1302, US-1303, US-1304 and US-1305 released in v0.3.2. ✅ US-1306 done, for v0.3.39. 📋 US-1307 planned, for v0.3.39.
 
 ---
 
@@ -86,18 +86,18 @@
   - [x] Every text goes through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-1301, US-1304
 
-**US-1306: The AI share of delivered code** 📋 Planned, for v0.3.39
+**US-1306: The AI share of delivered code** ✅ Done, for v0.3.39
 - As a **team lead**, in order to **know how much of what we ship comes from AI-DLC work**, I would like **each merged pull request, story and release to show how much of its changed code came from AI-DLC work and how much was edited by hand**.
 - **Epic:** EPIC-13
 - **Priority:** Medium
 - **Complexity:** Large
 - **Background:** Asked for 2026-11-18. Harness shows "AI code percentage" and the share of AI-assisted pull requests and commits. Here the evidence is the audit's `ARTIFACT_CREATED` and `ARTIFACT_UPDATED` rows, the `Co-Authored-By` trailers on commits, and the diff of each pull request.
 - **Acceptance Criteria:**
-  - [ ] **Given** a merged pull request, **then** its changed lines are split into "written in AI-DLC work" (files the audit shows an agent writing during the intent) and "edited by hand", with the method shown.
-  - [ ] Per story, epic and release: the share of AI-written lines, and the share of pull requests with AI-DLC work in them, over time.
-  - [ ] Per harness and model: which tools wrote the delivered code (Claude Code, opencode, Codex, Kiro).
-  - [ ] When attribution is uncertain (for example, a file the person and an agent both changed), the line counts as "mixed" and is never guessed.
-  - [ ] Every text goes through `t()` in Swedish and English, in the LCARS look.
+  - [x] **Given** a merged pull request, **then** its changed lines are split into "written in AI-DLC work" (files the audit shows an agent writing during the intent) and "edited by hand", with the method shown.
+  - [x] Per story, epic and release: the share of AI-written lines, and the share of pull requests with AI-DLC work in them, over time.
+  - [x] Per harness and model: which tools wrote the delivered code (Claude Code, opencode, Codex, Kiro). Codex and Kiro show as "not read yet".
+  - [x] When attribution is uncertain (for example, a file the person and an agent both changed), the line counts as "mixed" and is never guessed.
+  - [x] Every text goes through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-1201, US-1303
 
 **US-1307: Insights for a team: the same figures per person and machine** 📋 Planned, for v0.3.39

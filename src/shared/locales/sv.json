@@ -1044,6 +1044,30 @@
       "failed": "Länken kunde inte sparas: {error}"
     }
   },
+  "aiShare": {
+    "label": "AI-andel",
+    "badge": "AI {share} %",
+    "share": "{share} % av raderna skrevs av en agent",
+    "noShare": "Ingen andel: ingen PR har spår av agentarbete att räkna med",
+    "lines": "Agent {agent} · för hand {hand} · blandat {mixed} rader",
+    "prLines": "agent {agent} · för hand {hand} · blandat {mixed}",
+    "noEvidence": "{n, plural, one {# PR saknar spår och räknas inte med} other {# PR:er saknar spår och räknas inte med}}",
+    "prNoEvidence": "inga spår",
+    "method": "Uppskattning på filnivå, från sessionsloggar",
+    "off": "AI-andelen är avstängd för projektet.",
+    "openSettings": "Slå på i inställningarna",
+    "prs": "Mergade PR:er",
+    "title": "AI-andel",
+    "total": "Andel av raderna",
+    "prShare": "PR:er med agentarbete",
+    "week": "Vecka",
+    "weekShare": "Andel",
+    "tools": "Agentrader per verktyg och modell",
+    "tool": "Verktyg",
+    "model": "Modell",
+    "linesColumn": "Rader",
+    "notReadYet": "{harness}: läses inte än"
+  },
   "features": {
     "source": {
       "remote": "Planering från {ref}",
@@ -1439,6 +1463,8 @@
       "title": "Projektinställningar",
       "titleFor": "Projektinställningar: {name}",
       "featureDocsLegend": "Feature-beskrivningar",
+      "aiShareLabel": "Visa AI-andelen av levererad kod",
+      "aiShareHelp": "Läser sessionsloggarna från Claude Code och opencode på den här datorn och git-historiken. Inget skickas någonstans.",
       "deliveryLegend": "Hur projektet levereras",
       "planningBranchLabel": "Gren för planering när main är skyddad",
       "planningBranchHelp": "Releaseplaneringen pushas hit och mergas in i main genom en pull request.",

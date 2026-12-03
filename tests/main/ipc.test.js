@@ -148,6 +148,7 @@ const m = vi.hoisted(() => {
       loadFeatures: vi.fn(async () => ({ epics: [] })),
       loadStoryLinks: vi.fn(async () => ({})),
       loadDelivered: vi.fn(async () => ({ stories: {}, hand: {} })), // US-1303
+      loadAiShare: vi.fn(async () => ({ prs: [] })), // US-1306: never the real transcripts or git
       setHandLink: vi.fn(async () => ({})),
       killAllSessions: vi.fn(),
       killProjectSessions: vi.fn(),
@@ -354,6 +355,7 @@ vi.mock('../../src/main/features.js', () => ({
   loadStoryLinks: m.svc.loadStoryLinks
 }));
 vi.mock('../../src/main/storyLinks.js', () => ({ loadDelivered: m.svc.loadDelivered, setHandLink: m.svc.setHandLink }));
+vi.mock('../../src/main/aiShare.js', () => ({ loadAiShare: m.svc.loadAiShare }));
 vi.mock('../../src/main/releases.js', () => ({ setStoryRelease: m.svc.setStoryRelease, readRuleStatus: m.svc.readRuleStatus }));
 vi.mock('../../src/main/speckitFeatures.js', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -1593,6 +1595,37 @@ describe('feature docs and project settings', () => {
     expect(svc.loadDelivered).toHaveBeenLastCalledWith('/work/delivered', 'default', ['a']);
   });
 
+  it('answers off and reads nothing while the AI share setting is off (US-1306 FR1, NFR2)', async () => {
+    const { projectId } = await openProject('/work/aishare-off');
+    for (const fn of [svc.loadAiShare, svc.loadIntentList, svc.loadDelivered, svc.readOpencodeMessages]) fn.mockClear();
+    expect(await call('project:aiShare', {}, projectId, 'default')).toEqual({ off: true });
+    svc.getProjectSettings.mockResolvedValueOnce({ aiShare: 'yes' }); // only true turns it on
+    expect(await call('project:aiShare', {}, projectId, 'default')).toEqual({ off: true });
+    for (const fn of [svc.loadAiShare, svc.loadIntentList, svc.loadDelivered, svc.readOpencodeMessages]) expect(fn).not.toHaveBeenCalled();
+  });
+
+  it('gives the PR results with the start of each intent delivering a story, and opencode read on demand, while on (US-1306 FR3)', async () => {
+    const { projectId } = await openProject('/work/aishare');
+    svc.getProjectSettings.mockResolvedValueOnce({ aiShare: true });
+    svc.loadIntentList.mockResolvedValueOnce({
+      intents: [
+        { dirName: 'a', createdMs: 100 },
+        { dirName: 'b', createdMs: 200 },
+        { dirName: 'c', createdMs: null },
+        { dirName: 'd', createdMs: 5, missingOnDisk: true }
+      ]
+    });
+    svc.loadDelivered.mockResolvedValueOnce({ stories: { a: ['US-1'], b: ['US-1', 'US-2'], c: ['US-2'] }, hand: {} });
+    svc.loadAiShare.mockResolvedValueOnce({ prs: [{ sha: 's1' }] });
+    expect(await call('project:aiShare', {}, projectId, 'default')).toEqual({ prs: [{ sha: 's1' }] });
+    expect(svc.loadDelivered).toHaveBeenLastCalledWith('/work/aishare', 'default', ['a', 'b', 'c']);
+    const opts = svc.loadAiShare.mock.lastCall[0];
+    expect(opts).toMatchObject({ root: '/work/aishare', storyStarts: { 'US-1': [100, 200], 'US-2': [200] } });
+    expect(opts.projectsDir).toMatch(/\.claude[\\/]projects$/);
+    svc.readOpencodeMessages.mockResolvedValueOnce([{ id: 'm' }]);
+    expect(await opts.loadOpencode()).toEqual({ records: { sessions: [], parts: [], messages: [] }, messages: [{ id: 'm' }] });
+  });
+
   it('links an intent to stories by hand, only an intent of the space, and reloads the views (US-1303 FR5)', async () => {
     const { projectId, sender } = await openProject('/work/link');
     svc.loadIntentList.mockResolvedValueOnce({ intents: [{ dirName: '261126-a' }] });
@@ -1610,8 +1643,8 @@ describe('feature docs and project settings', () => {
     const { projectId, sender } = await openProject('/work/ps');
     expect(await call('projectSettings:get', {}, projectId)).toMatchObject({ featureDocs: 'show' });
     svc.getProjectSettings.mockResolvedValueOnce({ featureDocs: 'hide' });
-    const next = await call('projectSettings:set', {}, projectId, { featureDocs: 'hide', delivery: 'continuous', evil: 1 });
-    expect(next).toEqual({ featureDocs: 'hide', featuresPath: undefined, harness: undefined, harnessTabs: undefined, delivery: 'continuous' });
+    const next = await call('projectSettings:set', {}, projectId, { featureDocs: 'hide', delivery: 'continuous', aiShare: true, evil: 1 });
+    expect(next).toEqual({ featureDocs: 'hide', featuresPath: undefined, harness: undefined, harnessTabs: undefined, delivery: 'continuous', aiShare: true });
     expect(sender.send).toHaveBeenCalledWith('features:changed', { projectId });
   });
 

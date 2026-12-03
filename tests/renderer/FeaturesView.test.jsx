@@ -7,6 +7,7 @@ import { loadFeatures } from '../../src/main/features.js';
 import { parseEpic } from '../../src/main/parsers/features.js';
 import FeaturesView from '../../src/renderer/FeaturesView.jsx';
 import { EditorCtx } from '../../src/renderer/editor/EditorContext.jsx';
+import { t } from '../../src/shared/i18n.js';
 
 // The same shape features:load returns, built by the real loader from the fixture docs.
 let features;
@@ -232,6 +233,60 @@ describe('FeaturesView: cost per story, epic and release (US-1303 FR6)', () => {
   it('shows no figures without the cost', () => {
     render(<FeaturesView projectId="p1" features={features} delivered={{ stories: { a: ['US-0101'] }, hand: {} }} />);
     expect(screen.queryByTestId('story-cost-badge')).toBeNull();
+  });
+});
+
+// US-1306 FR6.1, FR1.3: the AI share in the story, epic and release views, from project:aiShare's merged PRs.
+describe('FeaturesView: the AI share per story, epic and release (US-1306 FR6.1)', () => {
+  const pr = (n, story, lines, evidence = true) => ({
+    sha: `s${n}`,
+    pr: n,
+    story,
+    mergedAt: 1e12 + n,
+    subject: `feat(${story}): del (#${n})`,
+    evidence,
+    estimate: true,
+    basis: 'intent',
+    agent: 0,
+    hand: 0,
+    mixed: 0,
+    byTool: {},
+    ...lines
+  });
+  const share = (aiShare) => {
+    window.bridge.getAiShare = vi.fn(async () => aiShare);
+  };
+  afterEach(() => delete window.bridge.getAiShare);
+
+  it('shows a story its split and PR list, and the epic its split', async () => {
+    share({ prs: [pr(1, 'US-0101', { agent: 30, hand: 10 })] });
+    render(<FeaturesView projectId="p1" space="default" features={features} />);
+    const epic = await screen.findByTestId('features-view-epic-ai-share');
+    expect(within(epic).getByTestId('ai-share-share').textContent).toBe(t('aiShare.share', { share: 75 }));
+    expect(window.bridge.getAiShare).toHaveBeenCalledWith('p1', 'default');
+    fireEvent.click(screen.getAllByTestId('features-view-story')[0]);
+    const detail = screen.getByTestId('features-view-story-detail');
+    expect(within(detail).getByTestId('ai-share-share').textContent).toBe(t('aiShare.share', { share: 75 }));
+    expect(within(detail).getAllByTestId('ai-share-pr')).toHaveLength(1);
+  });
+
+  it('shows a release row its stories’ share', async () => {
+    share({ prs: [pr(1, 'US-0601', { agent: 1, hand: 1 })] });
+    render(<FeaturesView projectId="p1" space="default" features={releaseDocs()} delivery="releases" tab="releases" />);
+    await screen.findByTestId('features-view-release-ai-share');
+    const row = screen.getAllByTestId('features-view-release').find((r) => r.textContent.startsWith('v0.2.0'));
+    expect(within(row).getByTestId('features-view-release-ai-share').textContent).toBe(t('aiShare.badge', { share: 50 }));
+  });
+
+  it('shows the off line in the story detail while the setting is off', async () => {
+    share({ off: true });
+    const onAiShareSettings = vi.fn();
+    render(<FeaturesView projectId="p1" space="default" features={features} onAiShareSettings={onAiShareSettings} />);
+    await waitFor(() => expect(window.bridge.getAiShare).toHaveBeenCalled());
+    fireEvent.click(screen.getAllByTestId('features-view-story')[0]);
+    fireEvent.click(await screen.findByTestId('ai-share-settings-link'));
+    expect(onAiShareSettings).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('features-view-epic-ai-share')).toBeNull();
   });
 });
 

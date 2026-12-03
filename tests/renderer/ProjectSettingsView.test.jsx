@@ -120,6 +120,20 @@ describe('ProjectSettingsView (Configuration › Feature docs and Agent, US-0012
     expect(screen.getByTestId('project-settings-rates-path').value).toBe('config/rates.json');
   });
 
+  it('US-1306: the AI share is off by default, and turning it on saves aiShare (FR1.1, FR1.2)', async () => {
+    render(<ProjectSettingsView projectId="p1" settings={settings} />);
+    const box = screen.getByTestId('project-settings-ai-share');
+    expect(box.checked).toBe(false);
+    fireEvent.click(box);
+    fireEvent.click(screen.getByTestId('project-settings-save'));
+    await screen.findByTestId('project-settings-saved');
+    expect(window.bridge.setProjectSettings).toHaveBeenCalledWith('p1', { featureDocs: 'auto', featuresPath: 'docs/FEATURES.md', aiShare: true });
+    cleanup();
+
+    render(<ProjectSettingsView projectId="p1" settings={{ ...settings, aiShare: true }} />);
+    expect(screen.getByTestId('project-settings-ai-share').checked).toBe(true);
+  });
+
   it('lists all six harnesses as choices, Codex too, and saves opencode for this project (US-0801 FR2.1, FR2.3; US-0806 FR1.4)', async () => {
     render(<ProjectSettingsView section="agent" projectId="p1" settings={settings} harness="claude" harnesses={detected} />);
     const select = screen.getByTestId('project-settings-harness');

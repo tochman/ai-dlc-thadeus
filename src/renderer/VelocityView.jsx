@@ -4,6 +4,7 @@
 // every missing one with its path (FR4.2, FR4.3). IntentVelocity is the intent detail's Velocity tab (FR1.5), computed
 // here from the intent's events with the same pure functions. Status is always text, never colour alone (NFR2).
 // US-1304 FR6: the Delivery section with the DORA readouts, the pull request medians and a row per release.
+// US-1306 FR6.2, FR6.3, FR1.3: the AI share section, or the line linking to the setting while it is off.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { intentMetrics } from '../main/parsers/velocity.js';
@@ -11,7 +12,9 @@ import { locale } from '../shared/i18n.js';
 import { selectableHarness } from '../shared/harnesses.js';
 import Tooltip from './Tooltip.jsx';
 import { Block, DiagonalFrame, TabIn, useEntrance } from './Lcars.jsx';
-import { formatDuration, stageTitle } from './format.js';
+import { formatDuration, shortModel, stageTitle } from './format.js';
+import { rollUp as rollUpAiShare } from '../main/parsers/aiShare.js';
+import { AiShareOff, sharePercent, useAiShare } from './StoryCost.jsx';
 
 const errorText = (err) => String(err?.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
@@ -293,9 +296,80 @@ function Delivery({ delivery }) {
   );
 }
 
+/** US-1306 FR6.2, FR6.3, FR5.2: the share by week, the share of PRs with agent work, the harness and model split and the method. */
+function AiShareSection({ prs }) {
+  const { t } = useText();
+  const { weeks, tools, total } = useMemo(() => rollUpAiShare({ prs }), [prs]);
+  const pct = (share) => (share === null ? t('velocity.unknown') : `${sharePercent(share)} %`);
+  const harness = (id) => selectableHarness(id)?.label ?? id;
+  return (
+    <section className="velocity-ai-share" data-testid="ai-share-velocity">
+      <h3 className="section-title">{t('aiShare.title')}</h3>
+      <div className="velocity-readouts">
+        <Readout label={t('aiShare.total')} value={pct(total.share)} testId="ai-share-total" />
+        <Readout label={t('aiShare.prShare')} value={pct(total.prShare)} testId="ai-share-prs" />
+      </div>
+      {total.noEvidence > 0 && (
+        <p className="tag-warn" role="note" data-testid="ai-share-no-evidence">
+          {t('aiShare.noEvidence', { n: total.noEvidence })}
+        </p>
+      )}
+      {weeks.length > 0 && (
+        <table className="cost-table">
+          <thead>
+            <tr>
+              <th scope="col">{t('aiShare.week')}</th>
+              <th scope="col">{t('aiShare.weekShare')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {weeks.map((w) => (
+              <tr key={w.week} data-testid="ai-share-week">
+                <td>{w.week}</td>
+                <td>{pct(w.share)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <table className="cost-table">
+        <caption>{t('aiShare.tools')}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{t('aiShare.tool')}</th>
+            <th scope="col">{t('aiShare.model')}</th>
+            <th scope="col">{t('aiShare.linesColumn')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {tools.map((row) =>
+            row.notReadYet ? (
+              <tr key={row.harness}>
+                <td colSpan={3} className="muted" data-testid="ai-share-not-read">
+                  {t('aiShare.notReadYet', { harness: harness(row.harness) })}
+                </td>
+              </tr>
+            ) : (
+              <tr key={`${row.harness}|${row.model}`} data-testid="ai-share-tool">
+                <td>{harness(row.harness)}</td>
+                <td>{shortModel(row.model)}</td>
+                <td>{row.lines}</td>
+              </tr>
+            )
+          )}
+        </tbody>
+      </table>
+      <p className="muted" data-testid="ai-share-estimate">
+        {t('aiShare.method')}
+      </p>
+    </section>
+  );
+}
+
 /** The project view "Velocity" (FR3.5). Reloads on project:changed and features:changed, after main's own debounce (NFR3). */
-export default function VelocityView({ projectId, space }) {
+export default function VelocityView({ projectId, space, onAiShareSettings }) {
   const { t, dur } = useText();
+  const aiShare = useAiShare(projectId, space); // US-1306 FR6.2
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [unit, setUnit] = useState('week');
@@ -376,6 +450,8 @@ export default function VelocityView({ projectId, space }) {
               </>
             )}
             {data.delivery && <Delivery delivery={data.delivery} />}
+            {aiShare?.off && <AiShareOff onOpenSettings={onAiShareSettings} />}
+            {aiShare?.prs && <AiShareSection prs={aiShare.prs} />}
             <Sources sources={data.sources} />
           </>
         )}

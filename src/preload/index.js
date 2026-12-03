@@ -37,6 +37,7 @@ contextBridge.exposeInMainWorld('bridge', {
   getTokenReadings: call('tokens:readings'),
   getRework: call('intent:rework'), // US-1301 FR4: a project id, an intent folder name and a space
   getSavings: call('project:savings'), // US-1302 FR7: a project id and a space; `{hints, dismissed}`
+  getAiShare: call('project:aiShare'), // US-1306 FR1/FR3: a project id and a space; `{off: true}` or `{prs}`
   dismissSaving: call('project:savings-dismiss'), // US-1302 FR6: a project id, a hint id and on/off; the dismissed ids
 
   getModels: call('project:models'),
