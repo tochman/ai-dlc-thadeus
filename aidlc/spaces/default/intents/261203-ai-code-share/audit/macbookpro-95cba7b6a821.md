@@ -1497,3 +1497,70 @@
 **Details**: Bash; the Code Generation step went out of date
 
 ---
+
+## Human Turn
+**Timestamp**: 2026-12-03T09:07:25Z
+**Event**: HUMAN_TURN
+**Session**: d4f1f2da-340b-4396-98f4-4b6e26cf4059
+**Origin**: person
+**Source**: typed
+**Message Id**: c1dbff19
+**Open Questions**: f653fc25
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261203-ai-code-share/construction/code-generation/code-generation-questions.md","entries":{"Plan Approval":"73bcd2fc9b006ab2"}}
+
+---
+
+## Gate Approved
+**Timestamp**: 2026-12-03T09:07:31Z
+**Event**: GATE_APPROVED
+**Stage**: code-generation
+**User Input**: Approve
+**Person Reply**: yes
+**Message Id**: c1dbff19
+**Brief Digest**: none
+
+---
+
+## Stage Completion
+**Timestamp**: 2026-12-03T09:07:31Z
+**Event**: STAGE_COMPLETED
+**Stage**: code-generation
+**Validation Basis**: {"graphContract":"sha256:ac0ef7ae03ae2fcfab9e2a94500d84c4fe00d00384d1f8dcff92c96b2e1f50de","inputs":[{"artifact":"requirements","contentHash":"sha256:03ee2a2d267008fde7fd14cca96e8dab3fecbb0d11f7e2257c26d0bb03969c21","instanceCount":1,"presentCount":1,"producer":"requirements-analysis","required":true,"structureHash":"sha256:2c50f5aa4b44024b57bed40710f5c22f532fdb4bcee58a2c054885fc222ab540"},{"artifact":"unit-of-work","contentHash":"sha256:ec2a7f4f8d71611d0403f2f4c3afd866d8d0615e7cc0d78c4ba9d72149287b82","instanceCount":1,"presentCount":0,"producer":"units-generation","required":true,"structureHash":"sha256:02541ce9ad479046788f43432392e43ad155c7e2d26c7821ed52d1b1364ce1bb"}],"outputs":[{"artifact":"code-generation-plan","contentHash":"sha256:6474050292e6c8a4b8e3fd3a0c8dcbfbf01c193d5899824aeb6e5ba76645dbf0","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:5d5b12bdb286e72be082f032532b5cc1c7725871ef98ab081949a25987901cf1"},{"artifact":"code-summary","contentHash":"sha256:327128fdf3d1b74e79ae485af8811621e05404b642ff471ae471b88cf05d94e0","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:43a8fda4befbc85e33a639226d4cd0a7c16a803bd3fc589b09c6b86b9ea0b0ba"},{"artifact":"traceability","contentHash":"sha256:c7e4ac274cdec358a07362cad2103e94f675c53f78b4e58cc247a72de09fa6af","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:1ab7a806837bc0db66d6ac16e07abfcc67aa6da415f9f7b276b5502a00fd5d47"},{"artifact":"unit-test-instructions","contentHash":"sha256:8380d6afe77ae8713ef6b3015199fc938f78489d9ab40750c238595513e0c685","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:366307c493819c266ddba996919515f2d480e1e461815ddb63101e0cc698e020"}],"projectType":"brownfield","schema":3}
+**Details**: Stage Code Generation approved by gate
+**Tokens In**: 451
+**Tokens Out**: 140789
+**Cache Read**: 21209707
+**Cache Write**: 1705785
+**Cost USD**: 17.62
+**By Model**: opus-5-5=17.62
+**By Agent**: main=6.99; aidlc-developer-agent=10.64
+**Tokens By Model**: opus-5-5=451/140.8k/21.2M/1.7M
+**Tokens By Agent**: main=116/24.4k/5.4M/677.8k; aidlc-developer-agent=335/116.4k/15.8M/1M
+
+---
+
+## Stage Start
+**Timestamp**: 2026-12-03T09:07:31Z
+**Event**: STAGE_STARTED
+**Stage**: build-and-test
+**Agent**: aidlc-quality-agent
+**Answer Mode**: guide (reused from requirements-analysis)
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-12-03T09:07:44Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: build-and-test
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-03T09:08:13Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: abbc16b3ec4286d10
+**Message**: <analysis>\nOrder of events:\n- After the earlier summary, I rewrote code-summary.md and ran sensor-traceability, which returned written:true with 19 AC IDs.\n- I reported code-generation as awaiting-app
+
+---
