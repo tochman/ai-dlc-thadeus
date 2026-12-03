@@ -50,4 +50,4 @@ The Timeline tab (`Timeline.jsx`) shows one flat, virtualized list, newest first
 
 ## Open questions
 
-See `requirements-analysis-questions.md` (Q1: accept A1–A4).
+None. Assumptions A1–A4 accepted (Q1: A).

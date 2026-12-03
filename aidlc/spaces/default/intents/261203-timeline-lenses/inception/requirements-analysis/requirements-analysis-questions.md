@@ -8,4 +8,4 @@ A. Accept assumptions
 B. Convert to follow-up questions
 X. Other (please specify)
 
-[Answer]:
+[Answer]: A
