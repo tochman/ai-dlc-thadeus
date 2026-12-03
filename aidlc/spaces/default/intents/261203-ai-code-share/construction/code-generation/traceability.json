@@ -19,84 +19,115 @@
     "AC1.4.3",
     "AC1.5.1",
     "AC1.5.2",
-    "AC1.5.3"
+    "AC1.5.3",
+    "NFR3",
+    "NFR6"
   ],
   "coverage": [
     {
       "id": "AC1.1.1",
-      "status": "GAP"
+      "status": "OK",
+      "target": "src/renderer/ProjectSettingsView.jsx"
     },
     {
       "id": "AC1.1.2",
-      "status": "GAP"
+      "status": "OK",
+      "target": "src/main/ipc.js"
     },
     {
       "id": "AC1.1.3",
-      "status": "GAP"
+      "status": "OK",
+      "target": "src/main/aiShare.js"
     },
     {
       "id": "AC1.1.4",
-      "status": "GAP"
+      "status": "OK",
+      "target": "src/main/aiShare.js"
     },
     {
       "id": "AC1.2.1",
-      "status": "GAP"
+      "status": "OK",
+      "target": "src/main/git.js"
     },
     {
       "id": "AC1.2.2",
-      "status": "GAP"
+      "status": "OK",
+      "target": "src/main/parsers/aiShare.js"
     },
     {
       "id": "AC1.2.3",
-      "status": "GAP"
+      "status": "OK",
+      "target": "src/main/parsers/aiShare.js"
     },
     {
       "id": "AC1.2.4",
-      "status": "GAP"
+      "status": "OK",
+      "target": "src/main/parsers/aiShare.js"
     },
     {
       "id": "AC1.2.5",
-      "status": "GAP"
+      "status": "OK",
+      "target": "src/renderer/StoryCost.jsx"
     },
     {
       "id": "AC1.2.6",
-      "status": "GAP"
+      "status": "OK",
+      "target": "src/main/aiShare.js"
     },
     {
       "id": "AC1.3.1",
-      "status": "GAP"
+      "status": "OK",
+      "target": "src/main/parsers/aiShare.js"
     },
     {
       "id": "AC1.3.2",
-      "status": "GAP"
+      "status": "OK",
+      "target": "src/main/aiShare.js"
     },
     {
       "id": "AC1.3.3",
-      "status": "GAP"
+      "status": "OK",
+      "target": "src/main/parsers/aiShare.js"
     },
     {
       "id": "AC1.4.1",
-      "status": "GAP"
+      "status": "OK",
+      "target": "src/renderer/StoryCost.jsx"
     },
     {
       "id": "AC1.4.2",
-      "status": "GAP"
+      "status": "OK",
+      "target": "src/renderer/FeaturesView.jsx"
     },
     {
       "id": "AC1.4.3",
-      "status": "GAP"
+      "status": "OK",
+      "target": "src/shared/locales/en.json"
     },
     {
       "id": "AC1.5.1",
-      "status": "GAP"
+      "status": "OK",
+      "target": "src/renderer/VelocityView.jsx"
     },
     {
       "id": "AC1.5.2",
-      "status": "GAP"
+      "status": "OK",
+      "target": "src/renderer/VelocityView.jsx"
     },
     {
       "id": "AC1.5.3",
-      "status": "GAP"
+      "status": "OK",
+      "target": "src/main/parsers/aiShare.js"
+    },
+    {
+      "id": "NFR3",
+      "status": "OK",
+      "target": "src/main/aiShare.js"
+    },
+    {
+      "id": "NFR6",
+      "status": "OK",
+      "target": "tests/main/aiShare.test.js"
     }
   ]
 }
