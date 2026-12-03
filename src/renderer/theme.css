@@ -2343,3 +2343,23 @@ a.lcars-pill { text-decoration: none; }
 @media (prefers-reduced-motion: reduce) { .plan-designer *, .plan-designer *::before, .plan-designer *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
 /* US-0310 FR6: open bars grow smoothly, unless the person asked for less motion. */
 @media (prefers-reduced-motion: no-preference) { .waterfall [data-testid='waterfall-bar'] { transition: width 0.2s ease; } }
+/* US-0308 FR1-FR7: Bridge replay. Scrubber with marker ticks, controls, readouts, stage cards and the question ghost. */
+.replay { display: flex; flex-direction: column; gap: var(--gap-m); }
+.replay-track { position: relative; padding: var(--gap) 0; }
+.replay-scrubber { width: 100%; accent-color: var(--steel); }
+.replay-scrubber:focus-visible { outline: 2px solid var(--steel-light); outline-offset: 2px; }
+.replay-marker { position: absolute; top: 0; width: 2px; height: 8px; background: var(--slate-5); pointer-events: none; transform: translateX(-1px); }
+.replay-marker--gate { background: var(--waterfall-wait); }
+.replay-marker--question { background: var(--steel-light); }
+.replay-marker--park { background: var(--slate-3); }
+.replay-controls, .replay-speeds, .replay-readouts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); }
+.replay .lcars-pill[aria-pressed='true'] { background: var(--steel); color: var(--slate-1); }
+.replay-stages { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--gap); margin: 0; padding: 0; list-style: none; }
+.replay-stage { display: flex; justify-content: space-between; gap: var(--gap); padding: var(--gap); background: var(--slate-1); border-left: 6px solid var(--slate-3); }
+.replay-stage--in-progress { border-left-color: var(--steel); }
+.replay-stage--done { border-left-color: var(--slate-5); }
+.replay-stage-status { color: var(--text-2); }
+.replay-ghost { padding: var(--gap-m); background: var(--slate-1); border-left: 6px solid var(--steel-light); opacity: 0.85; }
+.replay-ghost-text, .replay-ghost-reply { margin: 0; }
+.replay-ghost-reply { color: var(--steel-text); }
+@media (prefers-reduced-motion: no-preference) { .replay-stage { transition: border-color 0.2s ease; } }

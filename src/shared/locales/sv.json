@@ -333,7 +333,8 @@
       "velocity": "Takt",
       "comments": "Granskning",
       "files": "Filer",
-      "waterfall": "Waterfall"
+      "waterfall": "Waterfall",
+      "replay": "Repris"
     },
     "tabsLabel": "Intent-vyer",
     "mode": {
@@ -442,6 +443,25 @@
         "review": "{stage}{unit, select, none {} other { / {unit}}}: {verdicts}",
         "jump": "{direction} {source} → {target}, {n, plural, one {# artefakt ogiltig} other {# artefakter ogiltiga}}"
       }
+    },
+    "replay": {
+      "label": "Brygg-repris",
+      "scrubber": "Position i reprisen",
+      "play": "Spela",
+      "pause": "Pausa",
+      "speedsLabel": "Hastighet",
+      "speed": "{n}×",
+      "skip": "Hoppa över vila",
+      "skipped": "+{n} min",
+      "live": "Tillbaka till live",
+      "clock": "Tid",
+      "elapsed": "Förflutet",
+      "current": "Steg",
+      "none": "Inget",
+      "stages": "Steg vid spelhuvudet",
+      "ghost": "Fråga",
+      "noReply": "Inget svar ännu",
+      "empty": "Ingen tidslinjedata att spela upp ännu"
     },
     "waterfall": {
       "empty": "Ingen tidslinjedata ännu",

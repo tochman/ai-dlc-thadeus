@@ -1,0 +1,233 @@
+{
+ "stage": "code-generation",
+ "story": "US-0308",
+ "upstream_ids": [
+  "FR1.1",
+  "FR1.2",
+  "FR1.3",
+  "FR2",
+  "FR3",
+  "FR4",
+  "FR5",
+  "FR6",
+  "FR7",
+  "FR8",
+  "NFR1",
+  "NFR2"
+ ],
+ "deferred_ids": [],
+ "coverage": [
+  {
+   "id": "FR1.1",
+   "status": "OK",
+   "target": "src/renderer/Replay.jsx"
+  },
+  {
+   "id": "FR1.2",
+   "status": "OK",
+   "target": "src/renderer/replay.js"
+  },
+  {
+   "id": "FR1.3",
+   "status": "OK",
+   "target": "src/renderer/replay.js"
+  },
+  {
+   "id": "FR2",
+   "status": "OK",
+   "target": "src/renderer/replay.js"
+  },
+  {
+   "id": "FR3",
+   "status": "OK",
+   "target": "src/renderer/replay.js"
+  },
+  {
+   "id": "FR4",
+   "status": "OK",
+   "target": "src/renderer/replay.js"
+  },
+  {
+   "id": "FR5",
+   "status": "OK",
+   "target": "src/renderer/replay.js"
+  },
+  {
+   "id": "FR6",
+   "status": "OK",
+   "target": "src/renderer/Replay.jsx"
+  },
+  {
+   "id": "FR7",
+   "status": "OK",
+   "target": "src/renderer/Replay.jsx"
+  },
+  {
+   "id": "FR8",
+   "status": "OK",
+   "target": "src/shared/locales/sv.json"
+  },
+  {
+   "id": "NFR1",
+   "status": "OK",
+   "target": "src/renderer/Replay.jsx"
+  },
+  {
+   "id": "NFR2",
+   "status": "OK",
+   "target": "tests/renderer/Replay.test.jsx"
+  }
+ ],
+ "ids": [
+  {
+   "id": "FR1.1",
+   "kind": "functional",
+   "of": "FR1",
+   "files": [
+    "src/renderer/Replay.jsx"
+   ],
+   "tests": [
+    "tests/renderer/Replay.test.jsx"
+   ]
+  },
+  {
+   "id": "FR1.2",
+   "kind": "functional",
+   "of": "FR1",
+   "files": [
+    "src/renderer/replay.js",
+    "src/renderer/Replay.jsx"
+   ],
+   "tests": [
+    "tests/renderer/replayHelpers.test.jsx",
+    "tests/renderer/Replay.test.jsx"
+   ]
+  },
+  {
+   "id": "FR1.3",
+   "kind": "functional",
+   "of": "FR1",
+   "files": [
+    "src/renderer/replay.js",
+    "src/renderer/Replay.jsx"
+   ],
+   "tests": [
+    "tests/renderer/replayHelpers.test.jsx",
+    "tests/renderer/Replay.test.jsx"
+   ]
+  },
+  {
+   "id": "FR2",
+   "kind": "functional",
+   "of": "FR2",
+   "files": [
+    "src/renderer/replay.js",
+    "src/renderer/Replay.jsx"
+   ],
+   "tests": [
+    "tests/renderer/replayHelpers.test.jsx",
+    "tests/renderer/Replay.test.jsx"
+   ]
+  },
+  {
+   "id": "FR3",
+   "kind": "functional",
+   "of": "FR3",
+   "files": [
+    "src/renderer/replay.js",
+    "src/renderer/Waterfall.jsx",
+    "src/renderer/Replay.jsx"
+   ],
+   "tests": [
+    "tests/renderer/replayHelpers.test.jsx",
+    "tests/renderer/Replay.test.jsx"
+   ]
+  },
+  {
+   "id": "FR4",
+   "kind": "functional",
+   "of": "FR4",
+   "files": [
+    "src/renderer/replay.js",
+    "src/renderer/Replay.jsx"
+   ],
+   "tests": [
+    "tests/renderer/replayHelpers.test.jsx",
+    "tests/renderer/Replay.test.jsx"
+   ]
+  },
+  {
+   "id": "FR5",
+   "kind": "functional",
+   "of": "FR5",
+   "files": [
+    "src/renderer/replay.js",
+    "src/renderer/Replay.jsx"
+   ],
+   "tests": [
+    "tests/renderer/replayHelpers.test.jsx",
+    "tests/renderer/Replay.test.jsx"
+   ]
+  },
+  {
+   "id": "FR6",
+   "kind": "functional",
+   "of": "FR6",
+   "files": [
+    "src/renderer/Replay.jsx"
+   ],
+   "tests": [
+    "tests/renderer/Replay.test.jsx"
+   ]
+  },
+  {
+   "id": "FR7",
+   "kind": "functional",
+   "of": "FR7",
+   "files": [
+    "src/renderer/Replay.jsx",
+    "src/renderer/theme.css"
+   ],
+   "tests": [
+    "tests/renderer/Replay.test.jsx"
+   ]
+  },
+  {
+   "id": "FR8",
+   "kind": "functional",
+   "of": "FR8",
+   "files": [
+    "src/shared/locales/sv.json",
+    "src/shared/locales/en.json",
+    "src/renderer/theme.css",
+    "src/renderer/Replay.jsx"
+   ],
+   "tests": [
+    "tests/main/i18nKeys.test.js"
+   ]
+  },
+  {
+   "id": "NFR1",
+   "kind": "non-functional",
+   "of": "NFR1",
+   "files": [
+    "src/renderer/Replay.jsx"
+   ],
+   "tests": [],
+   "note": "Measured in Build and Test"
+  },
+  {
+   "id": "NFR2",
+   "kind": "non-functional",
+   "of": "NFR2",
+   "files": [
+    "tests/renderer/Replay.test.jsx"
+   ],
+   "tests": [
+    "tests/renderer/replayHelpers.test.jsx",
+    "tests/renderer/Replay.test.jsx"
+   ],
+   "note": "TDD; ESLint and Prettier clean; coverage in Build and Test"
+  }
+ ]
+}
