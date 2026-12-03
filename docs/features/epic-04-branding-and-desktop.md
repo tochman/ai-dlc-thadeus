@@ -8,7 +8,7 @@
 
 **Stories:** US-0401, US-0402, US-0403, US-0404, US-0405, US-0406, US-0407, US-0408, US-0409, US-0410, US-0411, US-0412, US-0413, US-0414, US-0415, US-0416, US-0417, US-0418, US-0419, US-0420, US-0421, US-0422, US-0423, US-0424
 
-**Status (2026-12-03):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. ✅ US-0421 and US-0422 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0423 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0424 done for v0.3.40. Each story names its release.
+**Status (2026-12-03):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. ✅ US-0421 and US-0422 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0423 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0424 dRELEASED_MARK. Each story names its release.
 
 ---
 
@@ -492,7 +492,7 @@
   - [x] In the LCARS look, with no new dependency; any new text goes through `t()` in Swedish and English.
 - **Dependencies:** US-0421, US-0422
 
-**US-0424: Astrometrics, third pass: legend in the elbow, a true tilted ring, and lightning bolts in place of lines** ✅ Done for v0.3.40
+**US-0424: Astrometrics, third pass: legend in the elbow, a true tilted ring, and lightning bolts in place of lines** ✅ DRELEASED_MARK
 - As a **developer watching Astrometrics**, in order to **read the ring as a real instrument and give it all the room it needs**, I would like **the legend and the activity strip placed in the LCARS elbow, the tilted ring drawn in true perspective that I can straighten with the mouse, and every line in the ring replaced by a glowing lightning bolt**.
 - **Epic:** EPIC-04
 - **Priority:** Medium
