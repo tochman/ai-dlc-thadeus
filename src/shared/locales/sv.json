@@ -22,7 +22,9 @@
     "unitStatus": {
       "pending": "Väntar",
       "running": "Pågår",
-      "done": "Klar"
+      "done": "Klar",
+      "gate": "Vid grind",
+      "failed": "Misslyckad"
     },
     "category": {
       "stage": "Stage",
@@ -384,7 +386,22 @@
     "units": {
       "empty": "Den här intenten har ingen bolt-DAG. Den finns bara när Units Generation har delat upp arbetet i units.",
       "label": "Unit-beroenden per batch",
-      "unknownKind": "okänd typ"
+      "unknownKind": "okänd typ",
+      "none": "Inga ännu",
+      "nodeLabel": "{name}: {state}, {work}",
+      "panelLabel": "Detaljer för {name}",
+      "close": "Stäng",
+      "stages": "Steg",
+      "artifacts": "Artefakter",
+      "reviews": "Granskningar",
+      "cost": "Kostnad",
+      "costValue": "{usd} · {tokens} tokens",
+      "costEstimate": "{usd} · {tokens} tokens (uppskattning, delad med parallella units)",
+      "reworkJump": "{from} → {to} kl. {time}",
+      "tools": "Visning av grafen",
+      "zoomIn": "Zooma in",
+      "zoomOut": "Zooma ut",
+      "fit": "Anpassa"
     },
     "timeline": {
       "fix": "Fixa detta",

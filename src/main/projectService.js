@@ -8,7 +8,7 @@ import { parseRuntimeGraph } from './parsers/runtimeGraph.js';
 import { mergeAudits, categoryOf } from './parsers/audit.js';
 import { buildSpans } from './parsers/spans.js';
 import { mergePipeline } from './parsers/pipeline.js';
-import { unitStatuses } from './parsers/units.js';
+import { unitDetails, unitStatuses } from './parsers/units.js';
 import { pendingQuestions } from './questions.js';
 import { agentName, summarizeLedger } from './parsers/ledger.js';
 import { addTree, mergeIntentCosts, shardCosts } from './parsers/auditCost.js';
@@ -305,6 +305,10 @@ async function buildDetail(root, space, dirName, prev) {
   }
   const directiveRes = await readJsonSafe(root, `${base}/.aidlc-engine/active-directive.json`);
   const events = await loadAuditEvents(root, base);
+  const files = await listArtifacts(root, base);
+  const spans = buildSpans(events);
+  // US-0306 FR1, FR3, FR4: per-unit details for the live unit graph; no readings means no cost, never an error.
+  const unitInfo = graph?.boltDag ? unitDetails(graph.boltDag, events, spans, files, await readReadings(root, dirName).catch(() => [])) : null;
 
   return {
     dirName,
@@ -315,10 +319,11 @@ async function buildDetail(root, space, dirName, prev) {
     pipeline: mergePipeline(state, graph),
     events,
     units: graph?.boltDag ? unitStatuses(graph.boltDag, events) : null,
+    unitInfo,
     directive: directiveRes.ok ? directiveRes.value : (prev?.directive ?? null),
-    files: await listArtifacts(root, base),
+    files,
     warnings,
-    spans: buildSpans(events)
+    spans
   };
 }
 

@@ -114,7 +114,7 @@ export function costOfWindow(readings, from, to) {
  * evenly by the attempts open in it.
  * ponytail: parallel units in one intent are split evenly, marked an estimate [assumption]; per-unit readings if they come.
  */
-function priceAttempt(a, attempts, readings) {
+export function priceAttempt(a, attempts, readings) {
   const inner = attempts.flatMap((o) => [o.from, o.to]).filter((p) => p > a.from && p < a.to);
   const points = [...new Set([a.from, ...inner, a.to])].sort((x, y) => x - y);
   if (points.length < 2) return costOfWindow(readings, a.from, a.to);

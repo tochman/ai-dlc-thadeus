@@ -22,7 +22,9 @@
     "unitStatus": {
       "pending": "Waiting",
       "running": "In progress",
-      "done": "Done"
+      "done": "Done",
+      "gate": "At gate",
+      "failed": "Failed"
     },
     "category": {
       "stage": "Stage",
@@ -384,7 +386,22 @@
     "units": {
       "empty": "This intent has no bolt DAG. It only exists once Units Generation has split the work into units.",
       "label": "Unit dependencies per batch",
-      "unknownKind": "unknown kind"
+      "unknownKind": "unknown kind",
+      "none": "None yet",
+      "nodeLabel": "{name}: {state}, {work}",
+      "panelLabel": "Details for {name}",
+      "close": "Close",
+      "stages": "Stages",
+      "artifacts": "Artifacts",
+      "reviews": "Reviews",
+      "cost": "Cost",
+      "costValue": "{usd} · {tokens} tokens",
+      "costEstimate": "{usd} · {tokens} tokens (estimate, shared with parallel units)",
+      "reworkJump": "{from} → {to} at {time}",
+      "tools": "Graph view",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "fit": "Fit"
     },
     "timeline": {
       "fix": "Fix this",
