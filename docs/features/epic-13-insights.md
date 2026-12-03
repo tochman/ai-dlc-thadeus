@@ -8,7 +8,7 @@
 
 **Stories:** US-1301–US-1307
 
-**Status (2026-12-03):** ✅ US-1301, US-1302, US-1303, US-1304 and US-1305 released in v0.3.2. ✅ US-1306 released in v0.3.39. ✅ US-1307 done, for v0.3.40.
+**Status (2026-12-03):** ✅ US-1301, US-1302, US-1303, US-1304 and US-1305 released in v0.3.2. ✅ US-1306 released in v0.3.39. ✅ US-1307 released in v0.3.40.
 
 ---
 
@@ -100,7 +100,7 @@
   - [x] Every text goes through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-1201, US-1303
 
-**US-1307: Insights for a team: the same figures per person and machine** ✅ Done, for v0.3.40
+**US-1307: Insights for a team: the same figures per person and machine** ✅ Released in v0.3.40
 - As a **team lead**, in order to **share what works and help where it does not**, I would like **the insights broken down by person and by machine, presented as coaching and not as surveillance**.
 - **Epic:** EPIC-13
 - **Priority:** Low
