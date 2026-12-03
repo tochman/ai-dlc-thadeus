@@ -22845,13 +22845,13 @@
     },
     "01a23c10-04f7-7631-b34c-c4aba93d5a12": {
       "totals": {
-        "usd": 20.201880999999997,
+        "usd": 21.081953600000002,
         "tokens": {
-          "input": 370,
-          "output": 146564,
+          "input": 388,
+          "output": 148608,
           "cacheCreate5m": 902243,
-          "cacheCreate1h": 1180055,
-          "cacheRead": 16587330
+          "cacheCreate1h": 1263058,
+          "cacheRead": 17462813
         }
       },
       "byStage": {
@@ -22975,36 +22975,72 @@
         },
         "deployment-pipeline": {
           "totals": {
-            "usd": 1.4776995999999998,
+            "usd": 1.5759457999999997,
             "tokens": {
-              "input": 16,
-              "output": 3745,
+              "input": 22,
+              "output": 4497,
               "cacheCreate5m": 0,
-              "cacheCreate1h": 158395,
-              "cacheRead": 677878
+              "cacheCreate1h": 161107,
+              "cacheRead": 985309
             }
           },
           "byModel": {
             "opus-5-5": {
-              "usd": 1.4776995999999998,
+              "usd": 1.5759457999999997,
               "tokens": {
-                "input": 16,
-                "output": 3745,
+                "input": 22,
+                "output": 4497,
                 "cacheCreate5m": 0,
-                "cacheCreate1h": 158395,
-                "cacheRead": 677878
+                "cacheCreate1h": 161107,
+                "cacheRead": 985309
               }
             }
           },
           "byAgent": {
             "main": {
-              "usd": 1.4776995999999998,
+              "usd": 1.5759457999999997,
               "tokens": {
-                "input": 16,
-                "output": 3745,
+                "input": 22,
+                "output": 4497,
                 "cacheCreate5m": 0,
-                "cacheCreate1h": 158395,
-                "cacheRead": 677878
+                "cacheCreate1h": 161107,
+                "cacheRead": 985309
+              }
+            }
+          }
+        },
+        "deployment-execution": {
+          "totals": {
+            "usd": 0.7818263999999999,
+            "tokens": {
+              "input": 12,
+              "output": 1292,
+              "cacheCreate5m": 0,
+              "cacheCreate1h": 80291,
+              "cacheRead": 568052
+            }
+          },
+          "byModel": {
+            "opus-5-5": {
+              "usd": 0.7818263999999999,
+              "tokens": {
+                "input": 12,
+                "output": 1292,
+                "cacheCreate5m": 0,
+                "cacheCreate1h": 80291,
+                "cacheRead": 568052
+              }
+            }
+          },
+          "byAgent": {
+            "main": {
+              "usd": 0.7818263999999999,
+              "tokens": {
+                "input": 12,
+                "output": 1292,
+                "cacheCreate5m": 0,
+                "cacheCreate1h": 80291,
+                "cacheRead": 568052
               }
             }
           }
@@ -23012,25 +23048,25 @@
       },
       "byModel": {
         "opus-5-5": {
-          "usd": 20.201880999999997,
+          "usd": 21.081953600000002,
           "tokens": {
-            "input": 370,
-            "output": 146564,
+            "input": 388,
+            "output": 148608,
             "cacheCreate5m": 902243,
-            "cacheCreate1h": 1180055,
-            "cacheRead": 16587330
+            "cacheCreate1h": 1263058,
+            "cacheRead": 17462813
           }
         }
       },
       "byAgent": {
         "main": {
-          "usd": 12.014756399999998,
+          "usd": 12.894828999999998,
           "tokens": {
-            "input": 174,
-            "output": 48637,
+            "input": 192,
+            "output": 50681,
             "cacheCreate5m": 0,
-            "cacheCreate1h": 1180055,
-            "cacheRead": 8004402
+            "cacheCreate1h": 1263058,
+            "cacheRead": 8879885
           }
         },
         "aidlc-developer-agent": {
