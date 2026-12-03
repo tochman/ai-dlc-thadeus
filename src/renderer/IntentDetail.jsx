@@ -5,6 +5,7 @@ import Pipeline, { pipelineSteps } from './Pipeline.jsx';
 import Timeline from './Timeline.jsx';
 import BoltDag from './BoltDag.jsx';
 import Waterfall from './Waterfall.jsx';
+import Replay from './Replay.jsx'; // US-0308
 import ArtifactReader from './ArtifactReader.jsx';
 import CostTab from './CostTab.jsx';
 import ResumeButton from './ResumeButton.jsx';
@@ -27,6 +28,7 @@ const TABS = [
   { id: 'timeline', tone: 'dark' },
   { id: 'units', tone: 'steel' },
   { id: 'waterfall', tone: 'steel' },
+  { id: 'replay', tone: 'dark' }, // US-0308 FR1
   { id: 'cost' },
   { id: 'velocity', tone: 'dark' }, // US-0303 FR1.5
   { id: 'comments' }, // US-1201 AC-4
@@ -490,6 +492,7 @@ export default function IntentDetail({
               }}
             />
           )}
+          {tab === 'replay' && <Replay events={detail.events} spans={detail.spans} pipeline={detail.pipeline} live={live} />}
           {tab === 'comments' && (
             <StoryComments projectId={projectId} space={space} dirName={detail.dirName} files={detail.files} onOpenFile={showFile} agentIntent={agentIntent} />
           )}

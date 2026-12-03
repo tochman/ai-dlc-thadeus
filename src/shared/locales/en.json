@@ -333,7 +333,8 @@
       "velocity": "Velocity",
       "comments": "Review",
       "files": "Files",
-      "waterfall": "Waterfall"
+      "waterfall": "Waterfall",
+      "replay": "Replay"
     },
     "tabsLabel": "Intent views",
     "mode": {
@@ -442,6 +443,25 @@
         "review": "{stage}{unit, select, none {} other { / {unit}}}: {verdicts}",
         "jump": "{direction} {source} → {target}, {n, plural, one {# artifact invalidated} other {# artifacts invalidated}}"
       }
+    },
+    "replay": {
+      "label": "Bridge replay",
+      "scrubber": "Replay position",
+      "play": "Play",
+      "pause": "Pause",
+      "speedsLabel": "Speed",
+      "speed": "{n}×",
+      "skip": "Skip idle",
+      "skipped": "+{n} min",
+      "live": "Return to live",
+      "clock": "Time",
+      "elapsed": "Elapsed",
+      "current": "Stage",
+      "none": "None",
+      "stages": "Stages at the playhead",
+      "ghost": "Question",
+      "noReply": "No reply yet",
+      "empty": "No timeline data to replay yet"
     },
     "waterfall": {
       "empty": "No timeline data yet",

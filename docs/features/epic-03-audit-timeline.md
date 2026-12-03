@@ -8,7 +8,7 @@
 
 **Stories:** US-0301–US-0308, US-0309, US-0310
 
-**Status (2026-12-03):** ✅ US-0301–US-0302 released in v0.2.0. ✅ US-0303 released in v0.2.9. ✅ US-0304 released in v0.3.35 (partly built, finished in v0.3.38). ✅ US-0305 released in v0.3.35 (partly built, finished in v0.3.39). ✅ US-0306 released in v0.3.39. ✅ US-0307 released in v0.3.39. 📋 US-0308 planned, for v0.3.40. ✅ US-0309 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0310 released in v0.3.39. Each story names its release.
+**Status (2026-12-03):** ✅ US-0301–US-0302 released in v0.2.0. ✅ US-0303 released in v0.2.9. ✅ US-0304 released in v0.3.35 (partly built, finished in v0.3.38). ✅ US-0305 released in v0.3.35 (partly built, finished in v0.3.39). ✅ US-0306 released in v0.3.39. ✅ US-0307 released in v0.3.39. ✅ US-0308 done, for v0.3.40. ✅ US-0309 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0310 released in v0.3.39. Each story names its release.
 
 **Dependency choice (Q1):** `@tanstack/react-virtual` `3.14.24`, pinned exactly. Hand-rolled windowing with variable row heights, measurement after expand and scroll anchoring would be more code to keep correct than this small, well-maintained library.
 
@@ -122,20 +122,20 @@
   - [x] Grouping is a pure function in `src/shared/eventGroups.js` with its own tests. Every text through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-0304, US-0301
 
-**US-0308: Bridge replay: scrub through an intent's history and watch it play back** 📋 Planned, for v0.3.40
+**US-0308: Bridge replay: scrub through an intent's history and watch it play back** ✅ Done, for v0.3.40
 - As a **developer, or someone showing AI-DLC to others**, in order to **understand and show how an intent unfolded**, I would like **a replay mode that plays the intent's history back, with a scrubber I can drag, play and step through**.
 - **Epic:** EPIC-03
 - **Priority:** Medium
 - **Complexity:** Large
 - **Source:** GitHub issue [#106](https://github.com/tochman/ai-dlc-thadeus/issues/106)
 - **Acceptance Criteria:**
-  - [ ] **When** I open Replay on a complete intent and press Space, **then** the unit graph (or the Pipeline cards), the waterfall and the readouts play the intent from first to last event at the chosen speed.
-  - [ ] **When** I drag the playhead to any point, **then** every node, bar and readout matches `stateAt` for that time.
-  - [ ] **Given** Skip idle, **then** playback jumps over gaps longer than two minutes and briefly shows the skipped length.
-  - [ ] **When** I press `]`, **then** the playhead moves to the next marker. **Given** a question in the history, **then** a read only ghost shows its options and the reply that was given.
-  - [ ] **Given** an intent in flight, **then** the scrubber follows now until I drag back, and Return to live restores it.
-  - [ ] Playback works under reduced motion, without animated transitions. Scrubbing the largest intent (`261119-spec-kit-framework`) holds 60 frames per second on an M1, measured and written down here.
-  - [ ] Every control reachable by keyboard. Every text through `t()` in Swedish and English, in the LCARS look.
+  - [x] **When** I open Replay on a complete intent and press Space, **then** the unit graph (or the Pipeline cards), the waterfall and the readouts play the intent from first to last event at the chosen speed.
+  - [x] **When** I drag the playhead to any point, **then** every node, bar and readout matches `stateAt` for that time.
+  - [x] **Given** Skip idle, **then** playback jumps over gaps longer than two minutes and briefly shows the skipped length.
+  - [x] **When** I press `]`, **then** the playhead moves to the next marker. **Given** a question in the history, **then** a read only ghost shows its options and the reply that was given.
+  - [x] **Given** an intent in flight, **then** the scrubber follows now until I drag back, and Return to live restores it.
+  - [ ] Playback works under reduced motion, without animated transitions. Scrubbing the largest intent (`261119-spec-kit-framework`) holds 60 frames per second on an M1, measured and written down here. (Reduced motion is built. The 60 fps measurement is owed at the release smoke test.)
+  - [x] Every control reachable by keyboard. Every text through `t()` in Swedish and English, in the LCARS look.
 - **Notes:** The issue splits this into scrubber, graph, waterfall and ghosts; that split is made at Units Generation. Recording a replay to a video file (the issue's stretch) is left out for now.
 - **Dependencies:** US-0304, US-0305, US-0306
 

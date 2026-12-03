@@ -212,6 +212,13 @@ describe('IntentDetail head, one control per state (US-0037)', () => {
       expect(screen.queryByTestId('velocity-intent-unfinished')).toBeNull();
     });
 
+    it('has a Replay tab that opens the replay, also without spans (US-0308 FR1)', () => {
+      render(<IntentDetail projectId="p1" detail={detailOf()} intent={base} activeDirName={DIR} cost={null} models={null} />);
+      fireEvent.click(screen.getByTestId('intent-detail-tab-replay'));
+      expect(screen.getByTestId('replay')).toBeTruthy();
+      expect(screen.getByTestId('replay-empty')).toBeTruthy();
+    });
+
     it('shows as parked again after it was unarchived, with Archive beside Resume', () => {
       const { rerender } = showArchived();
       rerender(<IntentDetail projectId="p1" detail={detailOf()} intent={parkedIntent} activeDirName={null} cost={null} models={null} activeSpace="default" />);

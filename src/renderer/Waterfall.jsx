@@ -20,13 +20,13 @@ const FOLD_W = 16;
 const COLOR = { phase: 'var(--slate-3)', stage: 'var(--steel)', unit: 'var(--steel-light)', agent: 'var(--slate-5)' };
 const mins = (ms) => `${Math.round(ms / 60000)} min`;
 
-// US-0310 FR4: gaps over the threshold where no row runs.
-export function findGaps(rows) {
+// US-0310 FR4: gaps over the threshold where no row runs. US-0308 FR3: skip idle passes its own threshold.
+export function findGaps(rows, threshold = PAUSE_THRESHOLD) {
   const iv = rows.map((r) => [r.startMs, r.endMs]).sort((a, b) => a[0] - b[0]);
   const gaps = [];
   let end = iv.length ? iv[0][1] : 0;
   for (const [s, e] of iv) {
-    if (s - end > PAUSE_THRESHOLD) gaps.push({ start: end, end: s });
+    if (s - end > threshold) gaps.push({ start: end, end: s });
     end = Math.max(end, e);
   }
   return gaps;
