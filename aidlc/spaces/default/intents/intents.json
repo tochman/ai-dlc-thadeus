@@ -870,5 +870,13 @@
     "scope": "ultra-express",
     "status": "complete",
     "request": "799ea6f1"
+  },
+  {
+    "uuid": "01a23c10-04f7-7631-b34c-c4aba93d5a12",
+    "slug": "astrometrics-lightning",
+    "dirName": "261203-astrometrics-lightning",
+    "scope": "ultra-express",
+    "status": "in-flight",
+    "request": "97b8a977"
   }
 ]

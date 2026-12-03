@@ -415,13 +415,12 @@ describe('Astrometrics layout (US-0063)', () => {
     expect(card).not.toMatch(/translate/);
   });
 
-  it('lays the HUD panels over the stage, clear of the pointer, with no fill (US-0423 FR3, FR5)', () => {
+  it('stacks the HUD panels as LCARS blocks in the elbow, not over the stage (US-0424 FR1.1)', () => {
     const hud = rule('.pulse-hud');
-    expect(hud).toMatch(/position:\s*absolute/);
-    expect(hud).toMatch(/pointer-events:\s*none/);
-    expect(hud).not.toMatch(/background/);
-    expect(rule('.pulse-hud--tools')).toMatch(/left:\s*12px/);
-    expect(rule('.pulse-hud--activity')).toMatch(/right:\s*12px/);
+    expect(hud).not.toMatch(/position:\s*absolute/);
+    expect(hud).toMatch(/background:\s*var\(--slate-2\)/);
+    expect(rule('.pulse-hud--tools::before')).toMatch(/background:\s*var\(--coral-soft\)/);
+    expect(rule('.pulse-hud--activity::before')).toMatch(/background:\s*var\(--steel-text\)/);
     expect(css).not.toMatch(/\.pulse-foot|\.pulse-harness-legend/);
   });
 });

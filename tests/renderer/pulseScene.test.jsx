@@ -4,7 +4,6 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
   DEFAULT_TILT,
   LABEL_SPACE,
-  TILT,
   buildScene,
   cloudWords,
   drawFrame,
@@ -26,9 +25,8 @@ import {
   clampPan,
   screenToScene,
   isOnRing,
-  traceStyle,
-  beadPosition,
-  BEAD_MS,
+  linkBolt,
+  boltStyle,
   boltPath,
   admitFlashes,
   flashAlpha,
@@ -124,8 +122,7 @@ describe('pulse scene adapter', () => {
     const scene = buildScene(SNAP, { name });
     const f = scene.files.find((x) => x.path === 'src/a.js');
     const r = 200;
-    expect(TILT).toBeLessThan(1);
-    expect(hitTest(scene, Math.cos(f.angle) * r, Math.sin(f.angle) * r * TILT, r).file).toBe(f);
+    expect(hitTest(scene, Math.cos(f.angle) * r, Math.sin(f.angle) * r, r).file).toBe(f);
     const word = { name: 'main', x: 0, y: 0, w: 40, h: 16 };
     expect(hitTest(scene, 5, 3, r, [word]).word).toBe(word);
     expect(hitTest(scene, 0, 0, r)).toBeNull();
@@ -184,22 +181,50 @@ describe('tilt projection', () => {
     expect(clampTilt(DEFAULT_TILT)).toEqual(DEFAULT_TILT);
   });
 
-  it('keeps neutral tilt unchanged and maps both directions to a bounded plane tilt', () => {
-    expect(projectTilt(100, 50, { yaw: 0, pitch: 0 })).toEqual([100, 50]);
-    expect(projectTilt(100, 0, { yaw: 20, pitch: 0 })[0]).toBeLessThan(100);
-    expect(projectTilt(0, 100, { yaw: 0, pitch: 20 })[1]).toBeLessThan(100);
-    expect(projectTilt(0, 100, { yaw: 20, pitch: 0 })[0]).toBeGreaterThan(0);
-    expect(projectTilt(0, 100, { yaw: -20, pitch: 0 })[0]).toBeLessThan(0);
+  // US-0424 FR2.1, FR2.3, FR6.1: a perspective camera at distance d (about 3 x the ring radius) looking at the tilted plane.
+  const D = 600;
+
+  it('shows the ring flat at pitch 0 and yaw 0, with a depth scale of 1 (US-0424 FR2.3)', () => {
+    expect(projectTilt(100, 50, { yaw: 0, pitch: 0 }, D)).toEqual([100, 50, 1]);
+    expect(projectTilt(-30, 80, {}, D)).toEqual([-30, 80, 1]);
     expect(clampTilt({ yaw: 90, pitch: -90 })).toEqual({ yaw: 25, pitch: -25 });
   });
 
-  it('maps projected coordinates back to the original point', () => {
-    const tilt = { yaw: -18, pitch: 22 };
-    const projected = projectTilt(73, -41, tilt);
-    const restored = unprojectTilt(...projected, tilt);
-    expect(restored[0]).toBeCloseTo(73);
-    expect(restored[1]).toBeCloseTo(-41);
+  it('draws the near edge wider than the far edge when tilted (US-0424 FR2.1)', () => {
+    const tilt = { yaw: 0, pitch: 20 };
+    const width = (y) => projectTilt(100, y, tilt, D)[0] - projectTilt(-100, y, tilt, D)[0];
+    expect(width(200)).toBeGreaterThan(width(-200));
+    expect(width(200)).toBeGreaterThan(200);
+    expect(width(-200)).toBeLessThan(200);
+    // yaw brings one side nearer in the same way
+    const yawed = { yaw: 20, pitch: 0 };
+    const height = (x) => projectTilt(x, 100, yawed, D)[1] - projectTilt(x, -100, yawed, D)[1];
+    expect(height(200)).not.toBeCloseTo(height(-200));
   });
+
+  it('returns a depth scale for text and marks: above 1 near, below 1 far (US-0424 FR2.2)', () => {
+    const tilt = { yaw: -10, pitch: 20 };
+    expect(projectTilt(0, 200, tilt, D)[2]).toBeGreaterThan(1);
+    expect(projectTilt(0, -200, tilt, D)[2]).toBeLessThan(1);
+    expect(projectTilt(0, 0, tilt, D)[2]).toBeCloseTo(1);
+  });
+
+  it.each([[{ yaw: 0, pitch: 0 }], [{ yaw: -18, pitch: 22 }], [{ yaw: 25, pitch: -25 }], [{ yaw: -5, pitch: 15 }]])(
+    'maps a projected point back to the ring plane within 1e-6 at %o (US-0424 FR6.1)',
+    (tilt) => {
+      for (const [x, y] of [
+        [73, -41],
+        [-180, 120],
+        [0, 0],
+        [210, 15]
+      ]) {
+        const [u, v] = projectTilt(x, y, tilt, D);
+        const [rx, ry] = unprojectTilt(u, v, tilt, D);
+        expect(Math.abs(rx - x)).toBeLessThan(1e-6);
+        expect(Math.abs(ry - y)).toBeLessThan(1e-6);
+      }
+    }
+  );
 });
 
 describe('drawing a frame with the vendored modules', () => {
@@ -225,77 +250,81 @@ describe('drawing a frame with the vendored modules', () => {
     expect(ctx.calls.some((call) => call[0] === 'setLineDash')).toBe(false);
   });
 
-  it('applies the optional view tilt to the full map canvas layer', () => {
+  it('stamps the ring through the perspective mesh when tilted, and once when flat (US-0424 FR2.1, FR2.2)', () => {
     const scene = buildScene(SNAP, { name });
     const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
-    const ctx = stubCtx();
-    drawFrame(ctx, scene, ring, geo, theme, NOW, { motion: false, tilt: { yaw: 20, pitch: -10 } });
-    const transforms = ctx.calls.filter((call) => call[0] === 'transform');
-    expect(transforms).toHaveLength(1);
-    expect(transforms[0][1]).not.toBe(1);
+    const tilted = stubCtx();
+    drawFrame(tilted, scene, ring, geo, theme, NOW, { motion: false, tilt: { yaw: 20, pitch: -10 } });
+    const stamps = count(tilted, 'drawImage');
+    expect(stamps).toBeGreaterThan(1);
+    expect(count(tilted, 'clip')).toBe(stamps); // one clipped triangle per stamp
+    expect(tilted.calls.filter((call) => call[0] === 'transform').every((call) => call[1] !== 1 || call[2] !== 0)).toBe(true);
+    const flat = stubCtx();
+    drawFrame(flat, scene, ring, geo, theme, NOW, { motion: false });
+    expect(count(flat, 'drawImage')).toBe(1);
+    expect(count(flat, 'transform')).toBe(0);
   });
 
   it('hit-tests the same file after the view tilt is inverted', () => {
     const scene = buildScene(SNAP, { name });
     const f = scene.files.find((file) => file.path === 'src/a.js');
     const tilt = { yaw: -18, pitch: 22 };
-    const point = projectTilt(Math.cos(f.angle) * geo.ri, Math.sin(f.angle) * geo.ri * TILT, tilt);
-    expect(hitTest(scene, ...point, geo.ri, [], tilt)?.file).toBe(f);
+    const [u, v] = projectTilt(Math.cos(f.angle) * geo.ri, Math.sin(f.angle) * geo.ri, tilt, 3 * geo.ri);
+    expect(hitTest(scene, u, v, geo.ri, [], tilt)?.file).toBe(f);
   });
 
-  it('links a word to its file while the touch is fresh and not after (FR3.4, step 14)', () => {
+  it('links a word to its file with a bolt while the touch is fresh and not after (FR3.4, US-0424 FR4.1, FR4.2)', () => {
     const scene = buildScene(SNAP, { name });
     const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
     const fresh = stubCtx();
     const cloud = drawFrame(fresh, scene, ring, geo, theme, NOW - 500, { motion: true });
     expect(cloud.map((w) => w.name)).toContain('main');
-    expect(count(fresh, 'quadraticCurveTo')).toBeGreaterThan(0);
-    expect(count(fresh, 'lineTo')).toBeGreaterThan(0); // US-0422 FR5: the fresh touch's lightning flash, drawn as straight segments
-    const still = stubCtx();
-    drawFrame(still, scene, ring, geo, theme, NOW - 500, { motion: false });
-    expect(count(still, 'lineTo')).toBe(0); // US-0422 FR10: no flashes under reduced motion
+    expect(count(fresh, 'lineTo')).toBeGreaterThan(0); // the link bolts and the fresh flash, as straight segments
+    expect(count(fresh, 'setLineDash')).toBe(0); // US-0424 FR4.1: no dashed trace line
     const late = stubCtx();
-    drawFrame(late, scene, ring, geo, theme, NOW + 5000, { motion: true }); // the word and its lines are gone after 4 s
-    expect(count(late, 'lineTo')).toBe(0);
+    drawFrame(late, scene, ring, geo, theme, NOW + 5000, { motion: true }); // the word and its bolts are gone after 4 s
+    expect(strokes(late)).toHaveLength(0); // US-0424 FR2.2: the scope and ring are filled, so a stroke is a bolt
     expect(count(late, 'quadraticCurveTo')).toBe(0);
   });
 
-  // US-0063 FR9: the lines from the words to their files are clearly visible and flow, so the ring feels alive.
-  const traceStrokes = (ctx) => {
+  /** A frame drawn again, for comparing call counts. */
+  const stillCtx = (scene, ring, now, motion) => {
+    const ctx = stubCtx();
+    drawFrame(ctx, scene, ring, geo, theme, now, { motion });
+    return ctx;
+  };
+
+  /** The points of every stroked path, in order, with the alpha it was stroked with. */
+  const strokes = (ctx) => {
     let style = null;
-    let offset = null;
+    let pts = [];
     const out = [];
     for (const c of ctx.calls) {
       if (c[0] === '=strokeStyle') style = c[1];
-      if (c[0] === '=lineDashOffset') offset = c[1];
-      if (c[0] === 'quadraticCurveTo') out.push({ alpha: Number(/,([\d.]+)\)$/.exec(style)?.[1]), offset });
+      if (c[0] === 'beginPath') pts = [];
+      if (c[0] === 'moveTo' || c[0] === 'lineTo') pts.push(c.slice(1));
+      if (c[0] === 'stroke') out.push({ alpha: Number(/,([\d.]+)\)$/.exec(style)?.[1]), pts });
     }
     return out;
   };
 
-  it('draws the lines from the words to their files clearly visible while the touch is fresh (US-0063 FR9)', () => {
+  it('draws the bolts clearly visible while the touch is fresh, with no line left under them (US-0424 FR4.1, FR4.3)', () => {
     const scene = buildScene(SNAP, { name });
     const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
     const ctx = stubCtx();
     drawFrame(ctx, scene, ring, geo, theme, NOW - 500, { motion: true });
-    const strokes = traceStrokes(ctx);
-    expect(strokes.length).toBeGreaterThan(0);
-    expect(Math.max(...strokes.map((s) => s.alpha))).toBeGreaterThanOrEqual(0.35);
+    const bolts = strokes(ctx).filter((s) => s.pts.length >= 8); // a bolt core has 8 points; a fork 2 or 3
+    expect(bolts.length).toBeGreaterThan(0);
+    expect(Math.max(...bolts.map((s) => s.alpha))).toBeGreaterThanOrEqual(0.35);
+    expect(Math.max(...bolts.map((s) => s.alpha))).toBeLessThanOrEqual(0.8);
   });
 
-  it('makes the lines flow from frame to frame and leaves later strokes solid (US-0063 FR9)', () => {
+  it('flickers the bolt shape from slot to slot, and holds it still under reduced motion (US-0424 FR4.3, FR7.1)', () => {
     const scene = buildScene(SNAP, { name });
     const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
-    const a = stubCtx();
-    const b = stubCtx();
-    drawFrame(a, scene, ring, geo, theme, NOW - 600, { motion: true });
-    drawFrame(b, scene, ring, geo, theme, NOW - 400, { motion: true });
-    const [first] = traceStrokes(a);
-    const [second] = traceStrokes(b);
-    expect(typeof first.offset).toBe('number');
-    expect(second.offset).not.toBe(first.offset);
-    const dashes = a.calls.filter((c) => c[0] === 'setLineDash');
-    expect(dashes.at(-1)[1]).toEqual([]);
+    const core = (now, motion) => JSON.stringify(strokes(stillCtx(scene, ring, now, motion)).filter((s) => s.pts.length >= 8)[0].pts);
+    expect(core(NOW - 600, true)).not.toBe(core(NOW - 200, true));
+    expect(core(NOW - 600, false)).toBe(core(NOW - 200, false));
   });
 
   it('zooms and pans the geometry only, so text keeps its size (US-0421 FR2)', () => {
@@ -311,12 +340,12 @@ describe('drawing a frame with the vendored modules', () => {
     expect(fonts(zoomed)).toBe(fonts(flat));
   });
 
-  it('draws no ribbons with reduced motion (NFR3)', () => {
+  it('draws only still bolts with reduced motion: no flashes, no asteroids, no pulse (NFR3, US-0424 FR7.1)', () => {
     const scene = buildScene(SNAP, { name });
     const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
     const ctx = stubCtx();
     drawFrame(ctx, scene, ring, geo, theme, NOW - 500, { motion: false });
-    expect(count(ctx, 'lineTo')).toBe(0);
+    expect(strokes(ctx).filter((s) => s.pts.length >= 8).length).toBeGreaterThan(0);
     expect(count(ctx, 'quadraticCurveTo')).toBe(0);
     expect(count(ctx, 'drawImage')).toBe(1);
   });
@@ -413,40 +442,26 @@ describe('the rework: fit, names, colours and marks (steps 10-12)', () => {
   it.each([
     [1200, 700],
     [600, 900],
-    [320, 240]
-  ])('fits the tilted ring and its scale inside %ix%i, centred, with a 4 px margin (steps 10, 15, US-0063 FR4)', (w, h) => {
+    [320, 240],
+    [1140, 600]
+  ])('fits the flat ring and its scale inside %ix%i: it fills min(w, h), centred, with a 4 px margin (US-0424 FR1.2)', (w, h) => {
     const g = fitRing(w, h);
-    const outer = g.ro + LABEL_SPACE;
-    // US-0063 FR4: the ring is an ellipse (TILT), so it fills the tighter of the width and height / TILT.
-    expect(outer).toBeLessThanOrEqual(w / 2 - 4 + 1e-6);
-    expect(outer * TILT).toBeLessThanOrEqual(h / 2 - 4 + 1e-6);
-    expect(Math.max(outer / (w / 2 - 4), (outer * TILT) / (h / 2 - 4))).toBeCloseTo(1);
+    expect(g.ro + LABEL_SPACE).toBeCloseTo(Math.min(w, h) / 2 - 4);
     expect([g.w, g.h, g.cx, g.cy]).toEqual([w, h, w / 2, h / 2]);
     expect(g.ro).toBeCloseTo(g.ri * 1.15);
     expect(g.ri).toBeGreaterThan(0);
   });
 
-  it('fills a wide stage: the ring is sized by height / TILT, not by the short side (US-0063 FR4)', () => {
-    const g = fitRing(1140, 600);
-    expect((g.ro + LABEL_SPACE) * TILT).toBeCloseTo(300 - 4);
-    expect(g.ri).toBeGreaterThan(1.5 * ((300 - LABEL_SPACE - 4) / 1.15));
-  });
-
-  it('keeps the ring clear of the HUD panels in the bottom corners (US-0423 FR6)', () => {
-    const hud = { w: 220, h: 80 };
-    // Narrow stage: the ring reaches the corners, so it stops above the taller panel plus 12 px.
-    const g = fitRing(600, 500, hud);
-    expect(g.cy + (g.ro + LABEL_SPACE) * TILT).toBeLessThanOrEqual(500 - hud.h - 12 + 1e-6);
-    expect([g.cx, g.cy]).toEqual([300, 250]);
-    // Wide stage: the corners are clear of the ring, so the panels cost it nothing.
-    expect(fitRing(1600, 500, hud).ri).toBeCloseTo(fitRing(1600, 500).ri);
+  it('takes no HUD box: the legend and bars live in the elbow, so nothing on the stage shrinks the ring (US-0424 FR1.2)', () => {
+    expect(fitRing(600, 500, { w: 220, h: 80 }).ri).toBeCloseTo(fitRing(600, 500).ri);
+    expect(fitRing.length).toBe(2);
   });
 
   it('hit-tests against the fitted ring (step 10)', () => {
     const scene = buildScene(SNAP, { name });
     const g = fitRing(600, 900);
     const f = scene.files.find((x) => x.path === 'src/a.js');
-    expect(hitTest(scene, Math.cos(f.angle) * g.ri, Math.sin(f.angle) * g.ri * TILT, g.ri).file).toBe(f);
+    expect(hitTest(scene, Math.cos(f.angle) * g.ri, Math.sin(f.angle) * g.ri, g.ri).file).toBe(f);
   });
 
   it('turns every name so it is never upside down or mirrored (step 11)', () => {
@@ -524,6 +539,8 @@ describe('the rework: fit, names, colours and marks (steps 10-12)', () => {
 });
 
 // US-0421 FR1.1, FR1.4, FR1.5: zoom around the pointer, kept within limits, with hit-testing that agrees at every view.
+const NO_VIEW_T = { zoom: 1, pan: { x: 0, y: 0 } };
+
 describe('zoom and pan view (US-0421)', () => {
   const geo = fitRing(1080, 720);
 
@@ -558,45 +575,103 @@ describe('zoom and pan view (US-0421)', () => {
     expect(screenToScene(7, 9)).toEqual([7, 9]);
   });
 
-  it('hit-tests the same file and word at zoom, pan and tilt (FR1.5)', () => {
+  // US-0424 FR6.1: the screen point of a ring-plane point (zoomed space) through the same camera drawFrame uses.
+  const screenOf = (x, y, tilt, view) => {
+    const [u, v] = projectTilt(x, y, tilt, 3 * geo.ri * view.zoom);
+    return [u + view.pan.x, v + view.pan.y];
+  };
+
+  it.each([
+    [{ yaw: 0, pitch: 0 }, NO_VIEW_T],
+    [{ yaw: 10, pitch: 25 }, NO_VIEW_T],
+    [{ yaw: -10, pitch: -25 }, NO_VIEW_T],
+    [
+      { yaw: -5, pitch: 15 },
+      { zoom: 2, pan: { x: 0, y: 0 } }
+    ],
+    [
+      { yaw: 20, pitch: -20 },
+      { zoom: 2.5, pan: { x: 60, y: -30 } }
+    ]
+  ])('hit-tests the same file and word at tilt %o and view %o (US-0424 FR6.1, US-0421 FR1.5)', (tilt, view) => {
+    const scene = buildScene(SNAP, { name });
+    const f = scene.files.find((file) => file.path === 'src/a.js');
+    const r = (geo.ri + geo.ro) / 2;
+    const point = screenOf(Math.cos(f.angle) * r * view.zoom, Math.sin(f.angle) * r * view.zoom, tilt, view);
+    expect(hitTest(scene, ...point, geo.ri, [], tilt, view)?.file).toBe(f);
+    expect(isOnRing(...point, geo, tilt, view)).toBe(true);
+    expect(isOnRing(...screenOf(0, 0, tilt, view), geo, tilt, view)).toBe(false);
+    const word = { name: 'main', x: 100, y: 50, w: 40, h: 16 };
+    expect(hitTest(scene, ...screenOf(100, 50, tilt, view), geo.ri, [word], tilt, view)?.word).toBe(word);
+  });
+
+  it('misses the file when the view is ignored (US-0421 FR1.5)', () => {
     const scene = buildScene(SNAP, { name });
     const f = scene.files.find((file) => file.path === 'src/a.js');
     const tilt = { yaw: -10, pitch: 15 };
     const view = { zoom: 2.5, pan: { x: 60, y: -30 } };
-    const local = projectTilt(Math.cos(f.angle) * geo.ri * view.zoom, Math.sin(f.angle) * geo.ri * view.zoom * TILT, tilt);
-    const point = [local[0] + view.pan.x, local[1] + view.pan.y];
-    expect(hitTest(scene, ...point, geo.ri, [], tilt, view)?.file).toBe(f);
+    const point = screenOf(Math.cos(f.angle) * geo.ri * view.zoom, Math.sin(f.angle) * geo.ri * view.zoom, tilt, view);
     expect(hitTest(scene, ...point, geo.ri, [], tilt)?.file).not.toBe(f);
-    expect(isOnRing(...point, geo, tilt, view)).toBe(true);
-    const word = { name: 'main', x: 100, y: 50, w: 40, h: 16 };
-    const wp = projectTilt(100, 50, tilt);
-    expect(hitTest(scene, wp[0] + view.pan.x, wp[1] + view.pan.y, geo.ri, [word], tilt, view)?.word).toBe(word);
   });
 });
 
-// US-0421 FR3.1 to FR3.3: stronger pulse lines, told apart by dash as well as colour, with a bead running word to file.
-describe('pulse line style (US-0421)', () => {
-  it('gives each kind its legend colour token, its own dash and a line about 2.5 wide (FR3.1, FR3.2)', () => {
-    expect(traceStyle('read')).toEqual({ token: '--steel-text', dash: [10, 6], width: 2.5 });
-    expect(traceStyle('write')).toEqual({ token: '--text', dash: [18, 6], width: 2.5 });
-    expect(traceStyle('delete')).toEqual({ token: '--coral', dash: [4, 4], width: 2.5 });
-    expect(traceStyle('other').dash).toEqual([10, 6]);
+// US-0424 FR4.2, FR4.3, FR5, FR7.1, NFR3: every word-to-file link is a flickering lightning bolt.
+describe('link bolts (US-0424)', () => {
+  const link = { key: 'main:src/a.js', from: [0, 0], to: [120, 40] };
+  const SLOT = 333;
+
+  it('keeps one shape within a 1/3 s slot and ends at the file (FR4.2, NFR3)', () => {
+    const a = linkBolt(link, 10 * SLOT, true);
+    expect(linkBolt(link, 10 * SLOT + SLOT - 1, true)).toEqual(a);
+    expect(a.core[0]).toEqual(link.from);
+    expect(a.core.at(-1)).toEqual(link.to);
   });
 
-  it('reads the trace colours from the same tokens as the legend', () => {
+  it('takes a new shape in the next slot, so a link changes at most 3 times a second (FR4.3, NFR3)', () => {
+    const a = linkBolt(link, 10 * SLOT, true);
+    const b = linkBolt(link, 11 * SLOT, true);
+    expect(b.core).not.toEqual(a.core);
+    const shapes = new Set(Array.from({ length: 100 }, (_, i) => JSON.stringify(linkBolt(link, 5000 + i * 10, true).core)));
+    expect(shapes.size).toBeLessThanOrEqual(4); // 1 s of frames touches at most 4 slots
+  });
+
+  it('gives two links different shapes in the same slot', () => {
+    expect(linkBolt({ ...link, key: 'other:src/a.js' }, 0, true).core).not.toEqual(linkBolt(link, 0, true).core);
+  });
+
+  it('wavers in brightness with the slot, within 0.7 to 1 (FR4.3)', () => {
+    const wavers = Array.from({ length: 12 }, (_, i) => linkBolt(link, i * SLOT, true).waver);
+    for (const w of wavers) {
+      expect(w).toBeGreaterThanOrEqual(0.7);
+      expect(w).toBeLessThanOrEqual(1);
+    }
+    expect(new Set(wavers).size).toBeGreaterThan(1);
+  });
+
+  it('stands still with steady brightness under reduced motion (FR7.1)', () => {
+    const still = linkBolt(link, 0, false);
+    expect(linkBolt(link, 99_999, false)).toEqual(still);
+    expect(still.waver).toBe(1);
+  });
+
+  it('draws file actions thicker and brighter than token use and other activity (FR5.2)', () => {
+    for (const kind of ['read', 'write', 'delete']) {
+      for (const other of ['tokens', 'other', undefined]) {
+        expect(boltStyle(kind).width).toBeGreaterThan(boltStyle(other).width);
+        expect(boltStyle(kind).alpha).toBeGreaterThan(boltStyle(other).alpha);
+        expect(boltStyle(kind).glow).toBeGreaterThan(boltStyle(other).glow);
+      }
+    }
+  });
+
+  it('never lets a core go above 0.8 alpha (NFR3)', () => {
+    for (const kind of ['read', 'write', 'delete', 'tokens', 'other']) expect(boltStyle(kind).alpha).toBeLessThanOrEqual(0.8);
+  });
+
+  it('reads the bolt colours from the same tokens as the legend (FR5.1)', () => {
     const tokens = { '--steel-text': '#7cc0ea', '--text': '#e6e9f2', '--coral': '#ee6c56' };
     const theme = lcarsTheme((k) => tokens[k] ?? '');
     expect(theme.trace).toEqual({ read: '124,192,234', write: '230,233,242', delete: '238,108,86' });
-  });
-
-  it('runs a bead from the word to the file and starts again (FR3.3)', () => {
-    const trace = { from: [0, 0], ctrl: [50, 100], to: [100, 0], at: 1000 };
-    expect(beadPosition(trace, 1000)).toEqual([0, 0]);
-    const mid = beadPosition(trace, 1000 + BEAD_MS / 2);
-    expect(mid[0]).toBeCloseTo(50);
-    expect(mid[1]).toBeCloseTo(50);
-    expect(beadPosition(trace, 1000 + BEAD_MS)).toEqual([0, 0]);
-    expect(beadPosition(trace, 1000 + BEAD_MS * 0.999)[0]).toBeGreaterThan(99);
   });
 });
 

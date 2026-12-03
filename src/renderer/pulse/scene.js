@@ -2,6 +2,8 @@
 // drawing code. The ring holds the folder sectors with a mark per file and the file names outside it; the agents are a
 // cloud of words in the centre, sized by their touches in the last minute; every fresh touch sends an asteroid from its
 // agent's word to its file (steps 10-14). It reads one LCARS theme from the CSS tokens.
+// US-0424 FR2.1-FR2.3, FR4, FR5, FR6.1, FR7.1, NFR3: one perspective projection places the ring, the marks, the words and
+// the callout anchor; every word-to-file link is a flickering lightning bolt (at most 3 shapes a second, core alpha <= 0.8).
 import { drawCallouts } from './vendor/components/callouts.js';
 import { eventAngle } from './vendor/components/exhaust.js';
 import { layoutSectors } from './vendor/scene/layout.js';
@@ -13,8 +15,6 @@ const MIN = 60000;
 const FADE = 10 * MIN; // FR7.1: a file mark fades out over 10 minutes
 /** Room outside the ring's outer edge for the vendor scale: its ticks end at ro+21, its numbers sit at ro+24. */
 export const LABEL_SPACE = 28;
-/** US-0419: vertical projection of the scope ring, leaving its text upright in screen space. */
-export const TILT = 0.62;
 export const MAX_VIEW_TILT = 25;
 /** US-0422 FR8: the ring opens slightly tilted so it reads as a space, inside the ±25° drag limits. */
 export const DEFAULT_TILT = Object.freeze({ yaw: -5, pitch: 15 });
@@ -25,30 +25,88 @@ export function clampTilt(tilt = {}) {
   return { yaw: clamp(tilt.yaw), pitch: clamp(tilt.pitch) };
 }
 
-/** Project a point on the ring plane with an orthographic two-axis tilt. */
-export function projectTilt(x, y, tilt = {}) {
+/**
+ * US-0424 FR2.1, FR2.3: project a point on the ring plane through a perspective camera. The plane turns by `pitch`
+ * about the screen's x axis and by `yaw` about its y axis, then divides by depth; the camera sits `d` away (the scene
+ * uses 3 x the ring radius). Returns [u, v, scale]: positive pitch brings y > 0 near, positive yaw brings x > 0 near,
+ * and `scale` > 1 marks a near point, for sizing text and marks. A flat tilt gives the point back unchanged.
+ */
+export function projectTilt(x, y, tilt = {}, d = 600) {
   const { yaw, pitch } = clampTilt(tilt);
-  const yawRad = (yaw * Math.PI) / 180;
-  const pitchRad = (pitch * Math.PI) / 180;
-  const shearX = Math.sin(yawRad) * 0.35;
-  const shearY = Math.sin(pitchRad) * 0.35;
-  return [Math.cos(yawRad) * x + shearX * y, shearY * x + Math.cos(pitchRad) * y];
+  if (!yaw && !pitch) return [x, y, 1];
+  const [e1, e2] = basis(pitch, yaw);
+  const z = x * e1[2] + y * e2[2];
+  const s = d / (d + z);
+  return [(x * e1[0] + y * e2[0]) * s, (x * e1[1] + y * e2[1]) * s, s];
 }
 
-/** Invert projectTilt for hover and file hit-testing. */
-export function unprojectTilt(x, y, tilt = {}) {
+/** US-0424 FR6.1: invert projectTilt by meeting the pointer's ray with the ring plane (Cramer's rule on two lines). */
+export function unprojectTilt(u, v, tilt = {}, d = 600) {
   const { yaw, pitch } = clampTilt(tilt);
-  const yawRad = (yaw * Math.PI) / 180;
-  const pitchRad = (pitch * Math.PI) / 180;
-  const a = Math.cos(yawRad);
-  const b = Math.sin(yawRad) * 0.35;
-  const c = Math.sin(pitchRad) * 0.35;
-  const d = Math.cos(pitchRad);
-  const determinant = a * d - b * c;
-  return [(d * x - b * y) / determinant, (a * y - c * x) / determinant];
+  if (!yaw && !pitch) return [u, v];
+  const [e1, e2] = basis(pitch, yaw);
+  const [a, b, c, k] = [d * e1[0] - u * e1[2], d * e2[0] - u * e2[2], d * e1[1] - v * e1[2], d * e2[1] - v * e2[2]];
+  const det = a * k - b * c;
+  return [(u * d * k - b * v * d) / det, (a * v * d - u * d * c) / det];
+}
+
+/** The ring plane's two axes in camera space after pitch then yaw (degrees). */
+function basis(pitch, yaw) {
+  const [p, q] = [(pitch * Math.PI) / 180, (yaw * Math.PI) / 180];
+  return [
+    [Math.cos(q), 0, -Math.sin(q)],
+    [-Math.sin(p) * Math.sin(q), Math.cos(p), -Math.sin(p) * Math.cos(q)]
+  ];
+}
+
+/** The flat projection: a ring-plane point as it is, at depth scale 1. */
+const FLAT = (x, y) => [x, y, 1];
+/** A plane point [x, y] through the projection `P`, on screen, without its scale. */
+const xy = (P, p) => P(p[0], p[1]).slice(0, 2);
+
+/** The affine map that takes the plane triangle `p` exactly onto the screen triangle `q`, as ctx.transform arguments. */
+function triangleAffine(p, q) {
+  const [x1, y1, x2, y2] = [p[1][0] - p[0][0], p[1][1] - p[0][1], p[2][0] - p[0][0], p[2][1] - p[0][1]];
+  const [u1, v1, u2, v2] = [q[1][0] - q[0][0], q[1][1] - q[0][1], q[2][0] - q[0][0], q[2][1] - q[0][1]];
+  const det = x1 * y2 - x2 * y1;
+  const [a, b, c, d] = [(u1 * y2 - u2 * y1) / det, (v1 * y2 - v2 * y1) / det, (u2 * x1 - u1 * x2) / det, (v2 * x1 - v1 * x2) / det];
+  return [a, b, c, d, q[0][0] - a * p[0][0] - c * p[0][1], q[0][1] - b * p[0][0] - d * p[0][1]];
+}
+
+/** US-0424 FR2.2: the projection's local affine at plane point (x, y), so a small vendor drawing there follows it. */
+function localAffine(ctx, P, x, y) {
+  const p = [
+    [x, y],
+    [x + 1, y],
+    [x, y + 1]
+  ];
+  ctx.transform(
+    ...triangleAffine(
+      p,
+      p.map((pt) => xy(P, pt))
+    )
+  );
+}
+
+/** Points on the circle of radius r from a0 to a1, about one per 1/64 of a turn. */
+function circlePts(r, a0 = 0, a1 = TAU) {
+  const n = Math.max(2, Math.ceil((64 * (a1 - a0)) / TAU));
+  return Array.from({ length: n + 1 }, (_, i) => [Math.cos(a0 + ((a1 - a0) * i) / n) * r, Math.sin(a0 + ((a1 - a0) * i) / n) * r]);
+}
+
+/** A closed path through plane points, projected by `P`. */
+function polygon(ctx, P, pts) {
+  ctx.beginPath();
+  pts.forEach((pt, i) => (i ? ctx.lineTo(...xy(P, pt)) : ctx.moveTo(...xy(P, pt))));
+  ctx.closePath();
+}
+
+/** US-0424 FR2.2: a filled band w wide around radius r (a0 to a1), so a ring line bends with the projection. */
+function band(ctx, P, r, w, a0 = 0, a1 = TAU) {
+  polygon(ctx, P, [...circlePts(r + w / 2, a0, a1), ...circlePts(r - w / 2, a0, a1).reverse()]);
+  ctx.fill();
 }
 const MARGIN = 4; // step 15: as small as it can be
-const HUD_GAP = 12; // US-0423: the HUD panels' distance from the stage edges
 const FADE_IN = 1500; // a word fades in over 1.5 s from its first touch
 const WORD_LIFE = 4000; // and out over 4 s after its last
 const LINK = 1500; // an asteroid flies for 1.5 s
@@ -163,14 +221,11 @@ export function placeCloud(words, ri, measure) {
 }
 
 /**
- * Steps 10, 15, US-0063 FR4: a centred ring that fits a w x h canvas with its scale and a 4 px margin. The ring is
- * drawn squashed by TILT, so its height is (ro + scale) * TILT: it fills the tighter of the width and height / TILT.
+ * Steps 10, 15, US-0063 FR4, US-0424 FR1.2: a centred ring that fits a w x h canvas with its scale and a 4 px margin.
+ * Flat (pitch 0) it fills min(w, h); the legend and bars live in the LCARS elbow, so nothing on the stage shrinks it.
  */
-export function fitRing(w, h, hud = { w: 0, h: 0 }) {
-  let outer = Math.min(w / 2 - MARGIN, (h / 2 - MARGIN) / TILT);
-  // US-0423 FR6: when the ring reaches the bottom-corner HUD panels, it stops above the taller one plus 12 px.
-  // ponytail: tests the ring's bounding box, not the ellipse, so a ring that only grazes a corner shrinks a little early.
-  if (hud.h && outer > w / 2 - HUD_GAP - hud.w) outer = Math.min(outer, (h / 2 - hud.h - HUD_GAP) / TILT);
+export function fitRing(w, h) {
+  const outer = Math.min(w / 2 - MARGIN, h / 2 - MARGIN);
   const ri = Math.max(1, (outer - LABEL_SPACE) / 1.15);
   return { w, h, cx: w / 2, cy: h / 2, ri, ro: ri * 1.15, facing: null };
 }
@@ -184,14 +239,13 @@ export const ringKey = (scene) => scene.layout.sectors.map((s) => `${s.kind}:${s
 /** FR8: what the pointer at (x, y), relative to the ring's centre, is over: a placed word, else a file, else nothing. */
 export function hitTest(scene, x, y, ri, words = [], tilt = {}, view = NO_VIEW) {
   // US-0421 FR1.5: undo pan and tilt; words are placed in zoomed space, files on the unzoomed ring.
-  [x, y] = unprojectTilt(x - view.pan.x, y - view.pan.y, tilt);
+  [x, y] = unprojectTilt(x - view.pan.x, y - view.pan.y, tilt, 3 * ri * view.zoom);
   const word = words.find((w) => Math.abs(x - w.x) <= w.w / 2 && Math.abs(y - w.y) <= w.h / 2);
   if (word) return { word };
   [x, y] = [x / view.zoom, y / view.zoom];
-  const projectedY = y / TILT;
-  const d = Math.hypot(x, projectedY);
+  const d = Math.hypot(x, y);
   if (d < ri * 0.5 || d > ri * 1.4) return null;
-  const a = wrap(Math.atan2(projectedY, x));
+  const a = wrap(Math.atan2(y, x));
   let best = null;
   let gap = 0.04;
   for (const f of scene.files) {
@@ -231,8 +285,7 @@ export function screenToScene(x, y, view = NO_VIEW) {
 
 /** True when a pointer lies on the ring band or its adjacent instrument ticks after undoing both projections. */
 export function isOnRing(x, y, geo, tilt = {}, view = NO_VIEW) {
-  const [localX, projectedY] = unprojectTilt(...screenToScene(x, y, view), tilt);
-  const radius = Math.hypot(localX, projectedY / TILT);
+  const radius = Math.hypot(...unprojectTilt(...screenToScene(x, y, view), tilt, 3 * geo.ri));
   return radius >= geo.ri - 4 && radius <= geo.ro + 12;
 }
 
@@ -258,6 +311,9 @@ function toRgb(value) {
   return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',');
 }
 
+/** US-0421 FR3.1: the legend colour token of each kind of link. */
+const LEGEND_TOKENS = { read: '--steel-text', write: '--text', delete: '--coral' };
+
 /** NFR5, step 12: the LCARS theme from the CSS tokens: steel for read, amber for write, coral for delete. */
 export function lcarsTheme(read) {
   const bg = toRgb(read('--bg'));
@@ -273,12 +329,12 @@ export function lcarsTheme(read) {
     tints: []
   };
   const kinds = { read: toRgb(read('--steel')), write: toRgb(read('--amber')), delete: toRgb(read('--coral')) };
-  const trace = Object.fromEntries(['read', 'write', 'delete'].map((k) => [k, toRgb(read(traceStyle(k).token))])); // US-0421: the legend's colours
+  const trace = Object.fromEntries(Object.entries(LEGEND_TOKENS).map(([k, token]) => [k, toRgb(read(token))])); // US-0421: the legend's colours
   return { base, kinds, trace, read: { ...base, ink: kinds.read }, write: { ...base, ink: kinds.write }, delete: { ...base, ink: kinds.delete } };
 }
 
 /** Step 12, FR7.1: one mark per file in the ring band, in its kind's colour (coral once deleted); a fresh one is larger and glows. */
-export function drawMarks(ctx, files, now, geo, themes) {
+export function drawMarks(ctx, files, now, geo, themes, P = FLAT) {
   const r = (geo.ri + geo.ro) / 2;
   for (const f of files) {
     const age = Math.max(0, now - f.lastAt);
@@ -287,8 +343,9 @@ export function drawMarks(ctx, files, now, geo, themes) {
     ctx.shadowColor = rgba(colourOf(f, themes), 0.9);
     ctx.shadowBlur = 12 * fresh;
     ctx.fillStyle = rgba(colourOf(f, themes), 0.35 + 0.65 * fresh);
+    const [x, y, s] = P(Math.cos(f.angle) * r, Math.sin(f.angle) * r); // US-0424 FR2.2: a near mark is larger
     ctx.beginPath();
-    ctx.arc(Math.cos(f.angle) * r, Math.sin(f.angle) * r, 2.5 + 3 * fresh, 0, TAU);
+    ctx.arc(x, y, (2.5 + 3 * fresh) * s, 0, TAU);
     ctx.fill();
   }
   ctx.shadowBlur = 0;
@@ -307,20 +364,22 @@ function fileLabel(ctx, f, band) {
 }
 
 /** Steps 14, 15: the latest file names at 11 px, along the radius just inside the ring (outside the word cloud), newest first and never upside down. */
-function drawFileNames(ctx, files, now, geo, themes) {
+function drawFileNames(ctx, files, now, geo, themes, P) {
   const recent = files.filter((f) => !f.outside && now - f.lastAt < FADE).sort((a, b) => b.lastAt - a.lastAt);
   ctx.font = `12px ${FONT}`; // US-0419: one step larger than the first pass
   ctx.textBaseline = 'middle';
   const edge = geo.ri - 6;
   const band = edge - 0.7 * geo.ri; // the word cloud keeps within 0.7·ri
   for (const f of recent.slice(0, NAMES)) {
-    const x = Math.cos(f.angle) * edge;
-    const y = Math.sin(f.angle) * edge * TILT;
-    const screenAngle = Math.atan2(Math.sin(f.angle) * TILT, Math.cos(f.angle));
-    const right = x >= 0;
+    // US-0424 FR2.2: placed and turned along the projected radius, sized by its depth.
+    const [x, y, s] = P(Math.cos(f.angle) * edge, Math.sin(f.angle) * edge);
+    const [ix, iy] = P(Math.cos(f.angle) * (edge - 10), Math.sin(f.angle) * (edge - 10));
+    const screenAngle = Math.atan2(y - iy, x - ix);
+    const right = Math.cos(screenAngle) >= 0;
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(screenAngle + (right ? 0 : Math.PI));
+    ctx.scale(s, s);
     ctx.textAlign = right ? 'right' : 'left';
     ctx.fillStyle = rgba(colourOf(f, themes), 0.32 + 0.62 * (1 - (now - f.lastAt) / FADE));
     ctx.fillText(fileLabel(ctx, f, band), 0, 0);
@@ -329,16 +388,17 @@ function drawFileNames(ctx, files, now, geo, themes) {
 }
 
 /** Step 14: the cloud of agent words, each in the colour of its last touch, fading in and out. */
-function drawWords(ctx, placed, themes) {
+function drawWords(ctx, placed, themes, P) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   for (const w of placed) {
     const rgb = colourOf(w, themes);
-    ctx.font = `bold ${w.size}px ${FONT}`;
+    const [x, y, s] = P(w.x, w.y); // US-0424 FR2.2: a near word is larger
+    ctx.font = `bold ${w.size * s}px ${FONT}`;
     ctx.shadowColor = rgba(rgb, 1);
     ctx.shadowBlur = 10 * w.alpha;
     ctx.fillStyle = rgba(rgb, w.alpha);
-    ctx.fillText(w.name, w.x, w.y);
+    ctx.fillText(w.name, x, y);
   }
   ctx.shadowBlur = 0;
 }
@@ -347,26 +407,29 @@ function drawWords(ctx, placed, themes) {
  * US-0419: the LCARS scope behind the ring. Range rings, a dashed crosshair and an outer bezel in the theme's steel,
  * faint enough to stay behind the data; it gives the body the shape of an instrument instead of empty space.
  */
-function drawScope(ctx, geo, themes) {
+function drawScope(ctx, geo, themes, P) {
   const ink = themes.base.ink;
   const { ri, ro } = geo;
   ctx.save();
-  ctx.lineWidth = 1;
-  for (const f of [0.4, 0.7]) {
-    ctx.strokeStyle = rgba(ink, 0.09);
-    ctx.beginPath();
-    ctx.arc(0, 0, ri * f, 0, TAU);
-    ctx.stroke();
-  }
-  // A thin solid crosshair: filled strips keep the frame free of path lines, so a still frame draws none.
+  // US-0424 FR2.2: filled bands and strips through the projection keep the frame free of stroked path lines.
+  ctx.fillStyle = rgba(ink, 0.09);
+  for (const f of [0.4, 0.7]) band(ctx, P, ri * f, 1);
   const span = ro + 22;
   ctx.fillStyle = rgba(ink, 0.07);
-  ctx.fillRect(-span, -0.5, span * 2, 1);
-  ctx.fillRect(-0.5, -span, 1, span * 2);
-  ctx.strokeStyle = rgba(ink, 0.14);
-  ctx.beginPath();
-  ctx.arc(0, 0, ro + 2, 0, TAU);
-  ctx.stroke();
+  for (const [w, h] of [
+    [span, 0.5],
+    [0.5, span]
+  ]) {
+    polygon(ctx, P, [
+      [-w, -h],
+      [w, -h],
+      [w, h],
+      [-w, h]
+    ]);
+    ctx.fill();
+  }
+  ctx.fillStyle = rgba(ink, 0.14);
+  band(ctx, P, ro + 2, 1);
   ctx.restore();
 }
 
@@ -391,76 +454,88 @@ function drawBrackets(ctx, geo, themes) {
 }
 
 /** Motion only: a soft radar sweep turning inside the ring. */
-function drawSweep(ctx, geo, themes, t) {
+function drawSweep(ctx, geo, themes, t, P) {
   const a = (t * 0.6) % TAU;
   for (let i = 0; i < 6; i++) {
     ctx.fillStyle = rgba(themes.base.ink, 0.012 * (i + 1));
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.arc(0, 0, geo.ri, a - 0.6 + i * 0.1, a);
+    polygon(ctx, P, [[0, 0], ...circlePts(geo.ri, a - 0.6 + i * 0.1, a)]);
     ctx.fill();
   }
+}
+
+/** Motion only: the vendor ring's pulse (ring.js `pulse`, once a second), drawn as bands so it bends with the projection. */
+function drawPulse(ctx, geo, themes, t, load, P) {
+  const z = geo.zoom;
+  const p = Math.exp(-(((t % 1) + 1) % 1) * 14) * (0.35 + 0.65 * load);
+  ctx.fillStyle = rgba(themes.base.ink, 0.15 + 0.6 * p);
+  band(ctx, P, geo.ri - 2 * z, (1 + 2 * p) * z);
+  const sweep = (t * 0.9) % TAU;
+  ctx.fillStyle = rgba(themes.base.ink, 0.9);
+  band(ctx, P, geo.ro + 9 * z, 2 * z, sweep, sweep + 0.06);
+}
+
+const WEDGES = 48;
+
+/**
+ * US-0424 FR2.1, FR2.2: the ring texture through the perspective projection, with a soft instrument shadow. Flat, it is
+ * stamped once; tilted, each of WEDGES wedges is cut into two bands of two triangles, and each triangle is stamped
+ * through the affine map that takes it exactly onto its projected corners.
+ * ponytail: 192 clipped stamps per tilted frame; fewer WEDGES, or a projected texture cached per tilt, if a frame runs slow.
+ */
+function drawRing(ctx, ring, geo, themes, P, flat) {
+  const z = geo.zoom;
+  ctx.save();
+  ctx.shadowColor = rgba(themes.base.ink, 0.45);
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetY = 12;
+  if (flat) {
+    ctx.scale(z, z);
+    ring.draw(ctx, 0);
+    ctx.restore();
+    return;
+  }
+  ctx.fillStyle = themes.base.ring;
+  band(ctx, P, (geo.ri + geo.ro) / 2, geo.ro - geo.ri);
+  ctx.restore();
+  const radii = [geo.ri - 2 * z, geo.ro, geo.ro + 40 * z];
+  const pt = (r, a) => [Math.cos(a) * r, Math.sin(a) * r];
+  for (let k = 0; k < WEDGES; k++) {
+    const [a0, a1] = [(k * TAU) / WEDGES, ((k + 1) * TAU) / WEDGES];
+    for (let j = 0; j < 2; j++) {
+      const [r0, r1] = [radii[j], radii[j + 1]];
+      stampTriangle(ctx, ring, z, [pt(r0, a0), pt(r1, a0), pt(r1, a1)], P);
+      stampTriangle(ctx, ring, z, [pt(r0, a0), pt(r1, a1), pt(r0, a1)], P);
+    }
+  }
+}
+
+/** One triangle of the ring texture, clipped 1 px wide of its edges so neighbours meet without a seam. */
+function stampTriangle(ctx, ring, z, tri, P) {
+  const [cx, cy] = [0, 1].map((i) => (tri[0][i] + tri[1][i] + tri[2][i]) / 3);
+  const grown = tri.map(([x, y]) => {
+    const d = Math.hypot(x - cx, y - cy) || 1;
+    return [x + (x - cx) / d, y + (y - cy) / d];
+  });
+  ctx.save();
+  ctx.transform(
+    ...triangleAffine(
+      tri,
+      tri.map((p) => xy(P, p))
+    )
+  );
+  ctx.beginPath();
+  ctx.moveTo(...grown[0]);
+  ctx.lineTo(...grown[1]);
+  ctx.lineTo(...grown[2]);
+  ctx.closePath();
+  ctx.clip();
+  ctx.scale(z, z);
+  ring.draw(ctx, 0);
+  ctx.restore();
 }
 
 /** The bend of the path from a word to the file at angle a1. */
 const bend = (a1, ri) => [Math.cos(a1 - 0.5) * ri * 0.55, Math.sin(a1 - 0.5) * ri * 0.55];
-
-/** US-0421 FR3.1, FR3.3: a pulse line's legend colour token, its dash pattern and its width, by kind. */
-const TRACE_STYLES = {
-  read: { token: '--steel-text', dash: [10, 6] },
-  write: { token: '--text', dash: [18, 6] },
-  delete: { token: '--coral', dash: [4, 4] }
-};
-export function traceStyle(kind) {
-  return { ...(TRACE_STYLES[kind] ?? TRACE_STYLES.read), width: 2.5 };
-}
-
-/** US-0421 FR3.2: one bead run from the word to the file takes this long, then starts again. */
-export const BEAD_MS = 1200;
-
-/** US-0421 FR3.2: where the bead is on a trace (`from`, `ctrl`, `to` of its curve, started `at`) at `now`. */
-export function beadPosition(trace, now) {
-  const p = ((((now - trace.at) % BEAD_MS) + BEAD_MS) % BEAD_MS) / BEAD_MS;
-  return at(trace.from, trace.ctrl, trace.to, p);
-}
-
-/**
- * Motion only (FR10): a line from each word to every file it touched in the last minute, fading with the word and the touch.
- * US-0063 FR9 and US-0421 FR3: about 2.5 px with a soft glow, coloured and dashed by kind as the legend shows; the
- * dashes flow out to the ring and a bead runs along each line.
- */
-function drawTraces(ctx, scene, placed, geo, themes, now) {
-  const byName = new Map(placed.map((w) => [w.name, w]));
-  for (const b of scene.bundles) {
-    const w = byName.get(b.word);
-    if (!w || b.at > now || now - b.at >= MIN) continue;
-    const style = traceStyle(b.deleted ? 'delete' : b.kind);
-    const rgb = themes.trace?.[b.deleted ? 'delete' : b.kind] ?? colourOf(b, themes);
-    const alpha = (0.45 + 0.4 * (1 - (now - b.at) / MIN)) * w.alpha;
-    const ctrl = bend(b.a1, geo.ri);
-    ctrl[1] *= TILT;
-    const to = [Math.cos(b.a1) * geo.ri, Math.sin(b.a1) * geo.ri * TILT];
-    ctx.lineWidth = style.width;
-    ctx.setLineDash(style.dash);
-    ctx.lineDashOffset = -(now / 40) % (style.dash[0] + style.dash[1]); // dashes move from the word to the file
-    ctx.shadowColor = rgba(rgb, 0.8);
-    ctx.shadowBlur = 6;
-    ctx.strokeStyle = rgba(rgb, alpha);
-    ctx.beginPath();
-    ctx.moveTo(w.x, w.y);
-    ctx.quadraticCurveTo(ctrl[0], ctrl[1], to[0], to[1]);
-    ctx.stroke();
-    const [x, y] = beadPosition({ from: [w.x, w.y], ctrl, to, at: b.at }, now);
-    ctx.shadowBlur = 10;
-    ctx.fillStyle = rgba(rgb, Math.min(1, alpha + 0.3));
-    ctx.beginPath();
-    ctx.arc(x, y, 3, 0, TAU);
-    ctx.fill();
-  }
-  ctx.setLineDash([]);
-  ctx.lineDashOffset = 0;
-  ctx.shadowBlur = 0;
-}
 
 /** US-0422 NFR3: the most new flashes in any one second; the rest are dropped. */
 export const FLASH_CAP = 8;
@@ -533,8 +608,25 @@ const strokePath = (ctx, pts) => {
   ctx.stroke();
 };
 
+/** US-0424 FR4.3, NFR3: one stroked bolt, a core and its glow, then its forks; shared by the flashes and the links. */
+function strokeBolt(ctx, bolt, rgb, { core, forks = 0, width, glow }) {
+  ctx.shadowColor = rgba(rgb, core);
+  ctx.shadowBlur = glow;
+  ctx.strokeStyle = rgba(rgb, core);
+  ctx.lineWidth = width;
+  strokePath(ctx, bolt.core);
+  if (forks > 0) {
+    ctx.strokeStyle = rgba(rgb, forks);
+    ctx.lineWidth = 1;
+    for (const fork of bolt.forks) strokePath(ctx, fork);
+  }
+}
+
+/** US-0424 FR2.2: a bolt's plane points (core and forks) through the projection `P`. */
+const liftBolt = (P, bolt) => ({ ...bolt, core: bolt.core.map((p) => xy(P, p)), forks: bolt.forks.map((f) => f.map((p) => xy(P, p))) });
+
 /** US-0422 FR5, FR6: each admitted flash as a bolt from its word to its file, or a short soft one beside the word. */
-function drawFlashes(ctx, scene, placed, geo, themes, now) {
+function drawFlashes(ctx, scene, placed, geo, themes, now, P) {
   const byName = new Map(placed.map((w) => [w.name, w]));
   ctx.lineJoin = 'round';
   for (const f of admitFlashes(scene.flashes ?? [], now)) {
@@ -543,18 +635,48 @@ function drawFlashes(ctx, scene, placed, geo, themes, now) {
     const { core, forks } = flashAlpha(f, now);
     const rgb = themes.trace?.[f.kind] ?? colourOf(f, themes);
     const seed = strHash(`${f.key}:${f.at}`);
-    const to = f.soft ? [w.x + 24 * Math.cos(seed), w.y + 24 * Math.sin(seed) * TILT] : [Math.cos(f.a1) * geo.ri, Math.sin(f.a1) * geo.ri * TILT];
-    const bolt = boltPath(seed, [w.x, w.y], to);
-    ctx.shadowColor = rgba(rgb, core);
-    ctx.shadowBlur = f.soft ? 4 : 12;
-    ctx.strokeStyle = rgba(rgb, core);
-    ctx.lineWidth = f.soft ? 1 : 2;
-    strokePath(ctx, bolt.core);
-    if (forks > 0) {
-      ctx.strokeStyle = rgba(rgb, forks);
-      ctx.lineWidth = 1;
-      for (const fork of bolt.forks) strokePath(ctx, fork);
-    }
+    const to = f.soft ? [w.x + 24 * Math.cos(seed), w.y + 24 * Math.sin(seed)] : [Math.cos(f.a1) * geo.ri, Math.sin(f.a1) * geo.ri];
+    strokeBolt(ctx, liftBolt(P, boltPath(seed, [w.x, w.y], to)), rgb, { core, forks, width: f.soft ? 1 : 2, glow: f.soft ? 4 : 12 });
+  }
+  ctx.shadowBlur = 0;
+}
+
+/** US-0424 FR4.3, NFR3: a link bolt keeps one shape for a slot of 1/3 s, so it changes at most 3 times a second. */
+const BOLT_SLOT = 333;
+
+/**
+ * US-0424 FR4.2, FR4.3, FR7.1: the bolt of one link (`key`, `from`, `to`) at `now`. The link and the slot seed both the
+ * jagged path and a brightness `waver` (0.7 to 1); with motion off the slot is fixed, so the bolt stands still and steady.
+ */
+export function linkBolt(link, now, motion) {
+  const slot = motion ? Math.floor(now / BOLT_SLOT) : 0;
+  const seed = strHash(`${link.key}:${slot}`);
+  return { ...boltPath(seed, link.from, link.to), waver: motion ? createRandom(seed + 1).range(0.7, 1) : 1 };
+}
+
+const FILE_KINDS = new Set(['read', 'write', 'delete']);
+
+/** US-0424 FR5.2, NFR3: file actions are thicker, brighter and glow more than token use and other activity; alpha <= 0.8. */
+export function boltStyle(kind) {
+  return FILE_KINDS.has(kind) ? { width: 2.5, alpha: FLASH_ALPHA, glow: 12 } : { width: 1.5, alpha: 0.5, glow: 6 };
+}
+
+/**
+ * US-0424 FR4.1, FR4.2, FR5, FR7.1 (was the trace lines): a bolt from each word to every file it touched in the last
+ * minute, in the legend colour of its kind, fading with the word and the touch. Under reduced motion it stands still.
+ */
+function drawLinks(ctx, scene, placed, geo, themes, now, motion, P) {
+  const byName = new Map(placed.map((w) => [w.name, w]));
+  ctx.lineJoin = 'round';
+  for (const b of scene.bundles) {
+    const w = byName.get(b.word);
+    if (!w || b.at > now || now - b.at >= MIN) continue;
+    const style = boltStyle(b.kind);
+    const rgb = themes.trace?.[b.kind] ?? colourOf(b, themes);
+    const to = [Math.cos(b.a1) * geo.ri, Math.sin(b.a1) * geo.ri];
+    const bolt = linkBolt({ key: `${b.word}:${b.a1}`, from: [w.x, w.y], to }, now, motion);
+    const core = style.alpha * bolt.waver * (0.55 + 0.45 * (1 - (now - b.at) / MIN)) * w.alpha;
+    strokeBolt(ctx, liftBolt(P, bolt), rgb, { core, forks: core / 2, width: style.width, glow: style.glow });
   }
   ctx.shadowBlur = 0;
 }
@@ -563,10 +685,10 @@ function drawFlashes(ctx, scene, placed, geo, themes, now) {
 const at = (a, c, b, p) => [0, 1].map((i) => (1 - p) * (1 - p) * a[i] + 2 * (1 - p) * p * c[i] + p * p * b[i]);
 
 /**
- * Step 14, motion only: every touch of the last 1.5 s as an asteroid flying from its word to its file. A faint trail
- * curves behind it, a glowing tail streams after it, and the small rock tumbles; the file's cell flashes as it lands.
+ * Step 14, motion only: every touch of the last 1.5 s as an asteroid flying from its word to its file. A glowing
+ * tail streams after it and the small rock tumbles; the file's cell flashes as it lands. US-0424 FR4.1: no trail line.
  */
-function drawAsteroids(ctx, scene, placed, ring, geo, themes, now) {
+function drawAsteroids(ctx, scene, placed, ring, geo, themes, now, P) {
   const byName = new Map(placed.map((w) => [w.name, w]));
   for (const b of scene.bundles) {
     const age = now - b.at;
@@ -576,25 +698,18 @@ function drawAsteroids(ctx, scene, placed, ring, geo, themes, now) {
     const q = 1 - (1 - p) * (1 - p); // eases out as it nears the ring
     const rgb = colourOf(b, themes);
     const a = [from.x, from.y];
-    const end = [Math.cos(b.a1) * geo.ri, Math.sin(b.a1) * geo.ri * TILT];
+    const end = [Math.cos(b.a1) * geo.ri, Math.sin(b.a1) * geo.ri];
     const c = bend(b.a1, geo.ri);
-    c[1] *= TILT;
-    // The trail: the curve from the word up to the rock (de Casteljau split at q), fading as the flight ends.
-    const head = at(a, c, end, q);
-    ctx.strokeStyle = rgba(rgb, 0.25 * (1 - p));
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(a[0], a[1]);
-    ctx.quadraticCurveTo(a[0] + (c[0] - a[0]) * q, a[1] + (c[1] - a[1]) * q, head[0], head[1]);
-    ctx.stroke();
+    const [hx, hy, s] = P(...at(a, c, end, q)); // US-0424 FR2.2: the flight, the tail and the rock through the projection
+    const head = [hx, hy];
     // The tail: glowing dots behind the rock, smaller and dimmer further back.
     ctx.shadowColor = rgba(rgb, 1);
     for (let i = 1; i <= 5; i++) {
-      const [x, y] = at(a, c, end, Math.max(0, q - i * 0.03));
+      const [x, y] = xy(P, at(a, c, end, Math.max(0, q - i * 0.03)));
       ctx.shadowBlur = 8;
       ctx.fillStyle = rgba(rgb, 0.5 * (1 - i / 6));
       ctx.beginPath();
-      ctx.arc(x, y, 2.5 * (1 - i / 7), 0, TAU);
+      ctx.arc(x, y, 2.5 * (1 - i / 7) * s, 0, TAU);
       ctx.fill();
     }
     // The rock: an irregular outline of curved segments around the head, turning as it flies.
@@ -605,7 +720,7 @@ function drawAsteroids(ctx, scene, placed, ring, geo, themes, now) {
     ctx.beginPath();
     const corners = 6;
     const pt = (k) => {
-      const r = 3 + ((seed >> (k % 12)) & 3) * 0.6;
+      const r = (3 + ((seed >> (k % 12)) & 3) * 0.6) * s;
       const ang = spin + (k / corners) * TAU;
       return [head[0] + Math.cos(ang) * r, head[1] + Math.sin(ang) * r];
     };
@@ -619,6 +734,7 @@ function drawAsteroids(ctx, scene, placed, ring, geo, themes, now) {
     ctx.fill();
     if (p > 0.8) {
       ctx.save();
+      localAffine(ctx, P, ...end);
       ctx.scale(geo.zoom ?? 1, geo.zoom ?? 1);
       ring.flash(ctx, b.a1, (p - 0.8) / 0.2, b.failed);
       ctx.restore();
@@ -658,42 +774,26 @@ export function drawFrame(ctx, scene, ring, geo, themes, now, { motion, hover, t
   ctx.fillRect(0, 0, geo.w, geo.h);
   drawBrackets(ctx, brackets, themes); // US-0419
   ctx.translate(geo.cx + view.pan.x, geo.cy + view.pan.y);
-  const xAxis = projectTilt(1, 0, tilt);
-  const yAxis = projectTilt(0, 1, tilt);
+  // US-0424 FR2.1, FR2.2: one perspective projection places everything in the ring plane; its scale sizes text and marks.
+  const flat = !tilt.pitch && !tilt.yaw;
+  const P = flat ? FLAT : (x, y) => projectTilt(x, y, tilt, 3 * geo.ri);
   ctx.save();
-  ctx.transform(xAxis[0], xAxis[1], yAxis[0], yAxis[1], 0, 0);
-  ctx.save();
-  ctx.scale(1, TILT);
-  drawScope(ctx, geo, themes); // US-0419
-  ctx.shadowColor = rgba(themes.base.ink, 0.45);
-  ctx.shadowBlur = 18;
-  ctx.shadowOffsetY = 12;
-  ctx.save();
-  ctx.scale(geo.zoom, geo.zoom);
-  ring.draw(ctx, 0); // US-0419: projected into an ellipse, with a soft instrument shadow for depth
-  ctx.restore();
-  ctx.shadowColor = 'transparent';
-  ctx.shadowBlur = 0;
-  ctx.shadowOffsetY = 0;
-  drawMarks(ctx, scene.files, now, geo, themes);
-  ctx.restore();
+  drawScope(ctx, geo, themes, P); // US-0419
+  drawRing(ctx, ring, geo, themes, P, flat); // US-0419: with a soft instrument shadow for depth
+  drawMarks(ctx, scene.files, now, geo, themes, P);
   if (motion) {
-    ctx.save();
-    ctx.scale(1, TILT);
-    drawSweep(ctx, geo, themes, t);
-    ctx.scale(geo.zoom, geo.zoom);
-    ring.pulse(ctx, t, 1, Math.min(1, scene.bundles.filter((b) => b.at <= now && now - b.at < MIN).length / 30));
-    ctx.restore();
+    drawSweep(ctx, geo, themes, t, P);
+    drawPulse(ctx, geo, themes, t, Math.min(1, scene.bundles.filter((b) => b.at <= now && now - b.at < MIN).length / 30), P);
   }
-  drawFileNames(ctx, scene.files, now, geo, themes);
-  if (motion) drawTraces(ctx, scene, placed, geo, themes, now);
-  drawWords(ctx, placed, themes);
-  if (motion) drawAsteroids(ctx, scene, placed, ring, geo, themes, now);
-  if (motion) drawFlashes(ctx, scene, placed, geo, themes, now); // US-0422 FR9, FR10: none under reduced motion
+  drawFileNames(ctx, scene.files, now, geo, themes, P);
+  drawLinks(ctx, scene, placed, geo, themes, now, motion, P); // US-0424 FR7.1: still bolts under reduced motion
+  drawWords(ctx, placed, themes, P);
+  if (motion) drawAsteroids(ctx, scene, placed, ring, geo, themes, now, P);
+  if (motion) drawFlashes(ctx, scene, placed, geo, themes, now, P); // US-0422 FR9, FR10: none under reduced motion
   ctx.restore();
   if (hover) {
-    const anchorAt = hover.at ?? [Math.cos(hover.angle) * geo.ri, Math.sin(hover.angle) * geo.ri * TILT];
-    const anchor = projectTilt(...anchorAt, tilt);
+    const anchorAt = hover.at ?? [Math.cos(hover.angle) * geo.ri, Math.sin(hover.angle) * geo.ri];
+    const anchor = xy(P, anchorAt);
     const out = anchor[0] >= 0;
     const box = [anchor[0] + (out ? 1 : -1) * (geo.ro - geo.ri + 40), anchor[1] - 20];
     const callout = { t0: t - 1, t1: t + 1, alert: hover.alert, title: wrapPath(hover.title, TIP_WRAP, (l) => measure(l, 7.5)), lines: hover.lines };
