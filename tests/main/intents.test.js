@@ -32,3 +32,21 @@ describe('mergeIntents with display names (US-0508)', () => {
     expect(list.map((i) => i.slug)).not.toContain('ghost');
   });
 });
+
+// US-0060 FR3: a disk-only folder without aidlc-state.md is not an intent (only git-ignored files live there).
+describe('mergeIntents with the folders that hold a state file (US-0060)', () => {
+  it('leaves out a disk-only folder without aidlc-state.md (FR3.1)', () => {
+    const list = mergeIntents(index, disk, null, {}, new Set());
+    expect(list.map((i) => i.dirName)).not.toContain('261121-disk-only');
+  });
+
+  it('keeps the "missing" tag on a disk-only folder with aidlc-state.md (FR3.2)', () => {
+    const list = mergeIntents(index, disk, null, {}, new Set(['261121-disk-only']));
+    expect(list.find((i) => i.dirName === '261121-disk-only')).toMatchObject({ missingInIndex: true });
+  });
+
+  it('keeps indexed folders whether or not they hold a state file', () => {
+    const list = mergeIntents(index, disk, null, {}, new Set());
+    expect(list.map((i) => i.dirName)).toEqual(['261123-rename-and-clean', '261122-other']);
+  });
+});

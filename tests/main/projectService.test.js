@@ -324,6 +324,8 @@ describe('projectService parked intents (US-0510)', () => {
     for (const [dirName, text] of Object.entries(audits)) {
       await fs.mkdir(path.join(tmp, 'aidlc/spaces/default/intents', dirName, 'audit'), { recursive: true });
       await fs.writeFile(path.join(tmp, 'aidlc/spaces/default/intents', dirName, 'audit/host-1.md'), `# Audit\n\n${text}`);
+      // US-0060 FR3.1: a folder with no row in intents.json is an intent only when it holds aidlc-state.md.
+      await fs.writeFile(path.join(tmp, 'aidlc/spaces/default/intents', dirName, 'aidlc-state.md'), '# AI-DLC State\n');
     }
     return openRoot(tmp);
   }

@@ -155,9 +155,15 @@ export async function loadIntentList(root, space, onlyDirs) {
   const active = (await readTextOrNull(root, `${dir}/active-intent`))?.trim() ?? null;
   const names = await readIntentNames(root); // US-0508 FR1.6: read on every load, so a rename shows on the next reload
 
+  // US-0060 FR3.1: a folder with no row and no state file holds only git-ignored files; one stat per such folder.
+  const indexed = new Set(Array.isArray(index) ? index.map((e) => e?.dirName) : []);
+  const unindexed = diskDirs.filter((d) => !indexed.has(d));
+  const stated = await Promise.all(unindexed.map((d) => exists(root, `${dir}/${d}/aidlc-state.md`)));
+  const withState = new Set(unindexed.filter((_, i) => stated[i]));
+
   const summaries = new Map(prev?.summaries ?? []);
   const intents = await Promise.all(
-    mergeIntents(index, diskDirs, active, names).map(async (intent) => {
+    mergeIntents(index, diskDirs, active, names, withState).map(async (intent) => {
       let extra = summaries.get(intent.dirName);
       const reread = !extra || !Array.isArray(onlyDirs) || onlyDirs.includes(intent.dirName);
       if (reread && !intent.missingOnDisk) {

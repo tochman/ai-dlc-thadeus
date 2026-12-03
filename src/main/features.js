@@ -6,7 +6,7 @@ import path from 'node:path';
 import { listDir, readText } from './projectAccess.js';
 import { DEFAULT_FEATURES_PATH, isValidFeaturesPath, overlayOwn, parseEpic, parseOverview, storyIdsIn } from './parsers/features.js';
 import { isHeadingOnly } from './parsers/releases.js';
-import { listAt, ownStories, planningSource, showAt } from './planningSync.js';
+import { listAt, ownStories, planningSource, previewList, previewText, showAt } from './planningSync.js';
 import { t } from '../shared/i18n.js';
 
 const posix = path.posix;
@@ -91,7 +91,7 @@ export async function loadPlanningFeatures(ctx) {
   const own = ownStories(ctx, source.branch ?? '');
   const plans = plansDir(ctx.featuresPath);
   const read = async (root, rel) => {
-    const target = await showAt(ctx, source.ref, rel);
+    const target = previewText(ctx, rel, await showAt(ctx, source.ref, rel)); // US-0059 FR1: a waiting action shows at once
     const disk = rel.startsWith(`${plans}/`)
       ? null
       : await readText(root, rel).catch((err) => {
@@ -101,7 +101,7 @@ export async function loadPlanningFeatures(ctx) {
     if (target === null && disk === null) throw missing(rel);
     return target === null ? disk : overlayOwn(target, disk, own);
   };
-  const list = (_root, dir) => listAt(ctx, source.ref, dir);
+  const list = async (_root, dir) => previewList(ctx, dir, await listAt(ctx, source.ref, dir));
   return { ...(await loadFeatures(ctx.root, ctx.featuresPath, { read, list })), source };
 }
 

@@ -36,8 +36,10 @@ function newestFirst(a, b) {
  * @param {string|null} activeDirName contents of active-intent
  * @param {Record<string, string>} [names] US-0508 FR1.6: display names by dirName; a named intent shows its name as
  *   `slug`, AI-DLC's own slug stays in `aidlcSlug`, and `dirName` (every lookup's key) never changes
+ * @param {Set<string>} [withState] US-0060 FR3.1: folders that hold `aidlc-state.md`; when given, a folder with no row
+ *   is listed (tagged missing in the index, FR3.2) only if it is in the set
  */
-export function mergeIntents(index, diskDirs, activeDirName, names = {}) {
+export function mergeIntents(index, diskDirs, activeDirName, names = {}, withState = null) {
   const entries = Array.isArray(index) ? index.filter((e) => e && typeof e.dirName === 'string') : [];
   const onDisk = new Set(diskDirs);
   const indexed = new Set(entries.map((e) => e.dirName));
@@ -52,7 +54,7 @@ export function mergeIntents(index, diskDirs, activeDirName, names = {}) {
     missingInIndex: false
   }));
   const diskOnly = diskDirs
-    .filter((d) => !indexed.has(d))
+    .filter((d) => !indexed.has(d) && (!withState || withState.has(d)))
     .map((d) => ({
       uuid: null,
       slug: slugFromDirName(d),

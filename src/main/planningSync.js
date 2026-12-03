@@ -170,7 +170,46 @@ export async function applyAction(root, action, { featuresPath, tags = [], hashe
   const after = await docHashes(root, featuresPath);
   const files = [...new Set([...before.keys(), ...after.keys()])].filter((f) => before.get(f) !== after.get(f));
   for (const f of files) noteAppWrite(root, f, before.get(f) ?? null, after.get(f) ?? null); // a partial write too
-  return res.conflict ? res : { changed: files.length > 0 };
+  return res.conflict ? res : { changed: files.length > 0, files };
+}
+
+// US-0059 FR1.1: per project, the doc texts the waiting actions off the target wrote in their worktree, each with the
+// hash of the file at the read ref when it was written (`text` null: deleted). The release list shows them over the ref
+// until that file moves on there (the push landed, or someone else changed it).
+// ponytail: in memory only; after a restart a waiting action shows again once its push lands. US-0610 replaces this.
+const previews = new Map();
+const previewsOf = (ctx) => previews.get(ctx.root) ?? previews.set(ctx.root, new Map()).get(ctx.root);
+
+/** US-0059 FR1.1: the waiting text of `file` while `refText` is still what it was written over, else `refText`. */
+export function previewText(ctx, file, refText) {
+  const p = previews.get(ctx.root)?.get(file);
+  if (!p) return refText;
+  if (p.base === hashOf(refText)) return p.text;
+  previews.get(ctx.root).delete(file);
+  return refText;
+}
+
+/** US-0059 FR1.2: `dir`'s entries on the ref with the waiting plan files added and the waiting deletes taken out. */
+export function previewList(ctx, dir, entries) {
+  const own = [...(previews.get(ctx.root) ?? [])].filter(([f]) => posix.dirname(f) === dir);
+  const gone = new Set(own.filter(([, p]) => p.text === null).map(([f]) => posix.basename(f)));
+  const added = own.filter(([f, p]) => p.text !== null && !entries.some((e) => e.name === posix.basename(f)));
+  return [...entries.filter((e) => !gone.has(e.name)), ...added.map(([f]) => ({ name: posix.basename(f), isDir: false }))];
+}
+
+/** US-0059 FR1.1: the still-valid waiting texts written into a fresh worktree, so a second action builds on the first. */
+async function replayPreviews(ctx, ref, wt) {
+  const own = previewsOf(ctx);
+  for (const [file, p] of own) {
+    if (p.base !== hashOf(await showAt(ctx, ref, file))) own.delete(file);
+    else if (p.text === null) await fs.rm(path.join(wt, file), { force: true });
+    else await writeDoc(wt, file, p.text);
+  }
+}
+
+async function keepPreviews(ctx, ref, wt, files) {
+  const own = previewsOf(ctx);
+  for (const file of files) own.set(file, { base: hashOf(await showAt(ctx, ref, file)), text: await readOrNull(wt, file) });
 }
 
 /** US-0608 FR4.1, FR5.2: a content entry written again where its file has a base it knows; another text is a conflict. */
@@ -219,21 +258,26 @@ const idList = (ids) => (ids.length > 5 ? `${ids.slice(0, 5).join(', ')} and ${i
  * by "; ". US-0033 AC2, AC4: edits name the stories their changes are about (`named`), and each list stops after five.
  */
 export function subjectOf(entries) {
-  const planned = new Map();
+  const planned = new Map(); // US-0059 FR2.1: a Set per release (and one for take-outs), so a story is named once
+  const OUT = '';
   const parts = [];
   for (const a of entries.filter((e) => e.kind !== 'content')) {
-    if (a.kind === 'setRelease' && a.version) {
-      if (!planned.has(a.version)) parts.push(a.version);
-      planned.set(a.version, [...(planned.get(a.version) ?? []), ...a.storyIds]);
-    } else if (a.kind === 'setRelease') parts.push(`take ${idList(a.storyIds)} out of their release`);
-    else parts.push(a.kind === 'createRelease' ? `plan ${a.version}` : `remove the plan for ${a.version}`);
+    if (a.kind === 'setRelease') {
+      const key = a.version || OUT;
+      if (!planned.has(key)) {
+        parts.push(key);
+        planned.set(key, new Set());
+      }
+      a.storyIds.forEach((id) => planned.get(key).add(id));
+    } else parts.push(a.kind === 'createRelease' ? `plan ${a.version}` : `remove the plan for ${a.version}`);
   }
   const edits = entries.filter((e) => e.kind === 'content');
   const edited = [...new Set(edits.flatMap((e) => e.storyIds))];
   if (edited.length) parts.push(`update ${idList(edited)}`);
   else if (edits.length) parts.push('update the feature docs');
   if (!parts.length) return AGENT_SUBJECT;
-  return `docs: ${parts.map((p) => (planned.has(p) ? `plan ${idList(planned.get(p))} for ${p}` : p)).join('; ')}`;
+  const named = (p) => (p === OUT ? `take ${idList([...planned.get(p)])} out of their release` : `plan ${idList([...planned.get(p)])} for ${p}`);
+  return `docs: ${parts.map((p) => (planned.has(p) ? named(p) : p)).join('; ')}`;
 }
 
 /** `git status --porcelain -z` paths; the second path of a rename or copy is skipped. */
@@ -515,7 +559,13 @@ export function planAction(ctx, { kind, storyIds = [], version = null }, hashes 
       const opts = { featuresPath: ctx.featuresPath, tags };
       res = inPlace
         ? await applyAction(ctx.root, action, { ...opts, hashes })
-        : await withWorktree(ctx, await planningSpec(ctx, place.target), (wt) => applyAction(wt, action, opts));
+        : await withWorktree(ctx, await planningSpec(ctx, place.target), async (wt) => {
+            const ref = await targetRef(ctx, place.target);
+            await replayPreviews(ctx, ref, wt);
+            const out = await applyAction(wt, action, opts);
+            if (out.files) await keepPreviews(ctx, ref, wt, out.files);
+            return out;
+          });
     } catch (err) {
       await removeActions(ctx.userData, ctx.root, [action.id]);
       throw err;
