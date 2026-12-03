@@ -561,10 +561,11 @@ describe('zoom and pan view (US-0421)', () => {
     expect(clampZoom(NaN)).toBe(1);
   });
 
-  it('keeps the ring centre inside the stage and drops the pan at zoom 1 (FR1.4)', () => {
+  it('keeps the ring centre inside the stage, at zoom 1 too (FR1.4, US-0073)', () => {
     expect(clampPan({ x: 5000, y: -5000 }, geo, 2)).toEqual({ x: 540, y: -360 });
     expect(clampPan({ x: 30, y: -20 }, geo, 2)).toEqual({ x: 30, y: -20 });
-    expect(clampPan({ x: 30, y: -20 }, geo, 1)).toEqual({ x: 0, y: 0 });
+    expect(clampPan({ x: 30, y: -20 }, geo, 1)).toEqual({ x: 30, y: -20 });
+    expect(clampPan({ x: -5000, y: 5000 }, geo, 1)).toEqual({ x: -540, y: 360 });
   });
 
   it('inverts the zoom and pan transform (FR1.5)', () => {

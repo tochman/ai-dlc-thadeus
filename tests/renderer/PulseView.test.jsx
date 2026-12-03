@@ -541,13 +541,20 @@ describe('PulseView', () => {
     expect(open).not.toHaveBeenCalled();
   });
 
-  it('does not begin a tilt drag away from the ring', async () => {
+  it('pans instead of tilting when a drag starts away from the ring, at 100 % too (US-0073)', async () => {
     mount();
     await settle();
     const canvas = screen.getByTestId('pulse-canvas');
     canvas.setPointerCapture = vi.fn();
+    const tiltOf = () =>
+      ctx.calls
+        .filter((call) => call[0] === 'transform')
+        .at(-1)
+        .slice(1, 5);
+    const before = tiltOf();
     fireEvent.pointerDown(canvas, { clientX: 540, clientY: 245, pointerId: 8, button: 0, pointerType: 'mouse' });
-    expect(canvas.setPointerCapture).not.toHaveBeenCalled();
+    fireEvent.pointerMove(canvas, { clientX: 580, clientY: 265, pointerId: 8 });
+    expect(tiltOf()).toEqual(before);
   });
 
   it('ends a cancelled drag without resetting tilt or keeping pointer capture', async () => {
@@ -703,6 +710,30 @@ describe('PulseView zoom (US-0421)', () => {
     expect(open).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('pulse-zoom-reset'));
     expect(lastTranslate()).toEqual([cx, cy]);
+  });
+
+  // US-0073: the ring moves at 100 % too, and the 1:1 pill puts it back in the middle.
+  it('pans from an empty-space drag at 100 % and recentres on the 1:1 pill (US-0073)', async () => {
+    mount();
+    await settle();
+    const canvas = screen.getByTestId('pulse-canvas');
+    canvas.setPointerCapture = vi.fn();
+    expect(canvas.classList.contains('is-pannable')).toBe(true);
+    fireEvent.pointerDown(canvas, { clientX: 540, clientY: 360, pointerId: 22, button: 0, pointerType: 'mouse' });
+    fireEvent.pointerMove(canvas, { clientX: 580, clientY: 390, pointerId: 22 });
+    fireEvent.pointerUp(canvas, { clientX: 580, clientY: 390, pointerId: 22 });
+    const { cx, cy } = fitRing(1080, 720);
+    expect(level()).toBe('100 %');
+    expect(lastTranslate()).toEqual([cx + 40, cy + 30]);
+    fireEvent.click(screen.getByTestId('pulse-zoom-reset'));
+    expect(lastTranslate()).toEqual([cx, cy]);
+  });
+
+  // US-0073: the Activity focus select lies over the stage, so the canvas reaches up to the frame line.
+  it('puts the focus select inside the stage (US-0073)', async () => {
+    mount();
+    await settle();
+    expect(screen.getByTestId('pulse-focus-select').closest('.pulse-stage')).not.toBeNull();
   });
 
   // US-0422 FR8: the ring opens tilted; a double-click on the ring puts the tilt back and leaves zoom and pan alone.

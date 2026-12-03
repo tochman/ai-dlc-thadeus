@@ -265,9 +265,8 @@ export function clampZoom(zoom) {
   return Number.isFinite(zoom) ? Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom)) : MIN_ZOOM;
 }
 
-/** US-0421 FR1.4: the ring centre stays inside the stage; at zoom 1 the ring sits centred again. */
-export function clampPan(pan, geo, zoom) {
-  if (zoom <= MIN_ZOOM) return { x: 0, y: 0 };
+/** US-0421 FR1.4, US-0073: the ring centre stays inside the stage, at every zoom (1:1 included). */
+export function clampPan(pan, geo) {
   const clamp = (n, max) => Math.max(-max, Math.min(max, n));
   return { x: clamp(pan.x, geo.w / 2), y: clamp(pan.y, geo.h / 2) };
 }
