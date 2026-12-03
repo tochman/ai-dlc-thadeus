@@ -422,7 +422,26 @@
       "jumpStageOption": "To stage start…",
       "newCount": "{n, plural, one {# new event} other {# new events}}",
       "none": "No audit events were found in audit/.",
-      "listLabel": "Audit events"
+      "listLabel": "Audit events",
+      "lens": {
+        "label": "View",
+        "compact": "Compact",
+        "timeline": "Timeline",
+        "full": "Full"
+      },
+      "group": {
+        "kind": {
+          "gate": "Gate",
+          "review": "Review",
+          "jump": "Jump"
+        },
+        "gate": "{stage}: waited {wait}, {outcome}",
+        "open": "waiting",
+        "approved": "approved",
+        "rejected": "rejected",
+        "review": "{stage}{unit, select, none {} other { / {unit}}}: {verdicts}",
+        "jump": "{direction} {source} → {target}, {n, plural, one {# artifact invalidated} other {# artifacts invalidated}}"
+      }
     },
     "waterfall": {
       "empty": "No timeline data yet",

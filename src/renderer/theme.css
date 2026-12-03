@@ -1351,6 +1351,13 @@ button.lcars-nb:hover:not(:disabled), a.lcars-nb:hover { filter: brightness(1.15
 .cat-unit { --cat: var(--slate-3); }
 .cat-error { --cat: var(--coral); } .cat-error .cat-tag { color: var(--coral); }
 .cat-guard .cat-tag, .cat-other .cat-tag { color: var(--muted); }
+/* US-0307 FR2, FR4: the lens switch, Compact group rows and the Full gutter on grouped events. */
+.timeline-lenses { display: inline-flex; gap: var(--gap); }
+.event.group { --cat: var(--coral-soft); }
+.group-row .event-title { color: var(--text); }
+.group-events { list-style: none; margin: 0; padding: 4px 0 4px var(--gap); background: var(--slate-2); display: flex; flex-direction: column; gap: 2px; }
+.group-events .event { position: static; }
+.event.in-group .event-row { box-shadow: inset 4px 0 0 var(--steel); }
 .event.is-new { --cat: var(--steel); }
 .event.is-new .event-row {
   background-image: linear-gradient(90deg, transparent 0, var(--steel-text-a35) 50%, transparent 100%);
