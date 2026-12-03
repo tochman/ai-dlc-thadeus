@@ -8,7 +8,7 @@
 
 **Stories:** US-1301–US-1307
 
-**Status (2026-12-01):** ✅ US-1301, US-1302, US-1303, US-1304 and US-1305 released in v0.3.2. 📋 US-1306 and US-1307 planned, for v0.3.39.
+**Status (2026-12-03):** ✅ US-1301, US-1302, US-1303, US-1304 and US-1305 released in v0.3.2. 🚧 US-1306 in progress, for v0.3.39. 📋 US-1307 planned, for v0.3.39.
 
 ---
 
@@ -86,7 +86,7 @@
   - [x] Every text goes through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-1301, US-1304
 
-**US-1306: The AI share of delivered code** 📋 Planned, for v0.3.39
+**US-1306: The AI share of delivered code** 🚧 In progress, for v0.3.39
 - As a **team lead**, in order to **know how much of what we ship comes from AI-DLC work**, I would like **each merged pull request, story and release to show how much of its changed code came from AI-DLC work and how much was edited by hand**.
 - **Epic:** EPIC-13
 - **Priority:** Medium
