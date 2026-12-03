@@ -8,7 +8,7 @@
 
 **Stories:** US-0301–US-0308, US-0309, US-0310
 
-**Status (2026-12-02):** ✅ US-0301–US-0302 released in v0.2.0. ✅ US-0303 released in v0.2.9. ✅ US-0304 released in v0.3.35 (partly built, finished in v0.3.38). ✅ US-0305 released in v0.3.35 (partly built, see US-0310). 🚧 US-0306 in progress, for v0.3.39. 📋 US-0307 planned, for v0.3.39. 📋 US-0308 planned, for v0.3.39. ✅ US-0309 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0310 done, for v0.3.39. Each story names its release.
+**Status (2026-12-03):** ✅ US-0301–US-0302 released in v0.2.0. ✅ US-0303 released in v0.2.9. ✅ US-0304 released in v0.3.35 (partly built, finished in v0.3.38). ✅ US-0305 released in v0.3.35 (partly built, see US-0310). ✅ US-0306 done, for v0.3.39. 📋 US-0307 planned, for v0.3.39. 📋 US-0308 planned, for v0.3.39. ✅ US-0309 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0310 done, for v0.3.39. Each story names its release.
 
 **Dependency choice (Q1):** `@tanstack/react-virtual` `3.14.24`, pinned exactly. Hand-rolled windowing with variable row heights, measurement after expand and scroll anchoring would be more code to keep correct than this small, well-maintained library.
 
@@ -90,19 +90,19 @@
 - **Dependencies:** US-0304, US-0301, US-0208, US-0215
 - **Audit 2026-11-30:** v0.3.35 shipped the Waterfall tab (the rest is US-0310), but none of its criteria are fully met. The header waiting share is a fixed `0%`; the cost track takes the first intent in `cost.perIntent`, not this one (fixed in US-0065); there are no phase bars; the hatch reads `gateWaitMs`, which `buildSpans` never sets (waits on US-0304); clicking an event only switches tab; no keyboard access, and the hatch colour is fixed. Folding and live growth are not built.
 
-**US-0306: Live unit graph: node states, agents, cost and edge pulses** 🚧 In progress, for v0.3.39
+**US-0306: Live unit graph: node states, agents, cost and edge pulses** ✅ Done, for v0.3.39
 - As a **developer**, in order to **see Construction at work in one glance**, I would like **the unit graph to show each unit's state, agent and cost live, with edges lighting up as work moves on**.
 - **Epic:** EPIC-03
 - **Priority:** Medium
 - **Complexity:** Medium
 - **Source:** GitHub issue [#101](https://github.com/tochman/ai-dlc-thadeus/issues/101)
 - **Acceptance Criteria:**
-  - [ ] **Given** a unit running, **then** its node breathes and names its stage and agent, and its time advances live. **Given** a unit waiting at its gate, **then** it shows the coral attention frame.
-  - [ ] **Given** a unit that completes while a dependent unit starts, **then** the edge between them pulses once; under reduced motion it lights without moving.
-  - [ ] **Given** a unit sent back twice by backward jumps, **then** its node shows a back arrow with `2`, and the tooltip names both jumps.
-  - [ ] **When** I click a node, **then** a side panel lists its stages, artifacts, reviews and cost, and an artifact opens in the reader.
-  - [ ] Pan, zoom, Fit and a minimap for large graphs. Nodes are focusable with an `aria-label`, and arrow keys follow the edges.
-  - [ ] `BoltDag.jsx` keeps its hand built SVG. Tests for every node state and reduced motion. Every text through `t()` in Swedish and English, in the LCARS look.
+  - [x] **Given** a unit running, **then** its node breathes and names its stage and agent, and its time advances live. **Given** a unit waiting at its gate, **then** it shows the coral attention frame.
+  - [x] **Given** a unit that completes while a dependent unit starts, **then** the edge between them pulses once; under reduced motion it lights without moving.
+  - [x] **Given** a unit sent back twice by backward jumps, **then** its node shows a back arrow with `2`, and the tooltip names both jumps.
+  - [x] **When** I click a node, **then** a side panel lists its stages, artifacts, reviews and cost, and an artifact opens in the reader.
+  - [x] Pan, zoom, Fit and a minimap for large graphs. Nodes are focusable with an `aria-label`, and arrow keys follow the edges.
+  - [x] `BoltDag.jsx` keeps its hand built SVG. Tests for every node state and reduced motion. Every text through `t()` in Swedish and English, in the LCARS look.
 - **Notes:** Moving the graph onto the plan designer's canvas (US-0906) is a later choice, not part of this story.
 - **Dependencies:** US-0304
 

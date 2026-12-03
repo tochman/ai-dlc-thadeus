@@ -12,6 +12,8 @@ npx vitest run --project renderer tests/renderer/BoltDag.test.jsx
 npx vitest run --project main tests/main/i18nKeys.test.js
 ```
 
+Confirmed 2026-12-03: both projects are defined in `vitest.config.mjs`. The locale files are `src/shared/locales/sv.json` and `en.json` (the plan's `src/renderer/i18n/` path is wrong).
+
 Never run a bare `npm test` here: the full suite with coverage is Build and Test's job.
 
 ## Lint the changed files

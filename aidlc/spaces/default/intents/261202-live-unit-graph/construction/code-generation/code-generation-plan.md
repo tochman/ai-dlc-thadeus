@@ -100,18 +100,18 @@ Not applicable here: there are no data-model, repository or API layer changes. T
 
 ## Steps
 
-- [ ] **Step 1 Structure:** set US-0306 to 🚧 In progress in its epic file, the epic's Status line and its `FEATURES.md` row. Add the US-0306 row to the Progress table in `docs/releases/0.3.39.md`. No new files beyond the test file.
-- [ ] **Step 2 Runner:** confirm vitest projects `main` and `renderer` in `vitest.config.mjs`. Record the commands in `unit-test-instructions.md`.
-- [ ] **Step 3 Business logic, Red:** in `tests/main/units.test.js`, write failing tests for `unitDetails`:
+- [x] **Step 1 Structure:** set US-0306 to 🚧 In progress in its epic file, the epic's Status line and its `FEATURES.md` row. Add the US-0306 row to the Progress table in `docs/releases/0.3.39.md`. No new files beyond the test file.
+- [x] **Step 2 Runner:** confirm vitest projects `main` and `renderer` in `vitest.config.mjs`. Record the commands in `unit-test-instructions.md`.
+- [x] **Step 3 Business logic, Red:** (Red recorded 2026-12-03: `TypeError: unitDetails is not a function`, 1 file failed.) in `tests/main/units.test.js`, write failing tests for `unitDetails`:
   - stage and agent of a running unit (FR1.1), and `startMs` (FR1.2);
   - `gateOpen` (FR1.3);
   - backward jumps counted, forward jumps ignored, with from, to and time (FR3.1, FR3.2);
   - stages, artifacts and reviews per unit, and empty lists when there are none (FR4.1);
   - cost as an estimate split between parallel units (A1).
   Record the failing output.
-- [ ] **Step 4 Business logic, Green:** add `unitDetails` to `units.js` and `unitInfo` to `buildDetail` in `projectService.js`. Comments name `US-0306 FRx`.
-- [ ] **Step 5 Business logic, Refactor:** reuse `costOfWindow` and the span helpers; no duplicates. Keep the suite green.
-- [ ] **Step 6 Frontend, Red:** in the new `tests/renderer/BoltDag.test.jsx`, write failing tests for:
+- [x] **Step 4 Business logic, Green:** add `unitDetails` to `units.js` and `unitInfo` to `buildDetail` in `projectService.js`. Comments name `US-0306 FRx`.
+- [x] **Step 5 Business logic, Refactor:** (`priceAttempt` exported from `rework.js` and reused, so the even split is not duplicated.) reuse `costOfWindow` and the span helpers; no duplicates. Keep the suite green.
+- [x] **Step 6 Frontend, Red:** (Red recorded 2026-12-03: 13 of 13 tests failed, no `dag-node-*` elements yet.) in the new `tests/renderer/BoltDag.test.jsx`, write failing tests for:
   - node state classes and text labels for running, gate, done and pending (FR1.1, FR1.3, FR1.4);
   - the clock advancing with fake timers, and not ticking when nothing is live (FR1.2, NFR2);
   - the edge-pulse class (FR2.1);
@@ -120,12 +120,12 @@ Not applicable here: there are no data-model, repository or API layer changes. T
   - zoom buttons and Fit changing the `viewBox`, and the minimap shown only on overflow (FR5.1, FR5.2);
   - `aria-label`, and arrow keys moving focus along edges (FR5.3, FR5.4).
   Record the failing output.
-- [ ] **Step 7 Frontend, Green:**
+- [x] **Step 7 Frontend, Green:** (14 of 14 renderer tests pass; locale keys in `src/shared/locales/`.)
   - Extend `BoltDag.jsx` and pass `info`, `live` and `onOpenFile={showFile}` from `IntentDetail.jsx`.
   - Add the CSS in `theme.css`: breathing, coral gate frame, edge pulse, a `prefers-reduced-motion` block (FR2.2, NFR2), and LCARS panel and minimap styles.
   - Add the `intents.units.*` keys to `sv.json` and `en.json` (FR6.2).
-- [ ] **Step 8 Frontend, Refactor:** split the panel and minimap into small functions inside `BoltDag.jsx` if the file grows hard to read; mark shortcuts with `ponytail:`. Run ESLint and Prettier on the changed files, then `tests/main/i18nKeys.test.js`.
-- [ ] **Step 9 Documentation and traceability:** tick the met acceptance criteria in the epic. Set the story to ✅ Done and "for v0.3.39". Update the Progress row. Check every FR and NFR against the table below.
+- [x] **Step 8 Frontend, Refactor:** (Panel and minimap are `UnitPanel` and `Minimap`; ESLint and Prettier clean; `i18nKeys` green.) split the panel and minimap into small functions inside `BoltDag.jsx` if the file grows hard to read; mark shortcuts with `ponytail:`. Run ESLint and Prettier on the changed files, then `tests/main/i18nKeys.test.js`.
+- [x] **Step 9 Documentation and traceability:** (US-0306 ✅ Done for v0.3.39, six criteria ticked, Progress row updated.) tick the met acceptance criteria in the epic. Set the story to ✅ Done and "for v0.3.39". Update the Progress row. Check every FR and NFR against the table below.
 
 ## Traceability
 

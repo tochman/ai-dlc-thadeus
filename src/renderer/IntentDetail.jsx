@@ -478,7 +478,7 @@ export default function IntentDetail({
           )}
           {tab === 'velocity' && <IntentVelocity events={detail.events} finished={finished} />}
           {tab === 'timeline' && <Timeline events={detail.events} newKeys={newKeys} agentIntent={agentIntent} focusKey={focusKey} />}
-          {tab === 'units' && <BoltDag dag={detail.graph?.boltDag ?? null} statuses={detail.units} />}
+          {tab === 'units' && <BoltDag dag={detail.graph?.boltDag ?? null} statuses={detail.units} info={detail.unitInfo} live={live} onOpenFile={showFile} />}
           {tab === 'waterfall' && (
             <Waterfall
               spans={detail.spans}

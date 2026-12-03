@@ -1371,6 +1371,36 @@ button.lcars-nb:hover:not(:disabled), a.lcars-nb:hover { filter: brightness(1.15
 .dag-meta { fill: var(--muted); font: 400 12px var(--font-head); letter-spacing: 0.04em; text-transform: uppercase; }
 .dag-node.unit-done .dag-name, .dag-node.unit-done .dag-meta, .dag-node.unit-running .dag-name, .dag-node.unit-running .dag-meta { fill: var(--on-light); }
 .dag-node.unit-running .dag-name { font-weight: 600; }
+.dag-node { cursor: pointer; outline: none; }
+.dag-node:focus-visible rect, .dag-node.is-open rect { stroke: var(--amber); stroke-width: 3; }
+/* US-0306 FR1.3: a unit at its gate waits on the person: a coral frame. FR1.4: failed is coral filled. */
+.dag-node.unit-gate rect { fill: var(--slate-1); stroke: var(--coral); stroke-width: 3; }
+.dag-node.unit-failed rect { fill: var(--coral); stroke: none; }
+.dag-node.unit-failed .dag-name, .dag-node.unit-failed .dag-meta { fill: var(--on-light); }
+/* US-0306 FR2.1: a one-time light running along the edge when work is handed on. */
+.dag-edge-pulse { stroke: var(--steel); stroke-width: 2.5; stroke-dasharray: 12 8; animation: dag-edge-pulse 1.2s ease-out 1; }
+@keyframes dag-edge-pulse { from { stroke-dashoffset: 60; } to { stroke-dashoffset: 0; } }
+.dag-rework path { fill: none; stroke: var(--coral); stroke-width: 1.5; }
+.dag-rework-count { fill: var(--coral); font: 600 13px var(--font-head); }
+.dag-svg { display: block; touch-action: none; cursor: grab; }
+.dag-tools { display: flex; gap: var(--gap, 4px); margin-bottom: 8px; }
+.dag-tools button { padding: 2px 14px; border: 0; border-radius: 0 999px 999px 0; background: var(--slate-3); color: var(--on-light); font: 400 13px var(--font-head); letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; }
+.dag-tools button:first-child { border-radius: 999px 0 0 999px; }
+.dag-tools button:hover, .dag-tools button:focus-visible { background: var(--steel); }
+.dag-stage { position: relative; }
+/* US-0306 FR5.2: the minimap in the bottom right corner, the visible area as an amber frame. */
+.dag-minimap { position: absolute; right: 8px; bottom: 8px; width: 160px; height: 90px; background: var(--slate-1); border-left: 6px solid var(--slate-3); pointer-events: none; }
+.dag-minimap-node { fill: var(--slate-4); }
+.dag-minimap-view { fill: none; stroke: var(--amber); stroke-width: 12; }
+/* US-0306 FR4: the side panel, an LCARS card with a steel elbow on its left. */
+.bolt-dag:has(.dag-panel) { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; align-items: start; }
+.bolt-dag:has(.dag-panel) .dag-tools { grid-column: 1 / -1; }
+.dag-panel { padding: 8px 12px; background: var(--slate-1); border-left: 12px solid var(--steel); border-top-left-radius: 18px; }
+.dag-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.dag-panel h3 { margin: 0; font: 400 18px var(--font-head); letter-spacing: 0.02em; }
+.dag-panel h4 { margin: 10px 0 2px; color: var(--text-2); font: 400 12px var(--font-head); letter-spacing: 0.04em; text-transform: uppercase; }
+.dag-panel ul { list-style: none; margin: 0; padding: 0; }
+.dag-panel p { margin: 0; }
 
 /* Artifact reader: file tree and Markdown. Prose uses a reading font; the frame keeps Antonio. */
 .artifact-reader { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -2121,6 +2151,7 @@ button.tool-row-path:hover { color: var(--steel-text); }
 :root:is([data-motion='reduced'], [data-motion='off']) .lcars-live-dot { box-shadow: 0 0 0 3px var(--steel-a25); }
 :root:is([data-motion='reduced'], [data-motion='off']) .splash-mark { filter: drop-shadow(0 0 12px var(--amber-a45)); }
 :root:is([data-motion='reduced'], [data-motion='off']) .dag-node.unit-running { filter: drop-shadow(0 0 6px var(--steel-a60)); }
+:root:is([data-motion='reduced'], [data-motion='off']) .dag-edge-pulse { stroke-dasharray: none; } /* US-0306 FR2.2: lit, not moving */
 /* An unanswered question: Full pulses, Dämpad glows statically, Av is red without glow (US-0505 FR2.5). */
 :root[data-motion='reduced'] .question-popup.is-overdue .question-popup-head { box-shadow: 0 0 0 2px var(--alert-a90), 0 0 16px var(--alert-a45); }
 .settings-frame .settings-group { border-top: 0; padding-top: 0; } /* the frame's bar already heads it (US-0012) */
