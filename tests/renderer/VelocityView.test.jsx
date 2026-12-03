@@ -85,13 +85,14 @@ const VELOCITY = {
 };
 
 let changed;
-async function renderView(result = VELOCITY) {
+async function renderView(result = VELOCITY, aiShare = null, props = {}) {
   window.bridge = {
     getVelocity: vi.fn(async () => result),
     onProjectChanged: vi.fn((cb) => ((changed = cb), () => {})),
-    onFeaturesChanged: vi.fn(() => () => {})
+    onFeaturesChanged: vi.fn(() => () => {}),
+    ...(aiShare ? { getAiShare: vi.fn(async () => aiShare) } : {})
   };
-  render(<VelocityView projectId="p1" space="default" />);
+  render(<VelocityView projectId="p1" space="default" {...props} />);
   await screen.findByTestId('velocity-chart');
 }
 
@@ -291,5 +292,68 @@ describe('the Delivery section (US-1304 FR6)', () => {
     await renderView();
     expect(screen.getByTestId('velocity-stories').querySelector('thead').textContent).toContain(t('velocity.stories.leadTime'));
     expect(screen.queryByTestId('velocity-delivery')).toBeNull();
+  });
+});
+
+// US-1306 FR6.2, FR6.3, FR5.2, FR1.3: the AI share section, from project:aiShare's merged PRs.
+describe('the AI share section (US-1306 FR6.2, FR6.3)', () => {
+  const W = 7 * 24 * H;
+  const pr = (n, mergedAt, lines, evidence = true) => ({
+    sha: `s${n}`,
+    pr: n,
+    story: 'US-1306',
+    mergedAt,
+    subject: `feat(US-1306): del ${n} (#${n})`,
+    evidence,
+    estimate: true,
+    basis: 'intent',
+    agent: 0,
+    hand: 0,
+    mixed: 0,
+    byTool: {},
+    ...lines
+  });
+  const SHARE = {
+    prs: [pr(1, T0, { agent: 75, hand: 25, byTool: { 'claude|claude-opus-5-5': 75 } }), pr(2, T0 + W, { hand: 40 }), pr(3, T0 + W, {}, false)]
+  };
+
+  it('shows the total share, the share of PRs with agent work and the no evidence count', async () => {
+    await renderView(VELOCITY, SHARE);
+    const section = await screen.findByTestId('ai-share-velocity');
+    expect(window.bridge.getAiShare).toHaveBeenCalledWith('p1', 'default');
+    expect(within(section).getByTestId('ai-share-total').textContent).toContain('54'); // 75 of 140 lines
+    expect(within(section).getByTestId('ai-share-prs').textContent).toContain('50'); // 1 of 2 PRs with evidence
+    expect(within(section).getByTestId('ai-share-no-evidence').textContent).toBe(t('aiShare.noEvidence', { n: 1 }));
+    expect(within(section).getByTestId('ai-share-estimate').textContent).toBe(t('aiShare.method'));
+  });
+
+  it('gives one row per week with its share', async () => {
+    await renderView(VELOCITY, SHARE);
+    const weeks = await screen.findAllByTestId('ai-share-week');
+    expect(weeks).toHaveLength(2);
+    expect(weeks[0].textContent).toContain('75');
+    expect(weeks[1].textContent).toContain('0');
+  });
+
+  it('splits the agent lines by harness and model, and names Codex and Kiro as not read yet', async () => {
+    await renderView(VELOCITY, SHARE);
+    const [tool] = await screen.findAllByTestId('ai-share-tool');
+    expect(tool.textContent).toContain('Claude Code');
+    expect(tool.textContent).toContain('opus-5-5');
+    expect(tool.textContent).toContain('75');
+    const notRead = screen.getAllByTestId('ai-share-not-read').map((el) => el.textContent);
+    expect(notRead).toEqual([t('aiShare.notReadYet', { harness: 'Codex' }), t('aiShare.notReadYet', { harness: 'Kiro' })]);
+  });
+
+  it('shows the off line with a link to the setting while it is off, and nothing without the bridge', async () => {
+    const onAiShareSettings = vi.fn();
+    await renderView(VELOCITY, { off: true }, { onAiShareSettings });
+    fireEvent.click(await screen.findByTestId('ai-share-settings-link'));
+    expect(onAiShareSettings).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('ai-share-velocity')).toBeNull();
+    cleanup();
+    await renderView();
+    expect(screen.queryByTestId('ai-share-off')).toBeNull();
+    expect(screen.queryByTestId('ai-share-velocity')).toBeNull();
   });
 });

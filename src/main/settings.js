@@ -162,7 +162,9 @@ function sanitizeProject(raw) {
     // The project's rate table (US-0211 FR1.2); left out when unset, cleared or invalid, so the settings files decide.
     ...(raw?.ratesPath && isValidRatesPath(raw.ratesPath) ? { ratesPath: raw.ratesPath } : {}),
     // The session handoff (US-0213 FR6.1); left out until saved, so HANDOFF_DEFAULTS apply where it is read.
-    ...(raw?.handoff !== undefined ? { handoff: sanitizeHandoff(raw.handoff) } : {})
+    ...(raw?.handoff !== undefined ? { handoff: sanitizeHandoff(raw.handoff) } : {}),
+    // The AI share opt-in (US-1306 FR1.1); left out until saved, and absent reads as off.
+    ...(typeof raw?.aiShare === 'boolean' ? { aiShare: raw.aiShare } : {})
   };
 }
 
@@ -287,6 +289,9 @@ export async function setProjectSettings(root, partial) {
     throw new Error(t('errors.invalidValue', { what: 'ratesPath', value: String(partial.ratesPath) }));
   }
   if (partial?.handoff !== undefined) checkHandoff(partial.handoff);
+  if (partial?.aiShare !== undefined && typeof partial.aiShare !== 'boolean') {
+    throw new Error(t('errors.invalidValue', { what: 'aiShare', value: String(partial.aiShare) }));
+  }
   if (partial?.agentCommands !== undefined) checkAgentCommands(partial.agentCommands);
   if (partial?.resumeCommands !== undefined) checkResumeCommands(partial.resumeCommands);
   const given = Object.fromEntries(Object.entries(partial ?? {}).filter(([, v]) => v !== undefined));

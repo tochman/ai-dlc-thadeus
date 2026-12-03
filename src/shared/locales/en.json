@@ -1044,6 +1044,30 @@
       "failed": "The link could not be saved: {error}"
     }
   },
+  "aiShare": {
+    "label": "AI share",
+    "badge": "AI {share} %",
+    "share": "{share} % of the lines were written by an agent",
+    "noShare": "No share: no PR has evidence of agent work to count",
+    "lines": "Agent {agent} · by hand {hand} · mixed {mixed} lines",
+    "prLines": "agent {agent} · by hand {hand} · mixed {mixed}",
+    "noEvidence": "{n, plural, one {# PR has no evidence and is not counted} other {# PRs have no evidence and are not counted}}",
+    "prNoEvidence": "no evidence",
+    "method": "File-level estimate, from session transcripts",
+    "off": "The AI share is off for this project.",
+    "openSettings": "Turn it on in the settings",
+    "prs": "Merged PRs",
+    "title": "AI share",
+    "total": "Share of the lines",
+    "prShare": "PRs with agent work",
+    "week": "Week",
+    "weekShare": "Share",
+    "tools": "Agent lines by tool and model",
+    "tool": "Tool",
+    "model": "Model",
+    "linesColumn": "Lines",
+    "notReadYet": "{harness}: not read yet"
+  },
   "features": {
     "source": {
       "remote": "Planning from {ref}",
@@ -1439,6 +1463,8 @@
       "title": "Project settings",
       "titleFor": "Project settings: {name}",
       "featureDocsLegend": "Feature docs",
+      "aiShareLabel": "Show the AI share of delivered code",
+      "aiShareHelp": "Reads the Claude Code and opencode session transcripts on this computer and the git history. Nothing is sent anywhere.",
       "deliveryLegend": "How the project ships",
       "planningBranchLabel": "Branch for planning when main is protected",
       "planningBranchHelp": "Release planning is pushed here and merged into main through a pull request.",

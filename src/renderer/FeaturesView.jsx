@@ -3,6 +3,7 @@
 // the view also lists releases (US-0603 FR3), where releases are made, filled and deleted by hand (US-0605); with
 // Continuous deployment all of it is hidden (FR4.1, US-0605 FR5).
 // US-1305 FR3: each release's fix stories and prerelease mark beside its cost.
+// US-1306 FR6.1, FR1.3: the AI share in the story, epic and release views, or the off line linking to the setting.
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileContent } from './ArtifactReader.jsx';
@@ -14,7 +15,8 @@ import { STATUS_MARKER } from '../main/parsers/features.js';
 import { DELIVERY_DEFAULT, buildReleases, canDelete, newReleaseError, nextVersions, releaseOf, releaseOptions } from '../main/parsers/releases.js';
 import { EMPTY_FILTERS, NO_RELEASE, filterOptions, isActive, matches, storyRows } from './storyFilter.js';
 import { rollUp } from '../main/parsers/storyCost.js'; // US-1303
-import { CostBadge, CostDetail } from './StoryCost.jsx';
+import { AiShareDetail, AiShareOff, CostBadge, CostDetail, sharePercent, useAiShare } from './StoryCost.jsx';
+import { rollUp as rollUpAiShare } from '../main/parsers/aiShare.js'; // US-1306
 
 const errorText = (err) => String(err?.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 // Pågår is steel (active), Klar and Driftsatt a light slate block, Planerad an outline (FR1.3, US-0603 FR6).
@@ -376,7 +378,7 @@ const storiesWithoutRelease = (epics) =>
  * go through the view's shared lock (`locked`, `lockedWrite`, US-0608 FR1.2); a refusal or failure is said in one
  * sentence (NFR3).
  */
-function ReleasesView({ projectId, space, features, onOpenStory, locked, lockedWrite, costs }) {
+function ReleasesView({ projectId, space, features, onOpenStory, locked, lockedWrite, costs, shares }) {
   const { t } = useTranslation();
   const [error, setError] = useState(null);
   const delivery = useDelivery(projectId, space);
@@ -428,7 +430,7 @@ function ReleasesView({ projectId, space, features, onOpenStory, locked, lockedW
         {releases.length === 0 ? (
           <p className="muted">{t('features.releases.empty')}</p>
         ) : (
-          <ReleaseRows {...{ releases, unassigned, locked, setStory, write, projectId, onOpenStory, costs, delivery }} />
+          <ReleaseRows {...{ releases, unassigned, locked, setStory, write, projectId, onOpenStory, costs, shares, delivery }} />
         )}
       </ListDrawer>
     </aside>
@@ -475,7 +477,7 @@ function ReleaseQuality({ delivery, version }) {
 }
 
 /** US-0603 FR3, US-0605: the release rows, square blocks whose strip carries the state (planned live, released done). */
-function ReleaseRows({ releases, unassigned, locked, setStory, write, projectId, onOpenStory, costs, delivery }) {
+function ReleaseRows({ releases, unassigned, locked, setStory, write, projectId, onOpenStory, costs, shares, delivery }) {
   const { t } = useTranslation();
   const bridge = window.bridge;
   return (
@@ -488,6 +490,11 @@ function ReleaseRows({ releases, unassigned, locked, setStory, write, projectId,
               {!r.released ? t('features.releases.planned') : r.date ? t('features.releases.releasedOn', { date: r.date }) : t('features.releases.released')}
             </span>
             <CostBadge figure={costs?.releases[r.version]} />
+            {shares?.releases[r.version]?.share != null && (
+              <span className="tag" data-testid="features-view-release-ai-share">
+                {t('aiShare.badge', { share: sharePercent(shares.releases[r.version].share) })}
+              </span>
+            )}
           </span>
           <span className="muted">{t('features.releases.storyCount', { n: r.stories.length })}</span>
           <CostDetail figure={costs?.releases[r.version]} testId="features-view-release-cost" />
@@ -556,11 +563,12 @@ function ReleaseRows({ releases, unassigned, locked, setStory, write, projectId,
   );
 }
 
-function StoryDetail({ id, story, links, onOpenIntent, release, figure }) {
+function StoryDetail({ id, story, links, onOpenIntent, release, figure, share, ai }) {
   const { t } = useTranslation();
   return (
     <div id={id} className="file-view features-story" role="region" aria-label={story.id} data-testid="features-view-story-detail">
       <CostDetail figure={figure} />
+      {ai?.off ? <AiShareOff onOpenSettings={ai.onAiShareSettings} /> : <AiShareDetail figure={share} list />}
       {release && <ReleasePicker {...release} story={story} />}
       {release && <PlanningSync projectId={release.projectId} features={release.features} reapply={false} />}
       {links.length > 0 && (
@@ -639,7 +647,7 @@ function StoryFilters({ prefix, filters, setFilters, options, count }) {
  * `features`: given with the Releases delivery setting, so each story gets its release picker (US-0603 FR2).
  * `releases`: the release filter's values, or null to hide it (US-0604 FR2, FR4.2).
  */
-function EpicDetail({ projectId, epic, links, storyId, setStoryId, onOpenIntent, features, releases, lock, costs }) {
+function EpicDetail({ projectId, epic, links, storyId, setStoryId, onOpenIntent, features, releases, lock, costs, ai }) {
   const { t } = useTranslation();
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const stories = epic.parsed?.stories ?? [];
@@ -665,6 +673,7 @@ function EpicDetail({ projectId, epic, links, storyId, setStoryId, onOpenIntent,
           </div>
         )}
         <CostDetail figure={costs?.epics[epic.id]} testId="features-view-epic-cost" />
+        <AiShareDetail figure={ai?.shares?.epics[epic.id]} testId="features-view-epic-ai-share" />
         {epic.file && <FileActions projectId={projectId} rel={epic.file} />}
         {(epic.parsed?.warnings ?? []).map((w) => (
           <p key={w} className="tag-warn" role="note">
@@ -722,6 +731,8 @@ function EpicDetail({ projectId, epic, links, storyId, setStoryId, onOpenIntent,
                         onOpenIntent={onOpenIntent}
                         release={features ? { projectId, features, epic, ...lock } : null}
                         figure={costs?.stories[s.id]}
+                        share={ai?.shares?.stories[s.id]}
+                        ai={ai}
                       />
                     </div>
                   )}
@@ -755,7 +766,8 @@ export default function FeaturesView({
   onTab,
   cost = null,
   delivered = null,
-  space = null // US-1305 FR3: the AI-DLC space whose delivery figures the Releases view reads
+  space = null, // US-1305 FR3: the AI-DLC space whose delivery figures the Releases view reads
+  onAiShareSettings // US-1306 FR1.3: opens the project setting from the off line
 }) {
   const { t } = useTranslation();
   const epics = features?.available ? features.epics : [];
@@ -768,10 +780,11 @@ export default function FeaturesView({
   const showReleases = releases && tab === 'releases';
   // US-1303 FR2–FR4, NFR4: rolled up from the cost already loaded for the cost panel; no read of its own.
   // ponytail: recomputed on every render (a few hundred intents and stories at most); memoise if it ever shows.
-  const costs =
-    cost?.available && delivered
-      ? rollUp({ delivered: delivered.stories, perIntent: cost.perIntent, epics, releases: buildReleases(epics, features?.tags, features?.plans) })
-      : null;
+  const built = buildReleases(epics, features?.tags, features?.plans);
+  const costs = cost?.available && delivered ? rollUp({ delivered: delivered.stories, perIntent: cost.perIntent, epics, releases: built }) : null;
+  // US-1306 FR6.1, FR1.3: the AI share rolled up the same way, or the off line linking to the setting.
+  const aiShare = useAiShare(projectId, space);
+  const ai = { shares: aiShare?.prs ? rollUpAiShare({ prs: aiShare.prs, epics, releases: built }) : null, off: aiShare?.off === true, onAiShareSettings };
 
   // US-0608 FR1.2: one lock for the release list and the story picker. A write that changed the docs here keeps it
   // until a load whose hashes differ from those it went out with; any other answer unlocks at once.
@@ -921,6 +934,7 @@ export default function FeaturesView({
               releases={options.releases}
               lock={{ locked, write: lockedWrite }}
               costs={costs}
+              ai={ai}
             />
           </Frame>
         </section>
@@ -937,6 +951,7 @@ export default function FeaturesView({
             locked={locked}
             lockedWrite={lockedWrite}
             costs={costs}
+            shares={ai.shares}
           />
         </Frame>
       );

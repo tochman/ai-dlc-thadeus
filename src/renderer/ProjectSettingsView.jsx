@@ -114,6 +114,8 @@ function DocsSection({ projectId, settings, onSetup, motion }) {
   const [delivery, setDelivery] = useState(savedDelivery);
   const [branch, setBranch] = useState(savedBranch);
   const [rates, setRates] = useState(savedRates);
+  const savedAiShare = settings.aiShare === true; // US-1306 FR1.1: off until turned on
+  const [aiShare, setAiShare] = useState(savedAiShare);
   const { save, saving, status, clear } = useSectionSave(projectId);
   const load = () => {
     setMode(settings.featureDocs);
@@ -121,12 +123,13 @@ function DocsSection({ projectId, settings, onSetup, motion }) {
     setDelivery(savedDelivery);
     setBranch(savedBranch);
     setRates(savedRates);
+    setAiShare(savedAiShare);
   };
   const reset = () => {
     load();
     clear();
   };
-  useEffect(load, [settings.featureDocs, settings.featuresPath, savedDelivery, savedBranch, savedRates]); // the saved values, also after our own save
+  useEffect(load, [settings.featureDocs, settings.featuresPath, savedDelivery, savedBranch, savedRates, savedAiShare]); // the saved values, also after our own save
   const validPath = isValidFeaturesPath(path);
   const validBranch = isValidBranchName(branch);
   const validRates = isValidRatesPath(rates);
@@ -143,7 +146,8 @@ function DocsSection({ projectId, settings, onSetup, motion }) {
             featuresPath: path,
             ...(delivery !== savedDelivery ? { delivery } : {}),
             ...(branch !== savedBranch ? { planningBranch: branch } : {}),
-            ...(rates !== savedRates ? { ratesPath: rates } : {})
+            ...(rates !== savedRates ? { ratesPath: rates } : {}),
+            ...(aiShare !== savedAiShare ? { aiShare } : {})
           });
         }
       }}
@@ -227,6 +231,13 @@ function DocsSection({ projectId, settings, onSetup, motion }) {
             {t('settings.project.ratesPathInvalid')}
           </p>
         )}
+        <div className="field">
+          <label className="check">
+            <input type="checkbox" checked={aiShare} onChange={(e) => setAiShare(e.target.checked)} data-testid="project-settings-ai-share" />
+            {t('settings.project.aiShareLabel')}
+          </label>
+          <span className="muted">{t('settings.project.aiShareHelp')}</span>
+        </div>
         {onSetup && (
           <p className="settings-setup">
             <span className="muted">{t('settings.project.noDocs')}</span>

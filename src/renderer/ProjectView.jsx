@@ -161,7 +161,7 @@ function AidlcProject({
           delivered={delivered}
         />
       )}
-      {view === 'velocity' && <VelocityView projectId={projectId} space={p.space} />}
+      {view === 'velocity' && <VelocityView projectId={projectId} space={p.space} onAiShareSettings={() => onView?.('config', { configSection: 'docs' })} />}
       {/* Kept mounted, so the fetched status and changes survive a switch to another view. */}
       <div hidden={view !== 'github' || teamSection === 'machines'} className={teamIn || undefined}>
         <RefreshPanel
@@ -561,6 +561,7 @@ function ProjectContent({
               cost={onAidlc ? cost : null}
               delivered={delivered}
               space={onAidlc ? project.detection.activeSpace : null}
+              onAiShareSettings={() => onView?.('config', { configSection: 'docs' })}
             />
           )}
           <ProfileSwitchDialog

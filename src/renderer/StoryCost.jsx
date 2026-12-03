@@ -1,7 +1,8 @@
 // US-1303 FR5, FR6, NFR2, NFR3: what a story, an epic or a release cost to build. The figure next to its status, its
 // detail with the fold-out split, and the cost panel's "Not linked to a story" list with a story picker. The figures
 // come from rollUp (parsers/storyCost.js) over the cost the cost panel already holds (NFR4).
-import { useState } from 'react';
+// US-1306 FR1.3, FR5, FR6.1: the AI share beside it, rolled up by parsers/aiShare.js, and the line shown while it is off.
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pill, ReadoutTable, SectionHeading } from './Lcars.jsx';
 import { formatTokens, formatUsd, shortModel, tokenBreakdown } from './format.js';
@@ -81,6 +82,80 @@ export function CostDetail({ figure, testId = 'story-cost-detail' }) {
           <SplitTable caption={t('cost.perModel')} rows={figure.byModel} name={shortModel} />
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * US-1306 FR1, FR7: the merged PRs' AI share from main, read once when the view opens. null while loading or without the
+ * bridge, `{ off: true }` while the project setting is off, else `{ prs }`.
+ */
+export function useAiShare(projectId, space) {
+  const [result, setResult] = useState(null);
+  useEffect(() => {
+    // ponytail: read once per open view; a new merge shows when the view opens again, add a reload on a git event if missed.
+    if (!projectId || !window.bridge?.getAiShare) return undefined;
+    let live = true;
+    window.bridge
+      .getAiShare(projectId, space)
+      .then((r) => live && setResult(r ?? null))
+      .catch((err) => console.warn('Kunde inte läsa AI-andelen:', err?.message ?? err));
+    return () => {
+      live = false;
+    };
+  }, [projectId, space]);
+  return result;
+}
+
+/** US-1306 FR6, NFR2: a share as a whole percent. */
+export const sharePercent = (share) => Math.round(share * 100);
+
+/** US-1306 FR1.3: the line shown while the setting is off, with a link to it. */
+export function AiShareOff({ onOpenSettings }) {
+  const { t } = useTranslation();
+  return (
+    <p className="muted ai-share-off" data-testid="ai-share-off">
+      {t('aiShare.off')}{' '}
+      {onOpenSettings && (
+        <Pill tone="quiet" onClick={onOpenSettings} data-testid="ai-share-settings-link">
+          {t('aiShare.openSettings')}
+        </Pill>
+      )}
+    </p>
+  );
+}
+
+/** US-1306 FR5, FR6.1: the share, the agent, hand and mixed lines, the "no evidence" count, the method and, with `list`, the PRs. */
+export function AiShareDetail({ figure, list = false, testId = 'ai-share-detail' }) {
+  const { t } = useTranslation();
+  if (!figure) return null;
+  return (
+    <div className="ai-share" data-testid={testId}>
+      <p>
+        <span className="field-label">{t('aiShare.label')}</span>{' '}
+        <span data-testid="ai-share-share">{figure.share === null ? t('aiShare.noShare') : t('aiShare.share', { share: sharePercent(figure.share) })}</span>
+      </p>
+      <p className="muted" data-testid="ai-share-lines">
+        {t('aiShare.lines', { agent: figure.agent, hand: figure.hand, mixed: figure.mixed })}
+      </p>
+      {figure.noEvidence > 0 && (
+        <p className="tag-warn" role="note" data-testid="ai-share-no-evidence">
+          {t('aiShare.noEvidence', { n: figure.noEvidence })}
+        </p>
+      )}
+      {list && (
+        <ul className="intent-rows" aria-label={t('aiShare.prs')}>
+          {figure.list.map((p) => (
+            <li key={p.sha} data-testid="ai-share-pr">
+              <span className="intent-slug">#{p.pr}</span> {p.subject} ·{' '}
+              <span className="muted">{p.evidence ? t('aiShare.prLines', { agent: p.agent, hand: p.hand, mixed: p.mixed }) : t('aiShare.prNoEvidence')}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="muted" data-testid="ai-share-estimate">
+        {t('aiShare.method')}
+      </p>
     </div>
   );
 }

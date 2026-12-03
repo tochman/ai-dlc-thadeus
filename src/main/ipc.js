@@ -91,6 +91,7 @@ import { createPulseHub, wirePulse } from './pulse.js'; // US-0418
 import { listTree, readForEdit, writeFileSafe } from './fileWrite.js';
 import { featureWatchPaths, loadFeatures, loadPlanningFeatures, loadStoryLinks } from './features.js';
 import { loadDelivered, setHandLink } from './storyLinks.js'; // US-1303
+import { loadAiShare } from './aiShare.js'; // US-1306
 import { SPECKIT_WATCH_PATHS, listedFeatures, loadSpeckitFeatures } from './speckitFeatures.js';
 import { addMark, markFile, removeMark } from './speckitArchive.js'; // US-1411
 import { loadSpeckitRules } from './speckitRules.js'; // US-1404
@@ -1277,6 +1278,30 @@ const handlers = {
   // US-1302 FR1–FR7, NFR4: the project's savings hints and dismissed ids, asked for when the Savings section shows, never
   // during the overview load. Read only (NFR1).
   // ponytail: the audits are read again here, beside loadCrossMachineCost's own read, as intent:rework does.
+  // US-1306 FR1/FR3: the AI share per merged PR. Off unless the project opted in, and then nothing is read (NFR2).
+  // The renderer rolls the PRs up per story, epic, release and week; here each story gets the start of every intent delivering it.
+  'project:aiShare': async (_event, projectId, space) => {
+    const p = project(projectId);
+    if ((await getProjectSettings(p.root)).aiShare !== true) return { off: true };
+    const { intents } = space ? await loadIntentList(p.root, String(space), []) : { intents: [] };
+    const present = intents.filter((i) => !i.missingOnDisk);
+    const { stories } = await loadDelivered(
+      p.root,
+      space,
+      present.map((i) => i.dirName)
+    );
+    const storyStarts = {};
+    for (const i of present) {
+      if (!Number.isFinite(i.createdMs)) continue;
+      for (const id of stories?.[i.dirName] ?? []) (storyStarts[id] ??= []).push(i.createdMs);
+    }
+    return loadAiShare({
+      root: p.root,
+      projectsDir: CLAUDE_PROJECTS,
+      storyStarts,
+      loadOpencode: async () => ({ records: await readOpencodeActivityRecords(p.root), messages: await readOpencodeMessages(p.root) })
+    });
+  },
   'project:savings': async (_event, projectId, space) => {
     const p = project(projectId);
     const { intents } = await loadIntentList(p.root, space, []);
@@ -1883,7 +1908,8 @@ const handlers = {
       planningBranch: partial?.planningBranch, // the docs branch for a protected main (US-0607 FR3.3)
       ratesPath: partial?.ratesPath, // the project's rate table (US-0211 FR1.2)
       handoff: partial?.handoff, // the session handoff (US-0213 FR6.1), checked in settings.js
-      agentCommands: partial?.agentCommands // the agent command per harness (US-0806 FR1.3), checked in settings.js
+      agentCommands: partial?.agentCommands, // the agent command per harness (US-0806 FR1.3), checked in settings.js
+      aiShare: partial?.aiShare // the AI share opt-in (US-1306 FR1), checked in settings.js
     });
     await syncFeaturesWatch(projectId);
     sendFeaturesChanged(projectId, p); // the open view reloads with the new setting
