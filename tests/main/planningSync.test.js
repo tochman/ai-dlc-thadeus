@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { promises as fs, chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { loadFeatures } from '../../src/main/features.js';
+import { loadFeatures, loadPlanningFeatures } from '../../src/main/features.js';
 import { addAction, addContent, readRecord, setProtectedMain } from '../../src/main/planningRecord.js';
 import {
   createScheduler,
@@ -511,6 +511,47 @@ describe('where the planning is read from, and stale queued changes (US-0036)', 
   });
 });
 
+// US-0059 FR1: off the target a release action waits in a worktree for its commit and push; the release list shows it
+// at once, over what the ref has, and drops it once the ref's file has moved on.
+describe('a release action on a story branch shows at once (US-0059 FR1)', () => {
+  beforeEach(() => setup());
+  const statusOf = async (id) => (await loadPlanningFeatures(ctx)).epics[0].parsed.stories.find((s) => s.id === id).statusText;
+  const versions = async () => (await loadPlanningFeatures(ctx)).plans.map((p) => p.version);
+
+  it('FR1.1: a pick shows in the release list, and the story branch is untouched (FR1.3)', async () => {
+    storyBranch();
+    await setRelease('US-0101', 'v1.0.0');
+    expect(await statusOf('US-0101')).toBe('Planned, for v1.0.0');
+    expect(status()).toBe('');
+  });
+
+  it('FR1.1: two picks in the window both show', async () => {
+    storyBranch();
+    await setRelease('US-0101', 'v1.0.0');
+    await setRelease('US-0102', 'v1.0.0');
+    expect([await statusOf('US-0101'), await statusOf('US-0102')]).toEqual(['Planned, for v1.0.0', 'Planned, for v1.0.0']);
+  });
+
+  it('FR1.2: a take-out, a plan create and a plan remove show too', async () => {
+    storyBranch();
+    await setRelease('US-0101', 'v1.0.0');
+    await setRelease('US-0101', null);
+    expect(await statusOf('US-0101')).toBe('Planned');
+    await planAction(ctx, { kind: 'createRelease', version: 'v2.0.0' });
+    expect(await versions()).toEqual(['v1.0.0', 'v2.0.0']);
+    await planAction(ctx, { kind: 'deleteRelease', version: 'v2.0.0' });
+    expect(await versions()).toEqual(['v1.0.0']);
+  });
+
+  it("FR1.1: the preview goes once the ref's file has changed", async () => {
+    storyBranch();
+    await setRelease('US-0101', 'v1.0.0');
+    await moveMain(EPIC, EPIC_TEXT.replace('**US-0102: Second story** 📋 Planned', '**US-0102: Second story** 📋 Planned, for v0.2.13'));
+    run(clone, 'fetch', '-q');
+    expect([await statusOf('US-0101'), await statusOf('US-0102')]).toEqual(['Planned', 'Planned, for v0.2.13']);
+  });
+});
+
 // US-0038: on 2026-11-20 an old app commit (a first draft of docs/releases/0.2.13.md) conflicted on every rebase, so
 // nothing was pushed again. These rebuild that: a dash/planning commit made before main moved past its file.
 describe('an old planning commit never blocks the sync (US-0038)', () => {
@@ -790,6 +831,13 @@ describe('subjectOf (US-0033 AC2, AC4)', () => {
     expect(subjectOf([{ kind: 'setRelease', version: 'v1.0.0', storyIds: ids(6) }])).toBe(
       'docs: plan US-1401, US-1402, US-1403, US-1404, US-1405 and 1 more for v1.0.0'
     );
+  });
+
+  it('names a story once when several waiting actions name it (US-0059 FR2.1)', () => {
+    const pick = { kind: 'setRelease', version: 'v0.3.32', storyIds: ['US-0058'] };
+    expect(subjectOf([pick, pick])).toBe('docs: plan US-0058 for v0.3.32');
+    const out = { kind: 'setRelease', version: null, storyIds: ['US-0058'] };
+    expect(subjectOf([out, out])).toBe('docs: take US-0058 out of their release');
   });
 
   it('names nothing when no story can be told', () => {

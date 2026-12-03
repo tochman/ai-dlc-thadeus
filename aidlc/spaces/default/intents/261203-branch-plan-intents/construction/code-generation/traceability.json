@@ -1,0 +1,70 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": [
+    "FR1.1",
+    "FR1.2",
+    "FR1.3",
+    "FR2.1",
+    "FR3.1",
+    "FR3.2",
+    "NFR1",
+    "NFR2",
+    "NFR3"
+  ],
+  "coverage": [
+    {
+      "id": "FR1.1",
+      "status": "OK",
+      "target": "src/main/planningSync.js",
+      "note": "previewText, previewList, replayPreviews, keepPreviews; src/main/features.js loadPlanningFeatures; tests/main/planningSync.test.js US-0059 FR1 block"
+    },
+    {
+      "id": "FR1.2",
+      "status": "OK",
+      "target": "src/main/planningSync.js",
+      "note": "previewList for plan create and remove; tests/main/planningSync.test.js FR1.2"
+    },
+    {
+      "id": "FR1.3",
+      "status": "OK",
+      "target": "src/main/planningSync.js",
+      "note": "planAction writes only in the worktree; tests/main/planningSync.test.js status clean"
+    },
+    {
+      "id": "FR2.1",
+      "status": "OK",
+      "target": "src/main/planningSync.js",
+      "note": "subjectOf dedupes per release; tests/main/planningSync.test.js"
+    },
+    {
+      "id": "FR3.1",
+      "status": "OK",
+      "target": "src/main/parsers/intents.js",
+      "note": "mergeIntents state-file set; src/main/projectService.js loadIntentList; tests/main/intents.test.js"
+    },
+    {
+      "id": "FR3.2",
+      "status": "OK",
+      "target": "src/main/parsers/intents.js",
+      "note": "folder with aidlc-state.md keeps missingInIndex; tests/main/intents.test.js"
+    },
+    {
+      "id": "NFR1",
+      "status": "OK",
+      "target": "tests/main/planningSync.test.js",
+      "note": "failing tests first, Red runs in code-summary.md"
+    },
+    {
+      "id": "NFR2",
+      "status": "OK",
+      "target": "eslint.config.mjs",
+      "note": "ESLint and Prettier clean on touched files"
+    },
+    {
+      "id": "NFR3",
+      "status": "OK",
+      "target": "src/main/planningSync.js",
+      "note": "previews validated by hash, no worktree or network per read"
+    }
+  ]
+}

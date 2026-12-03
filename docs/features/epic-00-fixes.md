@@ -8,7 +8,7 @@
 
 **Stories:** US-0001, US-0002, US-0003, US-0004, US-0005, US-0006, US-0007, US-0008, US-0009, US-0010, US-0011, US-0012, US-0013, US-0014, US-0015, US-0016, US-0017, US-0018, US-0019, US-0020, US-0021, US-0022, US-0023, US-0024, US-0025, US-0026, US-0027, US-0028, US-0029, US-0030, US-0031, US-0032, US-0033, US-0034, US-0035, US-0036, US-0037, US-0038, US-0039, US-0040, US-0041, US-0042, US-0043, US-0044, US-0045, US-0046, US-0047, US-0048, US-0049, US-0050, US-0051, US-0052, US-0053, US-0054, US-0055, US-0056, US-0057, US-0058, US-0059, US-0060, US-0061, US-0062, US-0063, US-0064, US-0065, US-0066, US-0067, US-0068, US-0069, US-0070, US-0071, US-0072
 
-**Status (2026-12-03):** ✅ US-0001–US-0020 released (v0.2.3–v0.2.6). ✅ US-0021–US-0023 released in v0.2.7. ✅ US-0024 released in v0.2.8. ✅ US-0025 released in v0.2.9. ✅ US-0026 released in v0.2.9. ✅ US-0027 released in v0.2.9. ✅ US-0028 released in v0.2.10. ✅ US-0029 released in v0.2.10. ✅ US-0030 released in v0.2.10. ✅ US-0031 released in v0.2.10. ✅ US-0032 released in v0.2.11. ✅ US-0033 released in v0.2.11. ✅ US-0034 released in v0.2.12. ✅ US-0035 and US-0036 released in v0.2.13. ✅ US-0037, US-0038, US-0039, US-0040, US-0041 and US-0042 released in v0.2.14. ✅ US-0043 released in v0.2.15. ✅ US-0044 released in v0.2.15. ✅ US-0045 released in v0.2.15. ✅ US-0046 released in v0.2.15. ✅ US-0047 released in v0.3.0. ✅ US-0048 released in v0.3.0. ✅ US-0049 released in v0.3.0. ✅ US-0050, US-0051, US-0052, US-0053 and US-0054 released in v0.3.1. ✅ US-0055 released in v0.3.2. ✅ US-0056 released in v0.3.2. ✅ US-0057 released in v0.3.38. ✅ US-0058 released in v0.3.32. 📋 US-0059 planned for v0.3.40. 📋 US-0060 planned for v0.3.40. ✅ US-0061 released in v0.3.33 (first tagged v0.3.4). ✅ US-0062 released in v0.3.38. ✅ US-0063 released in v0.3.34. ✅ US-0064 released in v0.3.35. ✅ US-0065 released in v0.3.35. ✅ US-0066 released in v0.3.35. ✅ US-0067 released in v0.3.36. ✅ US-0068 released in v0.3.36. ✅ US-0069 released in v0.3.36. ✅ US-0070 released in v0.3.36. ✅ US-0071 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0072 released in v0.3.38. Each story names its release.
+**Status (2026-12-03):** ✅ US-0001–US-0020 released (v0.2.3–v0.2.6). ✅ US-0021–US-0023 released in v0.2.7. ✅ US-0024 released in v0.2.8. ✅ US-0025 released in v0.2.9. ✅ US-0026 released in v0.2.9. ✅ US-0027 released in v0.2.9. ✅ US-0028 released in v0.2.10. ✅ US-0029 released in v0.2.10. ✅ US-0030 released in v0.2.10. ✅ US-0031 released in v0.2.10. ✅ US-0032 released in v0.2.11. ✅ US-0033 released in v0.2.11. ✅ US-0034 released in v0.2.12. ✅ US-0035 and US-0036 released in v0.2.13. ✅ US-0037, US-0038, US-0039, US-0040, US-0041 and US-0042 released in v0.2.14. ✅ US-0043 released in v0.2.15. ✅ US-0044 released in v0.2.15. ✅ US-0045 released in v0.2.15. ✅ US-0046 released in v0.2.15. ✅ US-0047 released in v0.3.0. ✅ US-0048 released in v0.3.0. ✅ US-0049 released in v0.3.0. ✅ US-0050, US-0051, US-0052, US-0053 and US-0054 released in v0.3.1. ✅ US-0055 released in v0.3.2. ✅ US-0056 released in v0.3.2. ✅ US-0057 released in v0.3.38. ✅ US-0058 released in v0.3.32. ✅ US-0059 done, for v0.3.40. ✅ US-0060 done, for v0.3.40. ✅ US-0061 released in v0.3.33 (first tagged v0.3.4). ✅ US-0062 released in v0.3.38. ✅ US-0063 released in v0.3.34. ✅ US-0064 released in v0.3.35. ✅ US-0065 released in v0.3.35. ✅ US-0066 released in v0.3.35. ✅ US-0067 released in v0.3.36. ✅ US-0068 released in v0.3.36. ✅ US-0069 released in v0.3.36. ✅ US-0070 released in v0.3.36. ✅ US-0071 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0072 released in v0.3.38. Each story names its release.
 
 ---
 
@@ -931,31 +931,31 @@
 - **Notes:** Cause (found 2026-11-28, opencode 2.1.4): opencode 2 runs plugins inside a shared `opencode serve` process that it starts on its own. The TUI only connects to it, so the plugin never sees `THADEUS_SESSION_DIR` and stays silent. AI-DLC has no opencode ledger writer either. Cost reads opencode's own database `~/.local/share/opencode/opencode.db` read-only (`src/main/opencodeDb.js`), attributing messages to the intent whose audit was active when recorded (`src/main/parsers/opencodeUsage.js`). Velocity continues to read the audit and Git. Activity and Astrometrics map the database's persisted assistant/tool timeline into text-free shared Activity events and supported project-relative Pulse touches; project close removes imported rows and deduplication state. Regression tests cover timestamp mapping, privacy, project scoping and close-during-refresh. The failing-test criterion is covered by mapper and IPC/store regressions; the full Build and Test suite passed. The timing-test reliability follow-up is recorded in this intent's `construction/build-and-test/test-results.md`.
 - **Dependencies:** US-0506, US-0214
 
-**US-0059: A story added to a release from a story branch shows in the release list** 📋 Planned for v0.3.40
+**US-0059: A story added to a release from a story branch shows in the release list** ✅ Done, for v0.3.40
 - As a **developer planning a release while a story branch is checked out**, in order to **see what goes into the release**, I would like **a story I pick in a planned release's "Add story…" list to show in that release right away**.
 - **Epic:** EPIC-00
 - **Priority:** High
 - **Complexity:** Small (to be confirmed by the investigation)
 - **Background:** Reported 2026-11-28 with a screenshot: picking a story in "Add story…" under the planned release v0.3.32 has no visible effect; the release still says "0 stories". The project was on the story branch `feat/US-0906`. A first look: the pick is saved. The app wrote US-0058 into `docs/releases/0.3.32.md`, marked it "for v0.3.32" and committed it straight to `main` (`b2a262c`, US-0032). But the branch's working tree has neither the plan nor the change, and the release list reads from it, so nothing shows. The commit subject also names the story twice ("plan US-0058, US-0058 for v0.3.32"). The picker is `releases-add-story` in `src/renderer/FeaturesView.jsx`.
 - **Acceptance Criteria:**
-  - [ ] The cause is confirmed and written down in this story's Notes before the fix.
-  - [ ] **Given** a story branch is checked out, **when** I pick a story in "Add story…", **then** the story shows in that release and its count goes up, the same as on `main`.
-  - [ ] The change still reaches `main` once, as today, and the story branch's pull request does not undo it.
-  - [ ] The app's commit names each story once.
-  - [ ] A failing test shows the missing story before the fix, and passes after it.
-- **Notes:** This is the quick fix for the reported case. US-0610 later replaces the read side for every planning change; it refers to this story and does not repeat it.
+  - [x] The cause is confirmed and written down in this story's Notes before the fix.
+  - [x] **Given** a story branch is checked out, **when** I pick a story in "Add story…", **then** the story shows in that release and its count goes up, the same as on `main`.
+  - [x] The change still reaches `main` once, as today, and the story branch's pull request does not undo it.
+  - [x] The app's commit names each story once.
+  - [x] A failing test shows the missing story before the fix, and passes after it.
+- **Notes:** Cause (confirmed 2026-12-03): on a story branch the release list reads the docs at `origin/main` (US-0609), and the pick waits in the app's queue for up to 30 s before it is committed and pushed there, so the list showed the old plan. The fix keeps the texts the waiting action wrote and shows them over the `origin/main` read until that file changes there (`previewText`, `previewList` in `src/main/planningSync.js`). The commit subject now names each story once (`subjectOf`). US-0060: `mergeIntents` now lists a folder with no row only when it holds `aidlc-state.md`. This is the quick fix for the reported case. US-0610 later replaces the read side for every planning change; it refers to this story and does not repeat it.
 - **Dependencies:** US-0605, US-0032, US-0609
 
-**US-0060: An intent whose record lives on another branch is not shown as "Missing in intents.json"** 📋 Planned for v0.3.40
+**US-0060: An intent whose record lives on another branch is not shown as "Missing in intents.json"** ✅ Done, for v0.3.40
 - As a **developer with an intent parked on another branch**, in order to **trust the intent list**, I would like **a folder that holds only the files git ignores to show as an intent on another branch, or not at all, instead of as a broken intent**.
 - **Epic:** EPIC-00
 - **Priority:** Medium
 - **Complexity:** Small
 - **Background:** Reported 2026-11-28 with a screenshot: the intent list shows "release-034 · UNKNOWN STATUS · 0/0 · MISSING IN INTENTS.JSON". The intent's record and its row in `intents.json` are committed on `feat/US-0906` only. The checkout was on another branch, so only the ignored engine files stayed in `aidlc/spaces/default/intents/261127-release-034/` (`.aidlc-engine/`, `runtime-graph.json`). `mergeIntents` in `src/main/parsers/intents.js` treats every folder on disk that has no row as `missingInIndex`. The tag is in `src/renderer/IntentList.jsx`.
 - **Acceptance Criteria:**
-  - [ ] **Given** an intent folder holds no `aidlc-state.md` and only files git ignores, **when** the intent list loads, **then** it does not show "Missing in intents.json". It shows the intent as on another branch, naming the branch when git can tell, or leaves it out.
-  - [ ] A folder with a state file but no row in `intents.json` still shows "Missing in intents.json".
-  - [ ] A failing test shows the wrong tag before the fix, and passes after it.
+  - [x] **Given** an intent folder holds no `aidlc-state.md` and only files git ignores, **when** the intent list loads, **then** it does not show "Missing in intents.json". It shows the intent as on another branch, naming the branch when git can tell, or leaves it out.
+  - [x] A folder with a state file but no row in `intents.json` still shows "Missing in intents.json".
+  - [x] A failing test shows the wrong tag before the fix, and passes after it.
 - **Dependencies:** US-0102
 
 **US-0061: Astrometrics shows opencode 2 tool activity** ✅ Released in v0.3.33 (first tagged v0.3.4)

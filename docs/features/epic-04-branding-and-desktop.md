@@ -492,17 +492,18 @@
   - [x] In the LCARS look, with no new dependency; any new text goes through `t()` in Swedish and English.
 - **Dependencies:** US-0421, US-0422
 
-**US-0424: Astrometrics, third pass: legend in the elbow, a true tilted ring, and glowing lightning only** 📋 Planned for v0.3.40
-- As a **developer watching Astrometrics**, in order to **read the ring as a real instrument and give it all the room it needs**, I would like **the legend and the activity strip placed in the LCARS elbow, the tilted ring drawn in true perspective that I can straighten with the mouse, and all activity drawn as glowing lightning instead of dashed lines**.
+**US-0424: Astrometrics, third pass: legend in the elbow, a true tilted ring, and lightning bolts in place of lines** 📋 Planned for v0.3.40
+- As a **developer watching Astrometrics**, in order to **read the ring as a real instrument and give it all the room it needs**, I would like **the legend and the activity strip placed in the LCARS elbow, the tilted ring drawn in true perspective that I can straighten with the mouse, and every line in the ring replaced by a glowing lightning bolt**.
 - **Epic:** EPIC-04
 - **Priority:** Medium
 - **Complexity:** Medium
-- **Background:** Asked for 2026-12-03. US-0423 moved the legend into a HUD around the ring, but the LCARS elbow beside it is the natural home for it. The default tilt from US-0422 looks squashed rather than seen in perspective, and it cannot be brought back upright. Dashed pulse lines are still drawn next to the flashes; the person wants glowing lightning only, in the style of the reactbits Lightning background (https://reactbits.dev/backgrounds/lightning).
+- **Background:** Asked for 2026-12-03. US-0423 moved the legend into a HUD around the ring, but the LCARS elbow beside it is the natural home for it. The default tilt from US-0422 looks squashed rather than seen in perspective, and it cannot be brought back upright. Lines are still drawn next to the flashes. The person wants the lines gone and replaced by lightning: whatever a line shows today is shown by a lightning bolt instead. The reactbits Lightning background (https://reactbits.dev/backgrounds/lightning) is the reference for how the glowing effect can be made.
 - **Acceptance Criteria:**
   - [ ] **Given** the Astrometrics view, **then** the tool legend, the read, write and delete key and the "Last 15 minutes" activity strip sit in the LCARS elbow of the view, not over the ring area, and the ring gets the space they freed.
   - [ ] **Given** the ring is tilted, **then** it is drawn in true perspective: the near edge larger than the far edge, with labels, marks and agents placed and sized by the same projection.
   - [ ] **Given** a tilted ring, **when** the person drags it with the mouse, **then** it can be straightened up to flat (seen from above) and tilted back within the existing bounds; a double-click still returns it to the default tilt.
-  - [ ] Every activity line is a glowing, flickering lightning bolt (bright core, soft glow); no dashed lines are drawn anywhere in the ring. File actions keep the read, write and delete colours and stay stronger than token use and other activity.
+  - [ ] No line is drawn in the ring, solid or dashed: each link a line shows today (agent to file, read, write, delete, token use and other activity) is drawn as a glowing, flickering lightning bolt (bright core, soft glow) between the same two points instead.
+  - [ ] Each bolt keeps what its line meant: the read, write and delete colours, and file actions stronger than token use and other activity.
   - [ ] Hit-testing of files, agents and the hover callout stays correct at every tilt, zoom and pan.
   - [ ] Under reduced motion the lightning is a still glow without flicker; the ring is a still frame.
   - [ ] Drawn on the existing canvas in the LCARS look, with no new dependency; any new text goes through `t()` in Swedish and English.
