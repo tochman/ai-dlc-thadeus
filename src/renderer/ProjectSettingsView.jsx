@@ -116,6 +116,8 @@ function DocsSection({ projectId, settings, onSetup, motion }) {
   const [rates, setRates] = useState(savedRates);
   const savedAiShare = settings.aiShare === true; // US-1306 FR1.1: off until turned on
   const [aiShare, setAiShare] = useState(savedAiShare);
+  const savedPerPerson = settings.teamPerPerson === true; // US-1307 FR2: off until turned on
+  const [perPerson, setPerPerson] = useState(savedPerPerson);
   const { save, saving, status, clear } = useSectionSave(projectId);
   const load = () => {
     setMode(settings.featureDocs);
@@ -124,12 +126,13 @@ function DocsSection({ projectId, settings, onSetup, motion }) {
     setBranch(savedBranch);
     setRates(savedRates);
     setAiShare(savedAiShare);
+    setPerPerson(savedPerPerson);
   };
   const reset = () => {
     load();
     clear();
   };
-  useEffect(load, [settings.featureDocs, settings.featuresPath, savedDelivery, savedBranch, savedRates, savedAiShare]); // the saved values, also after our own save
+  useEffect(load, [settings.featureDocs, settings.featuresPath, savedDelivery, savedBranch, savedRates, savedAiShare, savedPerPerson]); // the saved values, also after our own save
   const validPath = isValidFeaturesPath(path);
   const validBranch = isValidBranchName(branch);
   const validRates = isValidRatesPath(rates);
@@ -147,7 +150,8 @@ function DocsSection({ projectId, settings, onSetup, motion }) {
             ...(delivery !== savedDelivery ? { delivery } : {}),
             ...(branch !== savedBranch ? { planningBranch: branch } : {}),
             ...(rates !== savedRates ? { ratesPath: rates } : {}),
-            ...(aiShare !== savedAiShare ? { aiShare } : {})
+            ...(aiShare !== savedAiShare ? { aiShare } : {}),
+            ...(perPerson !== savedPerPerson ? { teamPerPerson: perPerson } : {})
           });
         }
       }}
@@ -237,6 +241,13 @@ function DocsSection({ projectId, settings, onSetup, motion }) {
             {t('settings.project.aiShareLabel')}
           </label>
           <span className="muted">{t('settings.project.aiShareHelp')}</span>
+        </div>
+        <div className="field">
+          <label className="check">
+            <input type="checkbox" checked={perPerson} onChange={(e) => setPerPerson(e.target.checked)} data-testid="project-settings-team-per-person" />
+            {t('settings.project.teamPerPersonLabel')}
+          </label>
+          <span className="muted">{t('settings.project.teamPerPersonHelp')}</span>
         </div>
         {onSetup && (
           <p className="settings-setup">

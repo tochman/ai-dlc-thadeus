@@ -659,6 +659,34 @@
       "notRecovered": "inte återställd än",
       "withoutFaultIn": "{n, plural, one {# fix-story saknar} other {# fix-stories saknar}} raden Fault in och räknas inte.",
       "sources": "Källor: feature-dokumenten och audit (ledtid), git-taggar (releaser), GitHub-releaser och fix-stories i EPIC-00 (fel), pull requests."
+    },
+    "group": {
+      "title": "Teaminsikter",
+      "label": "Gruppera efter",
+      "team": "Team",
+      "machine": "Dator",
+      "me": "Jag",
+      "person": "Person",
+      "noMachine": "Ingen dator registrerad",
+      "notMerged": "Inte mergad än",
+      "noMine": "Inget av intenten är ditt än: ingen mergad pull request bär din e-post.",
+      "noEmail": "Din e-post är okänd: git har ingen user.email i den här klonen.",
+      "intents": "Intent",
+      "cost": "Kostnad",
+      "rework": "Andel omarbete",
+      "perStory": "Kostnad per story",
+      "hints": "Sparförslag",
+      "aiShare": "AI-andel"
+    },
+    "patterns": {
+      "title": "Goda mönster",
+      "intro": "Från de {n} avslutade intenten med lägst andel omarbete eller kostnad per story.",
+      "models": "Modeller: {list}",
+      "scopes": "Scopes: {list}",
+      "item": "{name} ({count})",
+      "notEnough": "För lite data än: goda mönster kräver minst tre avslutade intent med en kostnad.",
+      "rulesOn": "Kostnadsregelpaketet är på i det här projektet.",
+      "rulesOff": "Kostnadsregelpaketet är av i det här projektet."
     }
   },
   "cost": {
@@ -1485,6 +1513,8 @@
       "featureDocsLegend": "Feature-beskrivningar",
       "aiShareLabel": "Visa AI-andelen av levererad kod",
       "aiShareHelp": "Läser sessionsloggarna från Claude Code och opencode på den här datorn och git-historiken. Inget skickas någonstans.",
+      "teamPerPersonLabel": "Visa siffror per person",
+      "teamPerPersonHelp": "Lägger till Person under Gruppera efter i Takt, efter författaren till varje mergad pull request. Av som standard: slå bara på det om teamet är överens.",
       "deliveryLegend": "Hur projektet levereras",
       "planningBranchLabel": "Gren för planering när main är skyddad",
       "planningBranchHelp": "Releaseplaneringen pushas hit och mergas in i main genom en pull request.",

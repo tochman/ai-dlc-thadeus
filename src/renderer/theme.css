@@ -2254,6 +2254,9 @@ button.tool-row-path:hover { color: var(--steel-text); }
 .velocity-key--average { height: 2px; background: var(--white); }
 .velocity-sources { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .velocity-sources code { overflow-wrap: anywhere; }
+/* US-1307 FR5: team insights reuse the Week | Month pill row and cost table; Good patterns is a steel-edged panel. */
+.velocity-team { display: flex; flex-direction: column; gap: 8px; }
+.velocity-patterns { display: flex; flex-direction: column; gap: 4px; padding-left: 10px; border-left: 6px solid var(--steel); border-radius: 0 0 0 8px; }
 /* US-1203: the Review tab: readout rows with a state strip at the left edge, the action pill at the right. */
 .story-comments { display: flex; flex-direction: column; gap: 10px; }
 .review-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }

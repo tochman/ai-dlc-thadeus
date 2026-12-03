@@ -5,6 +5,7 @@
 // here from the intent's events with the same pure functions. Status is always text, never colour alone (NFR2).
 // US-1304 FR6: the Delivery section with the DORA readouts, the pull request medians and a row per release.
 // US-1306 FR6.2, FR6.3, FR1.3: the AI share section, or the line linking to the setting while it is off.
+// US-1307 FR1–FR3, FR5: the Group by pills (Team, Machine, Me, Person when opted in), a row per group and Good patterns.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { intentMetrics } from '../main/parsers/velocity.js';
@@ -12,9 +13,10 @@ import { locale } from '../shared/i18n.js';
 import { selectableHarness } from '../shared/harnesses.js';
 import Tooltip from './Tooltip.jsx';
 import { Block, DiagonalFrame, TabIn, useEntrance } from './Lcars.jsx';
-import { formatDuration, shortModel, stageTitle } from './format.js';
+import { formatDuration, formatUsd, shortModel, stageTitle } from './format.js';
 import { rollUp as rollUpAiShare } from '../main/parsers/aiShare.js';
 import { AiShareOff, sharePercent, useAiShare } from './StoryCost.jsx';
+import { goodPatterns, groupRows } from '../main/parsers/teamInsights.js';
 
 const errorText = (err) => String(err?.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
@@ -366,10 +368,120 @@ function AiShareSection({ prs }) {
   );
 }
 
+/** US-1307: read the team insight rows and the cost rule pack's state once per open view (FR4: read only). */
+function useTeamInsights(projectId, space) {
+  const [result, setResult] = useState(null);
+  useEffect(() => {
+    // ponytail: read once per open view, as the AI share; a reload on project:changed if the figures go stale.
+    if (!projectId || !window.bridge?.getTeamInsights) return undefined;
+    let live = true;
+    Promise.all([window.bridge.getTeamInsights(projectId, space), window.bridge.costRulesStatus?.(projectId).catch(() => null)])
+      .then(([insights, rules]) => live && setResult(insights ? { ...insights, rulesOn: rules ? rules.on === true : null } : null))
+      .catch((err) => console.warn('Kunde inte läsa teaminsikterna:', err?.message ?? err));
+    return () => {
+      live = false;
+    };
+  }, [projectId, space]);
+  return result;
+}
+
+/** FR3: the models and scopes the cheapest and cleanest finished intents share, and the rule pack's state. No person. */
+function GoodPatterns({ rows, rulesOn }) {
+  const { t } = useText();
+  const p = useMemo(() => goodPatterns(rows), [rows]);
+  const list = (items, name) => items.map((i) => t('velocity.patterns.item', { name: name(i.name), count: i.count })).join(', ');
+  return (
+    <section className="velocity-patterns" data-testid="velocity-patterns">
+      <h3 className="section-title">{t('velocity.patterns.title')}</h3>
+      {p.enough ? (
+        <>
+          <p className="muted">{t('velocity.patterns.intro', { n: p.intents })}</p>
+          <p data-testid="velocity-patterns-models">{t('velocity.patterns.models', { list: list(p.models, shortModel) })}</p>
+          <p data-testid="velocity-patterns-scopes">{t('velocity.patterns.scopes', { list: list(p.scopes, String) })}</p>
+        </>
+      ) : (
+        <p className="muted" data-testid="velocity-patterns-few">
+          {t('velocity.patterns.notEnough')}
+        </p>
+      )}
+      {rulesOn != null && (
+        <p className="muted" data-testid="velocity-patterns-rules">
+          {t(rulesOn ? 'velocity.patterns.rulesOn' : 'velocity.patterns.rulesOff')}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** FR1, FR1.3, FR2: the Group by pills and one row per group with the same figures as the team. */
+function TeamInsights({ insights }) {
+  const { t } = useText();
+  const [by, setBy] = useState('team'); // A4: kept per open view
+  const choices = ['team', 'machine', 'me', ...(insights.perPerson ? ['person'] : [])];
+  const groups = useMemo(() => groupRows(insights.rows, by, insights.me), [insights, by]);
+  const pct = (share) => (share == null ? '–' : `${sharePercent(share)} %`);
+  const label = (g) => (by === 'team' ? t('velocity.group.team') : (g.label ?? t(by === 'machine' ? 'velocity.group.noMachine' : 'velocity.group.notMerged')));
+  return (
+    <section className="velocity-team" data-testid="velocity-team">
+      <h3 className="section-title">{t('velocity.group.title')}</h3>
+      <div className="velocity-units" role="group" aria-label={t('velocity.group.label')} data-testid="velocity-group">
+        {choices.map((c) => (
+          <Block
+            key={c}
+            as="button"
+            selected={by === c}
+            tone={by === c ? undefined : 'dark'}
+            size="sm"
+            aria-pressed={by === c}
+            onClick={() => setBy(c)}
+            data-testid={`velocity-group-${c}`}
+          >
+            {t(`velocity.group.${c}`)}
+          </Block>
+        ))}
+      </div>
+      {groups.length === 0 ? (
+        <p className="muted" data-testid="velocity-group-empty">
+          {t(insights.me ? 'velocity.group.noMine' : 'velocity.group.noEmail')}
+        </p>
+      ) : (
+        <table className="cost-table">
+          <thead>
+            <tr>
+              <th scope="col">{t(`velocity.group.${by}`)}</th>
+              <th scope="col">{t('velocity.group.intents')}</th>
+              <th scope="col">{t('velocity.group.cost')}</th>
+              <th scope="col">{t('velocity.group.rework')}</th>
+              <th scope="col">{t('velocity.group.perStory')}</th>
+              <th scope="col">{t('velocity.group.hints')}</th>
+              <th scope="col">{t('velocity.group.aiShare')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {groups.map((g) => (
+              <tr key={g.key ?? '–'} data-testid="velocity-group-row">
+                <td>{label(g)}</td>
+                <td>{g.intents}</td>
+                <td>{formatUsd(g.usd)}</td>
+                <td>{pct(g.reworkShare)}</td>
+                <td>{formatUsd(g.costPerStory)}</td>
+                <td>{g.hints}</td>
+                <td>{pct(g.aiShare)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <GoodPatterns rows={insights.rows} rulesOn={insights.rulesOn} />
+    </section>
+  );
+}
+
 /** The project view "Velocity" (FR3.5). Reloads on project:changed and features:changed, after main's own debounce (NFR3). */
 export default function VelocityView({ projectId, space, onAiShareSettings }) {
   const { t, dur } = useText();
   const aiShare = useAiShare(projectId, space); // US-1306 FR6.2
+  const team = useTeamInsights(projectId, space); // US-1307
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [unit, setUnit] = useState('week');
@@ -452,6 +564,7 @@ export default function VelocityView({ projectId, space, onAiShareSettings }) {
             {data.delivery && <Delivery delivery={data.delivery} />}
             {aiShare?.off && <AiShareOff onOpenSettings={onAiShareSettings} />}
             {aiShare?.prs && <AiShareSection prs={aiShare.prs} />}
+            {team?.rows && <TeamInsights insights={team} />}
             <Sources sources={data.sources} />
           </>
         )}

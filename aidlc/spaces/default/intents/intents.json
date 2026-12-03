@@ -886,5 +886,13 @@
     "scope": "ultra-express",
     "status": "complete",
     "request": "6482dc0a"
+  },
+  {
+    "uuid": "01a23cbc-7fd0-74f2-9f71-339e91d007b2",
+    "slug": "team-insights",
+    "dirName": "261203-team-insights",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "faac4b47"
   }
 ]

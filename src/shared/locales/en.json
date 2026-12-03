@@ -659,6 +659,34 @@
       "notRecovered": "not recovered yet",
       "withoutFaultIn": "{n, plural, one {# fix story has} other {# fix stories have}} no Fault in line and {n, plural, one {does} other {do}} not count.",
       "sources": "Sources: feature docs and audit (lead time), git tags (releases), GitHub releases and EPIC-00 fix stories (failures), pull requests."
+    },
+    "group": {
+      "title": "Team insights",
+      "label": "Group by",
+      "team": "Team",
+      "machine": "Machine",
+      "me": "Me",
+      "person": "Person",
+      "noMachine": "No machine recorded",
+      "notMerged": "Not merged yet",
+      "noMine": "None of the intents is yours yet: no merged pull request carries your e-mail.",
+      "noEmail": "Your e-mail is not known: git has no user.email in this clone.",
+      "intents": "Intents",
+      "cost": "Cost",
+      "rework": "Rework share",
+      "perStory": "Cost per story",
+      "hints": "Savings hints",
+      "aiShare": "AI share"
+    },
+    "patterns": {
+      "title": "Good patterns",
+      "intro": "From the {n} finished intents with the lowest rework share or cost per story.",
+      "models": "Models: {list}",
+      "scopes": "Scopes: {list}",
+      "item": "{name} ({count})",
+      "notEnough": "Not enough data yet: good patterns need at least three finished intents with a cost.",
+      "rulesOn": "The cost rule pack is on in this project.",
+      "rulesOff": "The cost rule pack is off in this project."
     }
   },
   "cost": {
@@ -1485,6 +1513,8 @@
       "featureDocsLegend": "Feature docs",
       "aiShareLabel": "Show the AI share of delivered code",
       "aiShareHelp": "Reads the Claude Code and opencode session transcripts on this computer and the git history. Nothing is sent anywhere.",
+      "teamPerPersonLabel": "Show figures per person",
+      "teamPerPersonHelp": "Adds Person to Group by in Velocity, by the author of each merged pull request. Off by default: only turn it on if the team agrees.",
       "deliveryLegend": "How the project ships",
       "planningBranchLabel": "Branch for planning when main is protected",
       "planningBranchHelp": "Release planning is pushed here and merged into main through a pull request.",

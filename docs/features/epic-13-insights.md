@@ -8,7 +8,7 @@
 
 **Stories:** US-1301–US-1307
 
-**Status (2026-12-03):** ✅ US-1301, US-1302, US-1303, US-1304 and US-1305 released in v0.3.2. ✅ US-1306 released in v0.3.39. 📋 US-1307 planned, for v0.3.40.
+**Status (2026-12-03):** ✅ US-1301, US-1302, US-1303, US-1304 and US-1305 released in v0.3.2. ✅ US-1306 released in v0.3.39. ✅ US-1307 done, for v0.3.40.
 
 ---
 
@@ -100,16 +100,16 @@
   - [x] Every text goes through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-1201, US-1303
 
-**US-1307: Insights for a team: the same figures per person and machine** 📋 Planned, for v0.3.40
+**US-1307: Insights for a team: the same figures per person and machine** ✅ Done, for v0.3.40
 - As a **team lead**, in order to **share what works and help where it does not**, I would like **the insights broken down by person and by machine, presented as coaching and not as surveillance**.
 - **Epic:** EPIC-13
 - **Priority:** Low
 - **Complexity:** Medium
 - **Background:** Asked for 2026-11-18. Harness names "power users" with a high AI commit velocity. The audit shards already name each machine (US-0209), and git names each committer.
 - **Acceptance Criteria:**
-  - [ ] Rework, savings, cost per story and AI share (US-1301–US-1306) can be shown per person (git author) and per machine (audit shard).
-  - [ ] The default view is the team total. A per-person view is opt-in per project, and each person can see their own figures.
-  - [ ] A "good patterns" panel lists the practices behind low rework and low cost (models chosen, plans used, rule pack on), not a ranking of people.
-  - [ ] Every text goes through `t()` in Swedish and English, in the LCARS look.
+  - [x] Rework, savings, cost per story and AI share (US-1301–US-1306) can be shown per person (git author) and per machine (audit shard).
+  - [x] The default view is the team total. A per-person view is opt-in per project, and each person can see their own figures.
+  - [x] A "good patterns" panel lists the practices behind low rework and low cost (models chosen, plans used, rule pack on), not a ranking of people.
+  - [x] Every text goes through `t()` in Swedish and English, in the LCARS look.
 - **Notes:** Open, and to be decided before work starts (the v0.3.34 plan waits on it): whether per-person figures need everyone's consent, and whether they are kept local or shared through git.
 - **Dependencies:** US-0209, US-1201, US-1301–US-1306
