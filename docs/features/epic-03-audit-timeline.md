@@ -79,14 +79,14 @@
 - **Complexity:** Large
 - **Source:** GitHub issue [#100](https://github.com/tochman/ai-dlc-thadeus/issues/100)
 - **Acceptance Criteria:**
-  - [ ] **Given** an intent with `detail.spans`, **when** I open the new Waterfall tab, **then** phases, stages, units and agents show on one time axis, one bar per span.
-  - [ ] **Given** a stage that waited 12 minutes at its gate, **then** its bar shows a 12 minute hatched coral segment, and the panel says `Waiting for approval 12 min`.
-  - [ ] The header readout equals `timeShare` for the whole intent; the waiting share leaves parked time out.
+  - [x] **Given** an intent with `detail.spans`, **when** I open the new Waterfall tab, **then** phases, stages, units and agents show on one time axis, one bar per span.
+  - [x] **Given** a stage that waited 12 minutes at its gate, **then** its bar shows a 12 minute hatched coral segment, and the panel says `Waiting for approval 12 min`.
+  - [x] The header readout equals `timeShare` for the whole intent; the waiting share leaves parked time out.
   - [ ] **Given** recorded token readings, **then** the cost track ends at the Cost tab's total, within one cent.
-  - [ ] **Given** a complete intent with a pause longer than 30 minutes (for example overnight), **then** the pause is folded with its length, and the toggle shows it at full width.
-  - [ ] **When** I click an event in the panel, **then** the Timeline tab opens with that row expanded and in view.
-  - [ ] **Given** an intent in flight, **then** running bars grow live and stop when the stage completes. **Given** a backward jump, **then** the stage shows two attempt rows and a jump marker.
-  - [ ] Drawn with the `@visx/*` packages already installed. Keyboard and screen reader access, colour never the only signal, every text through `t()` in Swedish and English, in the LCARS look.
+  - [x] **Given** a complete intent with a pause longer than 30 minutes (for example overnight), **then** the pause is folded with its length, and the toggle shows it at full width.
+  - [x] **When** I click an event in the panel, **then** the Timeline tab opens with that row expanded and in view.
+  - [x] **Given** an intent in flight, **then** running bars grow live and stop when the stage completes. **Given** a backward jump, **then** the stage shows two attempt rows and a jump marker.
+  - [x] Drawn with the `@visx/*` packages already installed. Keyboard and screen reader access, colour never the only signal, every text through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-0304, US-0301, US-0208, US-0215
 - **Audit 2026-11-30:** v0.3.35 shipped the Waterfall tab (the rest is US-0310), but none of its criteria are fully met. The header waiting share is a fixed `0%`; the cost track takes the first intent in `cost.perIntent`, not this one (fixed in US-0065); there are no phase bars; the hatch reads `gateWaitMs`, which `buildSpans` never sets (waits on US-0304); clicking an event only switches tab; no keyboard access, and the hatch colour is fixed. Folding and live growth are not built.
 
