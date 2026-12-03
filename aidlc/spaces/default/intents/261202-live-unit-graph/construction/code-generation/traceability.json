@@ -1,8 +1,138 @@
 {
+  "stage": "code-generation",
   "story": "US-0306",
+  "upstream_ids": [
+    "FR1.1",
+    "FR1.2",
+    "FR1.3",
+    "FR1.4",
+    "FR2.1",
+    "FR2.2",
+    "FR3.1",
+    "FR3.2",
+    "FR4.1",
+    "FR4.2",
+    "FR4.3",
+    "FR5.1",
+    "FR5.2",
+    "FR5.3",
+    "FR5.4",
+    "FR6.1",
+    "FR6.2",
+    "NFR1",
+    "NFR2",
+    "NFR3"
+  ],
+  "coverage": [
+    {
+      "id": "FR1.1",
+      "status": "OK",
+      "target": "src/renderer/BoltDag.jsx"
+    },
+    {
+      "id": "FR1.2",
+      "status": "OK",
+      "target": "src/renderer/BoltDag.jsx"
+    },
+    {
+      "id": "FR1.3",
+      "status": "OK",
+      "target": "src/main/parsers/units.js"
+    },
+    {
+      "id": "FR1.4",
+      "status": "OK",
+      "target": "src/renderer/theme.css"
+    },
+    {
+      "id": "FR2.1",
+      "status": "OK",
+      "target": "src/renderer/BoltDag.jsx"
+    },
+    {
+      "id": "FR2.2",
+      "status": "OK",
+      "target": "src/renderer/theme.css"
+    },
+    {
+      "id": "FR3.1",
+      "status": "OK",
+      "target": "src/main/parsers/units.js"
+    },
+    {
+      "id": "FR3.2",
+      "status": "OK",
+      "target": "src/renderer/BoltDag.jsx"
+    },
+    {
+      "id": "FR4.1",
+      "status": "OK",
+      "target": "src/renderer/BoltDag.jsx"
+    },
+    {
+      "id": "FR4.2",
+      "status": "OK",
+      "target": "src/renderer/IntentDetail.jsx"
+    },
+    {
+      "id": "FR4.3",
+      "status": "OK",
+      "target": "src/renderer/BoltDag.jsx"
+    },
+    {
+      "id": "FR5.1",
+      "status": "OK",
+      "target": "src/renderer/BoltDag.jsx"
+    },
+    {
+      "id": "FR5.2",
+      "status": "OK",
+      "target": "src/renderer/BoltDag.jsx"
+    },
+    {
+      "id": "FR5.3",
+      "status": "OK",
+      "target": "src/renderer/BoltDag.jsx"
+    },
+    {
+      "id": "FR5.4",
+      "status": "OK",
+      "target": "src/renderer/BoltDag.jsx"
+    },
+    {
+      "id": "FR6.1",
+      "status": "OK",
+      "target": "src/renderer/BoltDag.jsx"
+    },
+    {
+      "id": "FR6.2",
+      "status": "OK",
+      "target": "src/shared/locales/sv.json"
+    },
+    {
+      "id": "NFR1",
+      "status": "OK",
+      "target": "package.json"
+    },
+    {
+      "id": "NFR2",
+      "status": "OK",
+      "target": "src/renderer/BoltDag.jsx"
+    },
+    {
+      "id": "NFR3",
+      "status": "OK",
+      "target": "tests/renderer/BoltDag.test.jsx"
+    }
+  ],
   "requirements": {
     "FR1": {
-      "files": ["src/main/parsers/units.js", "src/main/projectService.js", "src/renderer/BoltDag.jsx", "src/renderer/theme.css"],
+      "files": [
+        "src/main/parsers/units.js",
+        "src/main/projectService.js",
+        "src/renderer/BoltDag.jsx",
+        "src/renderer/theme.css"
+      ],
       "tests": [
         "units.test.js: gives a running unit its stage, agent and start time (FR1.1, FR1.2)",
         "units.test.js: marks a running unit waiting at a gate on its stage (FR1.3)",
@@ -12,21 +142,32 @@
       ]
     },
     "FR2": {
-      "files": ["src/renderer/BoltDag.jsx", "src/renderer/theme.css"],
+      "files": [
+        "src/renderer/BoltDag.jsx",
+        "src/renderer/theme.css"
+      ],
       "tests": [
         "BoltDag.test.jsx: pulses the edge from a done unit to a running one, and no other (FR2.1)",
         "BoltDag.test.jsx: lights the pulsing edge without moving it under reduced motion (FR2.2)"
       ]
     },
     "FR3": {
-      "files": ["src/main/parsers/units.js", "src/renderer/BoltDag.jsx"],
+      "files": [
+        "src/main/parsers/units.js",
+        "src/renderer/BoltDag.jsx"
+      ],
       "tests": [
         "units.test.js: counts backward jumps with from, to and time, and ignores forward ones (FR3.1, FR3.2)",
         "BoltDag.test.jsx: shows a back arrow with the rework count, its title naming each jump (FR3.1, FR3.2)"
       ]
     },
     "FR4": {
-      "files": ["src/main/parsers/units.js", "src/main/rework.js", "src/renderer/BoltDag.jsx", "src/renderer/IntentDetail.jsx"],
+      "files": [
+        "src/main/parsers/units.js",
+        "src/main/rework.js",
+        "src/renderer/BoltDag.jsx",
+        "src/renderer/IntentDetail.jsx"
+      ],
       "tests": [
         "units.test.js: lists the stages, artifacts and reviews of a unit, and empty lists when there are none (FR4.1)",
         "units.test.js: splits cost evenly between parallel units and marks it an estimate (A1)",
@@ -35,7 +176,10 @@
       ]
     },
     "FR5": {
-      "files": ["src/renderer/BoltDag.jsx", "src/renderer/theme.css"],
+      "files": [
+        "src/renderer/BoltDag.jsx",
+        "src/renderer/theme.css"
+      ],
       "tests": [
         "BoltDag.test.jsx: zooms with the buttons and the wheel, pans by drag, and Fit restores the whole graph (FR5.1)",
         "BoltDag.test.jsx: shows the minimap only when the graph is larger than the view (FR5.2)",
@@ -44,20 +188,43 @@
       ]
     },
     "FR6": {
-      "files": ["src/renderer/BoltDag.jsx", "src/shared/locales/sv.json", "src/shared/locales/en.json", "src/renderer/theme.css"],
-      "tests": ["i18nKeys.test.js", "BoltDag.test.jsx: still renders the empty state and a graph without info"]
+      "files": [
+        "src/renderer/BoltDag.jsx",
+        "src/shared/locales/sv.json",
+        "src/shared/locales/en.json",
+        "src/renderer/theme.css"
+      ],
+      "tests": [
+        "i18nKeys.test.js",
+        "BoltDag.test.jsx: still renders the empty state and a graph without info"
+      ]
     },
-    "NFR1": { "files": ["package.json (unchanged)"], "tests": [] },
+    "NFR1": {
+      "files": [
+        "package.json (unchanged)"
+      ],
+      "tests": []
+    },
     "NFR2": {
-      "files": ["src/renderer/BoltDag.jsx", "src/renderer/theme.css"],
+      "files": [
+        "src/renderer/BoltDag.jsx",
+        "src/renderer/theme.css"
+      ],
       "tests": [
         "BoltDag.test.jsx: does not tick when the intent is not live (NFR2)",
         "BoltDag.test.jsx: lights the pulsing edge without moving it under reduced motion (FR2.2)"
       ]
     },
     "NFR3": {
-      "files": ["tests/main/units.test.js", "tests/renderer/BoltDag.test.jsx"],
-      "tests": ["units.test.js (8)", "BoltDag.test.jsx (14)", "ESLint and Prettier clean; coverage is checked in Build and Test"]
+      "files": [
+        "tests/main/units.test.js",
+        "tests/renderer/BoltDag.test.jsx"
+      ],
+      "tests": [
+        "units.test.js (8)",
+        "BoltDag.test.jsx (14)",
+        "ESLint and Prettier clean; coverage is checked in Build and Test"
+      ]
     }
   }
 }

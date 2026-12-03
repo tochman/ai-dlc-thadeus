@@ -1391,7 +1391,7 @@ button.lcars-nb:hover:not(:disabled), a.lcars-nb:hover { filter: brightness(1.15
 /* US-0306 FR5.2: the minimap in the bottom right corner, the visible area as an amber frame. */
 .dag-minimap { position: absolute; right: 8px; bottom: 8px; width: 160px; height: 90px; background: var(--slate-1); border-left: 6px solid var(--slate-3); pointer-events: none; }
 .dag-minimap-node { fill: var(--slate-4); }
-.dag-minimap-view { fill: none; stroke: var(--amber); stroke-width: 12; }
+.dag-minimap-view { fill: none; stroke: var(--steel-light); stroke-width: 12; }
 /* US-0306 FR4: the side panel, an LCARS card with a steel elbow on its left. */
 .bolt-dag:has(.dag-panel) { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; align-items: start; }
 .bolt-dag:has(.dag-panel) .dag-tools { grid-column: 1 / -1; }

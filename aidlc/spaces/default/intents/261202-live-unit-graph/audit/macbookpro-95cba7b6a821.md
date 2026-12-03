@@ -990,3 +990,111 @@
 **Details**: <project-dir>/EOF; the Code Generation step went out of date
 
 ---
+
+## Human Turn
+**Timestamp**: 2026-12-03T06:00:12Z
+**Event**: HUMAN_TURN
+**Session**: e6602a3f-38b4-45b0-81cf-6ac749a10cb2
+**Origin**: person
+**Source**: typed
+**Message Id**: 0c591071
+**Open Questions**: 96cd4c84
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261202-live-unit-graph/construction/code-generation/code-generation-questions.md","entries":{"Plan Approval":"f71a47417e3d2b08"}}
+
+---
+
+## Gate Approved
+**Timestamp**: 2026-12-03T06:00:20Z
+**Event**: GATE_APPROVED
+**Stage**: code-generation
+**User Input**: yes, approve
+**Person Reply**: yes, approve
+**Message Id**: 0c591071
+**Brief Digest**: none
+
+---
+
+## Stage Completion
+**Timestamp**: 2026-12-03T06:00:20Z
+**Event**: STAGE_COMPLETED
+**Stage**: code-generation
+**Validation Basis**: {"graphContract":"sha256:ac0ef7ae03ae2fcfab9e2a94500d84c4fe00d00384d1f8dcff92c96b2e1f50de","inputs":[{"artifact":"requirements","contentHash":"sha256:2c8a0f55769711192a9ce89e3546af93285d4bc7fc0b66f633564fa5bc359c10","instanceCount":1,"presentCount":1,"producer":"requirements-analysis","required":true,"structureHash":"sha256:2e2f740846c346e8313bc8068edecb7fba3e4599aaf749fd6095ec6f156caeba"},{"artifact":"unit-of-work","contentHash":"sha256:f3428b6d713b569416a6838680471cff0ebc824b5f81d864be66a362d3baca35","instanceCount":1,"presentCount":0,"producer":"units-generation","required":true,"structureHash":"sha256:968a16d1a2ed13a2c65de666f42a2cbd147b3236a743cb71c6db072c6d6b5f93"}],"outputs":[{"artifact":"code-generation-plan","contentHash":"sha256:0265faa485db50982817c016b7c7fcdfb61f5603bc9b60be8adec6fa024b9eaf","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:af933e3ffe843e69db9f1d32421eb7cc7c1c74717e574a20941f5d1d8da6350a"},{"artifact":"code-summary","contentHash":"sha256:aca03ce142eae4c814a57fb6c7f2cbc5ca469fc3edbf9e5fb2ac9207e303992c","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:d585d096bd670f4bea007e1d3c18ea40e1b22ec9a374655b12ab59aaacba1bd2"},{"artifact":"traceability","contentHash":"sha256:4ae22fae77ff415f19e729b4dc56ff8ea8972607e239b47bcf17160ef86f9936","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:daa4522886b3aa8ce846a7bbb115f2ece71a71adc043cdc345b2c3a9a4c86991"},{"artifact":"unit-test-instructions","contentHash":"sha256:4ea9909f5bab15fc36e6b67a587c88f3de520adb3e3cb250a3e961d27034dfd2","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:8b9ca5974922511f3895be770120ed426374d30324c899c767a5326bfbcda7cf"}],"projectType":"brownfield","schema":3}
+**Details**: Stage Code Generation approved by gate
+**Tokens In**: 174
+**Tokens Out**: 71151
+**Cache Read**: 8129382
+**Cache Write**: 838635
+**Cost USD**: 8.80
+**By Model**: opus-5-5=8.80
+**By Agent**: main=5.27; aidlc-developer-agent=3.53
+**Tokens By Model**: opus-5-5=174/71.2k/8.1M/838.6k
+**Tokens By Agent**: main=62/27k/2.9M/519.4k; aidlc-developer-agent=112/44.2k/5.3M/319.2k
+
+---
+
+## Stage Start
+**Timestamp**: 2026-12-03T06:00:20Z
+**Event**: STAGE_STARTED
+**Stage**: build-and-test
+**Agent**: aidlc-quality-agent
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-12-03T06:00:34Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: build-and-test
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-03T06:01:03Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: a73644ae53a34c5e6
+**Message**: <analysis>\nHere is what happened in the latest part of the session.\n\n1. **The developer agent finished Code Generation.** Its report:\n   - **Files changed:**\n     - `units.js`: adds `unitDetails`.\n   
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-12-03T06:13:23Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: build-and-test
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-03T06:13:56Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: ad646623cd5d952eb
+**Message**: <analysis>\nThis session continued from an earlier summary. Here is what I did since then:\n\n1. **Read the stage file and inputs.**\n   - The Build and Test stage file.\n   - unit-test-instructions, the r
+
+---
+
+## Host Turn
+**Timestamp**: 2026-12-03T06:16:15Z
+**Event**: HOST_TURN
+**Session**: e6602a3f-38b4-45b0-81cf-6ac749a10cb2
+**Origin**: host
+**Reason**: claude task notification
+**Source**: template
+
+---
+
+## Stage Awaiting Approval
+**Timestamp**: 2026-12-03T06:16:42Z
+**Event**: STAGE_AWAITING_APPROVAL
+**Stage**: build-and-test
+**Next Stage**: deployment-pipeline
+**Brief Digest**: none
+**Sensor State**: required-sections@aidlc/spaces/default/intents/261202-live-unit-graph/construction/build-and-test/build-instructions.md=not-run; required-sections@aidlc/spaces/default/intents/261202-live-unit-graph/construction/build-and-test/build-and-test-summary.md=not-run; required-sections@aidlc/spaces/default/intents/261202-live-unit-graph/construction/build-and-test/test-results.md=not-run; required-sections@aidlc/spaces/default/intents/261202-live-unit-graph/construction/build-and-test/cross-unit-traceability.md=not-run; required-sections@aidlc/spaces/default/intents/261202-live-unit-graph/construction/build-and-test/integration-test-instructions.md=not-run; upstream-coverage@aidlc/spaces/default/intents/261202-live-unit-graph/construction/build-and-test/build-instructions.md=not-run
+**Open Decisions**: 0
+**Question Id**: d4e2eec0
+**Question Type**: gate
+**Question Chat**: e6602a3f-38b4-45b0-81cf-6ac749a10cb2
+**Question Shows**: sha256:bc2003141af26a26211cb58ea397f6aa8c1c53358f2e8ef103d33346feac5017
+
+---
