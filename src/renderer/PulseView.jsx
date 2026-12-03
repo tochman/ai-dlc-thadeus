@@ -96,17 +96,19 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
   const [size, setSize] = useState(START);
   const geo = useMemo(() => fitRing(size.w, size.h), [size]); // US-0424 FR1.2: the HUD lives in the elbow, so the ring fills the stage
   const [view, setView] = useState(NO_VIEW); // US-0421 FR1: { zoom, pan } relative to the stage centre
-  /** US-0421 FR1.1, FR1.4: zoom by a factor around p (relative to the centre), clamped, pan kept inside the stage. */
+  /** US-0421 FR1.1, FR1.4: zoom by a factor around p (relative to the centre), clamped, pan kept inside the stage.
+   *  US-0073: factor 0 (the 1:1 pill, the 0 key) puts the ring back at 100 % in the middle. */
   const zoomBy = useCallback(
     (factor, p = { x: 0, y: 0 }) =>
       setView((v) => {
-        const zoom = factor ? clampZoom(v.zoom * factor) : MIN_ZOOM;
-        return { zoom, pan: clampPan(zoomAt(p, v.pan, v.zoom, zoom), geo, zoom) };
+        if (!factor) return NO_VIEW;
+        const zoom = clampZoom(v.zoom * factor);
+        return { zoom, pan: clampPan(zoomAt(p, v.pan, v.zoom, zoom), geo) };
       }),
     [geo]
   );
   // US-0421 FR1.4: a resize keeps the pan inside the new stage.
-  useEffect(() => setView((v) => ({ ...v, pan: clampPan(v.pan, geo, v.zoom) })), [geo]);
+  useEffect(() => setView((v) => ({ ...v, pan: clampPan(v.pan, geo) })), [geo]);
   const entering = useEntrance(`pulse:${projectId}`);
   const [short, setShort] = useState(false); // US-0063 FR10
   // US-0418 step 15: the main session has no agent type; name it, so "other" stays for changes no one can be tied to.
@@ -296,9 +298,8 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
   const onPointerDown = (e) => {
     if (!scene || e.button !== 0) return;
     const [x, y] = canvasPoint(e);
-    // US-0421 FR1.3: the ring tilts; empty space pans when zoomed and does nothing at zoom 1.
+    // US-0421 FR1.3: the ring tilts; empty space pans. US-0073: at 100 % too.
     const pan = !isOnRing(x, y, geo, tilt, view);
-    if (pan && view.zoom <= MIN_ZOOM) return;
     suppressClickRef.current = false;
     dragRef.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, initialTilt: tilt, initialPan: view.pan, pan, dragging: false };
     e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -317,7 +318,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
       if (drag.pan) {
         const rect = e.currentTarget.getBoundingClientRect();
         const s = geo.w / (rect.width || geo.w);
-        setView((v) => ({ ...v, pan: clampPan({ x: drag.initialPan.x + dx * s, y: drag.initialPan.y + dy * s }, geo, v.zoom) }));
+        setView((v) => ({ ...v, pan: clampPan({ x: drag.initialPan.x + dx * s, y: drag.initialPan.y + dy * s }, geo) }));
         return;
       }
       setTilt(clampTilt({ yaw: drag.initialTilt.yaw + dx * DEGREES_PER_DRAG_PIXEL, pitch: drag.initialTilt.pitch - dy * DEGREES_PER_DRAG_PIXEL }));
@@ -444,23 +445,24 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
         {!snap && !error && <p className="muted">{t('pulse.loading')}</p>}
         {snap && (
           <>
-            <div className="pulse-controls">
-              <label className="field">
-                <span className="field-label">{t('pulse.focus')}</span>
-                <select className="lcars-select" value={focusKey} onChange={(e) => setFocusKey(e.target.value)} data-testid="pulse-focus-select">
-                  <option value="">{t('pulse.allActivity')}</option>
-                  {focusOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+            {/* US-0073: the focus select lies over the stage, so the canvas reaches up to the frame line. */}
             <div className="pulse-stage" ref={stageRef}>
+              <div className="pulse-controls">
+                <label className="field">
+                  <span className="field-label">{t('pulse.focus')}</span>
+                  <select className="lcars-select" value={focusKey} onChange={(e) => setFocusKey(e.target.value)} data-testid="pulse-focus-select">
+                    <option value="">{t('pulse.allActivity')}</option>
+                    {focusOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
               <canvas
                 ref={canvasRef}
-                className={`pulse-canvas${view.zoom > MIN_ZOOM ? ' is-pannable' : ''}`}
+                className="pulse-canvas is-pannable"
                 tabIndex={0}
                 width={geo.w}
                 height={geo.h}
