@@ -1,0 +1,1 @@
+"US-0424: Astrometrics, third pass. Move the legend and the activity strip into the LCARS elbow; draw the tilted ring in true perspective that the mouse can straighten; replace every line in the ring with a glowing lightning bolt between the same points (reference: https://reactbits.dev/backgrounds/lightning). See docs/features/epic-04-branding-and-desktop.md US-0424."

@@ -5,6 +5,8 @@
 // once per change as a still frame (NFR3). Step 10: the canvas takes its frame's content size and the ring is fitted to it.
 // US-0419: Back and the live state sit in the LCARS title bar, bars are the footer, and the stage counts both when it fits.
 // US-0421 FR1, FR4: zoom (pills, wheel, keys) and pan (empty-space drag when zoomed); zoom scales geometry only.
+// US-0424 FR1.1, FR1.2, FR3.1, FR3.2: the legend, the key and the bars ride the LCARS elbow, so the ring fills the stage; the
+// drag tilts the ring from flat (pitch 0) to ±25°, and a double-click returns it to the default tilt.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DiagonalFrame, Pill, useEntrance } from './Lcars.jsx';
@@ -92,8 +94,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
   const stageRef = useRef(null);
   const cloudRef = useRef([]);
   const [size, setSize] = useState(START);
-  const [hud, setHud] = useState({ w: 0, h: 0 }); // US-0423 FR6: the larger HUD panel, so the ring stays clear of it
-  const geo = useMemo(() => fitRing(size.w, size.h, hud), [size, hud]);
+  const geo = useMemo(() => fitRing(size.w, size.h), [size]); // US-0424 FR1.2: the HUD lives in the elbow, so the ring fills the stage
   const [view, setView] = useState(NO_VIEW); // US-0421 FR1: { zoom, pan } relative to the stage centre
   /** US-0421 FR1.1, FR1.4: zoom by a factor around p (relative to the centre), clamped, pan kept inside the stage. */
   const zoomBy = useCallback(
@@ -215,7 +216,6 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
       const arm = frame.querySelector('.lcars-df-arm');
       if (arm && !frame.classList.contains('pulse-view--short')) [armTall, padTall] = [arm.getBoundingClientRect().height, pad];
       setShort(Boolean(arm) && bottom - frame.getBoundingClientRect().top < 286 + armTall + 70 + padTall); // state, so a re-render keeps it
-      // US-0423 FR4: the HUD panels lie inside the stage, so no row under it comes off.
       box.style.height = `${Math.max(STAGE_MIN, Math.floor(bottom - box.getBoundingClientRect().top - pad))}px`;
     };
     let panel = null;
@@ -367,13 +367,53 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     : [];
   const empty = focusedSnap && focusedSnap.files.length === 0 && focusedSnap.touches.length === 0;
   const hasTouches = Boolean(focusedSnap?.touches.length);
-  const compact = size.w < HUD_COMPACT; // US-0423 FR7
-  useEffect(() => {
-    const panels = [...(stageRef.current?.querySelectorAll('.pulse-hud') ?? [])];
-    const w = Math.max(0, ...panels.map((p) => p.offsetWidth));
-    const h = Math.max(0, ...panels.map((p) => p.offsetHeight));
-    setHud((s) => (s.w === w && s.h === h ? s : { w, h }));
-  }, [size, compact, hasTouches]);
+  const compact = size.w < HUD_COMPACT; // US-0423 FR7, US-0424 FR3.2
+  const hudClass = (kind) => `pulse-hud pulse-hud--${kind}${compact ? ' pulse-hud--compact' : ''}`;
+  // US-0424 FR3.1: the legend, the bars and the key ride the LCARS elbow as arm blocks, clear of the ring.
+  const hudArm = snap && (
+    <>
+      <div className={hudClass('tools')} data-testid="pulse-hud-tools">
+        <span className="pulse-hud-title">{t('pulse.tools')}</span>
+        <ul aria-label={t('pulse.harnessLegend')}>
+          {HARNESSES.map((h) => (
+            <Tooltip text={h.label} key={h.id}>
+              <li className={`pulse-harness pulse-harness--${h.id}`}>
+                <i>{harnessTag(h.id)}</i>
+                <span className="pulse-hud-name">{h.label}</span>
+              </li>
+            </Tooltip>
+          ))}
+          <Tooltip text={t('pulse.unknownHarness')}>
+            <li className="pulse-harness pulse-harness--unknown">
+              <i>UNK</i>
+              <span className="pulse-hud-name">{t('pulse.unknownHarness')}</span>
+            </li>
+          </Tooltip>
+        </ul>
+      </div>
+      {/* US-0423 FR2: an idle ring has no activity block. */}
+      {r && hasTouches && (
+        <div className={hudClass('activity')} data-testid="pulse-hud-activity">
+          <span className="pulse-hud-title">{t('pulse.window')}</span>
+          <Bars bars={r.bars} />
+          <span className="pulse-hud-key" aria-hidden="true">
+            <span>
+              <i className="pulse-key pulse-key--read" />
+              {t(compact ? 'pulse.kindShort.read' : 'pulse.kind.read')}
+            </span>
+            <span>
+              <i className="pulse-key pulse-key--write" />
+              {t(compact ? 'pulse.kindShort.write' : 'pulse.kind.write')}
+            </span>
+            <span>
+              <i className="pulse-key pulse-key--delete" />
+              {t(compact ? 'pulse.kindShort.delete' : 'pulse.kind.delete')}
+            </span>
+          </span>
+        </div>
+      )}
+    </>
+  );
 
   return (
     <section
@@ -394,6 +434,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
           )
         }
         readouts={frameReadouts}
+        arm={hudArm}
       >
         {error && (
           <p className="banner banner-error" role="alert">
@@ -416,7 +457,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
                 </select>
               </label>
             </div>
-            <div className={`pulse-stage${compact ? ' pulse-hud--compact' : ''}`} ref={stageRef}>
+            <div className="pulse-stage" ref={stageRef}>
               <canvas
                 ref={canvasRef}
                 className={`pulse-canvas${view.zoom > MIN_ZOOM ? ' is-pannable' : ''}`}
@@ -426,6 +467,8 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
                 role="img"
                 aria-label={t('pulse.canvas', { agents: focusedSnap.agents.length, files: focusedSnap.files.length })}
                 data-testid="pulse-canvas"
+                data-pitch={tilt.pitch}
+                data-yaw={tilt.yaw}
                 onPointerDown={onPointerDown}
                 onPointerMove={onPointerMove}
                 onPointerUp={finishDrag}
@@ -473,47 +516,6 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
                   <p className="pulse-empty-title">{t('pulse.emptyTitle')}</p>
                   <p className="pulse-empty-text">{t('pulse.empty')}</p>
                   <p className="pulse-empty-hint">{t('pulse.emptyHint')}</p>
-                </div>
-              )}
-              {/* US-0423 FR1, FR5, NFR1: the tools panel lies in the stage's bottom-left black, a list with each name in the shared Tooltip (US-0414: no native title). */}
-              <div className="pulse-hud pulse-hud--tools" data-testid="pulse-hud-tools">
-                <span className="pulse-hud-title">{t('pulse.tools')}</span>
-                <ul aria-label={t('pulse.harnessLegend')}>
-                  {HARNESSES.map((h) => (
-                    <Tooltip text={h.label} key={h.id}>
-                      <li className={`pulse-harness pulse-harness--${h.id}`}>
-                        <i>{harnessTag(h.id)}</i>
-                        <span className="pulse-hud-name">{h.label}</span>
-                      </li>
-                    </Tooltip>
-                  ))}
-                  <Tooltip text={t('pulse.unknownHarness')}>
-                    <li className="pulse-harness pulse-harness--unknown">
-                      <i>UNK</i>
-                      <span className="pulse-hud-name">{t('pulse.unknownHarness')}</span>
-                    </li>
-                  </Tooltip>
-                </ul>
-              </div>
-              {/* US-0423 FR2: the activity panel in the bottom-right black; an idle ring has none. */}
-              {r && hasTouches && (
-                <div className="pulse-hud pulse-hud--activity" data-testid="pulse-hud-activity">
-                  <span className="pulse-hud-title">{t('pulse.window')}</span>
-                  <Bars bars={r.bars} />
-                  <span className="pulse-hud-key" aria-hidden="true">
-                    <span>
-                      <i className="pulse-key pulse-key--read" />
-                      {t(compact ? 'pulse.kindShort.read' : 'pulse.kind.read')}
-                    </span>
-                    <span>
-                      <i className="pulse-key pulse-key--write" />
-                      {t(compact ? 'pulse.kindShort.write' : 'pulse.kind.write')}
-                    </span>
-                    <span>
-                      <i className="pulse-key pulse-key--delete" />
-                      {t(compact ? 'pulse.kindShort.delete' : 'pulse.kind.delete')}
-                    </span>
-                  </span>
                 </div>
               )}
             </div>

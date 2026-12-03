@@ -10,7 +10,7 @@ vi.mock('../../src/renderer/pulse/vendor/components/ring.js', async (orig) => {
 });
 const { createRing } = await import('../../src/renderer/pulse/vendor/components/ring.js');
 const { default: PulseView } = await import('../../src/renderer/PulseView.jsx');
-const { buildScene, cloudWords, DEFAULT_TILT, fitRing, placeCloud, projectTilt, TILT } = await import('../../src/renderer/pulse/scene.js');
+const { buildScene, cloudWords, DEFAULT_TILT, fitRing, placeCloud, projectTilt } = await import('../../src/renderer/pulse/scene.js');
 
 const MIN = 60000;
 const NOW = Date.UTC(2026, 10, 27, 12);
@@ -70,7 +70,7 @@ function pointAt(snapshot, pick, tilt = DEFAULT_TILT) {
   const scene = buildScene(snapshot, { name: (a) => a.label ?? t('pulse.unattributed') });
   const f = scene.files.find(pick);
   const { cx, cy, ri } = fitRing(1080, 720);
-  const [x, y] = projectTilt(Math.cos(f.angle) * ri, Math.sin(f.angle) * ri * TILT, tilt);
+  const [x, y] = projectTilt(Math.cos(f.angle) * ri, Math.sin(f.angle) * ri, tilt, 3 * ri);
   return { clientX: cx + x, clientY: cy + y };
 }
 
@@ -223,12 +223,15 @@ describe('PulseView', () => {
     expect(await fittedHeight(SNAP)).toBe('686px');
   });
 
-  it('puts both HUD panels inside the stage, over the black around the ring (US-0423 FR5)', async () => {
+  it('puts both HUD panels in the LCARS elbow, off the stage (US-0424 FR1.1)', async () => {
     mount();
     await settle();
     const stage = screen.getByTestId('pulse-canvas').parentElement;
-    expect(screen.getByTestId('pulse-hud-tools').parentElement).toBe(stage);
-    expect(screen.getByTestId('pulse-hud-activity').parentElement).toBe(stage);
+    for (const id of ['pulse-hud-tools', 'pulse-hud-activity']) {
+      const panel = screen.getByTestId(id);
+      expect(panel.closest('.lcars-df-arm')).not.toBeNull();
+      expect(stage.contains(panel)).toBe(false);
+    }
   });
 
   it("takes the frame's bottom padding off the stage, so the frame ends above the foot bar (US-0063 FR3)", async () => {
@@ -406,7 +409,7 @@ describe('PulseView', () => {
     const scene = buildScene(SNAP, { name: (a) => `${a.label ?? t('pulse.unattributed')} · Claude Code [CLD]` });
     const geo = fitRing(1080, 720);
     const word = placeCloud(cloudWords(scene.bundles, NOW), geo.ri, (text) => String(text).length * 5).find((x) => x.ids.includes('a1'));
-    const [x, y] = projectTilt(word.x, word.y);
+    const [x, y] = projectTilt(word.x, word.y, DEFAULT_TILT, 3 * geo.ri);
     fireEvent.pointerMove(screen.getByTestId('pulse-canvas'), { clientX: geo.cx + x, clientY: geo.cy + y });
     expect(screen.getByTestId('pulse-tooltip').textContent).toContain('Claude Code [CLD]');
   });
@@ -427,11 +430,12 @@ describe('PulseView', () => {
     );
     mount();
     await settle();
-    const stage = screen.getByTestId('pulse-canvas').parentElement;
+    const panel = () => screen.getByTestId('pulse-hud-activity');
     await act(async () => fire(900, 600));
-    expect(stage.classList.contains('pulse-hud--compact')).toBe(false);
+    expect(panel().closest('.lcars-df-arm')).not.toBeNull();
+    expect(panel().classList.contains('pulse-hud--compact')).toBe(false);
     await act(async () => fire(600, 400));
-    expect(stage.classList.contains('pulse-hud--compact')).toBe(true);
+    expect(panel().classList.contains('pulse-hud--compact')).toBe(true); // US-0424 FR3.2: the elbow's compact view
     const claude = [...screen.getByTestId('pulse-hud-tools').querySelectorAll('li')].find((li) => li.textContent.includes('CLD'));
     // US-0414 FR2.1: no native title; the shared Tooltip shows the name.
     expect(claude.hasAttribute('title')).toBe(false);
@@ -702,12 +706,9 @@ describe('PulseView zoom (US-0421)', () => {
   });
 
   // US-0422 FR8: the ring opens tilted; a double-click on the ring puts the tilt back and leaves zoom and pan alone.
-  const lastAxes = () =>
-    ctx.calls
-      .filter((c) => c[0] === 'transform')
-      .at(-1)
-      .slice(1, 5);
-  const defaultAxes = () => [...projectTilt(1, 0, DEFAULT_TILT), ...projectTilt(0, 1, DEFAULT_TILT)];
+  // US-0424 FR2.1: the projection is now drawn as a mesh, so the tilt is read from the canvas it was drawn with.
+  const lastAxes = () => ['pitch', 'yaw'].map((k) => Number(screen.getByTestId('pulse-canvas').dataset[k]));
+  const defaultAxes = () => [DEFAULT_TILT.pitch, DEFAULT_TILT.yaw];
 
   it('opens with the default tilt (US-0422 FR8)', async () => {
     mount();
@@ -732,6 +733,25 @@ describe('PulseView zoom (US-0421)', () => {
     lastAxes().forEach((v, i) => expect(v).toBeCloseTo(defaultAxes()[i]));
     expect(level()).toBe('125 %');
     expect(lastTranslate()).toEqual(view);
+  });
+
+  it('drags the ring flat at pitch 0 and stops at 25 degrees either way (US-0424 FR3.1)', async () => {
+    mount();
+    await settle();
+    const canvas = screen.getByTestId('pulse-canvas');
+    canvas.setPointerCapture = vi.fn();
+    const drag = (dy, pointerId) => {
+      const start = pointOnRing();
+      fireEvent.pointerDown(canvas, { ...start, pointerId, button: 0, pointerType: 'mouse' });
+      fireEvent.pointerMove(canvas, { ...start, clientY: start.clientY + dy, pointerId });
+      fireEvent.pointerUp(canvas, { ...start, clientY: start.clientY + dy, pointerId });
+    };
+    drag(DEFAULT_TILT.pitch * 4, 41); // 0.25 degrees a pixel: down by 60 px takes 15 degrees off
+    expect(lastAxes()[0]).toBeCloseTo(0);
+    drag(1000, 42);
+    expect(lastAxes()[0]).toBe(-25);
+    drag(-4000, 43);
+    expect(lastAxes()[0]).toBe(25);
   });
 
   it('does not reset the tilt on a double-click away from the ring (US-0422 FR8)', async () => {
