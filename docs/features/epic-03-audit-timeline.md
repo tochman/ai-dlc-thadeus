@@ -8,7 +8,7 @@
 
 **Stories:** US-0301–US-0308, US-0309, US-0310
 
-**Status (2026-12-03):** ✅ US-0301–US-0302 released in v0.2.0. ✅ US-0303 released in v0.2.9. ✅ US-0304 released in v0.3.35 (partly built, finished in v0.3.38). ✅ US-0305 released in v0.3.35 (partly built, see US-0310). ✅ US-0306 done, for v0.3.39. 📋 US-0307 planned, for v0.3.39. 📋 US-0308 planned, for v0.3.39. ✅ US-0309 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0310 done, for v0.3.39. Each story names its release.
+**Status (2026-12-03):** ✅ US-0301–US-0302 released in v0.2.0. ✅ US-0303 released in v0.2.9. ✅ US-0304 released in v0.3.35 (partly built, finished in v0.3.38). ✅ US-0305 released in v0.3.35 (partly built, see US-0310). ✅ US-0306 done, for v0.3.39. ✅ US-0307 done, for v0.3.39. 📋 US-0308 planned, for v0.3.39. ✅ US-0309 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0310 done, for v0.3.39. Each story names its release.
 
 **Dependency choice (Q1):** `@tanstack/react-virtual` `3.14.24`, pinned exactly. Hand-rolled windowing with variable row heights, measurement after expand and scroll anchoring would be more code to keep correct than this small, well-maintained library.
 
@@ -106,20 +106,20 @@
 - **Notes:** Moving the graph onto the plan designer's canvas (US-0906) is a later choice, not part of this story.
 - **Dependencies:** US-0304
 
-**US-0307: Timeline lenses: Compact, Timeline and Full, with event groups** 📋 Planned, for v0.3.39
+**US-0307: Timeline lenses: Compact, Timeline and Full, with event groups** ✅ Done, for v0.3.39
 - As a **developer**, in order to **read an intent's history at the level of detail I need right now**, I would like **the Timeline to offer three lenses and to group events that belong together**.
 - **Epic:** EPIC-03
 - **Priority:** Medium
 - **Complexity:** Medium
 - **Source:** GitHub issue [#102](https://github.com/tochman/ai-dlc-thadeus/issues/102)
 - **Acceptance Criteria:**
-  - [ ] **Given** a gate with a question and an approval, **then** the Compact lens shows one row naming the stage, the wait and the outcome, and expanding it shows the events in order.
-  - [ ] **Given** two review rounds, NOT-READY then READY, **then** they show as one review group naming both verdicts. **Given** a backward jump, **then** its group names source, target and the number of invalidated artifacts.
-  - [ ] **Given** the Full lens, **then** every event shows, including the noisy events today's list hides, and the events of one group are joined in a gutter.
-  - [ ] The Timeline lens is today's list, unchanged, and stays the default.
-  - [ ] **When** I change lens, **then** the filters and the scroll position are kept, and the choice is restored after a restart.
-  - [ ] **Given** the largest intent in the repository (`261119-spec-kit-framework`), **then** switching lens takes under 100 ms.
-  - [ ] Grouping is a pure function in `src/shared/eventGroups.js` with its own tests. Every text through `t()` in Swedish and English, in the LCARS look.
+  - [x] **Given** a gate with a question and an approval, **then** the Compact lens shows one row naming the stage, the wait and the outcome, and expanding it shows the events in order.
+  - [x] **Given** two review rounds, NOT-READY then READY, **then** they show as one review group naming both verdicts. **Given** a backward jump, **then** its group names source, target and the number of invalidated artifacts.
+  - [x] **Given** the Full lens, **then** every event shows, including the noisy events today's list hides, and the events of one group are joined in a gutter.
+  - [x] The Timeline lens is today's list, unchanged, and stays the default.
+  - [x] **When** I change lens, **then** the filters and the scroll position are kept, and the choice is restored after a restart.
+  - [x] **Given** the largest intent in the repository (`261119-spec-kit-framework`), **then** switching lens takes under 100 ms.
+  - [x] Grouping is a pure function in `src/shared/eventGroups.js` with its own tests. Every text through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-0304, US-0301
 
 **US-0308: Bridge replay: scrub through an intent's history and watch it play back** 📋 Planned, for v0.3.39

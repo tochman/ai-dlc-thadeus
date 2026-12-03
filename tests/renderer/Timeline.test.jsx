@@ -142,6 +142,118 @@ describe('Timeline', () => {
   });
 });
 
+// US-0307 FR2–FR4, A2, NFR3: the Compact, Timeline and Full lenses.
+describe('Timeline lenses (US-0307)', () => {
+  const raw = (event, minute, fields) =>
+    `## ${event}\n**Timestamp**: ${new Date(Date.UTC(2026, 10, 13, 0, minute)).toISOString()}\n**Event**: ${event}\n` +
+    Object.entries(fields)
+      .map(([k, v]) => `**${k}**: ${v}\n`)
+      .join('');
+  // g.md#0 alone, #1 #2 #4 one gate, #3 noise, #5 alone.
+  const evs = () =>
+    toEvents([
+      {
+        source: 'g.md',
+        text: [
+          raw('STAGE_STARTED', 0, { Stage: 'design' }),
+          raw('STAGE_AWAITING_APPROVAL', 1, { Stage: 'design' }),
+          raw('QUESTION_ASKED', 2, { Stage: 'design' }),
+          raw('SENSOR_PASSED', 3, { Stage: 'design' }),
+          raw('GATE_APPROVED', 4, { Stage: 'design' }),
+          raw('STAGE_STARTED', 5, { Stage: 'code-generation' })
+        ].join('---\n')
+      }
+    ]);
+  const lens = (id) => screen.getByTestId(`timeline-lens-${id}`);
+  const count = (id) => screen.queryAllByTestId(id).length;
+  afterEach(() => {
+    delete window.bridge;
+    vi.restoreAllMocks();
+  });
+
+  it('shows a three-way switch with Timeline pressed by default (FR2.1, FR2.2)', () => {
+    render(<Timeline events={evs()} newKeys={null} />);
+    expect(['compact', 'timeline', 'full'].map((id) => lens(id).getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
+    expect(count('timeline-group')).toBe(0);
+    expect(count('timeline-event')).toBe(5); // noise hidden
+  });
+
+  it('Compact: one row per group that opens to its events, oldest first, noise hidden (FR2.3)', () => {
+    render(<Timeline events={evs()} newKeys={null} />);
+    fireEvent.click(lens('compact'));
+    expect(count('timeline-group')).toBe(1);
+    expect(count('timeline-event')).toBe(2);
+    expect(screen.queryByTestId('timeline-noise-toggle')).toBeNull();
+    const group = screen.getByTestId('timeline-group');
+    expect(group.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(group);
+    expect(group.getAttribute('aria-expanded')).toBe('true');
+    const inner = [...group.closest('li').querySelectorAll('[data-testid="timeline-event"]')].map((b) => b.textContent);
+    expect(inner).toHaveLength(3);
+    expect(inner[0]).toContain('STAGE_AWAITING_APPROVAL');
+    expect(inner[2]).toContain('GATE_APPROVED');
+    expect(screen.getByTestId('timeline-scroll').textContent).not.toContain('SENSOR_PASSED'); // the type filter still lists it
+  });
+
+  it('Full: every event, no noise checkbox, a gutter on grouped rows (FR2.4)', () => {
+    render(<Timeline events={evs()} newKeys={null} />);
+    fireEvent.click(lens('full'));
+    expect(count('timeline-event')).toBe(6);
+    expect(count('timeline-group')).toBe(0);
+    expect(screen.queryByTestId('timeline-noise-toggle')).toBeNull();
+    expect(document.querySelectorAll('.event.in-group')).toHaveLength(3);
+  });
+
+  it('Compact shows a group whole when one of its events matches the type filter (A2)', () => {
+    render(<Timeline events={evs()} newKeys={null} />);
+    fireEvent.click(lens('compact'));
+    fireEvent.change(screen.getByTestId('timeline-type-filter'), { target: { value: 'QUESTION_ASKED' } });
+    expect(count('timeline-group')).toBe(1);
+    expect(count('timeline-event')).toBe(0);
+    fireEvent.click(screen.getByTestId('timeline-group'));
+    expect(count('timeline-event')).toBe(3);
+  });
+
+  it('keeps the type and stage filters when the lens changes (FR3.1)', () => {
+    render(<Timeline events={evs()} newKeys={null} />);
+    fireEvent.change(screen.getByTestId('timeline-stage-filter'), { target: { value: 'code-generation' } });
+    for (const id of ['compact', 'full', 'timeline']) {
+      fireEvent.click(lens(id));
+      expect(screen.getByTestId('timeline-stage-filter').value).toBe('code-generation');
+      expect(count('timeline-event')).toBe(1);
+      expect(count('timeline-group')).toBe(0);
+    }
+  });
+
+  it('reads the saved lens and saves a new choice; a failed read falls back to Timeline and logs (FR3.3)', async () => {
+    window.bridge = { getSettings: vi.fn(async () => ({ timelineLens: 'full' })), setSettings: vi.fn(async () => ({})) };
+    render(<Timeline events={evs()} newKeys={null} />);
+    await vi.waitFor(() => expect(lens('full').getAttribute('aria-pressed')).toBe('true'));
+    fireEvent.click(lens('compact'));
+    expect(window.bridge.setSettings).toHaveBeenCalledWith({ timelineLens: 'compact' });
+    cleanup();
+
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    window.bridge = { getSettings: vi.fn(async () => Promise.reject(new Error('disk'))), setSettings: vi.fn() };
+    render(<Timeline events={evs()} newKeys={null} />);
+    await vi.waitFor(() => expect(error).toHaveBeenCalled());
+    expect(lens('timeline').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('a focusKey in Compact opens the group that holds the event (FR4.2)', () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const events = evs();
+    const { rerender } = render(<Timeline events={events} newKeys={null} />);
+    fireEvent.click(lens('compact'));
+    rerender(<Timeline events={events} newKeys={null} focusKey="g.md#2" />);
+    expect(screen.getByTestId('timeline-group').getAttribute('aria-expanded')).toBe('true');
+    const open = screen.getAllByTestId('timeline-event').filter((r) => r.getAttribute('aria-expanded') === 'true');
+    expect(open).toHaveLength(1);
+    expect(open[0].textContent).toContain('QUESTION_ASKED');
+    delete Element.prototype.scrollIntoView;
+  });
+});
+
 describe('Fix this on a logged error (US-0512 FR8, FR10)', () => {
   const INTENT = { dirName: '261113-a', slug: 'a', status: 'in-flight' };
   const error = {

@@ -422,7 +422,26 @@
       "jumpStageOption": "Till stage-start…",
       "newCount": "{n, plural, one {# ny händelse} other {# nya händelser}}",
       "none": "Inga audit-händelser hittades i audit/.",
-      "listLabel": "Audit-händelser"
+      "listLabel": "Audit-händelser",
+      "lens": {
+        "label": "Visning",
+        "compact": "Kompakt",
+        "timeline": "Tidslinje",
+        "full": "Fullständig"
+      },
+      "group": {
+        "kind": {
+          "gate": "Grind",
+          "review": "Granskning",
+          "jump": "Hopp"
+        },
+        "gate": "{stage}: väntade {wait}, {outcome}",
+        "open": "väntar",
+        "approved": "godkänd",
+        "rejected": "avvisad",
+        "review": "{stage}{unit, select, none {} other { / {unit}}}: {verdicts}",
+        "jump": "{direction} {source} → {target}, {n, plural, one {# artefakt ogiltig} other {# artefakter ogiltiga}}"
+      }
     },
     "waterfall": {
       "empty": "Ingen tidslinjedata ännu",

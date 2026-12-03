@@ -4,7 +4,7 @@ import path from 'node:path';
 
 const TMP = path.resolve(__dirname, '../.tmp/settings');
 vi.mock('electron', () => ({ app: { getPath: () => TMP } }));
-const { PLANNING_BRANCH_DEFAULT, PLANNING_PUSH_DEFAULT, TOOL_IDS, getProjectSettings, getSettings, setProjectSettings, setSettings } =
+const { PLANNING_BRANCH_DEFAULT, PLANNING_PUSH_DEFAULT, TIMELINE_LENSES, TOOL_IDS, getProjectSettings, getSettings, setProjectSettings, setSettings } =
   await import('../../src/main/settings.js');
 const FILE = path.join(TMP, 'settings.json');
 
@@ -404,6 +404,22 @@ describe('listFolded (US-0415)', () => {
       await fs.writeFile(FILE, JSON.stringify({ listFolded: bad }));
       expect(await getSettings()).not.toHaveProperty('listFolded');
     }
+  });
+});
+
+// US-0307 FR3.3: the Timeline lens.
+describe('timelineLens (US-0307)', () => {
+  it('keeps a valid timelineLens, on write and on read', async () => {
+    expect(TIMELINE_LENSES).toEqual(['compact', 'timeline', 'full']);
+    expect((await setSettings({ timelineLens: 'compact' })).timelineLens).toBe('compact');
+    await setSettings({ openProjects: ['/p/a'] });
+    expect((await getSettings()).timelineLens).toBe('compact');
+  });
+
+  it('drops an unknown timelineLens', async () => {
+    expect(await setSettings({ timelineLens: 'wide' })).not.toHaveProperty('timelineLens');
+    await fs.writeFile(FILE, JSON.stringify({ timelineLens: 42 }));
+    expect(await getSettings()).not.toHaveProperty('timelineLens');
   });
 });
 
