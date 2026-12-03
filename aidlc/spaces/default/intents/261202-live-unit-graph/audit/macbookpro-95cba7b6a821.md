@@ -1291,3 +1291,85 @@
 **Question Shows**: sha256:051a3815d6427ef49fe0f1acd4af30d55c8e030954b0b78d038e541ce0b5d578
 
 ---
+
+## Subagent Completed
+**Timestamp**: 2026-12-03T06:43:48Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: a80406c463ae3302c
+**Message**: US-0306 (live unit graph) is done, and its PR #216 is open and waiting at the Deployment Execution gate. Approve it and I'll merge, close the intent record, delete the branch and start US-0307.
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-03T06:44:15Z
+**Event**: HUMAN_TURN
+**Session**: e6602a3f-38b4-45b0-81cf-6ac749a10cb2
+**Origin**: person
+**Source**: typed
+**Message Id**: b87dbd56
+**Open Questions**: 21bd0b48
+
+---
+
+## Gate Approved
+**Timestamp**: 2026-12-03T06:44:19Z
+**Event**: GATE_APPROVED
+**Stage**: deployment-execution
+**User Input**: Approve
+**Person Reply**: approve
+**Message Id**: b87dbd56
+**Brief Digest**: none
+
+---
+
+## Stage Completion
+**Timestamp**: 2026-12-03T06:44:19Z
+**Event**: STAGE_COMPLETED
+**Stage**: deployment-execution
+**Validation Basis**: {"graphContract":"sha256:9324fac9ed5362e892b6f0c448c7cd3701eec134e2e24178d842efc36efe955a","inputs":[{"artifact":"build-test-results","contentHash":"sha256:daed6b229233f26d74ef7ed838220b420bc74f0a559e4d347453e8fa69df8a67","instanceCount":1,"presentCount":1,"producer":"build-and-test","required":true,"structureHash":"sha256:fc4803097b400401f1efb8eba758ce47998c1d281d37b8c1c52afe772d2bdef0"},{"artifact":"cd-config","contentHash":"sha256:3c1e3675d504039669787cd64190259613a2576aa77dcc0f784823fa529b61d7","instanceCount":1,"presentCount":1,"producer":"deployment-pipeline","required":true,"structureHash":"sha256:1933519afd11a140f33bfb96c2c199761cc18e88108ebb1d9a88c624f7a31e1a"},{"artifact":"deployment-strategy","contentHash":"sha256:e8d2f752ad197adef386ddd59620e474edc0461d3dd4e99ce78a95c0fab65446","instanceCount":1,"presentCount":1,"producer":"deployment-pipeline","required":true,"structureHash":"sha256:8cf940e46b1212ecc701fd910ef77ee7c608c3c376bcb1b6e7befceaea116afb"},{"artifact":"environment-inventory","contentHash":"sha256:cf8c6d68145bba2081e5453fe7f34b37c392b2c56638126f64bbbf2724fa56f3","instanceCount":1,"presentCount":0,"producer":"environment-provisioning","required":true,"structureHash":"sha256:2faf9a932a44a51f59683eb6fdcbdf9f1d996f42d24299dee65c01616c636a99"}],"outputs":[{"artifact":"deployment-execution-questions","contentHash":"sha256:38cca2e64fb3e8d0ecccacae1259dd804da460686661ebad95c124621f6c0e95","instanceCount":1,"presentCount":1,"producer":"deployment-execution","required":true,"structureHash":"sha256:3532ddb3d51913f2a9582bb6ea826cb9acc414eca580c8f6027f77a9649143f6"},{"artifact":"deployment-log","contentHash":"sha256:5002ef4b872129c7916e017c555a9e9184226357c406063e12356fba61749e7f","instanceCount":1,"presentCount":1,"producer":"deployment-execution","required":true,"structureHash":"sha256:3996fa937c305ef15c42a20a7f8709199c8eabfa03d943e43fa86104f3695aaf"},{"artifact":"health-check-report","contentHash":"sha256:2ffa1f18e014ed03128544eb05d174ec3e214544b55b9e36eab51def401bf719","instanceCount":1,"presentCount":1,"producer":"deployment-execution","required":true,"structureHash":"sha256:fddba35233efc7447574837c22cd7b312d9714b61acc5443fd058a3e5f5641b4"},{"artifact":"smoke-test-results","contentHash":"sha256:631acd5bd535d157fc354a5f295e5702856db436334aca8e0c2a115e52b384f3","instanceCount":1,"presentCount":1,"producer":"deployment-execution","required":true,"structureHash":"sha256:00fda70e367dd07905636c2f260afaa249fbe1a0dc41c8ff96ca13e129078eed"}],"projectType":"brownfield","schema":3}
+**Details**: Stage Deployment Execution approved by gate
+**Tokens In**: 32
+**Tokens Out**: 5249
+**Cache Read**: 1557246
+**Cache Write**: 89443
+**Cost USD**: 1.13
+**By Model**: opus-5-5=1.13
+**By Agent**: main=1.13
+**Tokens By Model**: opus-5-5=32/5.2k/1.6M/89.4k
+**Tokens By Agent**: main=32/5.2k/1.6M/89.4k
+
+---
+
+## Phase Completion
+**Timestamp**: 2026-12-03T06:44:19Z
+**Event**: PHASE_COMPLETED
+**From phase**: operation
+**To phase**: (end)
+**Stages completed**: 8
+
+---
+
+## Phase Verification
+**Timestamp**: 2026-12-03T06:44:19Z
+**Event**: PHASE_VERIFIED
+**Phase boundary**: operation → end
+
+---
+
+## Workflow Completion
+**Timestamp**: 2026-12-03T06:44:19Z
+**Event**: WORKFLOW_COMPLETED
+**Scope**: ultra-express
+**Details**: Scope: ultra-express, 8 stages completed
+**Tokens In**: 344
+**Tokens Out**: 102328
+**Cache Read**: 16415656
+**Cache Write**: 1447107
+**Cost USD**: 15.95
+**By Model**: opus-5-5=15.95; <synthetic>=null
+**By Agent**: main=12.42; aidlc-developer-agent=3.53
+**Tokens By Model**: opus-5-5=344/102.3k/16.4M/1.4M
+**Tokens By Agent**: main=232/58.2k/11.1M/1.1M; aidlc-developer-agent=112/44.2k/5.3M/319.2k
+
+---
