@@ -445,7 +445,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
         {!snap && !error && <p className="muted">{t('pulse.loading')}</p>}
         {snap && (
           <>
-            {/* US-0073: the focus select lies over the stage, so the canvas reaches up to the frame line. */}
+            {/* US-0073: the focus select lies over the stage, so the canvas reaches up to the frame line. US-0425 FR8: the zoom pills stack under it. */}
             <div className="pulse-stage" ref={stageRef}>
               <div className="pulse-controls">
                 <label className="field">
@@ -459,6 +459,34 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
                     ))}
                   </select>
                 </label>
+                {!empty && (
+                  <div className="pulse-zoom" role="group" aria-label={t('pulse.zoom.group')}>
+                    <Pill
+                      className="pulse-zoom-btn"
+                      onClick={() => zoomBy(ZOOM_STEP)}
+                      disabled={view.zoom >= MAX_ZOOM}
+                      aria-label={t('pulse.zoom.in')}
+                      data-testid="pulse-zoom-in"
+                    >
+                      +
+                    </Pill>
+                    <span className="pulse-zoom-level" aria-live="polite" data-testid="pulse-zoom-level">
+                      {t('pulse.zoom.level', { pct: Math.round(view.zoom * 100) })}
+                    </span>
+                    <Pill
+                      className="pulse-zoom-btn"
+                      onClick={() => zoomBy(1 / ZOOM_STEP)}
+                      disabled={view.zoom <= MIN_ZOOM}
+                      aria-label={t('pulse.zoom.out')}
+                      data-testid="pulse-zoom-out"
+                    >
+                      -
+                    </Pill>
+                    <Pill className="pulse-zoom-btn" onClick={() => zoomBy(0)} aria-label={t('pulse.zoom.reset')} data-testid="pulse-zoom-reset">
+                      1:1
+                    </Pill>
+                  </div>
+                )}
               </div>
               <canvas
                 ref={canvasRef}
@@ -481,34 +509,6 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
                 onDoubleClick={onDoubleClick}
                 onKeyDown={onKeyDown}
               />
-              {!empty && (
-                <div className="pulse-zoom" role="group" aria-label={t('pulse.zoom.group')}>
-                  <Pill
-                    className="pulse-zoom-btn"
-                    onClick={() => zoomBy(ZOOM_STEP)}
-                    disabled={view.zoom >= MAX_ZOOM}
-                    aria-label={t('pulse.zoom.in')}
-                    data-testid="pulse-zoom-in"
-                  >
-                    +
-                  </Pill>
-                  <span className="pulse-zoom-level" aria-live="polite" data-testid="pulse-zoom-level">
-                    {t('pulse.zoom.level', { pct: Math.round(view.zoom * 100) })}
-                  </span>
-                  <Pill
-                    className="pulse-zoom-btn"
-                    onClick={() => zoomBy(1 / ZOOM_STEP)}
-                    disabled={view.zoom <= MIN_ZOOM}
-                    aria-label={t('pulse.zoom.out')}
-                    data-testid="pulse-zoom-out"
-                  >
-                    -
-                  </Pill>
-                  <Pill className="pulse-zoom-btn" onClick={() => zoomBy(0)} aria-label={t('pulse.zoom.reset')} data-testid="pulse-zoom-reset">
-                    1:1
-                  </Pill>
-                </div>
-              )}
               {empty && (
                 <div className="pulse-empty" data-testid="pulse-empty">
                   <span className="pulse-empty-state" aria-hidden="true">

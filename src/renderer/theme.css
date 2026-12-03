@@ -2188,8 +2188,9 @@ button.tool-row-path:hover { color: var(--steel-text); }
 .pulse-back { flex: none; min-width: 96px; height: 32px; padding: 0 18px 3px; border: 0; border-radius: 16px 0 0 16px; background: var(--steel-deep); color: var(--text); font-family: var(--font-head); font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase; }
 .pulse-back:hover { background: var(--steel); color: var(--bg); }
 .pulse-chips { align-items: center; }
-/* US-0073: the focus select lies over the stage's top-right corner, the zoom pills under it, so the canvas reaches up to the frame line. */
-.pulse-controls { position: absolute; top: 8px; right: 8px; z-index: 1; display: flex; justify-content: flex-end; }
+/* US-0073: the focus select lies over the stage's top-right corner, so the canvas reaches up to the frame line.
+   US-0425 FR8: the zoom pills stack under the select in the same column, so a taller select never covers them. */
+.pulse-controls { position: absolute; top: 8px; right: 8px; z-index: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .pulse-controls .field { display: flex; align-items: center; gap: 10px; margin: 0; }
 .pulse-controls .field-label { color: var(--steel-text); font: 12px var(--font-head); letter-spacing: 0.08em; text-transform: uppercase; }
 .pulse-controls .lcars-select { min-width: 220px; }
@@ -2239,7 +2240,7 @@ button.tool-row-path:hover { color: var(--steel-text); }
 .pulse-canvas { display: block; width: 100%; height: 100%; background: var(--bg); cursor: crosshair; }
 .pulse-canvas.is-pannable { cursor: grab; } /* US-0421 FR1.3 */
 .pulse-canvas.is-pannable:active { cursor: grabbing; }
-.pulse-zoom { position: absolute; top: 52px; right: 8px; display: flex; gap: 4px; align-items: center; } /* US-0421 FR1.2 */
+.pulse-zoom { display: flex; gap: 4px; align-items: center; } /* US-0421 FR1.2, US-0425 FR8: placed by .pulse-controls */
 .pulse-zoom-btn { min-width: 40px; justify-content: center; }
 .pulse-zoom-level { min-width: 64px; padding: 4px 8px; background: var(--bg); color: var(--steel-text); font-variant-numeric: tabular-nums; text-align: right; }
 .pulse-bars { display: block; }

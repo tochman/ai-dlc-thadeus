@@ -30,7 +30,11 @@ import {
   boltPath,
   admitFlashes,
   flashAlpha,
-  FLASH_CAP
+  FLASH_CAP,
+  cleanWord,
+  MIN_ZOOM,
+  strokeBolt,
+  hubStart
 } from '../../src/renderer/pulse/scene.js';
 import { createRing } from '../../src/renderer/pulse/vendor/components/ring.js';
 import { drawCallouts } from '../../src/renderer/pulse/vendor/components/callouts.js';
@@ -294,6 +298,18 @@ describe('drawing a frame with the vendored modules', () => {
     return ctx;
   };
 
+  /** How many filled paths hold a curve: the asteroid rocks. */
+  const filledCurves = (ctx) => {
+    let curved = false;
+    let n = 0;
+    for (const c of ctx.calls) {
+      if (c[0] === 'beginPath') curved = false;
+      if (c[0] === 'quadraticCurveTo') curved = true;
+      if (c[0] === 'fill' && curved) n++;
+    }
+    return n;
+  };
+
   /** The points of every stroked path, in order, with the alpha it was stroked with. */
   const strokes = (ctx) => {
     let style = null;
@@ -303,6 +319,7 @@ describe('drawing a frame with the vendored modules', () => {
       if (c[0] === '=strokeStyle') style = c[1];
       if (c[0] === 'beginPath') pts = [];
       if (c[0] === 'moveTo' || c[0] === 'lineTo') pts.push(c.slice(1));
+      if (c[0] === 'quadraticCurveTo') pts.push(c.slice(3)); // US-0425 FR1.1: smooth bolts end each curve on a midpoint
       if (c[0] === 'stroke') out.push({ alpha: Number(/,([\d.]+)\)$/.exec(style)?.[1]), pts });
     }
     return out;
@@ -313,7 +330,7 @@ describe('drawing a frame with the vendored modules', () => {
     const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
     const ctx = stubCtx();
     drawFrame(ctx, scene, ring, geo, theme, NOW - 500, { motion: true });
-    const bolts = strokes(ctx).filter((s) => s.pts.length >= 8); // a bolt core has 8 points; a fork 2 or 3
+    const bolts = strokes(ctx).filter((s) => s.pts.length >= 8); // a bolt core has 28 points; a fork 2 or 3
     expect(bolts.length).toBeGreaterThan(0);
     expect(Math.max(...bolts.map((s) => s.alpha))).toBeGreaterThanOrEqual(0.35);
     expect(Math.max(...bolts.map((s) => s.alpha))).toBeLessThanOrEqual(0.8);
@@ -346,7 +363,7 @@ describe('drawing a frame with the vendored modules', () => {
     const ctx = stubCtx();
     drawFrame(ctx, scene, ring, geo, theme, NOW - 500, { motion: false });
     expect(strokes(ctx).filter((s) => s.pts.length >= 8).length).toBeGreaterThan(0);
-    expect(count(ctx, 'quadraticCurveTo')).toBe(0);
+    expect(filledCurves(ctx)).toBe(0); // no asteroid rock (a filled curved path); bolts are stroked curves
     expect(count(ctx, 'drawImage')).toBe(1);
   });
 
@@ -554,8 +571,9 @@ describe('zoom and pan view (US-0421)', () => {
     expect(after[1]).toBeCloseTo(before[1]);
   });
 
-  it('limits zoom to 1 to 4 (FR1.4)', () => {
-    expect(clampZoom(0.5)).toBe(1);
+  it('limits zoom to 0.5 to 4 (FR1.4, US-0425 FR9)', () => {
+    expect(clampZoom(0.4)).toBe(0.5);
+    expect(clampZoom(0.5)).toBe(0.5);
     expect(clampZoom(2.5)).toBe(2.5);
     expect(clampZoom(9)).toBe(4);
     expect(clampZoom(NaN)).toBe(1);
@@ -621,22 +639,18 @@ describe('link bolts (US-0424)', () => {
   const link = { key: 'main:src/a.js', from: [0, 0], to: [120, 40] };
   const SLOT = 333;
 
-  it('keeps one shape within a 1/3 s slot and ends at the file (FR4.2, NFR3)', () => {
+  // US-0425 FR1.2 replaces the 1/3 s slots: the shape drifts every frame and never jumps.
+  it('drifts a little from frame to frame and always ends at the file (US-0425 FR1.2, NFR1)', () => {
     const a = linkBolt(link, 10 * SLOT, true);
-    expect(linkBolt(link, 10 * SLOT + SLOT - 1, true)).toEqual(a);
+    const b = linkBolt(link, 10 * SLOT + 16, true);
+    expect(b.core).not.toEqual(a.core);
+    a.core.forEach((p, i) => expect(Math.hypot(p[0] - b.core[i][0], p[1] - b.core[i][1])).toBeLessThan(1));
+    expect(Math.abs(b.waver - a.waver)).toBeLessThan(0.05);
     expect(a.core[0]).toEqual(link.from);
     expect(a.core.at(-1)).toEqual(link.to);
   });
 
-  it('takes a new shape in the next slot, so a link changes at most 3 times a second (FR4.3, NFR3)', () => {
-    const a = linkBolt(link, 10 * SLOT, true);
-    const b = linkBolt(link, 11 * SLOT, true);
-    expect(b.core).not.toEqual(a.core);
-    const shapes = new Set(Array.from({ length: 100 }, (_, i) => JSON.stringify(linkBolt(link, 5000 + i * 10, true).core)));
-    expect(shapes.size).toBeLessThanOrEqual(4); // 1 s of frames touches at most 4 slots
-  });
-
-  it('gives two links different shapes in the same slot', () => {
+  it('gives two links different shapes at the same time', () => {
     expect(linkBolt({ ...link, key: 'other:src/a.js' }, 0, true).core).not.toEqual(linkBolt(link, 0, true).core);
   });
 
@@ -730,5 +744,248 @@ describe('lightning flashes (US-0422)', () => {
     expect(flashAlpha(soft, 1000).core).toBeCloseTo(flashAlpha({ at: 1000 }, 1000).core / 2);
     expect(flashAlpha(soft, 1000).forks).toBe(0);
     expect(flashAlpha(soft, 1400).core).toBe(0);
+  });
+});
+
+// US-0425: the Astrometrics fourth pass: clean text, smooth glowing bolts, spread hub starts, aligned labels, zoom to 50%.
+describe('Astrometrics fourth pass (US-0425)', () => {
+  const geo = frameGeometry({ width: 1080, height: 720, hero: 'orbit', panels: '0' });
+  const theme = lcarsTheme(() => '#808080');
+  // FR5: an emoji (pictograph), a variation selector, a joiner, or a markdown fragment.
+  const FORBIDDEN = /\p{Extended_Pictographic}|\uFE0F|\u200D|[*^\\|#`]/u;
+  const DIRTY = ['✅Done', '📋', '**bold**', '^**x', 'a|b', '#tag', '`code`', '👨\u200D💻dev', 'ok\\no', '⚠️'];
+
+  it('strips emoji, joiners and markdown from a word and trims it (FR5)', () => {
+    expect(DIRTY.map(cleanWord)).toEqual(['Done', '', 'bold', 'x', 'ab', 'tag', 'code', 'dev', 'okno', '']);
+    expect(cleanWord('  main  ')).toBe('main');
+    expect(cleanWord(null)).toBe('');
+  });
+
+  it('gives the cloud no word with an emoji or markdown, and drops words left empty (FR5)', () => {
+    const bundles = DIRTY.map((word, i) => ({ word, at: NOW - 100 - i, kind: 'read', agent: `a${i}` }));
+    const words = cloudWords(bundles, NOW);
+    expect(words.length).toBe(DIRTY.length - 2);
+    for (const w of words) {
+      expect(w.name).not.toMatch(FORBIDDEN);
+      expect(w.name).not.toBe('');
+    }
+  });
+
+  it('never hands fillText an emoji or markdown, for words, file names or the hover tip (FR5)', () => {
+    const snap = {
+      agents: DIRTY.map((label, i) => ({ id: `a${i}`, label, group: 'g', active: true, count: 1 })),
+      files: [{ path: 'src/📋#notes.md', kind: 'write', weight: 1, deleted: false, lastAt: NOW - 100, agents: ['a0'] }],
+      touches: DIRTY.map((_, i) => ({ agent: `a${i}`, path: 'src/📋#notes.md', kind: 'write', at: NOW - 100 - i }))
+    };
+    const scene = buildScene(snap, { name: (a) => a.label });
+    const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
+    const ctx = stubCtx();
+    const placed = drawFrame(ctx, scene, ring, geo, theme, NOW, { motion: true, hover: { angle: 0, title: '✅ **src/x.js**', lines: [] } });
+    expect(placed.length).toBeGreaterThan(0);
+    const texts = ctx.calls.filter((c) => c[0] === 'fillText').map((c) => String(c[1]));
+    expect(texts.length).toBeGreaterThan(placed.length);
+    for (const s of texts) expect(s).not.toMatch(FORBIDDEN);
+  });
+
+  it('zooms out to 50%, falls back to 100% on a bad value, and keeps the ring centred (FR9)', () => {
+    expect(MIN_ZOOM).toBe(0.5);
+    expect(clampZoom(0.4)).toBe(0.5);
+    expect(clampZoom(NaN)).toBe(1);
+    expect(clampZoom(Infinity)).toBe(1);
+    const scene = buildScene(SNAP, { name });
+    const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
+    const ctx = stubCtx();
+    drawFrame(ctx, scene, ring, geo, theme, NOW, { motion: false, view: { zoom: clampZoom(0.2), pan: { x: 0, y: 0 } } });
+    expect(ctx.calls.find((c) => c[0] === 'translate').slice(1)).toEqual([geo.cx, geo.cy]);
+    expect(ctx.calls.some((c) => c[0] === 'scale' && c[1] === 0.5 && c[2] === 0.5)).toBe(true);
+  });
+
+  // FR1: the sideways offset of each point from the straight line from-to.
+  const sideways = (pts, from, to) => {
+    const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+    const len = Math.hypot(dx, dy);
+    return pts.map(([x, y]) => ((x - from[0]) * -dy + (y - from[1]) * dx) / len);
+  };
+
+  it('samples a bolt at 24 to 32 points that start and end exactly on the anchors (FR1.1)', () => {
+    const from = [10, -20];
+    const to = [180, 90];
+    for (const seed of [1, 42, 999]) {
+      const { core } = boltPath(seed, from, to, 3.2);
+      expect(core.length).toBeGreaterThanOrEqual(24);
+      expect(core.length).toBeLessThanOrEqual(32);
+      expect(core[0]).toEqual(from);
+      expect(core.at(-1)).toEqual(to);
+      const off = sideways(core, from, to);
+      expect(Math.abs(off[1])).toBeLessThan(Math.max(...off.map(Math.abs))); // tapered towards the ends
+      expect(Math.max(...off.map(Math.abs))).toBeGreaterThan(1); // it does bend
+    }
+  });
+
+  it('drifts continuously: two frames 16 ms apart differ only a little, and the shape changes over time (FR1.2, NFR1)', () => {
+    const from = [0, 0];
+    const to = [200, 0];
+    for (let t = 0; t < 5; t += 0.37) {
+      const a = boltPath(7, from, to, t).core;
+      const b = boltPath(7, from, to, t + 0.016).core;
+      for (let i = 0; i < a.length; i++) expect(Math.hypot(a[i][0] - b[i][0], a[i][1] - b[i][1])).toBeLessThan(2);
+    }
+    expect(boltPath(7, from, to, 0).core).not.toEqual(boltPath(7, from, to, 1).core);
+  });
+
+  // FR2: what each stroke() was drawn with, read from the recorded property sets.
+  const strokeStates = (ctx) => {
+    const state = {};
+    const out = [];
+    for (const c of ctx.calls) {
+      if (c[0].startsWith('=')) state[c[0].slice(1)] = c[1];
+      if (c[0] === 'stroke') out.push({ ...state, alpha: Number(/,([\d.]+)\)$/.exec(state.strokeStyle)?.[1]) });
+    }
+    return out;
+  };
+
+  it('glows with three additive strokes, halo, mid and core, never shadowBlur and never above 0.8 alpha (FR2, NFR1)', () => {
+    const bolt = boltPath(5, [0, 0], [200, 50], 1);
+    for (const kind of ['write', 'tokens']) {
+      const ctx = stubCtx();
+      const style = boltStyle(kind);
+      strokeBolt(ctx, bolt, '200,100,50', { core: style.alpha, width: style.width, glow: style.glow });
+      const core = strokeStates(ctx);
+      expect(core).toHaveLength(3);
+      expect(core.every((s) => s.globalCompositeOperation === 'lighter')).toBe(true);
+      expect(ctx.calls.some((c) => c[0] === '=shadowBlur')).toBe(false);
+      for (const s of core) expect(s.alpha).toBeLessThanOrEqual(0.8);
+      expect(core[0].lineWidth).toBeGreaterThan(core[1].lineWidth); // halo widest
+      expect(core[1].lineWidth).toBeGreaterThan(core[2].lineWidth); // core thinnest
+      expect(core[0].alpha).toBeLessThan(core[2].alpha); // core brightest
+      expect(count(ctx, 'quadraticCurveTo')).toBeGreaterThan(0); // smooth, not straight segments
+      expect(ctx.calls.at(-1)).toEqual(['=globalCompositeOperation', 'source-over']);
+    }
+    const halo = (kind) => {
+      const ctx = stubCtx();
+      const st = boltStyle(kind);
+      strokeBolt(ctx, bolt, '200,100,50', { core: st.alpha, width: st.width, glow: st.glow });
+      return strokeStates(ctx)[0];
+    };
+    expect(halo('write').lineWidth).toBeGreaterThan(halo('tokens').lineWidth);
+    expect(halo('write').alpha).toBeGreaterThan(halo('tokens').alpha);
+  });
+
+  it('strokes the forks too, no wider than the core (FR2)', () => {
+    const ctx = stubCtx();
+    strokeBolt(ctx, boltPath(5, [0, 0], [200, 50], 1), '200,100,50', { core: 0.8, forks: 0.4, width: 2.5, glow: 10 });
+    const s = strokeStates(ctx);
+    expect(s.length).toBeGreaterThan(3);
+    expect(s.at(-1).lineWidth).toBeLessThan(s[2].lineWidth + 0.01);
+  });
+
+  // FR3: the stroked bolt paths of a frame (curve end points), with their alpha.
+  const boltStrokes = (ctx) => {
+    let style = null;
+    let pts = [];
+    const out = [];
+    for (const c of ctx.calls) {
+      if (c[0] === '=strokeStyle') style = c[1];
+      if (c[0] === 'beginPath') pts = [];
+      if (c[0] === 'moveTo' || c[0] === 'lineTo') pts.push(c.slice(1));
+      if (c[0] === 'quadraticCurveTo') pts.push(c.slice(3));
+      if (c[0] === 'stroke' && pts.length >= 8) out.push({ alpha: Number(/,([\d.]+)\)$/.exec(style)?.[1]), pts });
+    }
+    return out;
+  };
+
+  it('holds every bolt still under reduced motion: same path at any time, and only the slow fade moves the alpha (FR3)', () => {
+    const scene = buildScene(SNAP, { name });
+    const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
+    const bolts = (now) => {
+      const ctx = stubCtx();
+      drawFrame(ctx, scene, ring, geo, theme, now, { motion: false });
+      return boltStrokes(ctx);
+    };
+    const a = bolts(NOW - 600);
+    const b = bolts(NOW - 584);
+    const c = bolts(NOW - 100);
+    expect(a.length).toBeGreaterThan(0);
+    expect(b.map((s) => s.pts)).toEqual(a.map((s) => s.pts));
+    expect(c.map((s) => s.pts)).toEqual(a.map((s) => s.pts));
+    a.forEach((s, i) => expect(Math.abs(s.alpha - b[i].alpha)).toBeLessThan(0.01)); // no flicker frame to frame
+  });
+
+  it('starts bolts from one hub at distinct points on its edge, even towards one target (FR4)', () => {
+    const word = { x: 10, y: -5, w: 40, h: 12 };
+    const to = [200, 80];
+    const starts = [0, 1, 2, 3].map((i) => hubStart(word, to, i, 4));
+    expect(new Set(starts.map(String)).size).toBe(4);
+    for (const [x, y] of starts) expect(((x - word.x) / 24) ** 2 + ((y - word.y) / 10) ** 2).toBeCloseTo(1); // half-axes w/2+4, h/2+4
+    const one = hubStart(word, to, 0, 1);
+    expect(Math.atan2(one[1] - word.y, (one[0] - word.x) * (10 / 24))).toBeCloseTo(Math.atan2(to[1] - word.y, to[0] - word.x), 0); // faces its target
+  });
+
+  it('draws one bolt per word and file from distinct edge points, never the word centre, at most FLASH_CAP of them (FR4, NFR1)', () => {
+    const scene = buildScene(SNAP, { name });
+    const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
+    const ctx = stubCtx();
+    const placed = drawFrame(ctx, scene, ring, geo, theme, NOW - 500, { motion: false });
+    const starts = boltStrokes(ctx).map((s) => String(s.pts[0]));
+    const byStart = Object.groupBy(starts, (x) => x);
+    expect(Object.values(byStart).every((g) => g.length === 3)).toBe(true); // halo, mid, core of one bolt; no two bolts share a start
+    expect(Object.keys(byStart)).toHaveLength(3); // main: src/a.js (read then write: one bolt) and src/gone.js; Unattributed: outside
+    for (const w of placed) expect(starts).not.toContain(String([w.x, w.y]));
+
+    const many = {
+      agents: [{ id: 'a1', label: 'busy', group: 'g', active: true, count: 20 }],
+      files: Array.from({ length: 20 }, (_, i) => ({ path: `f${i}.js`, kind: 'write', weight: 1, deleted: false, lastAt: NOW - 100, agents: ['a1'] })),
+      touches: Array.from({ length: 20 }, (_, i) => ({ agent: 'a1', path: `f${i}.js`, kind: 'write', at: NOW - 100 - i }))
+    };
+    const busy = buildScene(many, { name });
+    const crowd = stubCtx();
+    drawFrame(crowd, busy, createRing(geo, busy.layout, theme.base, createRandom(7)), geo, theme, NOW, { motion: false });
+    expect(boltStrokes(crowd).length).toBe(3 * FLASH_CAP);
+  });
+
+  // FR6: a crowd of words of mixed sizes, measured like the stub (5 px a character).
+  const crowd = Array.from({ length: 30 }, (_, i) => ({ name: `agent-${i}${'x'.repeat(i % 7)}`, size: 10 + (i % 5) * 2 }));
+  const measure5 = (text) => String(text).length * 5;
+
+  it('keeps a 4 px gap between placed words and leaves out a word with no room (FR6)', () => {
+    const placed = placeCloud(crowd, 160, measure5);
+    expect(placed.length).toBeGreaterThan(3);
+    expect(placed.length).toBeLessThan(crowd.length);
+    for (const [i, p] of placed.entries())
+      for (const q of placed.slice(i + 1)) {
+        const gapX = Math.abs(p.x - q.x) - (p.w + q.w) / 2;
+        const gapY = Math.abs(p.y - q.y) - (p.h + q.h) / 2;
+        expect(Math.max(gapX, gapY)).toBeGreaterThanOrEqual(4 - 1e-9);
+      }
+  });
+
+  it('keeps every placed word inside the stage bounds it is given (FR6)', () => {
+    const bounds = { x0: -60, y0: -30, x1: 200, y1: 30 };
+    const placed = placeCloud(crowd, 400, measure5, bounds);
+    expect(placed.length).toBeGreaterThan(0);
+    for (const p of placed) {
+      expect(p.x - p.w / 2).toBeGreaterThanOrEqual(bounds.x0);
+      expect(p.x + p.w / 2).toBeLessThanOrEqual(bounds.x1);
+      expect(p.y - p.h / 2).toBeGreaterThanOrEqual(bounds.y0);
+      expect(p.y + p.h / 2).toBeLessThanOrEqual(bounds.y1);
+    }
+  });
+
+  it('places words inside the visible stage when the view is panned, and draws each label centred on its anchor (FR6, FR7)', () => {
+    const scene = buildScene(SNAP, { name });
+    const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
+    const ctx = stubCtx();
+    const view = { zoom: 1, pan: { x: geo.w / 2 - 20, y: 0 } }; // the ring centre is 20 px from the right edge
+    const placed = drawFrame(ctx, scene, ring, geo, theme, NOW - 500, { motion: false, view });
+    expect(placed.length).toBeGreaterThan(0);
+    for (const p of placed) expect(geo.cx + view.pan.x + p.x + p.w / 2).toBeLessThanOrEqual(geo.w);
+    const state = {};
+    for (const c of ctx.calls) {
+      if (c[0].startsWith('=')) state[c[0].slice(1)] = c[1];
+      const w = c[0] === 'fillText' && placed.find((p) => p.name === c[1]);
+      if (!w) continue;
+      expect([state.textAlign, state.textBaseline]).toEqual(['center', 'middle']);
+      expect(c.slice(2)).toEqual([w.x, w.y]);
+    }
   });
 });

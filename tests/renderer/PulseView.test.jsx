@@ -27,6 +27,15 @@ function stubCtx() {
   );
 }
 const lines = () => ctx.calls.filter((c) => c[0] === 'quadraticCurveTo').length;
+// US-0425 FR1.1: bolts are stroked curves now, even when still; a filled curved path is a flying asteroid rock.
+const rocks = () => {
+  let curved = false;
+  return ctx.calls.filter((c) => {
+    if (c[0] === 'beginPath') curved = false;
+    if (c[0] === 'quadraticCurveTo') curved = true;
+    return c[0] === 'fill' && curved;
+  }).length;
+};
 
 const SNAP = {
   agents: [
@@ -385,7 +394,7 @@ describe('PulseView', () => {
     act(() => vi.advanceTimersByTime(500));
     expect(ctx.calls.filter((c) => c[0] === 'drawImage').length).toBe(frames);
     expect(frames).toBeGreaterThan(0);
-    expect(lines()).toBe(0);
+    expect(rocks()).toBe(0);
   });
 
   it('shows the hovered file name and its last actions (FR8.1)', async () => {
@@ -651,10 +660,23 @@ describe('PulseView zoom (US-0421)', () => {
     expect(group.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
   });
 
+  // US-0425 FR8: the zoom pills stack under the focus select in one column, so a taller select can never cover them.
+  it('stacks the zoom block under the focus select instead of at a fixed offset', async () => {
+    mount();
+    await settle();
+    const group = screen.getByRole('group', { name: t('pulse.zoom.group') });
+    const controls = screen.getByTestId('pulse-focus-select').closest('.pulse-controls');
+    expect(controls.contains(group)).toBe(true);
+    expect(controls.lastElementChild).toBe(group);
+    const css = (await import('node:fs')).readFileSync(`${process.cwd()}/src/renderer/theme.css`, 'utf8');
+    expect(css).toMatch(/\.pulse-controls \{[^}]*flex-direction: column/);
+    expect(css).not.toMatch(/\.pulse-zoom \{[^}]*position: absolute/);
+  });
+
   it('steps by 1.25 and disables the pill that cannot act at a limit', async () => {
     mount();
     await settle();
-    expect(screen.getByTestId('pulse-zoom-out').disabled).toBe(true);
+    expect(screen.getByTestId('pulse-zoom-out').disabled).toBe(false); // US-0425 FR9: 100 % is no longer the floor
     fireEvent.click(screen.getByTestId('pulse-zoom-in'));
     expect(level()).toBe('125 %');
     expect(screen.getByTestId('pulse-zoom-out').disabled).toBe(false);
@@ -677,6 +699,35 @@ describe('PulseView zoom (US-0421)', () => {
     expect(level()).toBe('125 %');
     fireEvent.keyDown(canvas, { key: '0' });
     expect(level()).toBe('100 %');
+  });
+
+  // US-0425 FR9: the zoom goes below 100 %, down to 50 %, by pill, key and wheel; reset still gives 100 %.
+  it('zooms out to 50 % with the pill, disables it there, and resets to 100 %', async () => {
+    mount();
+    await settle();
+    const out = screen.getByTestId('pulse-zoom-out');
+    fireEvent.click(out);
+    expect(level()).toBe('80 %');
+    for (let i = 0; i < 5; i++) fireEvent.click(out);
+    expect(level()).toBe('50 %');
+    expect(out.disabled).toBe(true);
+    expect(lastTranslate()).toEqual([fitRing(1080, 720).cx, fitRing(1080, 720).cy]); // still centred
+    fireEvent.click(screen.getByTestId('pulse-zoom-reset'));
+    expect(level()).toBe('100 %');
+    expect(out.disabled).toBe(false);
+  });
+
+  it('reaches 50 % with the - key and with the wheel, and goes no lower', async () => {
+    mount();
+    await settle();
+    const canvas = screen.getByTestId('pulse-canvas');
+    for (let i = 0; i < 6; i++) fireEvent.keyDown(canvas, { key: '-' });
+    expect(level()).toBe('50 %');
+    fireEvent.keyDown(canvas, { key: '0' });
+    for (let i = 0; i < 12; i++) {
+      act(() => canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, clientX: 540, clientY: 360, bubbles: true, cancelable: true })));
+    }
+    expect(level()).toBe('50 %');
   });
 
   it('zooms around the pointer on the wheel and keeps the page from scrolling', async () => {
