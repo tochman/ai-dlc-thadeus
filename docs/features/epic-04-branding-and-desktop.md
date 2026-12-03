@@ -6,9 +6,9 @@
 
 > Auctum AIDLC Control should look and behave like a proper Auctum desktop app wherever it shows up: in the Dock, the application menu, the window switcher, the installer and the Linux launcher. Inside the app it should feel like a living bridge console. EPIC-01 added the name, splash screen, in-app logo and the restrained LCARS theme. This epic covers the parts of the operating system that still show Electron defaults, and the motion and light that make the theme come alive without hurting readability.
 
-**Stories:** US-0401, US-0402, US-0403, US-0404, US-0405, US-0406, US-0407, US-0408, US-0409, US-0410, US-0411, US-0412, US-0413, US-0414, US-0415, US-0416, US-0417, US-0418, US-0419, US-0420, US-0421, US-0422, US-0423
+**Stories:** US-0401, US-0402, US-0403, US-0404, US-0405, US-0406, US-0407, US-0408, US-0409, US-0410, US-0411, US-0412, US-0413, US-0414, US-0415, US-0416, US-0417, US-0418, US-0419, US-0420, US-0421, US-0422, US-0423, US-0424
 
-**Status (2026-12-01):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. ✅ US-0421 and US-0422 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0423 released in v0.3.38 (tagged v0.3.37, not published). Each story names its release.
+**Status (2026-12-01):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. ✅ US-0421 and US-0422 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0423 released in v0.3.38 (tagged v0.3.37, not published). 📋 US-0424 planned for v0.3.40. Each story names its release.
 
 ---
 
@@ -491,4 +491,20 @@
   - [x] Zoom, pan, tilt and the flashes from US-0421 and US-0422 work as before, and the HUD stays fixed on screen while the ring zooms and pans.
   - [x] In the LCARS look, with no new dependency; any new text goes through `t()` in Swedish and English.
 - **Dependencies:** US-0421, US-0422
+
+**US-0424: Astrometrics, third pass: legend in the elbow, a true tilted ring, and glowing lightning only** 📋 Planned for v0.3.40
+- As a **developer watching Astrometrics**, in order to **read the ring as a real instrument and give it all the room it needs**, I would like **the legend and the activity strip placed in the LCARS elbow, the tilted ring drawn in true perspective that I can straighten with the mouse, and all activity drawn as glowing lightning instead of dashed lines**.
+- **Epic:** EPIC-04
+- **Priority:** Medium
+- **Complexity:** Medium
+- **Background:** Asked for 2026-12-03. US-0423 moved the legend into a HUD around the ring, but the LCARS elbow beside it is the natural home for it. The default tilt from US-0422 looks squashed rather than seen in perspective, and it cannot be brought back upright. Dashed pulse lines are still drawn next to the flashes; the person wants glowing lightning only, in the style of the reactbits Lightning background (https://reactbits.dev/backgrounds/lightning).
+- **Acceptance Criteria:**
+  - [ ] **Given** the Astrometrics view, **then** the tool legend, the read, write and delete key and the "Last 15 minutes" activity strip sit in the LCARS elbow of the view, not over the ring area, and the ring gets the space they freed.
+  - [ ] **Given** the ring is tilted, **then** it is drawn in true perspective: the near edge larger than the far edge, with labels, marks and agents placed and sized by the same projection.
+  - [ ] **Given** a tilted ring, **when** the person drags it with the mouse, **then** it can be straightened up to flat (seen from above) and tilted back within the existing bounds; a double-click still returns it to the default tilt.
+  - [ ] Every activity line is a glowing, flickering lightning bolt (bright core, soft glow); no dashed lines are drawn anywhere in the ring. File actions keep the read, write and delete colours and stay stronger than token use and other activity.
+  - [ ] Hit-testing of files, agents and the hover callout stays correct at every tilt, zoom and pan.
+  - [ ] Under reduced motion the lightning is a still glow without flicker; the ring is a still frame.
+  - [ ] Drawn on the existing canvas in the LCARS look, with no new dependency; any new text goes through `t()` in Swedish and English.
+- **Dependencies:** US-0421, US-0422, US-0423
 
