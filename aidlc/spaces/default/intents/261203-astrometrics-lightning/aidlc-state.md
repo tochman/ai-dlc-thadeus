@@ -84,7 +84,7 @@
 - [ ] nfr-design — SKIP
 - [ ] infrastructure-design — SKIP
 - [x] code-generation — EXECUTE
-- [-] build-and-test — EXECUTE
+- [?] build-and-test — EXECUTE
 - [ ] ci-pipeline — SKIP
 
 ### OPERATION PHASE
@@ -101,7 +101,7 @@
 - **Current Stage**: build-and-test
 - **Next Stage**: deployment-pipeline
 - **Status**: Running
-- **Last Updated**: 2026-12-03T14:16:37Z
+- **Last Updated**: 2026-12-03T15:11:20Z
 
 ## Session Resume Point
 - **Last Completed Stage**: code-generation

@@ -1,21 +1,350 @@
-{"stage":"code-generation","ids":[
-{"id":"FR1.1","kind":"functional","of":"FR1","files":["src/renderer/PulseView.jsx","src/renderer/theme.css"],"tests":["tests/renderer/PulseView.test.jsx: puts both HUD panels in the LCARS elbow, off the stage (US-0424 FR1.1)"]},
-{"id":"FR1.2","kind":"functional","of":"FR1","files":["src/renderer/pulse/scene.js","src/renderer/PulseView.jsx"],"tests":["tests/renderer/pulseScene.test.jsx: takes no HUD box (US-0424 FR1.2)","tests/renderer/pulseScene.test.jsx: fits the flat ring and its scale inside %ix%i (US-0424 FR1.2)"]},
-{"id":"FR2.1","kind":"functional","of":"FR2","files":["src/renderer/pulse/scene.js"],"tests":["tests/renderer/pulseScene.test.jsx: draws the near edge wider than the far edge when tilted (US-0424 FR2.1)","tests/renderer/pulseScene.test.jsx: stamps the ring through the perspective mesh when tilted, and once when flat (US-0424 FR2.1, FR2.2)"]},
-{"id":"FR2.2","kind":"functional","of":"FR2","files":["src/renderer/pulse/scene.js"],"tests":["tests/renderer/pulseScene.test.jsx: returns a depth scale for text and marks (US-0424 FR2.2)","tests/renderer/pulseScene.test.jsx: stamps the ring through the perspective mesh when tilted, and once when flat (US-0424 FR2.1, FR2.2)"]},
-{"id":"FR2.3","kind":"functional","of":"FR2","files":["src/renderer/pulse/scene.js"],"tests":["tests/renderer/pulseScene.test.jsx: shows the ring flat at pitch 0 and yaw 0, with a depth scale of 1 (US-0424 FR2.3)"]},
-{"id":"FR3.1","kind":"functional","of":"FR3","files":["src/renderer/PulseView.jsx","src/renderer/pulse/scene.js"],"tests":["tests/renderer/PulseView.test.jsx: drags the ring flat at pitch 0 and stops at 25 degrees either way (US-0424 FR3.1)"]},
-{"id":"FR3.2","kind":"functional","of":"FR3","files":["src/renderer/PulseView.jsx"],"tests":["tests/renderer/PulseView.test.jsx: restores the default tilt on a double-click on the ring, keeping zoom and pan (US-0422 FR8)","tests/renderer/PulseView.test.jsx: shows tags only and a short key in a narrow stage (US-0423 FR7, US-0424 FR3.2)"]},
-{"id":"FR4.1","kind":"functional","of":"FR4","files":["src/renderer/pulse/scene.js"],"tests":["tests/renderer/pulseScene.test.jsx: links a word to its file with a bolt while the touch is fresh and not after (US-0424 FR4.1, FR4.2)","tests/renderer/pulseScene.test.jsx: draws the bolts clearly visible while the touch is fresh, with no line left under them (US-0424 FR4.1, FR4.3)"]},
-{"id":"FR4.2","kind":"functional","of":"FR4","files":["src/renderer/pulse/scene.js"],"tests":["tests/renderer/pulseScene.test.jsx: keeps one shape within a 1/3 s slot and ends at the file (FR4.2, NFR3)","tests/renderer/pulseScene.test.jsx: links a word to its file with a bolt while the touch is fresh and not after (US-0424 FR4.1, FR4.2)"]},
-{"id":"FR4.3","kind":"functional","of":"FR4","files":["src/renderer/pulse/scene.js"],"tests":["tests/renderer/pulseScene.test.jsx: takes a new shape in the next slot (FR4.3, NFR3)","tests/renderer/pulseScene.test.jsx: wavers in brightness with the slot, within 0.7 to 1 (FR4.3)","tests/renderer/pulseScene.test.jsx: flickers the bolt shape from slot to slot, and holds it still under reduced motion (US-0424 FR4.3, FR7.1)"]},
-{"id":"FR5.1","kind":"functional","of":"FR5","files":["src/renderer/pulse/scene.js"],"tests":["tests/renderer/pulseScene.test.jsx: reads the bolt colours from the same tokens as the legend (FR5.1)"]},
-{"id":"FR5.2","kind":"functional","of":"FR5","files":["src/renderer/pulse/scene.js"],"tests":["tests/renderer/pulseScene.test.jsx: draws file actions thicker and brighter than token use and other activity (FR5.2)"]},
-{"id":"FR6.1","kind":"functional","of":"FR6","files":["src/renderer/pulse/scene.js"],"tests":["tests/renderer/pulseScene.test.jsx: maps a projected point back to the ring plane within 1e-6 at %o (US-0424 FR6.1)","tests/renderer/pulseScene.test.jsx: hit-tests the same file and word at tilt %o and view %o (US-0424 FR6.1, US-0421 FR1.5)","tests/renderer/PulseView.test.jsx: opens a file at its projected location after tilting the ring"]},
-{"id":"FR7.1","kind":"functional","of":"FR7","files":["src/renderer/pulse/scene.js"],"tests":["tests/renderer/pulseScene.test.jsx: stands still with steady brightness under reduced motion (FR7.1)","tests/renderer/pulseScene.test.jsx: draws only still bolts with reduced motion (NFR3, US-0424 FR7.1)"]},
-{"id":"FR8.1","kind":"functional","of":"FR8","files":["src/renderer/pulse/scene.js","src/renderer/theme.css","package.json (unchanged: no new dependency)"],"tests":["tests/renderer/pulseScene.test.jsx: reads the bolt colours from the same tokens as the legend (FR5.1)"]},
-{"id":"FR8.2","kind":"functional","of":"FR8","files":["src/renderer/PulseView.jsx (no new keys; sv.json and en.json unchanged)"],"tests":["tests/main/i18nKeys.test.js (not rerun: no key changed)"]},
-{"id":"NFR1","kind":"non-functional","files":["aidlc/spaces/default/intents/261203-astrometrics-lightning/construction/code-generation/code-generation-plan.md"],"tests":["Red steps 2, 4, 6 and 9 recorded failing before their Green steps"]},
-{"id":"NFR2","kind":"non-functional","files":["src/renderer/pulse/scene.js","src/renderer/PulseView.jsx","src/renderer/theme.css"],"tests":["ESLint clean and Prettier clean on the changed files; coverage left to Build and Test"]},
-{"id":"NFR3","kind":"non-functional","files":["src/renderer/pulse/scene.js"],"tests":["tests/renderer/pulseScene.test.jsx: takes a new shape in the next slot, so a link changes at most 3 times a second (FR4.3, NFR3)","tests/renderer/pulseScene.test.jsx: never lets a core go above 0.8 alpha (NFR3)","tests/renderer/pulseScene.test.jsx: admits at most 8 flashes in any second and drops the rest"]}
-]}
+{
+ "stage": "code-generation",
+ "upstream_ids": [
+  "FR1.1",
+  "FR1.2",
+  "FR2.1",
+  "FR2.2",
+  "FR2.3",
+  "FR3.1",
+  "FR3.2",
+  "FR4.1",
+  "FR4.2",
+  "FR4.3",
+  "FR5.1",
+  "FR5.2",
+  "FR6.1",
+  "FR7.1",
+  "FR8.1",
+  "FR8.2",
+  "NFR1",
+  "NFR2",
+  "NFR3"
+ ],
+ "deferred_ids": [],
+ "coverage": [
+  {
+   "id": "FR1.1",
+   "status": "OK",
+   "target": "src/renderer/PulseView.jsx"
+  },
+  {
+   "id": "FR1.2",
+   "status": "OK",
+   "target": "src/renderer/pulse/scene.js"
+  },
+  {
+   "id": "FR2.1",
+   "status": "OK",
+   "target": "src/renderer/pulse/scene.js"
+  },
+  {
+   "id": "FR2.2",
+   "status": "OK",
+   "target": "src/renderer/pulse/scene.js"
+  },
+  {
+   "id": "FR2.3",
+   "status": "OK",
+   "target": "src/renderer/pulse/scene.js"
+  },
+  {
+   "id": "FR3.1",
+   "status": "OK",
+   "target": "src/renderer/PulseView.jsx"
+  },
+  {
+   "id": "FR3.2",
+   "status": "OK",
+   "target": "src/renderer/PulseView.jsx"
+  },
+  {
+   "id": "FR4.1",
+   "status": "OK",
+   "target": "src/renderer/pulse/scene.js"
+  },
+  {
+   "id": "FR4.2",
+   "status": "OK",
+   "target": "src/renderer/pulse/scene.js"
+  },
+  {
+   "id": "FR4.3",
+   "status": "OK",
+   "target": "src/renderer/pulse/scene.js"
+  },
+  {
+   "id": "FR5.1",
+   "status": "OK",
+   "target": "src/renderer/pulse/scene.js"
+  },
+  {
+   "id": "FR5.2",
+   "status": "OK",
+   "target": "src/renderer/pulse/scene.js"
+  },
+  {
+   "id": "FR6.1",
+   "status": "OK",
+   "target": "src/renderer/pulse/scene.js"
+  },
+  {
+   "id": "FR7.1",
+   "status": "OK",
+   "target": "src/renderer/pulse/scene.js"
+  },
+  {
+   "id": "FR8.1",
+   "status": "OK",
+   "target": "src/renderer/pulse/scene.js"
+  },
+  {
+   "id": "FR8.2",
+   "status": "OK",
+   "target": "src/renderer/PulseView.jsx"
+  },
+  {
+   "id": "NFR1",
+   "status": "OK",
+   "target": "aidlc/spaces/default/intents/261203-astrometrics-lightning/construction/code-generation/code-generation-plan.md"
+  },
+  {
+   "id": "NFR2",
+   "status": "OK",
+   "target": "src/renderer/pulse/scene.js"
+  },
+  {
+   "id": "NFR3",
+   "status": "OK",
+   "target": "src/renderer/pulse/scene.js"
+  }
+ ],
+ "ids": [
+  {
+   "id": "FR1.1",
+   "kind": "functional",
+   "of": "FR1",
+   "files": [
+    "src/renderer/PulseView.jsx",
+    "src/renderer/theme.css"
+   ],
+   "tests": [
+    "tests/renderer/PulseView.test.jsx: puts both HUD panels in the LCARS elbow, off the stage (US-0424 FR1.1)"
+   ]
+  },
+  {
+   "id": "FR1.2",
+   "kind": "functional",
+   "of": "FR1",
+   "files": [
+    "src/renderer/pulse/scene.js",
+    "src/renderer/PulseView.jsx"
+   ],
+   "tests": [
+    "tests/renderer/pulseScene.test.jsx: takes no HUD box (US-0424 FR1.2)",
+    "tests/renderer/pulseScene.test.jsx: fits the flat ring and its scale inside %ix%i (US-0424 FR1.2)"
+   ]
+  },
+  {
+   "id": "FR2.1",
+   "kind": "functional",
+   "of": "FR2",
+   "files": [
+    "src/renderer/pulse/scene.js"
+   ],
+   "tests": [
+    "tests/renderer/pulseScene.test.jsx: draws the near edge wider than the far edge when tilted (US-0424 FR2.1)",
+    "tests/renderer/pulseScene.test.jsx: stamps the ring through the perspective mesh when tilted, and once when flat (US-0424 FR2.1, FR2.2)"
+   ]
+  },
+  {
+   "id": "FR2.2",
+   "kind": "functional",
+   "of": "FR2",
+   "files": [
+    "src/renderer/pulse/scene.js"
+   ],
+   "tests": [
+    "tests/renderer/pulseScene.test.jsx: returns a depth scale for text and marks (US-0424 FR2.2)",
+    "tests/renderer/pulseScene.test.jsx: stamps the ring through the perspective mesh when tilted, and once when flat (US-0424 FR2.1, FR2.2)"
+   ]
+  },
+  {
+   "id": "FR2.3",
+   "kind": "functional",
+   "of": "FR2",
+   "files": [
+    "src/renderer/pulse/scene.js"
+   ],
+   "tests": [
+    "tests/renderer/pulseScene.test.jsx: shows the ring flat at pitch 0 and yaw 0, with a depth scale of 1 (US-0424 FR2.3)"
+   ]
+  },
+  {
+   "id": "FR3.1",
+   "kind": "functional",
+   "of": "FR3",
+   "files": [
+    "src/renderer/PulseView.jsx",
+    "src/renderer/pulse/scene.js"
+   ],
+   "tests": [
+    "tests/renderer/PulseView.test.jsx: drags the ring flat at pitch 0 and stops at 25 degrees either way (US-0424 FR3.1)"
+   ]
+  },
+  {
+   "id": "FR3.2",
+   "kind": "functional",
+   "of": "FR3",
+   "files": [
+    "src/renderer/PulseView.jsx"
+   ],
+   "tests": [
+    "tests/renderer/PulseView.test.jsx: restores the default tilt on a double-click on the ring, keeping zoom and pan (US-0422 FR8)",
+    "tests/renderer/PulseView.test.jsx: shows tags only and a short key in a narrow stage (US-0423 FR7, US-0424 FR3.2)"
+   ]
+  },
+  {
+   "id": "FR4.1",
+   "kind": "functional",
+   "of": "FR4",
+   "files": [
+    "src/renderer/pulse/scene.js"
+   ],
+   "tests": [
+    "tests/renderer/pulseScene.test.jsx: links a word to its file with a bolt while the touch is fresh and not after (US-0424 FR4.1, FR4.2)",
+    "tests/renderer/pulseScene.test.jsx: draws the bolts clearly visible while the touch is fresh, with no line left under them (US-0424 FR4.1, FR4.3)"
+   ]
+  },
+  {
+   "id": "FR4.2",
+   "kind": "functional",
+   "of": "FR4",
+   "files": [
+    "src/renderer/pulse/scene.js"
+   ],
+   "tests": [
+    "tests/renderer/pulseScene.test.jsx: keeps one shape within a 1/3 s slot and ends at the file (FR4.2, NFR3)",
+    "tests/renderer/pulseScene.test.jsx: links a word to its file with a bolt while the touch is fresh and not after (US-0424 FR4.1, FR4.2)"
+   ]
+  },
+  {
+   "id": "FR4.3",
+   "kind": "functional",
+   "of": "FR4",
+   "files": [
+    "src/renderer/pulse/scene.js"
+   ],
+   "tests": [
+    "tests/renderer/pulseScene.test.jsx: takes a new shape in the next slot (FR4.3, NFR3)",
+    "tests/renderer/pulseScene.test.jsx: wavers in brightness with the slot, within 0.7 to 1 (FR4.3)",
+    "tests/renderer/pulseScene.test.jsx: flickers the bolt shape from slot to slot, and holds it still under reduced motion (US-0424 FR4.3, FR7.1)"
+   ]
+  },
+  {
+   "id": "FR5.1",
+   "kind": "functional",
+   "of": "FR5",
+   "files": [
+    "src/renderer/pulse/scene.js"
+   ],
+   "tests": [
+    "tests/renderer/pulseScene.test.jsx: reads the bolt colours from the same tokens as the legend (FR5.1)"
+   ]
+  },
+  {
+   "id": "FR5.2",
+   "kind": "functional",
+   "of": "FR5",
+   "files": [
+    "src/renderer/pulse/scene.js"
+   ],
+   "tests": [
+    "tests/renderer/pulseScene.test.jsx: draws file actions thicker and brighter than token use and other activity (FR5.2)"
+   ]
+  },
+  {
+   "id": "FR6.1",
+   "kind": "functional",
+   "of": "FR6",
+   "files": [
+    "src/renderer/pulse/scene.js"
+   ],
+   "tests": [
+    "tests/renderer/pulseScene.test.jsx: maps a projected point back to the ring plane within 1e-6 at %o (US-0424 FR6.1)",
+    "tests/renderer/pulseScene.test.jsx: hit-tests the same file and word at tilt %o and view %o (US-0424 FR6.1, US-0421 FR1.5)",
+    "tests/renderer/PulseView.test.jsx: opens a file at its projected location after tilting the ring"
+   ]
+  },
+  {
+   "id": "FR7.1",
+   "kind": "functional",
+   "of": "FR7",
+   "files": [
+    "src/renderer/pulse/scene.js"
+   ],
+   "tests": [
+    "tests/renderer/pulseScene.test.jsx: stands still with steady brightness under reduced motion (FR7.1)",
+    "tests/renderer/pulseScene.test.jsx: draws only still bolts with reduced motion (NFR3, US-0424 FR7.1)"
+   ]
+  },
+  {
+   "id": "FR8.1",
+   "kind": "functional",
+   "of": "FR8",
+   "files": [
+    "src/renderer/pulse/scene.js",
+    "src/renderer/theme.css",
+    "package.json (unchanged: no new dependency)"
+   ],
+   "tests": [
+    "tests/renderer/pulseScene.test.jsx: reads the bolt colours from the same tokens as the legend (FR5.1)"
+   ]
+  },
+  {
+   "id": "FR8.2",
+   "kind": "functional",
+   "of": "FR8",
+   "files": [
+    "src/renderer/PulseView.jsx (no new keys; sv.json and en.json unchanged)"
+   ],
+   "tests": [
+    "tests/main/i18nKeys.test.js (not rerun: no key changed)"
+   ]
+  },
+  {
+   "id": "NFR1",
+   "kind": "non-functional",
+   "files": [
+    "aidlc/spaces/default/intents/261203-astrometrics-lightning/construction/code-generation/code-generation-plan.md"
+   ],
+   "tests": [
+    "Red steps 2, 4, 6 and 9 recorded failing before their Green steps"
+   ]
+  },
+  {
+   "id": "NFR2",
+   "kind": "non-functional",
+   "files": [
+    "src/renderer/pulse/scene.js",
+    "src/renderer/PulseView.jsx",
+    "src/renderer/theme.css"
+   ],
+   "tests": [
+    "ESLint clean and Prettier clean on the changed files; coverage left to Build and Test"
+   ]
+  },
+  {
+   "id": "NFR3",
+   "kind": "non-functional",
+   "files": [
+    "src/renderer/pulse/scene.js"
+   ],
+   "tests": [
+    "tests/renderer/pulseScene.test.jsx: takes a new shape in the next slot, so a link changes at most 3 times a second (FR4.3, NFR3)",
+    "tests/renderer/pulseScene.test.jsx: never lets a core go above 0.8 alpha (NFR3)",
+    "tests/renderer/pulseScene.test.jsx: admits at most 8 flashes in any second and drops the rest"
+   ]
+  }
+ ]
+}

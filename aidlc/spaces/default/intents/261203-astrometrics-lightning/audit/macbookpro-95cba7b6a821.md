@@ -980,3 +980,18 @@
 **Message**: <analysis>\nThe summary has to carry the required workflow line from the Additional Instructions, and leave out file contents and test output, which are on disk.\n\nWhat happened since the last summary:\n
 
 ---
+
+## Stage Awaiting Approval
+**Timestamp**: 2026-12-03T15:11:20Z
+**Event**: STAGE_AWAITING_APPROVAL
+**Stage**: build-and-test
+**Next Stage**: deployment-pipeline
+**Brief Digest**: none
+**Sensor State**: required-sections@aidlc/spaces/default/intents/261203-astrometrics-lightning/construction/build-and-test/build-instructions.md=not-run; required-sections@aidlc/spaces/default/intents/261203-astrometrics-lightning/construction/build-and-test/build-and-test-summary.md=not-run; required-sections@aidlc/spaces/default/intents/261203-astrometrics-lightning/construction/build-and-test/test-results.md=not-run; required-sections@aidlc/spaces/default/intents/261203-astrometrics-lightning/construction/build-and-test/cross-unit-traceability.md=not-run; required-sections@aidlc/spaces/default/intents/261203-astrometrics-lightning/construction/build-and-test/integration-test-instructions.md=not-run; upstream-coverage@aidlc/spaces/default/intents/261203-astrometrics-lightning/construction/build-and-test/build-instructions.md=not-run
+**Open Decisions**: 0
+**Question Id**: d2fe793d
+**Question Type**: gate
+**Question Chat**: e618ef2f-3472-4c98-9252-955666809ad6
+**Question Shows**: sha256:a5bf7effea538c40363e5414bc96abcae760ad04ee204d650e58b2993f646f71
+
+---
