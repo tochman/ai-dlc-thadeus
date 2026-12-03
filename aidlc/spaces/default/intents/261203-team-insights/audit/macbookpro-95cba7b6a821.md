@@ -919,3 +919,269 @@
 **Message**: <analysis>\nUS-0073 is finished and merged. US-1307 is now in Build and Test, and the engine has just returned the run-stage directive for it.\n</analysis>\n\n<summary>\n1. **Primary Request and Intent**\n 
 
 ---
+
+## Human Turn
+**Timestamp**: 2026-12-03T19:18:58Z
+**Event**: HUMAN_TURN
+**Session**: 87cca745-3bed-4df5-8160-77b9fe61efc2
+**Origin**: person
+**Source**: picker
+**Picked**: ["Approve"]
+**Message Id**: ecbd6c04
+
+---
+
+## Question Replied
+**Timestamp**: 2026-12-03T19:18:58Z
+**Event**: QUESTION_REPLIED
+**Session**: 87cca745-3bed-4df5-8160-77b9fe61efc2
+**Question**: Build and Test for US-1307 is done: 3700 tests pass with 95 % line coverage, and ESLint, Prettier and traceability all pass. The Velocity view was checked in jsdom, not in a real browser. Do you approve?
+**Reply**: Approve
+**Options**: ["Approve","Request Changes"]
+
+---
+
+## Stage Awaiting Approval
+**Timestamp**: 2026-12-03T19:19:04Z
+**Event**: STAGE_AWAITING_APPROVAL
+**Stage**: build-and-test
+**Next Stage**: deployment-pipeline
+**Brief Digest**: none
+**Sensor State**: required-sections@aidlc/spaces/default/intents/261203-team-insights/construction/build-and-test/build-instructions.md=not-run; required-sections@aidlc/spaces/default/intents/261203-team-insights/construction/build-and-test/build-and-test-summary.md=not-run; required-sections@aidlc/spaces/default/intents/261203-team-insights/construction/build-and-test/test-results.md=not-run; required-sections@aidlc/spaces/default/intents/261203-team-insights/construction/build-and-test/cross-unit-traceability.md=not-run; required-sections@aidlc/spaces/default/intents/261203-team-insights/construction/build-and-test/integration-test-instructions.md=not-run; upstream-coverage@aidlc/spaces/default/intents/261203-team-insights/construction/build-and-test/build-instructions.md=not-run
+**Open Decisions**: 0
+**Question Id**: e689d6c5
+**Question Type**: gate
+**Question Chat**: 87cca745-3bed-4df5-8160-77b9fe61efc2
+**Question Shows**: sha256:1e59e270be5e31e3eea97bb9b4f90f281e39857e72c8fa4fb1d6223f29a4b4e9
+**Recovered**: true
+
+---
+
+## Gate Approved
+**Timestamp**: 2026-12-03T19:19:04Z
+**Event**: GATE_APPROVED
+**Stage**: build-and-test
+**User Input**: Approve
+**Person Reply**: Approve
+**Message Id**: ecbd6c04
+**Brief Digest**: none
+
+---
+
+## Stage Completion
+**Timestamp**: 2026-12-03T19:19:04Z
+**Event**: STAGE_COMPLETED
+**Stage**: build-and-test
+**Validation Basis**: {"graphContract":"sha256:1aed809bd5f1f235d6ab1b1495c41997dd8cc201478d4991c474c4f1638a2b55","inputs":[{"artifact":"code-generation-plan","contentHash":"sha256:e0f7b797acc391c1d29cb1382d60ad5366d5efb7828db4c057019673e238abb1","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:e09a5c6ea4302b2f66f9d71e0eb17b76cd312b22bb2e92d821088f023de7bacd"},{"artifact":"code-summary","contentHash":"sha256:c9bdbee1cbb109c38d3d91c9941ff8ac7d3c6f571f324142707bf957a17df213","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:103ddf089a6154db778942a701f668772380286570eab96ade4e39fa9e47f01b"},{"artifact":"unit-test-instructions","contentHash":"sha256:bf1b77b8956dd920b5f908d5b1ec8c14afce3d63a6be939242ea6ed0dc587e60","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:c62abbc4049ce03a9b6b1910a020d871d4482c297c803705f0484285c8e628d2"}],"outputs":[{"artifact":"build-and-test-summary","contentHash":"sha256:91aae0cd1a6f1057b48599d7cd367db5e9f0c4174ca7d4901d2df1a2e2a64de6","instanceCount":1,"presentCount":1,"producer":"build-and-test","required":true,"structureHash":"sha256:15da3fb3b6fd56e89a866bb43eda84eeb0793efa693ff1a3eb2cb740d9a4cdc6"},{"artifact":"build-instructions","contentHash":"sha256:c2893a49fae9610c1702a4974151882df3e18ef015c4885459a85dc4689198bb","instanceCount":1,"presentCount":1,"producer":"build-and-test","required":true,"structureHash":"sha256:fbb597a1889bd389f0d8ac6327132bf7ff5717d5cf2c99d85455affa4a8d22f5"},{"artifact":"build-test-results","contentHash":"sha256:1c5457df01d223c650e4cf56a59e9701c8c4089148a12a20575498cbd175bd04","instanceCount":1,"presentCount":1,"producer":"build-and-test","required":true,"structureHash":"sha256:5b83951ff5a4735e0929446bbae3ae81a028943760006d7c6bd87c7fed246c60"},{"artifact":"cross-unit-traceability","contentHash":"sha256:ba10b5f3a358b7d483f0a375e2aaaacd47eb42746e2110c655bc8c8398139d01","instanceCount":1,"presentCount":1,"producer":"build-and-test","required":true,"structureHash":"sha256:8398afa4d18ff15afafdf3743427504b2bd64a3588a018e1d1a2f463ed8fe519"},{"artifact":"integration-test-instructions","contentHash":"sha256:ba7cd422fa93c4103e6aa2af66bde5543dc2d5ee4e22bbd38802914f8ebb55fe","instanceCount":1,"presentCount":1,"producer":"build-and-test","required":false,"structureHash":"sha256:e84780577004bddecef0aec07c95ce193b37668152fd66ebc12744ef6c70e38f"}],"projectType":"brownfield","schema":3}
+**Details**: Stage Build and Test approved by gate
+**Tokens In**: 90
+**Tokens Out**: 22003
+**Cache Read**: 4398298
+**Cache Write**: 265685
+**Cost USD**: 3.45
+**By Model**: opus-5-5=3.45
+**By Agent**: main=3.45
+**Tokens By Model**: opus-5-5=90/22k/4.4M/265.7k
+**Tokens By Agent**: main=90/22k/4.4M/265.7k
+
+---
+
+## Phase Completion
+**Timestamp**: 2026-12-03T19:19:04Z
+**Event**: PHASE_COMPLETED
+**From phase**: construction
+**To phase**: operation
+**Stages completed**: 6
+
+---
+
+## Phase Verification
+**Timestamp**: 2026-12-03T19:19:04Z
+**Event**: PHASE_VERIFIED
+**Phase boundary**: construction → operation
+
+---
+
+## Phase Start
+**Timestamp**: 2026-12-03T19:19:04Z
+**Event**: PHASE_STARTED
+**Phase**: operation
+**Scope**: ultra-express
+
+---
+
+## Stage Start
+**Timestamp**: 2026-12-03T19:19:04Z
+**Event**: STAGE_STARTED
+**Stage**: deployment-pipeline
+**Agent**: aidlc-pipeline-deploy-agent
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-12-03T19:19:09Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: deployment-pipeline
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-03T19:19:28Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: a3c77e0593a4632b9
+**Message**: <analysis>\nSince the last summary I have done the following:\n- Read the Build and Test stage file and the files it consumes.\n- Committed the US-1307 work and merged origin/main into the branch.\n- Ran 
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-03T19:20:04Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261203-team-insights/operation/deployment-pipeline/cd-config.md
+**Context**: operation > deployment-pipeline > cd-config.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-03T19:20:05Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261203-team-insights/operation/deployment-pipeline/deployment-strategy.md
+**Context**: operation > deployment-pipeline > deployment-strategy.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-03T19:20:06Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261203-team-insights/operation/deployment-pipeline/rollback-runbook.md
+**Context**: operation > deployment-pipeline > rollback-runbook.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-03T19:20:07Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261203-team-insights/operation/deployment-pipeline/deployment-pipeline-questions.md
+**Context**: operation > deployment-pipeline > deployment-pipeline-questions.md
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-12-03T19:20:11Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: deployment-pipeline
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-03T19:20:30Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: a8385c3476c578891
+**Message**: <analysis>\nI resumed the US-1307 workflow and ran `aidlc engine orchestrate next`. It returned load-steering in 2 parts, which I continued with the receipts 3r2Pkc86 and w2rsAaON. After that came the 
+
+---
+
+## Decision Recorded
+**Timestamp**: 2026-12-03T19:20:41Z
+**Event**: DECISION_RECORDED
+**Stage**: deployment-pipeline
+**Decision**: Deployment Pipeline for US-1307: approve the four documents (no pipeline change, tag release in v0.3.40, teamPerPerson off by default, fix-forward rollback)?
+**Options**: Approve,Request Changes
+**Question Id**: 58d16495
+**Question Type**: stage-question
+**Question Chat**: 87cca745-3bed-4df5-8160-77b9fe61efc2
+**Question Shows**: sha256:d572f4a7f2e6729f03f17ac20180babd34ac3c22e3e9045fed7078baacfca9dd
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-03T19:20:52Z
+**Event**: HUMAN_TURN
+**Session**: 87cca745-3bed-4df5-8160-77b9fe61efc2
+**Origin**: person
+**Source**: picker
+**Picked**: ["Approve"]
+**Message Id**: e4a12a65
+**Open Questions**: 58d16495
+
+---
+
+## Question Replied
+**Timestamp**: 2026-12-03T19:20:53Z
+**Event**: QUESTION_REPLIED
+**Session**: 87cca745-3bed-4df5-8160-77b9fe61efc2
+**Question**: Deployment Pipeline for US-1307 is ready: the pipeline does not change, the story ships in the v0.3.40 tag release, the per-person view stays off until a project turns on teamPerPerson, and rollback is fix forward. Approve?
+**Reply**: Approve
+**Options**: ["Approve","Request Changes"]
+
+---
+
+## Question Answered
+**Timestamp**: 2026-12-03T19:21:03Z
+**Event**: QUESTION_ANSWERED
+**Stage**: deployment-pipeline
+**Details**: Approve
+**Message Id**: e4a12a65
+**Person Reply**: Approve
+
+---
+
+## Stage Awaiting Approval
+**Timestamp**: 2026-12-03T19:21:05Z
+**Event**: STAGE_AWAITING_APPROVAL
+**Stage**: deployment-pipeline
+**Next Stage**: deployment-execution
+**Brief Digest**: none
+**Sensor State**: required-sections@aidlc/spaces/default/intents/261203-team-insights/operation/deployment-pipeline/cd-config.md=not-run; required-sections@aidlc/spaces/default/intents/261203-team-insights/operation/deployment-pipeline/deployment-strategy.md=not-run; required-sections@aidlc/spaces/default/intents/261203-team-insights/operation/deployment-pipeline/rollback-runbook.md=not-run; required-sections@aidlc/spaces/default/intents/261203-team-insights/operation/deployment-pipeline/deployment-pipeline-questions.md=not-run; upstream-coverage@aidlc/spaces/default/intents/261203-team-insights/operation/deployment-pipeline/cd-config.md=not-run
+**Open Decisions**: 0
+**Question Id**: 5e41a3a2
+**Question Type**: gate
+**Question Chat**: 87cca745-3bed-4df5-8160-77b9fe61efc2
+**Question Shows**: sha256:b2ad7c22cdf0fb183f6aeed3e7eaff0499303a66f8611ae27298f5dd7f7d0a05
+**Recovered**: true
+
+---
+
+## Gate Approved
+**Timestamp**: 2026-12-03T19:21:05Z
+**Event**: GATE_APPROVED
+**Stage**: deployment-pipeline
+**User Input**: Approve
+**Person Reply**: Approve
+**Message Id**: e4a12a65
+**Brief Digest**: none
+
+---
+
+## Stage Completion
+**Timestamp**: 2026-12-03T19:21:05Z
+**Event**: STAGE_COMPLETED
+**Stage**: deployment-pipeline
+**Validation Basis**: {"graphContract":"sha256:df6962deab365ec2f79f186c672b0f382b3fff1ebf396ae0771425695c8f11eb","inputs":[{"artifact":"ci-config","contentHash":"sha256:9f1177e944993e746e5b11a26f6d82ca35c42b9eef55f878df34911cb2a7cbb7","instanceCount":1,"presentCount":0,"producer":"ci-pipeline","required":true,"structureHash":"sha256:297b6b9e08db9d96a839efcc4c7bd1f21771457950f0a794341a77c474e77192"},{"artifact":"cicd-pipeline","contentHash":"sha256:af6ea261384ae0b63750d2ef2a9fbe70a04bf4a551487a86ae7cebf3f34e6adc","instanceCount":1,"presentCount":0,"producer":"infrastructure-design","required":true,"structureHash":"sha256:071b8e9cb2ab7c5f9d7c642d24f2092578060d7edfc7ff2273c17ca72341fef6"},{"artifact":"infrastructure-specification","contentHash":"sha256:adba8d317dec01db6d87770b099a916f26106960952da6d946236055dfa6ae85","instanceCount":1,"presentCount":0,"producer":"infrastructure-design","required":true,"structureHash":"sha256:aa96d682d44ab63042d3a3d0fc182e6023ba117f1afe60679375c01fd996f2dc"},{"artifact":"quality-gates","contentHash":"sha256:3631eee4d91f21e6971fbbdf1f848e8e914f9a7f8eef6dc84d02c336cc5f2fa0","instanceCount":1,"presentCount":0,"producer":"ci-pipeline","required":true,"structureHash":"sha256:4f4584344c3dd59ceba520f8c5ddd2616fd180785d5ce08998613b194cdec968"}],"outputs":[{"artifact":"cd-config","contentHash":"sha256:cc4ef7218154bb251c7542db4ee5ae1294089550cf65705a588c1df1b69acc4a","instanceCount":1,"presentCount":1,"producer":"deployment-pipeline","required":true,"structureHash":"sha256:5686d3784ac40abc2db67deaba4406a08335bc461af734f2c99b6ad427a716b3"},{"artifact":"deployment-pipeline-questions","contentHash":"sha256:3a8693247c4296dd4bfc432589cd856f7e1a36eacbe9f325f840c91e49f3a27d","instanceCount":1,"presentCount":1,"producer":"deployment-pipeline","required":true,"structureHash":"sha256:40a45c5bea88b35fc9e43837fb130c950ee533953b86675e8f2fc30c727428a4"},{"artifact":"deployment-strategy","contentHash":"sha256:27a24b5f6e6347809c0b6538d2b66d46f17f9ac854cd8a67ab1cb894d4775ef9","instanceCount":1,"presentCount":1,"producer":"deployment-pipeline","required":true,"structureHash":"sha256:9ab66216adb49f359daf97b2f7b106229d3904ab3d604f9b3ffd0b735aa27347"},{"artifact":"rollback-runbook","contentHash":"sha256:69e0adb4a4a728a7cf596ddd97dd94660bd714625957d5b126a4bdb923fbd9c3","instanceCount":1,"presentCount":1,"producer":"deployment-pipeline","required":true,"structureHash":"sha256:1e8b4ec0e968e328c006a341b862c615b7aeb8cb2ec033f85d2227921fef1ec5"}],"projectType":"brownfield","schema":3}
+**Details**: Stage Deployment Pipeline approved by gate
+**Tokens In**: 26
+**Tokens Out**: 3802
+**Cache Read**: 1184666
+**Cache Write**: 157402
+**Cost USD**: 1.57
+**By Model**: opus-5-5=1.57
+**By Agent**: main=1.57
+**Tokens By Model**: opus-5-5=26/3.8k/1.2M/157.4k
+**Tokens By Agent**: main=26/3.8k/1.2M/157.4k
+
+---
+
+## Stage Start
+**Timestamp**: 2026-12-03T19:21:05Z
+**Event**: STAGE_STARTED
+**Stage**: deployment-execution
+**Agent**: aidlc-pipeline-deploy-agent
+
+---
