@@ -1,0 +1,235 @@
+{
+ "stage": "code-generation",
+ "upstream_ids": [
+  "FR1.1",
+  "FR1.2",
+  "FR2",
+  "FR3",
+  "FR4",
+  "FR5",
+  "FR6",
+  "FR7",
+  "FR8",
+  "FR9",
+  "NFR1",
+  "NFR2",
+  "NFR3"
+ ],
+ "deferred_ids": [],
+ "coverage": [
+  {
+   "id": "FR1.1",
+   "status": "OK",
+   "target": "src/renderer/pulse/scene.js"
+  },
+  {
+   "id": "FR1.2",
+   "status": "OK",
+   "target": "src/renderer/pulse/scene.js"
+  },
+  {
+   "id": "FR2",
+   "status": "OK",
+   "target": "src/renderer/pulse/scene.js"
+  },
+  {
+   "id": "FR3",
+   "status": "OK",
+   "target": "src/renderer/pulse/scene.js"
+  },
+  {
+   "id": "FR4",
+   "status": "OK",
+   "target": "src/renderer/pulse/scene.js"
+  },
+  {
+   "id": "FR5",
+   "status": "OK",
+   "target": "src/renderer/pulse/scene.js"
+  },
+  {
+   "id": "FR6",
+   "status": "OK",
+   "target": "src/renderer/pulse/scene.js"
+  },
+  {
+   "id": "FR7",
+   "status": "OK",
+   "target": "src/renderer/pulse/scene.js"
+  },
+  {
+   "id": "FR8",
+   "status": "OK",
+   "target": "src/renderer/PulseView.jsx"
+  },
+  {
+   "id": "FR9",
+   "status": "OK",
+   "target": "src/renderer/pulse/scene.js"
+  },
+  {
+   "id": "NFR1",
+   "status": "OK",
+   "target": "src/renderer/pulse/scene.js"
+  },
+  {
+   "id": "NFR2",
+   "status": "OK",
+   "target": "src/renderer/pulse/scene.js"
+  },
+  {
+   "id": "NFR3",
+   "status": "OK",
+   "target": "eslint.config.mjs"
+  }
+ ],
+ "ids": [
+  {
+   "id": "FR1.1",
+   "kind": "functional",
+   "of": "FR1",
+   "files": [
+    "src/renderer/pulse/scene.js"
+   ],
+   "tests": [
+    "tests/renderer/pulseScene.test.jsx: samples a bolt at 24 to 32 points that start and end exactly on the anchors (FR1.1)"
+   ]
+  },
+  {
+   "id": "FR1.2",
+   "kind": "functional",
+   "of": "FR1",
+   "files": [
+    "src/renderer/pulse/scene.js"
+   ],
+   "tests": [
+    "tests/renderer/pulseScene.test.jsx: drifts continuously: two frames 16 ms apart differ only a little, and the shape changes over time (FR1.2, NFR1)",
+    "tests/renderer/pulseScene.test.jsx: drifts a little from frame to frame and always ends at the file (US-0425 FR1.2, NFR1)"
+   ]
+  },
+  {
+   "id": "FR2",
+   "kind": "functional",
+   "files": [
+    "src/renderer/pulse/scene.js"
+   ],
+   "tests": [
+    "tests/renderer/pulseScene.test.jsx: glows with three additive strokes, halo, mid and core, never shadowBlur and never above 0.8 alpha (FR2, NFR1)",
+    "tests/renderer/pulseScene.test.jsx: strokes the forks too, no wider than the core (FR2)"
+   ]
+  },
+  {
+   "id": "FR3",
+   "kind": "functional",
+   "files": [
+    "src/renderer/pulse/scene.js"
+   ],
+   "tests": [
+    "tests/renderer/pulseScene.test.jsx: holds every bolt still under reduced motion: same path at any time, and only the slow fade moves the alpha (FR3)",
+    "tests/renderer/PulseView.test.jsx: draws one still frame with no ribbons under reduced motion (NFR3)"
+   ]
+  },
+  {
+   "id": "FR4",
+   "kind": "functional",
+   "files": [
+    "src/renderer/pulse/scene.js"
+   ],
+   "tests": [
+    "tests/renderer/pulseScene.test.jsx: starts bolts from one hub at distinct points on its edge, even towards one target (FR4)",
+    "tests/renderer/pulseScene.test.jsx: draws one bolt per word and file from distinct edge points, never the word centre, at most FLASH_CAP of them (FR4, NFR1)"
+   ]
+  },
+  {
+   "id": "FR5",
+   "kind": "functional",
+   "files": [
+    "src/renderer/pulse/scene.js"
+   ],
+   "tests": [
+    "tests/renderer/pulseScene.test.jsx: strips emoji, joiners and markdown from a word and trims it (FR5)",
+    "tests/renderer/pulseScene.test.jsx: gives the cloud no word with an emoji or markdown, and drops words left empty (FR5)",
+    "tests/renderer/pulseScene.test.jsx: never hands fillText an emoji or markdown, for words, file names or the hover tip (FR5)"
+   ]
+  },
+  {
+   "id": "FR6",
+   "kind": "functional",
+   "files": [
+    "src/renderer/pulse/scene.js"
+   ],
+   "tests": [
+    "tests/renderer/pulseScene.test.jsx: keeps a 4 px gap between placed words and leaves out a word with no room (FR6)",
+    "tests/renderer/pulseScene.test.jsx: keeps every placed word inside the stage bounds it is given (FR6)",
+    "tests/renderer/pulseScene.test.jsx: places words inside the visible stage when the view is panned, and draws each label centred on its anchor (FR6, FR7)"
+   ]
+  },
+  {
+   "id": "FR7",
+   "kind": "functional",
+   "files": [
+    "src/renderer/pulse/scene.js"
+   ],
+   "tests": [
+    "tests/renderer/pulseScene.test.jsx: places words inside the visible stage when the view is panned, and draws each label centred on its anchor (FR6, FR7)"
+   ]
+  },
+  {
+   "id": "FR8",
+   "kind": "functional",
+   "files": [
+    "src/renderer/PulseView.jsx",
+    "src/renderer/theme.css"
+   ],
+   "tests": [
+    "tests/renderer/PulseView.test.jsx (uncommitted FR8 changes, kept as they were)"
+   ]
+  },
+  {
+   "id": "FR9",
+   "kind": "functional",
+   "files": [
+    "src/renderer/pulse/scene.js",
+    "src/renderer/PulseView.jsx"
+   ],
+   "tests": [
+    "tests/renderer/pulseScene.test.jsx: limits zoom to 0.5 to 4 (FR1.4, US-0425 FR9)",
+    "tests/renderer/pulseScene.test.jsx: zooms out to 50%, falls back to 100% on a bad value, and keeps the ring centred (FR9)",
+    "tests/renderer/PulseView.test.jsx: zooms out to 50 % with the pill, disables it there, and resets to 100 %"
+   ]
+  },
+  {
+   "id": "NFR1",
+   "kind": "non-functional",
+   "files": [
+    "src/renderer/pulse/scene.js"
+   ],
+   "tests": [
+    "tests/renderer/pulseScene.test.jsx: draws one bolt per word and file from distinct edge points, never the word centre, at most FLASH_CAP of them (FR4, NFR1)",
+    "tests/renderer/pulseScene.test.jsx: glows with three additive strokes, halo, mid and core, never shadowBlur and never above 0.8 alpha (FR2, NFR1)"
+   ]
+  },
+  {
+   "id": "NFR2",
+   "kind": "non-functional",
+   "files": [
+    "src/renderer/pulse/scene.js",
+    "package.json (unchanged: no new dependency)"
+   ],
+   "tests": [
+    "package.json and package-lock.json unchanged on the branch"
+   ]
+  },
+  {
+   "id": "NFR3",
+   "kind": "non-functional",
+   "files": [
+    "eslint.config.mjs",
+    ".prettierrc.json"
+   ],
+   "tests": [
+    "eslint and prettier --check on the touched files: clean"
+   ]
+  }
+ ]
+}

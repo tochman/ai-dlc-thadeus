@@ -894,5 +894,13 @@
     "scope": "ultra-express",
     "status": "complete",
     "request": "faac4b47"
+  },
+  {
+    "uuid": "01a23de3-d52f-76a1-8473-5ac06cc93cf2",
+    "slug": "astrometrics-fourth-pass",
+    "dirName": "261203-astrometrics-fourth-pass",
+    "scope": "ultra-express",
+    "status": "in-flight",
+    "request": "0e3e2b2c"
   }
 ]
