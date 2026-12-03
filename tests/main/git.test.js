@@ -15,7 +15,8 @@ import {
   predictConflicts,
   remoteStoryBranches,
   showRemoteFile,
-  storyMarkerHistory
+  storyMarkerHistory,
+  userEmail
 } from '../../src/main/git.js';
 
 const PROJECT = path.resolve(__dirname, '../fixtures/project');
@@ -162,8 +163,16 @@ describe('storyMarkerHistory (US-0303 FR2.4, NFR4)', () => {
   });
 });
 
+describe('userEmail (US-1307 FR2.1)', () => {
+  it("gives this clone's git e-mail, trimmed, and null when none is set or git fails", async () => {
+    expect(await userEmail('/repo', { exec: fakeExec({ 'config user.email': 'anna@x.se\n' }).exec })).toBe('anna@x.se');
+    expect(await userEmail('/repo', { exec: fakeExec({ 'config user.email': '\n' }).exec })).toBeNull();
+    expect(await userEmail('/repo', { exec: fakeExec({}).exec })).toBeNull();
+  });
+});
+
 describe('mergedPrLog and catFileBatch (US-1306 FR2, FR4)', () => {
-  const LOG = 'log main --first-parent --numstat --format=%x00%H%x09%cI%x09%s';
+  const LOG = 'log main --first-parent --numstat --format=%x00%H%x09%cI%x09%ae%x09%an%x09%s'; // US-1307 FR1.2: author e-mail and name
   it('reads the first-parent history of main with numstat in one fixed command, without a shell', async () => {
     const { exec, calls } = fakeExec({ [LOG]: '\0abc\t2026-12-01T10:00:00+01:00\tfeat(US-1306): x (#9)\n' });
     expect(await mergedPrLog('/repo', { exec })).toBe('\0abc\t2026-12-01T10:00:00+01:00\tfeat(US-1306): x (#9)\n');

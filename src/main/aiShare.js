@@ -37,13 +37,14 @@ const renamed = (p) =>
 /**
  * US-1306 FR2: the merged PRs in mergedPrLog's text, newest first. A PR is a first-parent commit whose subject holds
  * `(#NN)`; its story is the subject's `US-NNNN`. Each file's lines are added plus deleted; a binary file counts 0.
+ * US-1307 FR1.2: `author` is the squash commit's author e-mail and name (A1).
  */
 export function parseMergedPrs(text) {
   if (typeof text !== 'string') return [];
   const prs = [];
   for (const block of text.split('\0')) {
     const [head, ...rest] = block.split('\n');
-    const [sha, iso, ...words] = head.split('\t');
+    const [sha, iso, email, name, ...words] = head.split('\t');
     const subject = words.join('\t');
     const pr = subject.match(/\(#(\d+)\)/);
     const mergedAt = Date.parse(iso);
@@ -55,7 +56,7 @@ export function parseMergedPrs(text) {
       const text = m[1] !== '-';
       files.push({ path: renamed(m[3]), lines: text ? Number(m[1]) + Number(m[2]) : 0, text });
     }
-    prs.push({ sha, mergedAt, subject, pr: Number(pr[1]), story: subject.match(/\b(US-\d{4})\b/)?.[1] ?? null, files });
+    prs.push({ sha, mergedAt, subject, pr: Number(pr[1]), story: subject.match(/\b(US-\d{4})\b/)?.[1] ?? null, author: { email, name }, files });
   }
   return prs;
 }
@@ -268,5 +269,6 @@ export async function loadAiShare({ root, projectsDir, storyStarts = {}, loadOpe
     for (const p of fresh) cache[p.sha] = prShare(p, sessions, blobs, spans.get(p.sha));
     await writeCache(root, cache);
   }
-  return { prs: prs.map((p) => cache[p.sha]) };
+  // US-1307 FR1.2: the author from this parse, so PRs cached before it carry one too.
+  return { prs: prs.map((p) => ({ ...cache[p.sha], author: p.author })) };
 }

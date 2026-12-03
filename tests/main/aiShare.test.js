@@ -56,13 +56,13 @@ function fakeExec(responses) {
 }
 
 const LOG = [
-  '\0aaa\t2026-12-01T10:00:00+01:00\tfeat(US-1306): the AI share (#220)\n\n10\t2\tsrc/main/aiShare.js\n-\t-\tdocs/img.png\n3\t0\tsrc/{old.js => new.js}\n',
-  '\0bbb\t2026-11-30T09:00:00Z\tchore: sync .thadeus\n\n1\t1\t.thadeus/x.json\n',
-  '\0ccc\t2026-11-29T09:00:00Z\tfix: a hand fix (#90)\n\n4\t4\tlib/a.js => lib/b.js\n'
+  '\0aaa\t2026-12-01T10:00:00+01:00\tann@x.se\tAnn A\tfeat(US-1306): the AI share (#220)\n\n10\t2\tsrc/main/aiShare.js\n-\t-\tdocs/img.png\n3\t0\tsrc/{old.js => new.js}\n',
+  '\0bbb\t2026-11-30T09:00:00Z\tann@x.se\tAnn A\tchore: sync .thadeus\n\n1\t1\t.thadeus/x.json\n',
+  '\0ccc\t2026-11-29T09:00:00Z\tbo@x.se\tBo B\tfix: a hand fix (#90)\n\n4\t4\tlib/a.js => lib/b.js\n'
 ].join('');
 
 describe('merged pull requests from the git log (US-1306 FR2, US1.2)', () => {
-  it('reads the PR number, story ID, merge time and each file with its changed lines', () => {
+  it('reads the PR number, story ID, merge time, author (US-1307 FR1.2) and each file with its changed lines', () => {
     const prs = parseMergedPrs(LOG);
     expect(prs.map((p) => p.sha)).toEqual(['aaa', 'ccc']); // the commit without (#NN) is no PR
     expect(prs[0]).toEqual({
@@ -71,19 +71,20 @@ describe('merged pull requests from the git log (US-1306 FR2, US1.2)', () => {
       subject: 'feat(US-1306): the AI share (#220)',
       pr: 220,
       story: 'US-1306',
+      author: { email: 'ann@x.se', name: 'Ann A' },
       files: [
         { path: 'src/main/aiShare.js', lines: 12, text: true },
         { path: 'docs/img.png', lines: 0, text: false },
         { path: 'src/new.js', lines: 3, text: true }
       ]
     });
-    expect(prs[1]).toMatchObject({ pr: 90, story: null, files: [{ path: 'lib/b.js', lines: 8, text: true }] });
+    expect(prs[1]).toMatchObject({ pr: 90, story: null, author: { email: 'bo@x.se', name: 'Bo B' }, files: [{ path: 'lib/b.js', lines: 8, text: true }] });
   });
 
   it('gives an empty list for no log or a log without PRs', () => {
     expect(parseMergedPrs(null)).toEqual([]);
     expect(parseMergedPrs('')).toEqual([]);
-    expect(parseMergedPrs('\0bbb\t2026-11-30T09:00:00Z\tchore: x\n')).toEqual([]);
+    expect(parseMergedPrs('\0bbb\t2026-11-30T09:00:00Z\ta@x\tA\tchore: x\n')).toEqual([]);
   });
 });
 
@@ -231,8 +232,9 @@ describe('agent writes in opencode (US-1306 FR3, US1.2)', () => {
 });
 
 describe('loadAiShare, every merged PR worked out once and cached (US-1306 FR7, NFR1, NFR3, NFR5)', () => {
-  const LOG_ARGS = 'log main --first-parent --numstat --format=%x00%H%x09%cI%x09%s';
-  const prLog = (sha, iso, n, files) => `\0${sha}\t${iso}\tfeat(US-1306): x (#${n})\n\n${files.map((f) => `${f.lines}\t0\t${f.path}`).join('\n')}\n`;
+  const LOG_ARGS = 'log main --first-parent --numstat --format=%x00%H%x09%cI%x09%ae%x09%an%x09%s';
+  const prLog = (sha, iso, n, files) =>
+    `\0${sha}\t${iso}\tann@x.se\tAnn A\tfeat(US-1306): x (#${n})\n\n${files.map((f) => `${f.lines}\t0\t${f.path}`).join('\n')}\n`;
   const batch = (texts) => texts.map((t) => `o blob ${Buffer.byteLength(t)}\n${t}\n`).join('');
   let projects;
 
@@ -279,6 +281,8 @@ describe('loadAiShare, every merged PR worked out once and cached (US-1306 FR7, 
     loadOpencode.mockClear();
     await loadAiShare({ root, projectsDir: projects, exec: three.exec, loadOpencode });
     expect(three.calls.filter((c) => c.args?.[0] === 'cat-file')).toEqual([]); // nothing new: no reads past the log
+    // US-1307 FR1.2: the author comes from the fresh parse, so cached PRs carry it without a cache rewrite
+    expect((await loadAiShare({ root, projectsDir: projects, exec: three.exec, loadOpencode })).prs[1].author).toEqual({ email: 'ann@x.se', name: 'Ann A' });
     expect(loadOpencode).not.toHaveBeenCalled();
   });
 

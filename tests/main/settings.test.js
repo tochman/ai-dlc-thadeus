@@ -91,6 +91,17 @@ describe('project settings', () => {
     expect(projectSettings['/p/t'].aiShare).toBe(true);
   });
 
+  it('keeps the per-person setting per project: off until turned on, booleans only (US-1307 FR2)', async () => {
+    expect((await getProjectSettings('/p/s')).teamPerPerson).toBeUndefined(); // absent reads as off
+    expect((await setProjectSettings('/p/s', { teamPerPerson: true })).teamPerPerson).toBe(true);
+    expect((await setProjectSettings('/p/s', { teamPerPerson: false })).teamPerPerson).toBe(false);
+    await expect(setProjectSettings('/p/s', { teamPerPerson: 'yes' })).rejects.toThrow(/teamPerPerson/);
+    await fs.writeFile(FILE, JSON.stringify({ projectSettings: { '/p/s': { teamPerPerson: 'yes' }, '/p/t': { teamPerPerson: true } } }));
+    const { projectSettings } = await getSettings();
+    expect(projectSettings['/p/s'].teamPerPerson).toBeUndefined();
+    expect(projectSettings['/p/t'].teamPerPerson).toBe(true);
+  });
+
   it('keeps the harness per project and drops an invalid one, so the default applies (EPIC-08 US-0801 FR2.3, FR2.4)', async () => {
     expect(await setProjectSettings('/p/a', { harness: 'opencode' })).toMatchObject({ harness: 'opencode' });
     expect(await getProjectSettings('/p/b')).not.toHaveProperty('harness'); // project B keeps the default

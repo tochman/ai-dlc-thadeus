@@ -149,6 +149,9 @@ const m = vi.hoisted(() => {
       loadStoryLinks: vi.fn(async () => ({})),
       loadDelivered: vi.fn(async () => ({ stories: {}, hand: {} })), // US-1303
       loadAiShare: vi.fn(async () => ({ prs: [] })), // US-1306: never the real transcripts or git
+      mergedPrLog: vi.fn(async () => 'log'), // US-1307
+      parseMergedPrs: vi.fn(() => []), // US-1307
+      userEmail: vi.fn(async () => 'anna@x.se'), // US-1307
       setHandLink: vi.fn(async () => ({})),
       killAllSessions: vi.fn(),
       killProjectSessions: vi.fn(),
@@ -302,7 +305,9 @@ vi.mock('../../src/main/git.js', () => ({
   changedFiles: m.svc.changedFiles,
   predictConflicts: m.svc.predictConflicts,
   remoteStoryBranches: m.svc.remoteStoryBranches,
-  storyMarkerHistory: m.svc.storyMarkerHistory
+  storyMarkerHistory: m.svc.storyMarkerHistory,
+  mergedPrLog: m.svc.mergedPrLog,
+  userEmail: m.svc.userEmail
 }));
 vi.mock('../../src/main/setup.js', () => ({ getSetupInfo: m.svc.getSetupInfo, runSetup: m.svc.runSetup }));
 vi.mock('../../src/main/speckitSetup.js', () => ({ getSpeckitSetupInfo: m.svc.getSpeckitSetupInfo, runSpeckitSetup: m.svc.runSpeckitSetup }));
@@ -355,7 +360,7 @@ vi.mock('../../src/main/features.js', () => ({
   loadStoryLinks: m.svc.loadStoryLinks
 }));
 vi.mock('../../src/main/storyLinks.js', () => ({ loadDelivered: m.svc.loadDelivered, setHandLink: m.svc.setHandLink }));
-vi.mock('../../src/main/aiShare.js', () => ({ loadAiShare: m.svc.loadAiShare }));
+vi.mock('../../src/main/aiShare.js', () => ({ loadAiShare: m.svc.loadAiShare, parseMergedPrs: m.svc.parseMergedPrs }));
 vi.mock('../../src/main/releases.js', () => ({ setStoryRelease: m.svc.setStoryRelease, readRuleStatus: m.svc.readRuleStatus }));
 vi.mock('../../src/main/speckitFeatures.js', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -1624,6 +1629,25 @@ describe('feature docs and project settings', () => {
     expect(opts.projectsDir).toMatch(/\.claude[\\/]projects$/);
     svc.readOpencodeMessages.mockResolvedValueOnce([{ id: 'm' }]);
     expect(await opts.loadOpencode()).toEqual({ records: { sessions: [], parts: [], messages: [] }, messages: [{ id: 'm' }] });
+  });
+
+  it("gives the team insight rows, this clone's e-mail and perPerson off by default, and writes nothing (US-1307 FR2, FR4)", async () => {
+    const { projectId } = await openProject('/work/team');
+    for (const fn of [svc.loadAiShare, svc.writeSnapshot, svc.setProjectSettings, svc.writeFileSafe]) fn.mockClear();
+    svc.loadIntentList.mockResolvedValue({ intents: [{ dirName: 'a', scope: 'feature', status: 'complete' }] });
+    svc.loadCost.mockResolvedValueOnce({ available: true, ledger: { totals: {} } });
+    svc.loadCrossMachineCost.mockResolvedValueOnce({ summary: { perIntent: { a: { total: { usd: 2 }, machines: [{ host: 'mac' }] } } } });
+    svc.loadDelivered.mockResolvedValueOnce({ stories: { a: ['US-1'] }, hand: {} });
+    svc.parseMergedPrs.mockReturnValueOnce([{ sha: 's', story: 'US-1', author: { email: 'anna@x.se', name: 'Anna' } }]);
+    const res = await call('project:teamInsights', {}, projectId, 'default');
+    expect(res).toMatchObject({ me: 'anna@x.se', perPerson: false });
+    expect(res.rows).toEqual([expect.objectContaining({ dirName: 'a', machines: ['mac'], usd: 2, author: { email: 'anna@x.se', name: 'Anna' } })]);
+    expect(svc.mergedPrLog).toHaveBeenLastCalledWith('/work/team');
+    for (const fn of [svc.loadAiShare, svc.writeSnapshot, svc.setProjectSettings, svc.writeFileSafe]) expect(fn).not.toHaveBeenCalled();
+    svc.getProjectSettings.mockResolvedValueOnce({ teamPerPerson: true, aiShare: true });
+    expect(await call('project:teamInsights', {}, projectId, 'default')).toMatchObject({ perPerson: true });
+    expect(svc.loadAiShare).toHaveBeenCalled(); // with AI share on, its PR results carry the authors
+    svc.loadIntentList.mockResolvedValue({ intents: [] });
   });
 
   it('links an intent to stories by hand, only an intent of the space, and reloads the views (US-1303 FR5)', async () => {

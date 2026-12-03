@@ -185,15 +185,25 @@ export async function storyMarkerHistory(root, featuresDir, { exec } = {}) {
 
 /**
  * US-1306 FR2: the first-parent history of local `main` with numstat, one commit per NUL-led block, for parseMergedPrs.
+ * US-1307 FR1.2: each head carries the author's e-mail and name before the subject.
  * One fixed git command, no shell, no network. Failing git gives null and a log line.
  * @returns {Promise<string|null>}
  */
 export async function mergedPrLog(root, { exec } = {}) {
   try {
-    const args = ['log', 'main', '--first-parent', '--numstat', '--format=%x00%H%x09%cI%x09%s'];
+    const args = ['log', 'main', '--first-parent', '--numstat', '--format=%x00%H%x09%cI%x09%ae%x09%an%x09%s'];
     return await runFixed('git', args, { cwd: root, exec, maxBuffer: HISTORY_MAX_BUFFER });
   } catch (err) {
     console.info('git log över main gick inte, AI-andelen saknar PR:er:', err.message);
+    return null;
+  }
+}
+
+/** US-1307 FR2.1: this clone's `git config user.email` for "Me"; none set, or failing git, gives null. */
+export async function userEmail(root, { exec } = {}) {
+  try {
+    return (await runFixed('git', ['config', 'user.email'], { cwd: root, exec })).trim() || null;
+  } catch {
     return null;
   }
 }

@@ -54,11 +54,13 @@ import {
   getRemoteChanges,
   listConflicts,
   listReleaseTags,
+  mergedPrLog,
   originUrl,
   predictConflicts,
   remoteStoryBranches,
   showRemoteFile,
-  storyMarkerHistory
+  storyMarkerHistory,
+  userEmail
 } from './git.js';
 import { detectPlatform } from './platforms/detect.js';
 import { listComments, listMergedPulls, listPulls, listReleases, listReviews } from './platforms/index.js';
@@ -91,7 +93,8 @@ import { createPulseHub, wirePulse } from './pulse.js'; // US-0418
 import { listTree, readForEdit, writeFileSafe } from './fileWrite.js';
 import { featureWatchPaths, loadFeatures, loadPlanningFeatures, loadStoryLinks } from './features.js';
 import { loadDelivered, setHandLink } from './storyLinks.js'; // US-1303
-import { loadAiShare } from './aiShare.js'; // US-1306
+import { loadAiShare, parseMergedPrs } from './aiShare.js'; // US-1306
+import { intentRows } from './parsers/teamInsights.js'; // US-1307
 import { SPECKIT_WATCH_PATHS, listedFeatures, loadSpeckitFeatures } from './speckitFeatures.js';
 import { addMark, markFile, removeMark } from './speckitArchive.js'; // US-1411
 import { loadSpeckitRules } from './speckitRules.js'; // US-1404
@@ -1027,6 +1030,28 @@ async function teamComments(p, space, dirName) {
   return { ...storyComments({ stories }, matched, detail.events, questions), stories, platform: pulls.platform, error };
 }
 
+/** US-1306 FR3: the AI share per merged PR, each story with the start of every intent delivering it. */
+async function aiSharePrs(p, space) {
+  const { intents } = space ? await loadIntentList(p.root, String(space), []) : { intents: [] };
+  const present = intents.filter((i) => !i.missingOnDisk);
+  const { stories } = await loadDelivered(
+    p.root,
+    space,
+    present.map((i) => i.dirName)
+  );
+  const storyStarts = {};
+  for (const i of present) {
+    if (!Number.isFinite(i.createdMs)) continue;
+    for (const id of stories?.[i.dirName] ?? []) (storyStarts[id] ??= []).push(i.createdMs);
+  }
+  return loadAiShare({
+    root: p.root,
+    projectsDir: CLAUDE_PROJECTS,
+    storyStarts,
+    loadOpencode: async () => ({ records: await readOpencodeActivityRecords(p.root), messages: await readOpencodeMessages(p.root) })
+  });
+}
+
 const handlers = {
   'project:pick': async (event) => {
     const { defaultProjectFolder } = await getSettings();
@@ -1283,24 +1308,30 @@ const handlers = {
   'project:aiShare': async (_event, projectId, space) => {
     const p = project(projectId);
     if ((await getProjectSettings(p.root)).aiShare !== true) return { off: true };
-    const { intents } = space ? await loadIntentList(p.root, String(space), []) : { intents: [] };
-    const present = intents.filter((i) => !i.missingOnDisk);
-    const { stories } = await loadDelivered(
-      p.root,
-      space,
-      present.map((i) => i.dirName)
-    );
-    const storyStarts = {};
-    for (const i of present) {
-      if (!Number.isFinite(i.createdMs)) continue;
-      for (const id of stories?.[i.dirName] ?? []) (storyStarts[id] ??= []).push(i.createdMs);
-    }
-    return loadAiShare({
-      root: p.root,
-      projectsDir: CLAUDE_PROJECTS,
-      storyStarts,
-      loadOpencode: async () => ({ records: await readOpencodeActivityRecords(p.root), messages: await readOpencodeMessages(p.root) })
-    });
+    return aiSharePrs(p, space);
+  },
+  // US-1307 FR1–FR4: one row per intent (machines, author, cost, rework, models, scope, hint count) with this clone's
+  // e-mail and the per-person opt-in; the renderer groups them. Read only: the loaders of velocity, savings and AI share.
+  // With AI share off the authors come from the git log alone, so no PR is measured and no cache is written.
+  // ponytail: the savings hints are computed whole (transcripts included) only to count them; a count-only path if it shows.
+  'project:teamInsights': async (event, projectId, space) => {
+    const p = project(projectId);
+    const settings = await getProjectSettings(p.root);
+    const { intents } = await loadIntentList(p.root, space, []);
+    const [cost, rates] = await Promise.all([loadCost(p.root), costRates(p.root)]);
+    const { summary } = await loadCrossMachineCost(p.root, space, intents, cost.ledger ?? null, rates?.rates ?? null, await readOpencodeMessages(p.root));
+    const [{ stories }, share, savings, me] = await Promise.all([
+      loadDelivered(
+        p.root,
+        space,
+        intents.filter((i) => !i.missingOnDisk).map((i) => i.dirName)
+      ),
+      settings.aiShare === true ? aiSharePrs(p, space) : mergedPrLog(p.root).then((log) => ({ prs: parseMergedPrs(log) })),
+      handlers['project:savings'](event, projectId, space),
+      userEmail(p.root)
+    ]);
+    const rows = intentRows({ intents, perIntent: summary?.perIntent ?? {}, stories: stories ?? {}, prs: share.prs ?? [], hints: savings.hints });
+    return { rows, me, perPerson: settings.teamPerPerson === true };
   },
   'project:savings': async (_event, projectId, space) => {
     const p = project(projectId);

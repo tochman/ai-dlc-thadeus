@@ -164,7 +164,9 @@ function sanitizeProject(raw) {
     // The session handoff (US-0213 FR6.1); left out until saved, so HANDOFF_DEFAULTS apply where it is read.
     ...(raw?.handoff !== undefined ? { handoff: sanitizeHandoff(raw.handoff) } : {}),
     // The AI share opt-in (US-1306 FR1.1); left out until saved, and absent reads as off.
-    ...(typeof raw?.aiShare === 'boolean' ? { aiShare: raw.aiShare } : {})
+    ...(typeof raw?.aiShare === 'boolean' ? { aiShare: raw.aiShare } : {}),
+    // The per-person figures opt-in (US-1307 FR2); left out until saved, and absent reads as off.
+    ...(typeof raw?.teamPerPerson === 'boolean' ? { teamPerPerson: raw.teamPerPerson } : {})
   };
 }
 
@@ -289,8 +291,9 @@ export async function setProjectSettings(root, partial) {
     throw new Error(t('errors.invalidValue', { what: 'ratesPath', value: String(partial.ratesPath) }));
   }
   if (partial?.handoff !== undefined) checkHandoff(partial.handoff);
-  if (partial?.aiShare !== undefined && typeof partial.aiShare !== 'boolean') {
-    throw new Error(t('errors.invalidValue', { what: 'aiShare', value: String(partial.aiShare) }));
+  for (const key of ['aiShare', 'teamPerPerson']) {
+    if (partial?.[key] !== undefined && typeof partial[key] !== 'boolean')
+      throw new Error(t('errors.invalidValue', { what: key, value: String(partial[key]) }));
   }
   if (partial?.agentCommands !== undefined) checkAgentCommands(partial.agentCommands);
   if (partial?.resumeCommands !== undefined) checkResumeCommands(partial.resumeCommands);
