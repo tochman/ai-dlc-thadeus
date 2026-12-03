@@ -23579,13 +23579,13 @@
     },
     "01a23de3-d52f-76a1-8473-5ac06cc93cf2": {
       "totals": {
-        "usd": 15.38199939999999,
+        "usd": 16.35175799999999,
         "tokens": {
-          "input": 314,
-          "output": 97265,
+          "input": 346,
+          "output": 101278,
           "cacheCreate5m": 378772,
-          "cacheCreate1h": 1073352,
-          "cacheRead": 14773837
+          "cacheCreate1h": 1149075,
+          "cacheRead": 16191770
         }
       },
       "byStage": {
@@ -23745,36 +23745,36 @@
         },
         "deployment-execution": {
           "totals": {
-            "usd": 1.6220069999999998,
+            "usd": 2.5917655999999996,
             "tokens": {
-              "input": 66,
-              "output": 8206,
+              "input": 98,
+              "output": 12219,
               "cacheCreate5m": 0,
-              "cacheCreate1h": 97728,
-              "cacheRead": 3378995
+              "cacheCreate1h": 173451,
+              "cacheRead": 4796928
             }
           },
           "byModel": {
             "opus-5-5": {
-              "usd": 1.6220069999999998,
+              "usd": 2.5917655999999996,
               "tokens": {
-                "input": 66,
-                "output": 8206,
+                "input": 98,
+                "output": 12219,
                 "cacheCreate5m": 0,
-                "cacheCreate1h": 97728,
-                "cacheRead": 3378995
+                "cacheCreate1h": 173451,
+                "cacheRead": 4796928
               }
             }
           },
           "byAgent": {
             "main": {
-              "usd": 1.6220069999999998,
+              "usd": 2.5917655999999996,
               "tokens": {
-                "input": 66,
-                "output": 8206,
+                "input": 98,
+                "output": 12219,
                 "cacheCreate5m": 0,
-                "cacheCreate1h": 97728,
-                "cacheRead": 3378995
+                "cacheCreate1h": 173451,
+                "cacheRead": 4796928
               }
             }
           }
@@ -23782,25 +23782,25 @@
       },
       "byModel": {
         "opus-5-5": {
-          "usd": 15.38199939999999,
+          "usd": 16.35175799999999,
           "tokens": {
-            "input": 314,
-            "output": 97265,
+            "input": 346,
+            "output": 101278,
             "cacheCreate5m": 378772,
-            "cacheCreate1h": 1073352,
-            "cacheRead": 14773837
+            "cacheCreate1h": 1149075,
+            "cacheRead": 16191770
           }
         }
       },
       "byAgent": {
         "main": {
-          "usd": 11.3943518,
+          "usd": 12.3641104,
           "tokens": {
-            "input": 190,
-            "output": 48346,
+            "input": 222,
+            "output": 52359,
             "cacheCreate5m": 0,
-            "cacheCreate1h": 1073352,
-            "cacheRead": 9199279
+            "cacheCreate1h": 1149075,
+            "cacheRead": 10617212
           }
         },
         "aidlc-developer-agent": {
