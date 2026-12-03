@@ -492,7 +492,7 @@
   - [x] In the LCARS look, with no new dependency; any new text goes through `t()` in Swedish and English.
 - **Dependencies:** US-0421, US-0422
 
-**US-0424: Astrometrics, third pass: legend in the elbow, a true tilted ring, and lightning bolts in place of lines** ✅ Done for v0.3.40
+**US-0424: Astrometrics, third pass: legend in the elbow, a true tilted ring, and lightning bolts in place of lines** ✅ Released in v0.3.40
 - As a **developer watching Astrometrics**, in order to **read the ring as a real instrument and give it all the room it needs**, I would like **the legend and the activity strip placed in the LCARS elbow, the tilted ring drawn in true perspective that I can straighten with the mouse, and every line in the ring replaced by a glowing lightning bolt**.
 - **Epic:** EPIC-04
 - **Priority:** Medium

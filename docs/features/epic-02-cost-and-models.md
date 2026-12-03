@@ -6,9 +6,9 @@
 
 > Make the price and the "brains" of AI-DLC work visible. For every intent, stage and agent the console shows what the run cost (tokens and USD) and which model did the work, next to which model each agent is *configured* to use. The goal is that the user can answer "what did this feature cost?", "where does the money go?" and "is the reviewer really running on the cheaper model?" without leaving the app. Read-only, like everything else.
 
-**Stories:** US-0201, US-0202, US-0203, US-0204, US-0205, US-0206, US-0207, US-0208, US-0209, US-0210, US-0211, US-0212, US-0213, US-0214, US-0215
+**Stories:** US-0201, US-0202, US-0203, US-0204, US-0205, US-0206, US-0207, US-0208, US-0209, US-0210, US-0211, US-0212, US-0213, US-0214, US-0215, US-0216, US-0217
 
-**Status (2026-11-19):** ✅ US-0201–US-0205 and US-0207 released (v0.2.0–v0.2.4; CSV export in US-0203 deferred). ➡️ US-0206 moved to US-0904. ✅ US-0208 released in v0.2.7. ✅ US-0209 released in v0.2.8. ✅ US-0212 released in v0.2.9. ✅ US-0210 released in v0.2.9. ✅ US-0211 released in v0.2.9. ✅ US-0213 released in v0.2.9. ✅ US-0214 released in v0.2.9. ✅ US-0215 released in v0.2.10. Each story names its release.
+**Status (2026-12-03):** ✅ US-0201–US-0205 and US-0207 released (v0.2.0–v0.2.4; CSV export in US-0203 deferred). ➡️ US-0206 moved to US-0904. ✅ US-0208 released in v0.2.7. ✅ US-0209 released in v0.2.8. ✅ US-0212 released in v0.2.9. ✅ US-0210 released in v0.2.9. ✅ US-0211 released in v0.2.9. ✅ US-0213 released in v0.2.9. ✅ US-0214 released in v0.2.9. ✅ US-0215 released in v0.2.10. 📋 US-0216 planned, for v0.4.1. 📋 US-0217 planned. Each story names its release.
 
 ---
 
@@ -305,3 +305,35 @@ The key format of `workflows` was confirmed during requirements analysis (see ab
 - **Done (2026-11-18, ultra-express workflow `261118-finished-token-history`, branch `feat/US-0215`):** `src/main/tokenHistory.js` rebuilds the history from the transcripts, counting each model call once and only inside the intent's stage windows, and keeps it in memory. `tokens:readings` answers `{ source, readings, wallMs, gap }`. The token view shows a figures strip, a note on where the history came from, and a line explaining any difference from the ledger. 1913/1913 tests pass, 92.27% line coverage. The criterion on agreeing with the ledger is left open: when a rebuilt total is *higher* than the ledger's (seen for `261113-cost-and-models`, probably a session shared with another intent running at the same time), the view shows the difference but gives no reason. The person accepted this gap at Build and Test.
 - **Notes:** Decided 2026-11-17: a rebuilt history is not saved as readings in `.thadeus/tokens/`; the transcripts stay the source, and nothing is written for a past intent. Decided 2026-11-17: comparing several intents side by side is a later story, not part of this one. Transcripts are local to the machine that ran the work: a teammate's intent has the ledger totals only (see US-0209).
 - **Dependencies:** US-0208, US-0209
+
+**US-0216: See which large files the agents read again and again** 📋 Planned, for v0.4.1
+- As a **developer paying for AI-DLC runs**, in order to **know whether large file reads waste tokens before anything is changed to stop them**, I would like **the token view to show which large files the agents read in full, how often, and roughly what those reads cost**.
+- **Epic:** EPIC-02
+- **Priority:** Medium
+- **Complexity:** Medium
+- **Background:** Suggested 2026-12-03 after looking at Spotify's `portal-ai-plugins` (its `shunt` plugin blocks full reads of files over 350 lines and sends them to a cheaper model, and reports 82–94% fewer tokens in Claude's context). That plugin only works with Spotify Portal, so we do not adopt it. The idea is still worth checking, but against our own data first: cache reads of long contexts are already the largest part of this repo's cost.
+- **Acceptance Criteria:**
+  - [ ] **Given** an intent with transcripts on this machine, **when** I open its token view, **then** a "Large reads" list shows each file read in full that has more lines than a threshold (default 350), with how many times it was read, by which agents, and its estimated tokens.
+  - [ ] Reads that use an offset or a limit are not counted as full reads.
+  - [ ] The list is sorted by estimated tokens, the largest first, and says in one sentence that the tokens are an estimate from the file's size.
+  - [ ] **Given** no transcripts on this machine, **then** the list says so in one sentence. It never shows an empty list as if no large reads happened.
+  - [ ] Reading writes nothing in `aidlc/` or `.thadeus/`.
+  - [ ] Every text goes through `t()` in Swedish and English, in the LCARS look.
+- **Notes:** Read from the same transcripts as US-0215. The result decides whether US-0217 is worth building.
+- **Dependencies:** US-0215
+
+**US-0217: Opt-in guard against large full-file reads** 📋 Planned
+- As a **developer paying for AI-DLC runs**, in order to **stop the agents from reading large files in full when only part of them is needed**, I would like **an optional hook, switched on in Configuration, that turns away full reads of large files and points the agent to a targeted read or a cheaper helper agent**.
+- **Epic:** EPIC-02
+- **Priority:** Low
+- **Complexity:** Medium
+- **Background:** The pattern of Spotify's `shunt` plugin (see US-0216), without its Spotify Portal dependency. Claude Code's built-in `Explore` helper agent already reads on a cheaper model, so no new service is needed.
+- **Acceptance Criteria:**
+  - [ ] The guard is off by default. It is switched on, and its line threshold set, per project in Configuration, and installs through the US-0506 preview beside AI-DLC's hook entries, which are never changed.
+  - [ ] **Given** the guard is on, **when** an agent reads a file in full that has more lines than the threshold, **then** the read is turned away with a reason that names a targeted read (offset or limit) or a cheaper helper agent.
+  - [ ] Reads with an offset or a limit, files under the threshold, and files that do not exist always pass.
+  - [ ] Files AI-DLC's engine must read whole (its stage files, `aidlc-state.md`, audit shards and everything under `.claude/`) always pass, so the guard never changes how AI-DLC works.
+  - [ ] The token view shows how many reads the guard turned away, so its effect can be compared with US-0216's figures.
+  - [ ] Every text goes through `t()` in Swedish and English, in the LCARS look.
+- **Notes:** Build only if US-0216 shows that repeated large reads cost enough to matter. Open: whether opencode gets the same guard through its plugin.
+- **Dependencies:** US-0216, US-0213 (the app's hook channel)
