@@ -129,15 +129,24 @@ function strHash(s) {
   return h;
 }
 
+/**
+ * US-0425 FR5: text safe to draw in the scene: no emoji (pictographs, variation selectors, joiners) and no markdown
+ * fragment (`*`, `^`, `\`, `|`, `#`, backticks), trimmed. An empty result means the word is not drawn.
+ */
+export const cleanWord = (s) =>
+  String(s ?? '')
+    .replace(/\p{Extended_Pictographic}|\uFE0F|\u200D|[*^\\|#`]/gu, '')
+    .trim();
+
 /** FR2, FR3.4, FR7: the whole scene for one snapshot. `name(agent)` gives an agent's shown name. */
 export function buildScene(snapshot, { name }) {
   const word = new Map();
   const used = new Set();
   const agents = new Map();
   for (const a of snapshot.agents) {
-    const base = name(a);
+    const base = cleanWord(name(a)); // US-0425 FR5: bolts and words look each other up by this clean name
     // Step 11: every agent with no name shares the one word; two named alike are told apart by a number.
-    if (a.label == null && used.has(base)) {
+    if ((a.label == null || !base) && used.has(base)) {
       word.set(a.id, base);
       continue;
     }
@@ -179,13 +188,14 @@ export function buildScene(snapshot, { name }) {
 export function cloudWords(bundles, now) {
   const words = new Map();
   for (const b of bundles) {
-    if (b.at > now || now - b.at >= MIN) continue;
-    const w = words.get(b.word) ?? { name: b.word, n: 0, ids: [], first: b.at };
+    const name = cleanWord(b.word); // US-0425 FR5: drawWords only ever gets clean text
+    if (!name || b.at > now || now - b.at >= MIN) continue;
+    const w = words.get(name) ?? { name, n: 0, ids: [], first: b.at };
     w.n++;
     w.kind = b.kind;
     w.last = b.at;
     if (!w.ids.includes(b.agent)) w.ids.push(b.agent);
-    words.set(b.word, w);
+    words.set(name, w);
   }
   return [...words.values()]
     .filter((w) => now - w.last < WORD_LIFE)
@@ -197,12 +207,15 @@ export function cloudWords(bundles, now) {
     .sort((x, y) => x.first - y.first);
 }
 
+const PAD = 4; // US-0425 FR6: the least gap between two words
+
 /**
- * Step 14: the words on an Archimedean spiral from the centre, biggest first, none overlapping, all inside 0.7 x ri;
- * a word that finds no room is left out. `measure(text, size)` gives a word's width.
+ * Step 14, US-0425 FR6: the words on an Archimedean spiral from the centre, biggest first, at least PAD apart, all inside
+ * 0.7 x ri and inside `bounds` ({x0, y0, x1, y1} around the centre) when given; a word that finds no room is left out.
+ * `measure(text, size)` gives a word's width.
  * ponytail: re-placed every frame, so a word can hop when sizes change; keep last positions if that shows.
  */
-export function placeCloud(words, ri, measure) {
+export function placeCloud(words, ri, measure, bounds) {
   const limit = 0.7 * ri;
   const placed = [];
   for (const word of [...words].sort((a, b) => b.size - a.size)) {
@@ -212,7 +225,8 @@ export function placeCloud(words, ri, measure) {
       const x = Math.cos(t) * r;
       const y = Math.sin(t) * r * 0.7;
       if (Math.hypot(Math.abs(x) + w / 2, Math.abs(y) + h / 2) > limit) continue;
-      if (placed.some((p) => Math.abs(p.x - x) * 2 < p.w + w && Math.abs(p.y - y) * 2 < p.h + h)) continue;
+      if (bounds && (x - w / 2 < bounds.x0 || x + w / 2 > bounds.x1 || y - h / 2 < bounds.y0 || y + h / 2 > bounds.y1)) continue;
+      if (placed.some((p) => Math.abs(p.x - x) * 2 < p.w + w + 2 * PAD && Math.abs(p.y - y) * 2 < p.h + h + 2 * PAD)) continue;
       placed.push({ ...word, x, y, w, h });
       break;
     }
@@ -255,14 +269,14 @@ export function hitTest(scene, x, y, ri, words = [], tilt = {}, view = NO_VIEW) 
   return best ? { file: best } : null;
 }
 
-/** US-0421 FR1.4: the zoom limits and the unzoomed, centred view. */
-export const MIN_ZOOM = 1;
+/** US-0421 FR1.4, US-0425 FR9: the zoom limits (out to 50%) and the unzoomed, centred view. */
+export const MIN_ZOOM = 0.5;
 export const MAX_ZOOM = 4;
 export const NO_VIEW = Object.freeze({ zoom: 1, pan: Object.freeze({ x: 0, y: 0 }) });
 
-/** US-0421 FR1.4: zoom kept within 1 to 4. */
+/** US-0421 FR1.4, US-0425 FR9: zoom kept within 0.5 to 4; a bad value falls back to 100%. */
 export function clampZoom(zoom) {
-  return Number.isFinite(zoom) ? Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom)) : MIN_ZOOM;
+  return Number.isFinite(zoom) ? Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom)) : 1;
 }
 
 /** US-0421 FR1.4, US-0073: the ring centre stays inside the stage, at every zoom (1:1 included). */
@@ -354,7 +368,7 @@ const colourOf = (x, themes) => (x.deleted || x.kind === 'delete' ? themes.base.
 
 /** A file's shown name: its base name, or `path/` for a folder mark, cut with '…' when wider than `band`. */
 function fileLabel(ctx, f, band) {
-  const label = f.folder ? `${f.path}/` : f.path.slice(f.path.lastIndexOf('/') + 1);
+  const label = cleanWord(f.folder ? `${f.path}/` : f.path.slice(f.path.lastIndexOf('/') + 1)); // US-0425 FR5
   if (ctx.measureText(label).width <= band) return label;
   // ponytail: a long name is cut to the band inside the ring; the hover tip shows it whole.
   let cut = label;
@@ -543,22 +557,49 @@ const FORK_LIFE = 600; // the forks over 0.6 s
 const SOFT_LIFE = 400; // a soft flash over 0.4 s
 const FLASH_ALPHA = 0.8; // NFR3: capped, never a full white
 
-/** US-0422 FR5: a seeded jagged bolt from `from` to `to` with 3 or 4 short forks; the same seed gives the same bolt. */
-export function boltPath(seed, from, to) {
+/** US-0425 FR1.1: a value in -1..1 for the integer lattice point i of one seed. */
+function lattice(seed, i) {
+  let h = Math.imul(i, 374761393) ^ Math.imul(seed, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return (((h ^ (h >>> 16)) >>> 0) / 4294967295) * 2 - 1;
+}
+
+/** US-0425 FR1.1, FR1.2: smooth value noise in -1..1 with 3 octaves (fbm); continuous in x, so the shape drifts, never jumps. */
+function fbm(seed, x) {
+  let sum = 0;
+  for (let k = 0, amp = 1, f = 1; k < 3; k++, amp /= 2, f *= 2) {
+    const i = Math.floor(x * f);
+    const u = x * f - i;
+    sum += amp * (lattice(seed + k, i) + (lattice(seed + k, i + 1) - lattice(seed + k, i)) * u * u * (3 - 2 * u));
+  }
+  return sum / 1.75;
+}
+
+const BOLT_POINTS = 28; // US-0425 FR1.1: 24 to 32 samples
+const BOLT_BEND = 0.09; // the widest sideways offset, as a share of the bolt's length
+const BOLT_DRIFT = 0.7; // noise units per second the shape drifts by
+
+/**
+ * US-0422 FR5, US-0425 FR1.1, FR1.2: a bolt from `from` to `to` at `time` (seconds), sampled at 28 points and bent
+ * sideways by fbm noise tapered by sin(πt), so it ends exactly on both anchors; it has 3 or 4 short forks. The same seed
+ * and time give the same bolt, and a nearby time a nearby shape.
+ */
+export function boltPath(seed, from, to, time = 0) {
   const rnd = createRandom(seed);
   const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
   const len = Math.hypot(dx, dy) || 1;
   const [nx, ny] = [-dy / len, dx / len];
-  const steps = 7;
+  const last = BOLT_POINTS - 1;
   const core = [from];
-  for (let i = 1; i < steps; i++) {
-    const off = rnd.range(-0.12, 0.12) * len;
-    core.push([from[0] + (dx * i) / steps + nx * off, from[1] + (dy * i) / steps + ny * off]);
+  for (let i = 1; i < last; i++) {
+    const t = i / last;
+    const off = fbm(seed, t * 3 + time * BOLT_DRIFT) * Math.sin(Math.PI * t) * BOLT_BEND * len;
+    core.push([from[0] + dx * t + nx * off, from[1] + dy * t + ny * off]);
   }
   core.push(to);
   const forks = [];
   for (let n = rnd.int(3, 4); n > 0; n--) {
-    let p = core[rnd.int(1, steps - 1)];
+    let p = core[rnd.int(4, last - 4)];
     const turn = rnd.range(0.4, 0.9) * (rnd.chance(0.5) ? 1 : -1);
     const [fx, fy] = [Math.cos(turn) * dx - Math.sin(turn) * dy, Math.sin(turn) * dx + Math.cos(turn) * dy].map((v) => v / len);
     const fork = [p];
@@ -600,25 +641,43 @@ export function flashAlpha(flash, now) {
   return { core, forks };
 }
 
+/** US-0425 FR1.1: a smooth path through `pts`: a quadratic curve through each point to the midpoint of the next. */
 const strokePath = (ctx, pts) => {
   ctx.beginPath();
   ctx.moveTo(...pts[0]);
-  for (const p of pts.slice(1)) ctx.lineTo(...p);
+  for (let i = 1; i < pts.length - 1; i++) ctx.quadraticCurveTo(...pts[i], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2);
+  ctx.lineTo(...pts.at(-1));
   ctx.stroke();
 };
 
-/** US-0424 FR4.3, NFR3: one stroked bolt, a core and its glow, then its forks; shared by the flashes and the links. */
-function strokeBolt(ctx, bolt, rgb, { core, forks = 0, width, glow }) {
-  ctx.shadowColor = rgba(rgb, core);
-  ctx.shadowBlur = glow;
-  ctx.strokeStyle = rgba(rgb, core);
-  ctx.lineWidth = width;
-  strokePath(ctx, bolt.core);
+/** US-0425 FR2: a colour mixed `k` of the way towards white, for the hot core of a bolt. */
+const towardWhite = (rgb, k) =>
+  rgb
+    .split(',')
+    .map((v) => Math.round(+v + (255 - v) * k))
+    .join(',');
+
+/**
+ * US-0424 FR4.3, US-0425 FR2, NFR1: one bolt as layered additive light: a wide faint halo, a mid stroke and a thin
+ * near-white core, then thinner forks. No shadowBlur (costly and smeary) and no alpha above the `core` given (<= 0.8).
+ */
+export function strokeBolt(ctx, bolt, rgb, { core, forks = 0, width, glow }) {
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [lineWidth, alpha, colour] of [
+    [glow, core * 0.12, rgb],
+    [width + 1, core * 0.35, rgb],
+    [Math.max(1, width * 0.5), core, towardWhite(rgb, 0.7)]
+  ]) {
+    ctx.strokeStyle = rgba(colour, alpha);
+    ctx.lineWidth = lineWidth;
+    strokePath(ctx, bolt.core);
+  }
   if (forks > 0) {
     ctx.strokeStyle = rgba(rgb, forks);
-    ctx.lineWidth = 1;
+    ctx.lineWidth = Math.max(0.5, width * 0.3);
     for (const fork of bolt.forks) strokePath(ctx, fork);
   }
+  ctx.globalCompositeOperation = 'source-over';
 }
 
 /** US-0424 FR2.2: a bolt's plane points (core and forks) through the projection `P`. */
@@ -635,49 +694,76 @@ function drawFlashes(ctx, scene, placed, geo, themes, now, P) {
     const rgb = themes.trace?.[f.kind] ?? colourOf(f, themes);
     const seed = strHash(`${f.key}:${f.at}`);
     const to = f.soft ? [w.x + 24 * Math.cos(seed), w.y + 24 * Math.sin(seed)] : [Math.cos(f.a1) * geo.ri, Math.sin(f.a1) * geo.ri];
-    strokeBolt(ctx, liftBolt(P, boltPath(seed, [w.x, w.y], to)), rgb, { core, forks, width: f.soft ? 1 : 2, glow: f.soft ? 4 : 12 });
+    strokeBolt(ctx, liftBolt(P, boltPath(seed, [w.x, w.y], to, now / 1000)), rgb, { core, forks, width: f.soft ? 1 : 2, glow: f.soft ? 4 : 10 });
   }
-  ctx.shadowBlur = 0;
 }
 
-/** US-0424 FR4.3, NFR3: a link bolt keeps one shape for a slot of 1/3 s, so it changes at most 3 times a second. */
-const BOLT_SLOT = 333;
-
 /**
- * US-0424 FR4.2, FR4.3, FR7.1: the bolt of one link (`key`, `from`, `to`) at `now`. The link and the slot seed both the
- * jagged path and a brightness `waver` (0.7 to 1); with motion off the slot is fixed, so the bolt stands still and steady.
+ * US-0424 FR4.2, FR7.1, US-0425 FR1.2, FR3: the bolt of one link (`key`, `from`, `to`) at `now`. The link seeds the path
+ * and a brightness `waver` (0.7 to 1); both drift continuously with time. With motion off time stands at 0, so the bolt is
+ * a still, steady glow.
  */
 export function linkBolt(link, now, motion) {
-  const slot = motion ? Math.floor(now / BOLT_SLOT) : 0;
-  const seed = strHash(`${link.key}:${slot}`);
-  return { ...boltPath(seed, link.from, link.to), waver: motion ? createRandom(seed + 1).range(0.7, 1) : 1 };
+  const seed = strHash(link.key);
+  const time = motion ? now / 1000 : 0;
+  return { ...boltPath(seed, link.from, link.to, time), waver: motion ? 0.85 + 0.15 * fbm(seed + 7, time * 3) : 1 };
 }
 
 const FILE_KINDS = new Set(['read', 'write', 'delete']);
 
-/** US-0424 FR5.2, NFR3: file actions are thicker, brighter and glow more than token use and other activity; alpha <= 0.8. */
+/** US-0424 FR5.2, NFR3, US-0425 FR2: file actions are thicker, brighter and glow more than token use and other activity; alpha <= 0.8. */
 export function boltStyle(kind) {
-  return FILE_KINDS.has(kind) ? { width: 2.5, alpha: FLASH_ALPHA, glow: 12 } : { width: 1.5, alpha: 0.5, glow: 6 };
+  return FILE_KINDS.has(kind) ? { width: 2.5, alpha: FLASH_ALPHA, glow: 10 } : { width: 1.5, alpha: 0.5, glow: 8 };
 }
 
 /**
- * US-0424 FR4.1, FR4.2, FR5, FR7.1 (was the trace lines): a bolt from each word to every file it touched in the last
- * minute, in the legend colour of its kind, fading with the word and the touch. Under reduced motion it stands still.
+ * US-0425 FR4: where bolt `index` of `count` from a placed word towards `to` starts: on the edge of the word's box
+ * (an ellipse 4 px outside it), facing its target and fanned out by index, so bolts never pile up in one point.
+ */
+export function hubStart(word, to, index, count) {
+  const a = Math.atan2(to[1] - word.y, to[0] - word.x) + (index - (count - 1) / 2) * 0.25;
+  return [word.x + Math.cos(a) * (word.w / 2 + 4), word.y + Math.sin(a) * (word.h / 2 + 4)];
+}
+
+/**
+ * US-0424 FR4.1, FR4.2, FR5, FR7.1 (was the trace lines), US-0425 FR4, NFR1: one bolt from each word to every file it
+ * touched in the last minute (the latest touch per file), at most FLASH_CAP in all, in the legend colour of its kind,
+ * fading with the word and the touch. Under reduced motion it stands still.
  */
 function drawLinks(ctx, scene, placed, geo, themes, now, motion, P) {
   const byName = new Map(placed.map((w) => [w.name, w]));
-  ctx.lineJoin = 'round';
+  const latest = new Map();
   for (const b of scene.bundles) {
+    if (!byName.has(b.word) || b.at > now || now - b.at >= MIN) continue;
+    const key = `${b.word}:${b.a1}`;
+    if (!(latest.get(key)?.at >= b.at)) latest.set(key, b);
+  }
+  const links = [...latest].sort((x, y) => y[1].at - x[1].at).slice(0, FLASH_CAP);
+  const perWord = Object.groupBy(links, ([, b]) => b.word);
+  ctx.lineJoin = 'round';
+  for (const [key, b] of links) {
     const w = byName.get(b.word);
-    if (!w || b.at > now || now - b.at >= MIN) continue;
     const style = boltStyle(b.kind);
     const rgb = themes.trace?.[b.kind] ?? colourOf(b, themes);
     const to = [Math.cos(b.a1) * geo.ri, Math.sin(b.a1) * geo.ri];
-    const bolt = linkBolt({ key: `${b.word}:${b.a1}`, from: [w.x, w.y], to }, now, motion);
+    const mine = perWord[b.word];
+    const bolt = linkBolt(
+      {
+        key,
+        from: hubStart(
+          w,
+          to,
+          mine.findIndex(([k]) => k === key),
+          mine.length
+        ),
+        to
+      },
+      now,
+      motion
+    );
     const core = style.alpha * bolt.waver * (0.55 + 0.45 * (1 - (now - b.at) / MIN)) * w.alpha;
     strokeBolt(ctx, liftBolt(P, bolt), rgb, { core, forks: core / 2, width: style.width, glow: style.glow });
   }
-  ctx.shadowBlur = 0;
 }
 
 /** The point at p on the quadratic curve a-c-b. */
@@ -767,7 +853,11 @@ export function drawFrame(ctx, scene, ring, geo, themes, now, { motion, hover, t
     ctx.font = `bold ${size}px ${FONT}`;
     return ctx.measureText(s).width;
   };
-  const placed = placeCloud(cloudWords(scene.bundles, now), geo.ri, measure);
+  // US-0425 FR6: the visible stage around the ring centre, less a margin, so no word is cut off by the edge.
+  // ponytail: flat bounds; under tilt a word near the edge may still poke out a little.
+  const [ox, oy] = [geo.cx + view.pan.x, geo.cy + view.pan.y];
+  const stage = { x0: MARGIN - ox, y0: MARGIN - oy, x1: geo.w - MARGIN - ox, y1: geo.h - MARGIN - oy };
+  const placed = placeCloud(cloudWords(scene.bundles, now), geo.ri, measure, stage);
   ctx.save();
   ctx.fillStyle = themes.base.bg;
   ctx.fillRect(0, 0, geo.w, geo.h);
@@ -795,7 +885,7 @@ export function drawFrame(ctx, scene, ring, geo, themes, now, { motion, hover, t
     const anchor = xy(P, anchorAt);
     const out = anchor[0] >= 0;
     const box = [anchor[0] + (out ? 1 : -1) * (geo.ro - geo.ri + 40), anchor[1] - 20];
-    const callout = { t0: t - 1, t1: t + 1, alert: hover.alert, title: wrapPath(hover.title, TIP_WRAP, (l) => measure(l, 7.5)), lines: hover.lines };
+    const callout = { t0: t - 1, t1: t + 1, alert: hover.alert, title: wrapPath(cleanWord(hover.title), TIP_WRAP, (l) => measure(l, 7.5)), lines: hover.lines };
     drawCallouts(ctx, [callout], t, () => ({ anchor, box, right: !out }), themes.base);
   }
   ctx.restore();

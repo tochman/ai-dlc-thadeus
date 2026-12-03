@@ -8,7 +8,7 @@
 
 **Stories:** US-0401, US-0402, US-0403, US-0404, US-0405, US-0406, US-0407, US-0408, US-0409, US-0410, US-0411, US-0412, US-0413, US-0414, US-0415, US-0416, US-0417, US-0418, US-0419, US-0420, US-0421, US-0422, US-0423, US-0424, US-0425
 
-**Status (2026-12-03):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. ✅ US-0421 and US-0422 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0423 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0424 released in v0.3.40. 📋 US-0425 planned for v0.3.41. Each story names its release.
+**Status (2026-12-03):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. ✅ US-0421 and US-0422 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0423 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0424 released in v0.3.40. ✅ US-0425 done for v0.3.41. Each story names its release.
 
 ---
 
@@ -510,7 +510,7 @@
 - **Dependencies:** US-0421, US-0422, US-0423
 
 
-**US-0425: Astrometrics, fourth pass: smooth glowing lightning, tidy alignment, and never an emoji in the ring** 📋 Planned for v0.3.41
+**US-0425: Astrometrics, fourth pass: smooth glowing lightning, tidy alignment, and never an emoji in the ring** ✅ Done for v0.3.41
 
 - **As a** developer watching Astrometrics, **in order to** read the activity at a glance without visual noise, **I would like** the lightning to flow smoothly and glow, the elements to line up without overlapping, and the ring to show only clean words.
 - **Epic:** EPIC-04
@@ -518,14 +518,15 @@
 - **Complexity:** Medium
 - **Background:** After US-0424 the bolts look jagged and dim and jump to a new shape three times a second, the links tangle at the centre, ring labels pile up in one corner, and words taken from feature-doc edits show emojis and raw markdown (`**Status`, `^\*\*US-0216:`). The look we want is the react-bits Lightning: a soft flowing bolt with a bright core and a wide glow. We port the technique into the existing canvas rather than adding the component, which is a full-screen WebGL bolt and would break tilt, zoom, pan and hit-testing.
 - **Acceptance criteria:**
-  - [ ] Given a link is drawn, when it lights up, then its path is a smooth noise-shaped curve from word to file, pinned at both ends, drawn with a layered additive glow (wide faint halo, mid glow, near-white core).
-  - [ ] Given motion is allowed, when time passes, then the bolt's shape drifts smoothly and never jumps to a new shape (this replaces the US-0424 rule of at most three shapes a second); its core alpha stays at or below 0.8.
-  - [ ] Given reduced motion is set, when a bolt is drawn, then it is a still glow without flicker.
-  - [ ] Given links of different kinds, when they are drawn, then read, write and delete keep their colours and file actions stay stronger than token use.
-  - [ ] Given several links leave the centre, when they are drawn, then their start points are spread so they do not tangle.
-  - [ ] Given a word comes from any source, when it is placed in the ring, then it contains no emoji (no pictograph, variation selector or joiner) and no markdown or escape characters (`*`, `^`, `\`, `|`, `#`, backticks); a word left empty is dropped.
-  - [ ] Given many words and files, when the ring is laid out, then no two labels overlap.
-  - [ ] Given the view is open, when the zoom controls are shown, then they do not overlap the Activity focus dropdown.
-  - [ ] Hit-testing of files, agents and the hover callout stays correct at every tilt, zoom and pan.
-  - [ ] Drawn on the existing canvas in the LCARS look, with no new dependency; any new text goes through `t()` in Swedish and English.
+  - [x] Given a link is drawn, when it lights up, then its path is a smooth noise-shaped curve from word to file, pinned at both ends, drawn with a layered additive glow (wide faint halo, mid glow, near-white core).
+  - [x] Given motion is allowed, when time passes, then the bolt's shape drifts smoothly and never jumps to a new shape (this replaces the US-0424 rule of at most three shapes a second); its core alpha stays at or below 0.8.
+  - [x] Given reduced motion is set, when a bolt is drawn, then it is a still glow without flicker.
+  - [x] Given links of different kinds, when they are drawn, then read, write and delete keep their colours and file actions stay stronger than token use.
+  - [x] Given several links leave the centre, when they are drawn, then their start points are spread so they do not tangle.
+  - [x] Given a word comes from any source, when it is placed in the ring, then it contains no emoji (no pictograph, variation selector or joiner) and no markdown or escape characters (`*`, `^`, `\`, `|`, `#`, backticks); a word left empty is dropped.
+  - [x] Given many words and files, when the ring is laid out, then no two labels overlap.
+  - [x] Given the view is open, when the zoom controls are shown, then they do not overlap the Activity focus dropdown.
+  - [x] Given the ring is shown, when the person zooms out with the pill, the wheel or the `-` key, then the zoom goes below 100 %, down to 50 %, the ring stays centred, and the zoom-out pill is disabled at 50 %; reset still returns to 100 %.
+  - [x] Hit-testing of files, agents and the hover callout stays correct at every tilt, zoom and pan.
+  - [x] Drawn on the existing canvas in the LCARS look, with no new dependency; any new text goes through `t()` in Swedish and English.
 - **Dependencies:** US-0424
