@@ -1130,3 +1130,13 @@
   - [ ] **Given** the real file is replaced, **then** it is still reported as a write.
   - [ ] **Given** a person's own file named like `notes.tmp` (no leading dot), **then** it is still reported.
 - **Dependencies:** US-0418
+
+**US-0076: The `.thadeus` sync watcher test no longer fails at random** ✅ Done, for v0.4.0
+- As a **developer running the suite**, in order to **trust a red run**, I would like **the watcher test for a new file under `.thadeus/` to pass every time**.
+- **Epic:** EPIC-00
+- **Priority:** Medium
+- **Complexity:** Small
+- **Background:** Reported 2026-12-04. About one run in six failed. The test wrote its file in the first moments after the watcher said it was ready, and on macOS the watcher can miss changes in that window. The app's code is not at fault. The test now waits until the watcher reports a warm-up file before it writes the real one.
+- **Acceptance Criteria:**
+  - [x] **Given** the test file `tests/main/thadeusSync.test.js`, **when** it runs 15 times in a row, **then** it passes every time.
+- **Dependencies:** US-0070
