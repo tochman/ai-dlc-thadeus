@@ -926,5 +926,21 @@
     "scope": "ultra-express",
     "status": "complete",
     "request": "e346cfa8"
+  },
+  {
+    "uuid": "01a24193-097c-76a9-bd29-89486c4c082b",
+    "slug": "astrometrics-ring-linux",
+    "dirName": "261204-astrometrics-ring-linux",
+    "scope": "express",
+    "status": "archived",
+    "request": "96141670"
+  },
+  {
+    "uuid": "01a241a0-b8dd-7433-a580-632a95374bfe",
+    "slug": "astrometrics-ring-linux",
+    "dirName": "261204-astrometrics-ring-linux-2",
+    "scope": "ultra-express",
+    "status": "in-flight",
+    "request": "e0e05f29"
   }
 ]
