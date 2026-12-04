@@ -8,7 +8,7 @@
 
 **Stories:** US-0601, US-0602, US-0603, US-0604, US-0605, US-0606, US-0607, US-0608, US-0609, US-0610
 
-**Status (2026-12-04):** ✅ US-0601–US-0603 released (v0.2.0–v0.2.5). ✅ US-0604 and US-0605 released in v0.2.7. ✅ US-0606 and US-0607 released in v0.2.9. ✅ US-0608 released in v0.2.10. ✅ US-0609 released in v0.2.13. 📋 US-0610 planned, for v0.4.2. Each story names its release.
+**Status (2026-12-05):** ✅ US-0601–US-0603 released (v0.2.0–v0.2.5). ✅ US-0604 and US-0605 released in v0.2.7. ✅ US-0606 and US-0607 released in v0.2.9. ✅ US-0608 released in v0.2.10. ✅ US-0609 released in v0.2.13. 📋 US-0610 planned, for v0.4.5. Each story names its release.
 
 **Decisions:**
 - **Q1 (where the view lives):** a switch "Intents | Features" at the top of the project view. Features replaces the sidebar and content area; the terminal stays.
@@ -25,6 +25,8 @@
 - Epics are organised by topic, not by release.
 
 ---
+
+**Done for every story here:** "in the LCARS look" means the view uses the existing LCARS components and palette variables, with no new colours or one-off styles. "Through `t()` in Swedish and English" means every user-facing text has a key in both `sv.json` and `en.json`, checked by `tests/main/i18nKeys.test.js`.
 
 ## User Stories
 
@@ -196,18 +198,19 @@
 - **Dependencies:** US-0608, US-0607, US-0208, US-0213
 
 
-**US-0610: The planning views show every change at once, whatever branch is checked out and whether or not it is synced yet** 📋 Planned, for v0.4.2
+**US-0610: The planning views show every change at once, whatever branch is checked out and whether or not it is synced yet** 📋 Planned, for v0.4.5
 - As a **developer planning releases while a story branch is checked out**, in order to **trust what the release list and feature views show at any moment**, I would like **every planning change I make to show at once, with its sync state, and other people's pushed changes to show up live, without the app touching my branch**.
 - **Epic:** EPIC-06
 - **Priority:** High
 - **Complexity:** Large
 - **Background:** Raised 2026-11-28 after several rounds of assigning stories and other edits that seemed to have no effect (US-0059 is the first reported symptom). The write side already keeps every change in the local record (US-0607, US-0608) and commits it on `dash/planning` without touching the checkout (US-0606). The read side (US-0036) shows `origin/main` with the branch's own story blocks on top. So a change that is still pending in the record, committed but not pushed, or waiting on a pull request to a protected `main` is not shown until it lands on `origin/main`. US-0059 fixes the reported case first; this story covers every planning change. Agreed approach: one read model in layers, built in memory and never written into the checkout.
 - **Acceptance Criteria:**
-  - [ ] Base layer: the views read `origin/main` (or the docs branch when `main` is protected), as today.
-  - [ ] **Given** a planning change in the local record that is not on the base yet (pending, committed on `dash/planning`, pushed or waiting on a pull request), **when** a planning view reads, **then** the change is applied on top in memory and shows at once; it leaves this layer once the base holds it.
+  - [ ] Base layer: the views read `origin/main` (or the docs branch when `main` is protected, found the same way US-0606 finds it today), as today.
+  - [ ] **Given** a planning change in the local record that is not on the base yet (pending, committed on `dash/planning`, pushed or waiting on a pull request), **when** a planning view reads, **then** the change is applied on top in memory and shows within one second of being saved; it leaves this layer once the base holds the same text.
   - [ ] The checked-out branch's own story blocks stay on top as today; nothing is written into the checkout beyond them.
-  - [ ] Live updates: the views read again when the record changes, when a git ref moves (local `main`, `dash/planning`, `origin/*`), and after a regular background fetch, so a teammate's pushed change shows without a restart or a branch switch.
-  - [ ] Each changed story and release plan row shows where it stands: saved here, committed, pushed or waiting on a pull request, or on main; a conflict is flagged and shows both versions, as the record keeps them.
+  - [ ] Live updates: the views read again when the record changes, when a git ref moves (local `main`, `dash/planning`, `origin/*`), and after a background fetch every five minutes while the app is open, so a teammate's pushed change shows within five minutes without a restart or a branch switch. **Given** the remote cannot be reached, **then** the views keep the last read and say when it was fetched.
+  - [ ] Each changed story and release plan row shows one of four sync states: saved here, committed, pushed or waiting on a pull request, or on main.
+  - [ ] **Given** a change that conflicts with the base, **then** the row is flagged, and opening it shows both versions, as the record keeps them.
   - [ ] **Given** a story branch is checked out, **when** a story is added to a release from the release list, **then** it shows in that release at once, as US-0059 already gives, now through this read model.
   - [ ] Every text goes through `t()` in Swedish and English, in the LCARS look; no new dependency.
 - **Notes:** Out of scope: a teammate's changes that are not pushed yet; git carries only what is pushed, and showing them would need a shared store outside git.

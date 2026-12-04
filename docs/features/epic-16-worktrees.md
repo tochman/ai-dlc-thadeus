@@ -14,6 +14,8 @@
 
 ---
 
+**Done for every story here:** "in the LCARS look" means the view uses the existing LCARS components and palette variables, with no new colours or one-off styles. "Through `t()` in Swedish and English" means every user-facing text has a key in both `sv.json` and `en.json`, checked by `tests/main/i18nKeys.test.js`.
+
 ## User Stories
 
 **US-1601: A worktree inventory that says what is safe to remove** 📋 Planned, for v0.5.0
@@ -23,9 +25,9 @@
 - **Complexity:** Medium
 - **Source:** Design, sections Stale worktrees and Phase 1
 - **Acceptance Criteria:**
-  - [ ] **Given** a project, **then** the inventory joins `git worktree list --porcelain` with the AI-DLC audit events and shows each AI-DLC Bolt as Active, Failed (preserved), Merged with folder left, Parked, Orphan or Prunable, by the rules in the design's table.
+  - [ ] **Given** a project, **then** the inventory joins `git worktree list --porcelain` with the AI-DLC audit events and shows each AI-DLC Bolt in one state: Active (`BOLT_STARTED` with no merge or discard), Failed, preserved (`BOLT_FAILED` and the folder present), Merged, folder left (`WORKTREE_MERGED` but folder or branch remains), Parked (`WORKTREE_DISCARDED` with a parked ref), Orphan (see below) or Prunable (Git reports the path missing).
   - [ ] **Given** worktrees under `.claude/worktrees/` or `.worktrees/`, and THADEUS's own temporary planning worktrees, **then** they are listed in their own groups, not as Bolts.
-  - [ ] Each row shows branch, age, disk size and the number of commits not merged into its target.
+  - [ ] Each row shows branch, age (since the worktree was created), disk size and the number of commits not merged into its target. A Bolt's target comes from its audit record; any other worktree is compared with `main`. Disk size is worked out in the background and shows "…" until ready.
   - [ ] **Given** a folder under `.aidlc/worktrees/` with no matching audit record, **then** it shows as Orphan and no action removes it automatically.
   - [ ] The inventory only reads: no git command it runs changes a ref, an index or a working tree (tested with a fake `exec` that refuses writing commands).
   - [ ] Tests in `tests/main/worktreeInventory.test.js` with audit and porcelain fixtures. Every text through `t()` in Swedish and English, in the LCARS look.
@@ -40,7 +42,8 @@
 - **Acceptance Criteria:**
   - [ ] **Given** an open worktree, **then** it shows the commits it is behind its target and turns amber when behind and red when a conflict is predicted, with the conflicting paths listed.
   - [ ] The prediction uses `git merge-tree --write-tree <target> <branch>` and touches no worktree or index. **Given** Git older than 2.38, **then** only the behind count shows, with the reason.
-  - [ ] **Given** a new commit on the target or in the worktree, **then** the prediction updates within the watcher's debounce.
+  - [ ] **Given** a new commit on the target or in the worktree, **then** the prediction updates within five seconds.
+  - [ ] The prediction covers committed work only, and the view says so when the worktree has uncommitted changes. **Given** `git merge-tree` fails, **then** the row shows the behind count and the error, never a green state.
   - [ ] Tests with a temporary repository that build a clean merge, a behind but clean branch and a real conflict. Every text through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-1601
 
@@ -52,10 +55,10 @@
 - **Source:** Design, section Merge conflicts (Overlap preflight) and Findings from the code
 - **Background:** AI-DLC builds batches from `depends_on` in `inception/units-generation/unit-of-work-dependency.md`, cached as `bolt_dag`, and never from an approval answer. The dependency file is the lever.
 - **Acceptance Criteria:**
-  - [ ] **Given** an intent at Units Generation, **then** THADEUS extracts the files and components each unit names in `unit-of-work.md` and `components.md` and shows pairs of units that share any of them and have no edge between them, on the unit graph.
+  - [ ] **Given** an intent at Units Generation, **then** THADEUS extracts the files (backticked paths) and components (the component headings in `components.md`) each unit names in `unit-of-work.md` and `components.md` and shows pairs of units that share any of them and have no edge between them, on the unit graph.
   - [ ] **When** I choose to separate two units, **then** the agent tab holds a request to add the `depends_on` edge, not submitted. THADEUS never edits the dependency file itself.
   - [ ] The check is marked as a heuristic in the UI, with the shared names as its evidence.
-  - [ ] Tests with the unit documents of two recorded intents in this repository as fixtures. Every text through `t()` in Swedish and English, in the LCARS look.
+  - [ ] Tests with the unit documents of two recorded intents in this repository as fixtures, each stating the expected pairs. Every text through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-0507
 
 **US-1604: Overlap warning at worktree Plan Approval** 📋 Planned, for v0.5.0
@@ -65,7 +68,7 @@
 - **Complexity:** Medium
 - **Source:** Design, section Merge conflicts (Overlap preflight)
 - **Acceptance Criteria:**
-  - [ ] **Given** two running Bolts whose code generation plans list the same file, **when** either waits for Plan Approval, **then** the approval dialog names the other Bolt and the shared files.
+  - [ ] **Given** two running Bolts (Active in US-1601) whose code generation plans (`construction/<unit>/code-generation/` in each Bolt's worktree) list the same file, **when** either waits for Plan Approval, **then** the approval dialog names the other Bolt and the shared files.
   - [ ] **Given** a shared file on the merge magnet list (lockfiles, i18n catalogues, `FEATURES.md` and the project's own additions), **then** the warning says so and points to the worktree rule block (US-1607).
   - [ ] The warning informs and never blocks the approval.
   - [ ] Tests in `tests/main/planOverlap.test.js` with plan fixtures. Every text through `t()` in Swedish and English, in the LCARS look.
@@ -78,7 +81,7 @@
 - **Complexity:** Large
 - **Source:** Design, sections Setup and Findings from the code
 - **Acceptance Criteria:**
-  - [ ] **Given** `.thadeus/worktree.json` with `copy`, `install` and `after`, **when** any tool runs `git worktree add`, **then** the hook allocates a slot, writes `.cache/thadeus/worktree.env`, copies the listed files into `.cache/thadeus/env/`, and starts the install and after steps detached, logging to `.cache/thadeus/setup.log`.
+  - [ ] **Given** `.thadeus/worktree.json` with `copy`, `install` and `after`, **when** any tool runs `git worktree add`, **then** the hook allocates a slot (the lowest free number, recorded in the main checkout's `.git/thadeus-slots.json`), writes `.cache/thadeus/worktree.env` with the slot number, copies the listed files into `.cache/thadeus/env/`, and starts the install and after steps detached, logging to `.cache/thadeus/setup.log`.
   - [ ] **Given** an ordinary branch switch (a previous HEAD that is not all zeros), **then** the hook does nothing.
   - [ ] **Given** one of THADEUS's own temporary planning worktrees, **then** the hook does nothing.
   - [ ] `.thadeus/hooks/worktree-setup.sh --wait` returns when setup is done, at once when it already is, and with the log's tail and a non-zero exit when it failed. Two runs never overlap.
@@ -86,7 +89,7 @@
   - [ ] **Given** an existing `post-checkout` hook or a `core.hooksPath` set by a tool such as Husky, **then** THADEUS chains to it, calls the existing hook first, and shows the change as a preview before installing.
   - [ ] **Given** a worktree created by AI-DLC, by Claude Code and by a plain `git worktree add` in a shell, **then** all three are set up the same way (tested with a temporary repository).
   - [ ] Every text through `t()` in Swedish and English, in the LCARS look.
-- **Notes:** Open question from the design: whether the hook should also skip other app-owned worktrees.
+- **Notes:** The user story's "within a minute" is a goal, not a criterion: install time depends on the project. Decide before this story starts: whether the hook should also skip other app-owned worktrees. US-1607 adds ports and databases on top of the slot this story allocates.
 - **Dependencies:** US-1601
 
 **US-1606: Keep build output out of AI-DLC's source fingerprint** 📋 Planned, for v0.5.0
@@ -98,7 +101,7 @@
 - **Background:** The fingerprint walk does not read `.gitignore`. It skips fixed names and the excludes in `.aidlc-source-paths.json`, and electron-vite's `out/` is neither.
 - **Acceptance Criteria:**
   - [ ] **Given** `.aidlc-source-paths.json` with `out` in its excludes, **when** a build runs inside a Bolt after its review, **then** the review receipt stays current.
-  - [ ] **Given** a project opened in THADEUS whose build output folder is not excluded, **then** the worktree view offers to add it, with a preview of the file change.
+  - [ ] **Given** a project opened in THADEUS with a build output folder (`out/`, `dist/` or `build/` present and listed in `.gitignore`) that is not excluded, **then** the worktree view offers to add it, with a preview of the file change.
 - **Dependencies:** none
 
 **US-1607: Runtime slots, a port map and the worktree rules for agents** 📋 Planned, for v0.5.0
@@ -108,12 +111,12 @@
 - **Complexity:** Medium
 - **Source:** Design, sections Runtime collisions and Merge conflicts (Merge magnets)
 - **Acceptance Criteria:**
-  - [ ] **Given** `ports` and `databases` in `.thadeus/worktree.json`, **then** slot N gets each base port plus 10 × N and each database name suffixed `_sN`, written to `.cache/thadeus/worktree.env`. Slots are reused when a worktree is removed.
-  - [ ] **Given** live worktrees, **then** a port map beside the inventory shows each worktree's ports and marks a port still in use by a worktree that is merged or gone.
+  - [ ] **Given** `ports` and `databases` in `.thadeus/worktree.json`, **then** slot N (from US-1605) gets each base port plus 10 × N and each database name suffixed `_sN`, written to `.cache/thadeus/worktree.env`. Slots are reused when a worktree is removed. There are at most 20 slots; **given** all are taken, **then** the setup log says so and no env file is written.
+  - [ ] **Given** live worktrees, **then** a port map beside the inventory shows each worktree's ports and marks a port still listening (checked with `lsof`) that belongs to a worktree that is merged or gone, or to a process outside any worktree.
   - [ ] **When** I turn the worktree rules on, **then** THADEUS writes a marked block, after a preview, into each space's `project.md` for AI-DLC, into the constitution for Spec Kit, and into the harness rules file for free flight. The block tells agents to run the setup script with `--wait`, load the env file, and leave merge magnets for one integration step.
   - [ ] The marked block follows the cost rule pack's rules: writes only between its markers, atomically, and only when the file still reads as previewed.
   - [ ] Tests in `tests/main/worktreeSlots.test.js` and `tests/main/worktreeRules.test.js`. Every text through `t()` in Swedish and English, in the LCARS look.
-- **Notes:** Open question from the design: which base ports and databases each active project needs.
+- **Notes:** Decide before this story starts: which base ports and databases each active project needs.
 - **Dependencies:** US-1605, US-0212
 
 **US-1608: Open an agent tab in any worktree, for free flight** 📋 Planned, for v0.5.0
@@ -124,12 +127,12 @@
 - **Source:** Design, section Spec Kit, free flight and harnesses
 - **Acceptance Criteria:**
   - [ ] **When** I open an agent tab, **then** I can choose the main checkout, an existing worktree or a new one, and the harness (Claude Code or opencode) starts in that folder.
-  - [ ] **Given** a free task started while another agent is busy in the main checkout, **then** THADEUS offers a new worktree for it, and never insists.
+  - [ ] **Given** a free task started while another tab has a turn running in the main checkout, **then** THADEUS offers a new worktree for it once; declining starts the task in the main checkout with no further prompt.
   - [ ] **Given** a turn in a worktree, **then** its journal lines carry the worktree path beside `HEAD`, branch and dirty state, and free flight lists the worktree with the session.
   - [ ] **Given** opencode, **then** the worktree path reaches its session as `cwd`, so AI-DLC's opencode adapter sees the right project folder.
   - [ ] A new harness needs only to start in the chosen folder: no harness specific code in the worktree layer (checked by a test that runs the flow with a fake harness).
   - [ ] Every text through `t()` in Swedish and English, in the LCARS look.
-- **Notes:** Open question from the design: how such a worktree is merged back.
+- **Notes:** Out of scope: merging such a worktree back. The person merges it as any branch; a later story may add help.
 - **Dependencies:** US-1501, US-1502, US-1605
 
 **US-1609: Spec Kit features across worktrees** 📋 Planned, for v0.5.0
@@ -152,7 +155,7 @@
 - **Complexity:** Medium
 - **Source:** Design, section Merge conflicts (Merge order)
 - **Acceptance Criteria:**
-  - [ ] **Given** a `WORKTREE_MERGED` event, **then** THADEUS recomputes drift for the remaining Bolts and marks the cleanest one as the suggested next merge.
+  - [ ] **Given** a `WORKTREE_MERGED` event, **then** THADEUS recomputes drift for the remaining Bolts and, in the inventory, marks one as the suggested next merge: no predicted conflict first, then fewest commits behind, then the oldest. **Given** every remaining Bolt conflicts, **then** none is suggested and the view says so.
   - [ ] **Given** a Bolt that now conflicts, **then** THADEUS offers a request for the agent to rebase it onto the target inside its own worktree, typed into the agent tab and not submitted.
   - [ ] THADEUS never merges or rebases by itself; merges still run through AI-DLC.
   - [ ] Every text through `t()` in Swedish and English, in the LCARS look.
@@ -165,7 +168,7 @@
 - **Complexity:** Small
 - **Source:** Design, sections Stale worktrees and Phase 4
 - **Acceptance Criteria:**
-  - [ ] **Given** a Bolt that is merged with its folder left, or parked past an age I set, **then** the inventory offers Purge, which runs `aidlc engine worktree purge` after a preview naming the folder, branch and unmerged commits.
+  - [ ] **Given** a Bolt that is merged with its folder left, or parked past an age I set per project in Configuration (default 14 days), **then** the inventory offers Purge, which runs `aidlc engine worktree purge` after a preview naming the folder, branch and unmerged commits.
   - [ ] **Given** a Prunable entry, **then** the inventory offers `git worktree prune`.
   - [ ] **Given** an Orphan, **then** no removal is offered, only the folder in the editor and an explanation.
   - [ ] No action uses `rm` or `git worktree remove` on a Bolt (tested with a fake `exec`).

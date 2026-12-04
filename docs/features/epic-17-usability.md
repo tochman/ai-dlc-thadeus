@@ -14,6 +14,8 @@
 
 ---
 
+**Done for every story here:** "in the LCARS look" means the view uses the existing LCARS components and palette variables, with no new colours or one-off styles. "Through `t()` in Swedish and English" means every user-facing text has a key in both `sv.json` and `en.json`, checked by `tests/main/i18nKeys.test.js`.
+
 ## User Stories
 
 **US-1701: States the review can reproduce, and a register for its findings** 📋 Planned, for v1.0.0
@@ -23,7 +25,7 @@
 - **Complexity:** Medium
 - **Source:** Plan, Layer 1 and Findings register
 - **Acceptance Criteria:**
-  - [ ] **Given** the plan's six dimensions, **then** `tests/e2e/states.js` lists a pairwise set of states (every pair of values in at least one state), each with the fixture, stand-in tool answers, settings and window size that produce it.
+  - [ ] **Given** the plan's six dimensions (project, work, agent, tools, git, window size), **then** `tests/e2e/states.js` lists a pairwise set of states (every pair of values in at least one state), each with the fixture, stand-in tool answers, settings and window size that produce it.
   - [ ] **Given** a state, **then** one helper opens the built app in it, with its own user data folder, as the existing specs do.
   - [ ] **Given** a fixture the matrix needs and the repository lacks (a Spec Kit project waiting for an answer, a dirty tree behind `main`, an offline remote), **then** it is added under `tests/fixtures/`.
   - [ ] The labels `usability` and `severity:0` to `severity:4` exist, and `docs/usability/README.md` explains the scale and links the issue query.
@@ -36,10 +38,10 @@
 - **Complexity:** Large
 - **Source:** Plan, Layer 1
 - **Acceptance Criteria:**
-  - [ ] **Given** each state from US-1701, **then** `controlMatrix.spec.js` visits every view and records, for every button, link, pill and input, its test id, accessible name, visibility, enabled state and tooltip text.
+  - [ ] **Given** each state from US-1701, **then** `controlMatrix.spec.js` visits every view reachable from the main navigation and records, for every button, link, pill and input, its test id, accessible name, visibility, enabled state and tooltip text.
   - [ ] The result is committed as JSON and as a readable table. **Given** a change in any control's enabled state or visibility, **then** the spec fails until the baseline is updated on purpose.
   - [ ] **Given** a disabled control without tooltip text, an enabled control without an accessible name, or two visible controls with the same name in one view, **then** the spec fails and names them.
-  - [ ] **Given** an action that is running, **then** the control that started it is not enabled until the action ends.
+  - [ ] **Given** an action that is running (made to last with a slow stand-in tool), **then** the control that started it is not enabled until the action ends.
 - **Dependencies:** US-1701
 
 **US-1703: Rules for when each control is enabled** 📋 Planned, for v1.0.0
@@ -61,9 +63,9 @@
 - **Complexity:** Small
 - **Source:** Plan, Layer 2
 - **Acceptance Criteria:**
-  - [ ] `eslint-plugin-jsx-a11y` runs in CI on `src/renderer/` with its recommended rules; existing faults are fixed or listed with a reason.
+  - [ ] `eslint-plugin-jsx-a11y` runs in CI on `src/renderer/` with its recommended rules; existing faults are fixed or switched off per line with an `eslint-disable-next-line` comment that gives the reason.
   - [ ] A custom rule flags an element with a `disabled` prop and no `title` or tooltip text.
-  - [ ] A scan fails when a key used with `t()` is missing in Swedish or English, or when visible text is written outside `t()`.
+  - [ ] A scan fails when a key used with `t()` is missing in Swedish or English, or when visible text is written outside `t()`: a JSX text node or `title`, `placeholder` or `aria-label` string that contains a letter, apart from entries in an allowlist file with a reason each.
 - **Dependencies:** none
 
 **US-1705: Accessibility scans in every state** 📋 Planned, for v1.0.0
@@ -85,9 +87,9 @@
 - **Complexity:** Medium
 - **Source:** Plan, Layer 3
 - **Acceptance Criteria:**
-  - [ ] **Given** each view, **then** Tab reaches every enabled control in reading order and focus is visible on each.
-  - [ ] **Given** each dialog, **then** focus moves into it when it opens, stays in it, returns where it was when it closes, Escape closes it, and Enter confirms its primary action.
-  - [ ] **Given** the agent terminal, **then** a documented key moves focus out of it.
+  - [ ] **Given** each view, **then** Tab reaches every enabled control in reading order (the order of the page structure, which matches top to bottom, left to right on screen) and focus is visible on each.
+  - [ ] **Given** each dialog, **then** focus moves into it when it opens, stays in it, returns where it was when it closes, Escape closes it, and Enter confirms its primary action, except inside a multi-line text field.
+  - [ ] **Given** the agent terminal, **then** a key chosen in this story moves focus out of it, and the key is shown in the terminal's tooltip and in `docs/usability/README.md`.
 - **Dependencies:** US-1701
 
 **US-1707: Spike: Playwright test agents against the Electron app** 📋 Planned, for v1.0.0
@@ -99,7 +101,7 @@
 - **Acceptance Criteria:**
   - [ ] `npx playwright init-agents` is tried with `--loop=claude` and `--loop=opencode`, with a seed test that launches the built app through `_electron`.
   - [ ] **Given** the seed does not work, **then** an MCP server built on `_electron` (such as `electron-driver`) is tried.
-  - [ ] The result, the setup that works and its limits are written here before US-1708 starts. **Given** neither works, **then** US-1708 is written by hand from the planner's plans or from the plan's journey list.
+  - [ ] The spike is timeboxed to one day. The result, the setup that works and its limits are written here before US-1708 starts. **Given** neither works, **then** US-1708 is written by hand from the planner's plans or from the plan's journey list.
 - **Dependencies:** US-1701
 
 **US-1708: Journey specs with evidence at every step** 📋 Planned, for v1.0.0
@@ -109,10 +111,10 @@
 - **Complexity:** Large
 - **Source:** Plan, Layer 4
 - **Acceptance Criteria:**
-  - [ ] **Given** each journey in the plan, **then** a spec walks it with stand-in tools and asserts the visible result of every step.
+  - [ ] **Given** each of the plan's nine journeys (first start; choose a framework and set up AI-DLC; run an intent; park and resume; Spec Kit feature; free flight task; release planning; configuration; error recovery), **then** a spec walks it with stand-in tools and asserts the visible result of every step.
   - [ ] Each step saves a screenshot and an accessibility snapshot under the run's output folder, named by journey and step, for US-1710.
   - [ ] Each spec reports its step and click count, so a journey that grows longer between releases is visible.
-  - [ ] The specs pass on macOS and Linux in CI.
+  - [ ] The specs pass on macOS and Linux in CI. The pull request `verify` job runs on Linux only today, so this story adds a macOS job for the journey specs.
 - **Dependencies:** US-1701, US-1707
 
 **US-1709: Reviewer and challenger agents** 📋 Planned, for v1.0.0
@@ -124,8 +126,8 @@
 - **Acceptance Criteria:**
   - [ ] The reviewer is given the plan's personas and a rubric of Nielsen's ten heuristics plus LCARS consistency, clarity of Swedish and English copy, and whether a disabled control explains itself. For each step it records what the persona expects next, whether the screen supports it, and findings with severity 0 to 4, evidence and a suggested fix.
   - [ ] The challenger gets the findings and the evidence but not the reviewer's reasoning, rejects what the evidence does not show, and adds what was missed.
-  - [ ] Both agents are defined for Claude Code (`.claude/agents/`) and opencode (`.opencode/agents/`) and produce the same output format.
-  - [ ] Confirmed findings are filed as `usability` issues through `gh`, one per finding, with the severity label.
+  - [ ] Both agents are defined for Claude Code (`.claude/agents/`) and opencode (`.opencode/agents/`) and produce the same output format: one JSON entry per finding with journey, step, persona, heuristic, severity, evidence path and suggested fix.
+  - [ ] Confirmed findings are filed as `usability` issues through `gh`, one per finding, with the severity label. **Given** an open issue for the same journey, step and heuristic, **then** a new run comments on it instead of filing a duplicate.
 - **Dependencies:** US-1708
 
 **US-1710: The first AI heuristic review** 📋 Planned, for v1.0.0
@@ -149,8 +151,8 @@
 - **Acceptance Criteria:**
   - [ ] At least three people take part, at least two matching the first persona; each session is about forty minutes, covers four or five journeys and is recorded with consent.
   - [ ] Every problem observed is filed as a `usability` issue with the same severity scale, marked as found in a session.
-  - [ ] `docs/usability/README.md` records the sessions without naming the participants.
-- **Notes:** Open question from the plan: who the participants are.
+  - [ ] `docs/usability/README.md` records the sessions without naming the participants. Recordings stay out of the repository and are deleted once their findings are filed.
+- **Notes:** Decide before this story starts: who the participants are.
 - **Dependencies:** US-1710
 
 **US-1712: Meet the usability gate for v1.0.0** 📋 Planned, for v1.0.0
