@@ -104,6 +104,44 @@ describe('turns and commands (FR2, FR3.2)', () => {
   });
 });
 
+describe('audit shard size on turn edges (US-1502 FR4.1)', () => {
+  const queue = (...values) => {
+    const fn = vi.fn(async () => {
+      const v = values.shift();
+      if (v instanceof Error) throw v;
+      return v;
+    });
+    return fn;
+  };
+
+  it('puts the shard size on the start and end lines', async () => {
+    make({ shardSize: queue(120, 180) });
+    journal.record(ev('prompt'));
+    journal.record(ev('stop'));
+    await journal.flushAll();
+    expect((await lines()).map((l) => l.shard)).toEqual([120, 180]);
+  });
+
+  it('leaves the field out when the size is null or the read throws, and still writes', async () => {
+    make({ shardSize: queue(null, new Error('EACCES')) });
+    journal.record(ev('prompt'));
+    journal.record(ev('stop'));
+    await journal.flushAll();
+    const got = await lines();
+    expect(got).toHaveLength(2);
+    expect(got.some((l) => 'shard' in l)).toBe(false);
+  });
+
+  it('puts no shard on lines between the edges', async () => {
+    make({ shardSize: queue(1, 2) });
+    journal.record(ev('prompt'));
+    journal.record(ev('toolStart', { tool: 'Read' }));
+    journal.record(ev('stop'));
+    await journal.flushAll();
+    expect((await lines()).map((l) => ('shard' in l ? l.shard : 'none'))).toEqual([1, 'none', 2]);
+  });
+});
+
 describe('batching (FR4, NFR2, NFR3)', () => {
   it('appends within a second, at turn end, and on flushAll', async () => {
     vi.useFakeTimers();

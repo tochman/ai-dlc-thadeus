@@ -10,7 +10,7 @@
 
 **Stories:** US-1501–US-1506
 
-**Status (2026-12-04):** ✅ US-1501 done, for v0.4.0. 📋 US-1502–US-1503 planned, for v0.4.0. 🚧 US-1504 in progress, for v0.4.1. 📋 US-1505–US-1506 planned, for v0.4.1.
+**Status (2026-12-04):** ✅ US-1501–US-1502 done, for v0.4.0. 📋 US-1503 planned, for v0.4.0. 🚧 US-1504 in progress, for v0.4.1. 📋 US-1505–US-1506 planned, for v0.4.1.
 
 ---
 
@@ -34,19 +34,20 @@
 - **Notes:** Sessions run outside the app are rebuilt from transcripts in US-1504.
 - **Dependencies:** US-0030, US-0214
 
-**US-1502: Tell framework turns from free turns in every session** 📋 Planned, for v0.4.0
+**US-1502: Tell framework turns from free turns in every session** ✅ Done, for v0.4.0
 - As a **developer**, in order to **see my free tasks without seeing framework work twice**, I would like **each turn of an agent session to be marked as AI-DLC, Spec Kit or free flight, and linked to its intent or feature when it belongs to one**.
 - **Epic:** EPIC-15
 - **Priority:** High
 - **Complexity:** Medium
 - **Source:** GitHub issue [#108](https://github.com/tochman/ai-dlc-thadeus/issues/108)
 - **Acceptance Criteria:**
-  - [ ] A spike confirms whether the `Session` field AI-DLC writes in `HUMAN_TURN` and `HOST_TURN` equals the hooks' `session_id`, and its result is written here before the build.
-  - [ ] **Given** three `/aidlc` turns followed by two free prompts, **then** the first three are `aidlc` with the right intent and the last two are `free`.
-  - [ ] **Given** a `/speckit-plan` turn in a project that follows AI-DLC, **then** it is `speckit`, with the active feature as its reference.
-  - [ ] **Given** an opencode session whose ids never appear in the AI-DLC log, but whose turn grew this machine's shard, **then** the turn is `aidlc`.
-  - [ ] **Given** a turn that answered an AI-DLC question without a new prompt command, **then** it keeps the previous turn's kind.
-  - [ ] `classifyTurns` is a pure module in `src/shared/turnKind.js`; each rule has its own test, and the tooltip names the deciding rule in Swedish and English.
+  - [x] A spike confirms whether the `Session` field AI-DLC writes in `HUMAN_TURN` and `HOST_TURN` equals the hooks' `session_id`, and its result is written here before the build.
+  - [x] **Given** three `/aidlc` turns followed by two free prompts, **then** the first three are `aidlc` with the right intent and the last two are `free`.
+  - [x] **Given** a `/speckit-plan` turn in a project that follows AI-DLC, **then** it is `speckit`, with the active feature as its reference.
+  - [x] **Given** an opencode session whose ids never appear in the AI-DLC log, but whose turn grew this machine's shard, **then** the turn is `aidlc`.
+  - [x] **Given** a turn that answered an AI-DLC question without a new prompt command, **then** it keeps the previous turn's kind.
+  - [x] `classifyTurns` is a pure module in `src/shared/turnKind.js`; each rule has its own test, and the tooltip names the deciding rule in Swedish and English.
+- **Spike result (2026-12-04):** Yes for Claude Code: the `Session` in `HUMAN_TURN` and `HOST_TURN` is the Claude session id, the same `session_id` the hooks send (checked against the transcript files). For opencode it is the opencode id (`ses_…`) when AI-DLC's opencode plugin wrote the entry, but many opencode sessions never appear in the log, so the shard-growth rule is still needed.
 - **Dependencies:** US-1501, US-1401
 
 **US-1503: The Free flight view: free sessions with files, commits and cost** 📋 Planned, for v0.4.0

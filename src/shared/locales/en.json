@@ -2458,5 +2458,14 @@
     "hide": "Fold the list away",
     "show": "Show the list",
     "showN": "Show the list ({n})"
+  },
+  "turnKind": {
+    "rule": {
+      "command": "Decided by the command {command}",
+      "audit": "Decided by the AI-DLC audit log: the same session wrote to it during this turn",
+      "shard": "Decided by the audit log on this machine: it grew during this turn",
+      "carry": "Carried over: this prompt answers the question the previous turn asked",
+      "free": "No AI-DLC or Spec Kit sign: a free prompt"
+    }
   }
 }

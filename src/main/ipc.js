@@ -2,8 +2,9 @@
 // file paths through projectAccess, so nothing outside an opened root is reachable.
 import { BrowserWindow, app, dialog, ipcMain, net, shell } from 'electron';
 import { randomUUID } from 'node:crypto';
+import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { openRoot, readText, resolveInRoot } from './projectAccess.js';
+import { listDir, openRoot, readText, resolveInRoot } from './projectAccess.js';
 import {
   INFLIGHT_PATH,
   LEDGER_PATH,
@@ -38,7 +39,7 @@ import { getConfiguredModels } from './models.js';
 import { loadRates } from './modelRates.js';
 import { readReadings, readingOf, recordReading } from './tokenReadings.js';
 import { createSpeckitTokens } from './speckitTokens.js';
-import { USAGE_DIR, snapshotOf, writeSnapshot } from './usageSnapshot.js';
+import { USAGE_DIR, localClone, snapshotOf, writeSnapshot } from './usageSnapshot.js';
 import { CONFIG_WATCH_PATHS, checkHarness, getAidlcConfig } from './aidlcConfig.js';
 import { applyPlanEdit, deletePlan, listPlans, planDesignGraph, planStages, previewPlanEdit, savePlan } from './plans.js';
 import { apply as applyConfigChange, applyGuardLock, preview as previewConfigChange, previewGuardLock } from './aidlcWrite.js';
@@ -650,13 +651,34 @@ function journalOf(root) {
   if (!root) return null;
   let journal = journals.get(root);
   if (!journal) {
-    journal = createJournal({ root, prepare: () => prepareJournal(root) });
+    journal = createJournal({ root, prepare: () => prepareJournal(root), shardSize: () => auditShardSize(root) });
     journals.set(root, journal);
     readJournalSetting(root)
       .then((setting) => journal.prune(setting))
       .catch((err) => console.warn(`[journal] prune failed for ${root}:`, err.message));
   }
   return journal;
+}
+
+/**
+ * US-1502 FR4, FR4.1: the byte size of this clone's audit shard in the active intent, for the journal's turn edges.
+ * Null when there is no project, space, active intent or clone id, or the shard cannot be read.
+ */
+async function auditShardSize(root) {
+  try {
+    const p = [...projects.values()].find((x) => x.root === root);
+    const intent = p && (await activeIntent(p));
+    if (!intent) return null;
+    const dir = `${intentsDir(p.space)}/${intent.dirName}/audit`;
+    const clone = await localClone(
+      root,
+      (await listDir(root, dir)).map((e) => e.name)
+    );
+    if (!clone) return null;
+    return (await fs.stat(await resolveInRoot(root, `${dir}/${clone.host}-${clone.cloneId}.md`))).size;
+  } catch {
+    return null;
+  }
 }
 
 /** US-0213 NFR4: the handoff page's calls; the renderer names an event id and one fixed choice only. */
