@@ -103,7 +103,7 @@ export function createPulseHub({ watch, push, intervalMs = PUSH_MS, now = Date.n
       of(projectId).store.setAgents(agents);
       changed(projectId);
     },
-    /** FR4.2, NFR6: the observer runs while the project has an active agent, intent or Spec Kit flow (root), else not. */
+    /** FR4.2, NFR6, US-0077 FR1: the observer runs while `root` names the open project, and stops on null. */
     setActive(projectId, root) {
       const p = of(projectId);
       if (p.root === root) return;
@@ -138,7 +138,6 @@ export function createPulseHub({ watch, push, intervalMs = PUSH_MS, now = Date.n
   return hub;
 }
 
-const WORKING = new Set(['working', 'tool', 'writing', 'thinking']); // the same states as ipc.js WORKING_STATES
 const agentOf = ({ sessionId, agentId, agentType, harness, intentId }) => ({
   id: agentId ? `agent:${sessionId}:${agentId}` : `main:${sessionId}`,
   label: agentType ?? null,
@@ -150,8 +149,8 @@ const agentOf = ({ sessionId, agentId, agentType, harness, intentId }) => ({
 /**
  * US-0418 FR3.1, FR2.2, FR4.2: feeds the hook store's touches and activity rows into the hub. `rootOf(projectId)` is the
  * open project's root, null once it is closed. Returns the unsubscribe.
- * ponytail: the observer runs while an agent works; an open intent or Spec Kit flow alone does not start it. Add that
- * when a change made outside an agent turn needs to show.
+ * US-0077 FR1, FR5: the observer runs while the project is open, idle agents or not, so a change made outside an agent
+ * turn (an external editor, a terminal) still shows.
  */
 export function wirePulse({ events, hub, rootOf }) {
   const offs = [
@@ -165,7 +164,7 @@ export function wirePulse({ events, hub, rootOf }) {
       if (!root) return;
       const live = rows.filter((r) => !r.stale && r.state !== 'idle');
       hub.setAgents(projectId, live.map(agentOf));
-      hub.setActive(projectId, live.some((r) => WORKING.has(r.state)) ? root : null);
+      hub.setActive(projectId, root);
     })
   ];
   return () => offs.forEach((off) => off());

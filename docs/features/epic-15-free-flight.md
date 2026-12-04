@@ -6,11 +6,11 @@
 
 > Asked for 2026-11-23 in GitHub issues #107 to #112. Free flight makes agent work visible when it runs without a framework. It is **not** a third framework next to AI-DLC and Spec Kit (US-1401): it is a layer that is always on, in every project, because even in a project that follows AI-DLC or Spec Kit we often ask the agent for small tasks outside the framework. Its base is a journal of every agent session, built from the activity the dialog hooks already report. No prompt text, tool input or agent message is ever written to it.
 >
-> Planned 2026-11-24 as its own minor release, v0.4.0 (journal, turn kinds and the view), followed by v0.4.1 (transcript backfill, the bridge visuals and promotion), as the project rule asks for a large addition.
+> Planned 2026-11-24 as its own minor release, v0.4.0 (journal, turn kinds and the view), followed by v0.4.2 (transcript backfill, the bridge visuals and promotion; planned as v0.4.1, moved on 2026-12-04 when the US-0077 fix took v0.4.1), as the project rule asks for a large addition.
 
 **Stories:** US-1501–US-1506
 
-**Status (2026-12-04):** ✅ US-1501, US-1502 and US-1503 released in v0.4.0. 🚧 US-1504 in progress, for v0.4.1. 📋 US-1505–US-1506 planned, for v0.4.1.
+**Status (2026-12-04):** ✅ US-1501, US-1502 and US-1503 released in v0.4.0. 🚧 US-1504 in progress, for v0.4.2. 📋 US-1505–US-1506 planned, for v0.4.2.
 
 ---
 

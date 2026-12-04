@@ -127,8 +127,11 @@ const gitIgnores = (root, rel) =>
  * root-relative path. `.git`, `node_modules` and what git ignores are skipped and never descended.
  * ponytail: the git-ignored list is read once at start; a .gitignore edited while it runs takes effect on the next start.
  * ponytail: chokidar holds one handle per folder of the project; move to one recursive fs.watch if a large repo is slow.
+ * US-0077 FR2, NFR2: `usePolling` stats the files every second instead (Linux, where inotify is not recursive and runs
+ * out of watches); off by default so macOS keeps FSEvents (NFR1).
+ * ponytail: polling stats every non-ignored file each second; narrow what is watched if a large repo is measured slow.
  */
-export function watchProjectFiles(root, onChange, onError = console.error) {
+export function watchProjectFiles(root, onChange, onError = console.error, { usePolling = false } = {}) {
   const base = path.resolve(root);
   const relOf = (p) => path.relative(base, path.resolve(p)).split(path.sep).join('/');
   let watcher = null;
@@ -144,7 +147,8 @@ export function watchProjectFiles(root, onChange, onError = console.error) {
         return ignored.has(p) || ignored.has(`${p}/`);
       });
     };
-    watcher = chokidar.watch(base, { ignoreInitial: true, ignored: (p) => skip(relOf(p)) });
+    const polling = usePolling ? { usePolling: true, interval: 1000, binaryInterval: 1000 } : {};
+    watcher = chokidar.watch(base, { ignoreInitial: true, ignored: (p) => skip(relOf(p)), ...polling });
     watcher.on('all', async (event, p) => {
       const kind = PULSE_KINDS[event];
       if (!kind) return;

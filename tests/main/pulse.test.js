@@ -156,7 +156,7 @@ describe('wirePulse', () => {
     ]);
   });
 
-  it('sets the working agents and runs the observer only while one works (FR2.2, FR4.2, NFR6)', () => {
+  it('US-0077 FR1, FR5: sets the working agents and keeps the observer running while the project is open, idle or not', () => {
     const events = fakeEvents();
     const hub = fakeHub();
     wirePulse({ events, hub, rootOf: (id) => (id === 'p1' ? '/p' : null) });
@@ -177,18 +177,18 @@ describe('wirePulse', () => {
       ],
       ['setActive', 'p1', '/p'],
       ['setAgents', 'p1', []],
-      ['setActive', 'p1', null]
+      ['setActive', 'p1', '/p']
     ]);
   });
 
-  it('a waiting chat holds its segment but does not keep the observer running (FR4.2)', () => {
+  it('US-0077 FR1: a waiting chat holds its segment and the observer keeps running', () => {
     const events = fakeEvents();
     const hub = fakeHub();
     wirePulse({ events, hub, rootOf: () => '/p' });
     events.activity({ projectId: 'p1', rows: [row({ state: 'waiting' })] });
     expect(hub.calls).toEqual([
       ['setAgents', 'p1', [{ id: 'main:s1', label: null, group: 's1', harness: null, intentId: null }]],
-      ['setActive', 'p1', null]
+      ['setActive', 'p1', '/p']
     ]);
   });
 

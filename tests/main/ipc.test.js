@@ -127,6 +127,7 @@ const m = vi.hoisted(() => {
       watchForAidlc: vi.fn(() => watcher()),
       watchIntents: vi.fn(() => watcher()),
       watchOpenFiles: vi.fn(() => watcher()),
+      watchProjectFiles: vi.fn(() => watcher()), // US-0077
       listTree: vi.fn(async () => ['a']),
       readForEdit: vi.fn(async () => ({ content: 'c' })),
       writeFileSafe: vi.fn(async () => ({ ok: true })),
@@ -361,7 +362,8 @@ vi.mock('../../src/main/watcher.js', () => ({
   watchFiles: m.svc.watchFiles,
   watchForAidlc: m.svc.watchForAidlc,
   watchIntents: m.svc.watchIntents,
-  watchOpenFiles: m.svc.watchOpenFiles
+  watchOpenFiles: m.svc.watchOpenFiles,
+  watchProjectFiles: m.svc.watchProjectFiles
 }));
 vi.mock('../../src/main/fileWrite.js', () => ({ listTree: m.svc.listTree, readForEdit: m.svc.readForEdit, writeFileSafe: m.svc.writeFileSafe }));
 vi.mock('../../src/main/features.js', () => ({
@@ -566,6 +568,18 @@ describe('projects', () => {
     expect(sender.send).toHaveBeenCalledWith('questions:changed', expect.any(Array));
     await expect(call('project:spaces', {}, projectId)).rejects.toThrow(/Okänt projekt/);
     await expect(call('project:close', {}, projectId)).resolves.toBeUndefined();
+  });
+
+  it('US-0077 FR1, FR2, FR5: an open project is observed for Pulse before any agent works, polling only on Linux', async () => {
+    svc.watchProjectFiles.mockClear();
+    const { projectId } = await openProject('/work/pulse');
+    expect(svc.watchProjectFiles).toHaveBeenCalledTimes(1);
+    const [root, , , opts] = svc.watchProjectFiles.mock.calls[0];
+    expect(root).toBe('/work/pulse');
+    expect(opts).toEqual({ usePolling: process.platform === 'linux' });
+    const { close } = svc.watchProjectFiles.mock.results[0].value;
+    await call('project:close', {}, projectId);
+    expect(close).toHaveBeenCalled();
   });
 
   it('does not import opencode activity when its project closes during the database read', async () => {
