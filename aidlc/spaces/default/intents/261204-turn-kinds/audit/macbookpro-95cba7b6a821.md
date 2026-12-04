@@ -439,3 +439,157 @@
 **Unit**: (missing marker)
 
 ---
+
+## Session End
+**Timestamp**: 2026-12-04T07:20:23Z
+**Event**: SESSION_ENDED
+**Reason**: clear
+
+---
+
+## Session Start
+**Timestamp**: 2026-12-04T07:20:24Z
+**Event**: SESSION_STARTED
+**Source**: clear
+**Session**: 66d74691-3969-4ca2-a44e-9fdcd52bad3b
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-04T07:20:31Z
+**Event**: HUMAN_TURN
+**Session**: 66d74691-3969-4ca2-a44e-9fdcd52bad3b
+**Origin**: person
+**Source**: typed
+**Reply**: command
+**Message Id**: 7149cdc4
+
+---
+
+## Workflow Unparked
+**Timestamp**: 2026-12-04T07:20:39Z
+**Event**: WORKFLOW_UNPARKED
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-12-04T07:21:00Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: code-generation
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-04T07:21:19Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: afd0419c5371716e6
+**Message**: I'm summarizing where we are so the Code Generation work for US-1502 can carry on.\n\n<analysis>\nThe person typed `/aidlc --resume` after `/clear`. I ran `aidlc engine orchestrate next --resume`. The en
+
+---
+
+## Plan Approval Blocked
+**Timestamp**: 2026-12-04T07:21:31Z
+**Event**: PLAN_APPROVAL_BLOCKED
+**Guard**: plan-approval-guard
+**Reason**: plan-approval
+**Tool**: Bash
+**Target**: sed -n 80,190p src/main/journal.js; grep -rn "journal" src/main/ipc.js src/preload/index.js | head; ls tests/main | grep -i -E "journal|audit"; grep -rln "HUMAN
+**Session**: 66d74691-3969-4ca2-a44e-9fdcd52bad3b
+**Stage**: code-generation
+**Unit**: stage-level
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-04T07:22:39Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261204-turn-kinds/construction/code-generation/code-generation-plan.md
+**Context**: construction > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-04T07:22:46Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261204-turn-kinds/construction/code-generation/unit-test-instructions.md
+**Context**: construction > code-generation > unit-test-instructions.md
+
+---
+
+## Question Asked
+**Timestamp**: 2026-12-04T07:22:53Z
+**Event**: QUESTION_ASKED
+**Question Id**: b13a7bec
+**Question Type**: plan-approval
+**Question Chat**: 66d74691-3969-4ca2-a44e-9fdcd52bad3b
+**Question Shows**: sha256:9157fa3d3193e99b28cfb22ffec010dbe55ba349575b377076e8824f64a9af99
+**Stage**: code-generation
+**Ask Id**: 2557288d37c4d9fb597eb218416e3a38
+**Options**: ["Approve Plan","Request Changes","I'll edit the files"]
+**Question Text SHA-256**: f9130f37b257072ebbd4554a40a4fdb3e2d4ca6638e48c0ec54eb70feb460884
+**Questions File**: aidlc/spaces/default/intents/261204-turn-kinds/construction/code-generation/code-generation-questions.md
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-04T07:23:10Z
+**Event**: HUMAN_TURN
+**Session**: 66d74691-3969-4ca2-a44e-9fdcd52bad3b
+**Origin**: person
+**Source**: typed
+**Message Id**: 9f3f9061
+**Open Questions**: b13a7bec
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261204-turn-kinds/construction/code-generation/code-generation-questions.md","entries":{"Plan Approval":"d1fac5009e77f3dd"}}
+
+---
+
+## Plan Approval Recorded
+**Timestamp**: 2026-12-04T07:23:17Z
+**Event**: PLAN_APPROVAL_RECORDED
+**Stage**: code-generation
+**Details**: Approve Plan
+**Checkpoint**: plan-approval
+**Plan Target**: stage:code-generation
+**Intent**: 01a23fe6-bb83-7522-a89f-69eb87ed10aa
+**Directive Epoch**: sha256:b89a25d640bfe2601b90508cdb63ea17ea0bbbc27a0d9a5deb317aa3013e6c94
+**Run floor**: STAGE_STARTED:2026-12-04T07:19:13Z#1
+**Approval Fingerprint**: sha256:v3:6f9afdc487e2efb31db350d1c018d8fea268f8182c4e254f47e12ba5d2d8397c
+**Questions File**: aidlc/spaces/default/intents/261204-turn-kinds/construction/code-generation/code-generation-questions.md
+**Questions SHA-256**: 7872d36d0cbb92c84ad5e747eaffb76153d5ec0ba446af0e1fa5ab6f1fd71d86
+**Prompt SHA-256**: 7f5e5ef8fe1d7e737836384155cad9a91478e6ba7f66aefd45b32a7bd0e77cd3
+**Session**: 66d74691-3969-4ca2-a44e-9fdcd52bad3b
+**Asked By**: engine
+**Person Reply**: 1
+**Message Id**: 9f3f9061
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-12-04T07:23:22Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: code-generation
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-04T07:23:47Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: ac2a3c2c2f7acb709
+**Message**: <analysis>\nThis session resumed the parked AI-DLC workflow with `/aidlc --resume`. Intent on disk: 261204-turn-kinds (story US-1502), branch feat/US-1502, ultra-express scope. The extra summary instru
+
+---
+
+## Workflow Parked
+**Timestamp**: 2026-12-04T07:23:57Z
+**Event**: WORKFLOW_PARKED
+**Stage**: code-generation
+**Person Reply**: 1
+**Message Id**: 9f3f9061
+
+---
