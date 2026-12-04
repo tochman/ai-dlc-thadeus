@@ -10,7 +10,7 @@
 
 **Stories:** US-1501–US-1506
 
-**Status (2026-12-04):** ✅ US-1501–US-1503 released in v0.4.0. 🚧 US-1504 in progress, for v0.4.1. 📋 US-1505–US-1506 planned, for v0.4.1.
+**Status (2026-12-04):** ✅ US-1501, US-1502 and US-1503 released in v0.4.0. 🚧 US-1504 in progress, for v0.4.1. 📋 US-1505–US-1506 planned, for v0.4.1.
 
 ---
 
