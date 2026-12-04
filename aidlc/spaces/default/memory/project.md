@@ -95,3 +95,10 @@ The affirmed rules already in `memory/project.md` stay as they are: feature docs
 - ALWAYS keep every stage document short, about a page or two, with detail only where a later stage needs it; later stages reread it many times, so length multiplies the cost. (learned 2026-11-14) <!-- cid:261114-agent-dialogs:code-generation:ef58fefd3c434e0b7b8aab3ad38ffbf544ad8c53fe32f732c33929c7981ac673 -->
 - ALWAYS follow the story lifecycle in the feature docs: a new story the person describes goes into the right epic file right away; when work on a story starts, set it to 🚧 In progress in its status marker, the epic's **Status (…)** line and its FEATURES.md row; when it is built and approved, set it to ✅ Done and tick its met acceptance criteria; as soon as the release it goes into is known, write it out ("for vX.Y.Z", and "Released in vX.Y.Z" when the tag is cut); a delivered story never stays in progress. (story-lifecycle: releases v1) (learned 2026-11-15) <!-- cid:261115-release-handling:build-and-test:3190acfcd2bc0730aee3349a9294a92a9146937d811a80b23d293253455254b4 -->
 - ALWAYS follow the LCARS interface in all of the app's UI, including new views and concepts for new features. (learned 2026-11-16) <!-- cid:261116-team-collab-concept:scope-definition:d6b6433e3a19c44b80c7155eaf1e85b53df84bffa6c3a9ba1e3315c14417ef73 -->
+<!-- thadeus:cost-rules:start -->
+- ALWAYS have the main session delegate reading and writing source code to the developer agent and keep only its short report.
+- ALWAYS report back from an agent in a few lines, without file dumps.
+- NEVER read `node_modules`, lock files, `dist`/`build` output or large logs.
+- On `main`, NEVER commit `docs/FEATURES.md`, `docs/features/` or `docs/releases/`; THADEUS commits and pushes them.
+- `.thadeus/` is committed and never git-ignored; THADEUS commits and pushes it.
+<!-- thadeus:cost-rules:end -->

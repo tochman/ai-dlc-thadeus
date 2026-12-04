@@ -28,3 +28,6 @@ imports them as the matching phase rule.
 - Flag any code that bypasses authentication or authorization checks
 
 ## Corrections
+<!-- thadeus:cost-rules:start -->
+- ALWAYS run only the test being worked on during the TDD loop; run the full suite once before Build and Test is approved.
+<!-- thadeus:cost-rules:end -->
