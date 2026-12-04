@@ -116,6 +116,35 @@ describe('order and lifecycle', () => {
     expect(touches).toHaveLength(1);
   });
 
+  // US-0079 FR3: more events than the dedupe set holds used to come back as new on every 10 s refresh.
+  it('takes a refreshed batch larger than the dedupe set in once, not again on the next refresh', () => {
+    const touches = [];
+    store.onTouch((touch) => touches.push(touch));
+    const now = Date.now();
+    const batch = Array.from({ length: 25000 }, (_, i) => ({
+      sessionId: 'oc1',
+      harness: 'opencode',
+      atMs: now - 25000 + i,
+      name: 'toolStart',
+      tool: 'read',
+      toolId: `call-${i}`
+    }));
+    store.ingestActivities('p1', batch);
+    expect(touches).toHaveLength(25000);
+    store.ingestActivities('p1', batch);
+    expect(touches).toHaveLength(25000);
+    store.ingestActivities('p1', [...batch, { ...batch[0], toolId: 'call-new', atMs: now + 1 }]);
+    expect(touches).toHaveLength(25001);
+  });
+
+  it('takes a project’s batch in again after the project closed and reopened (US-0079 FR3)', () => {
+    const item = { sessionId: 'oc1', harness: 'opencode', atMs: Date.now(), name: 'toolStart', tool: 'read', toolId: 'call-1' };
+    store.ingestActivities('p1', [item]);
+    store.clearImportedActivity('p1');
+    store.ingestActivities('p1', [item]);
+    expect(store.activity('p1')).toMatchObject([{ sessionId: 'oc1', state: 'tool' }]);
+  });
+
   it('clears imported opencode activity and deduplication state when its project closes', () => {
     const item = { projectId: 'p1', sessionId: 'oc1', harness: 'opencode', atMs: Date.now(), name: 'toolStart', tool: 'read', toolId: 'call-1' };
     store.ingestActivity(item);

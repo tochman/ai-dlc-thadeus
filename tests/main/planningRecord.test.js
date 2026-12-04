@@ -42,6 +42,15 @@ describe('planning record (US-0607 FR1.1, FR1.2)', () => {
     expect(await readRecord(userData, '/work/b')).toEqual({ actions: [] });
   });
 
+  it('drops journal entries an earlier version queued, and refuses new ones (US-0079 FR2)', async () => {
+    const kept = { id: 'k', kind: 'thadeus', file: '.thadeus/tokens/i.json', at: '2026-12-04T10:00:00.000Z', state: 'pending' };
+    const stale = { ...kept, id: 's', file: '.thadeus/journal/claude-abc.jsonl' };
+    await fs.mkdir(path.dirname(recordFile(userData, '/work/a')), { recursive: true });
+    await fs.writeFile(recordFile(userData, '/work/a'), JSON.stringify({ actions: [kept, stale] }));
+    expect(await readRecord(userData, '/work/a')).toEqual({ actions: [kept] });
+    await expect(addThadeus(userData, '/work/a', { file: '.thadeus/journal/claude-abc.jsonl' })).rejects.toThrow();
+  });
+
   it('reads a missing or a corrupt file as an empty record, and refuses an unknown kind', async () => {
     expect(await readRecord(userData, '/work/a')).toEqual({ actions: [] });
     await fs.mkdir(path.join(userData, 'planning'), { recursive: true });

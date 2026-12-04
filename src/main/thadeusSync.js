@@ -14,7 +14,7 @@ import { originUrl } from './git.js';
 import { readText, resolveInRoot } from './projectAccess.js';
 import { splice } from './agentHooks.js';
 import { MAX_READINGS, TOKENS_DIR } from './tokenReadings.js';
-import { HARNESS_FILES, isThadeusPath, readRecord, removeActions, setProtectedMain } from './planningRecord.js';
+import { HARNESS_FILES, JOURNAL_PREFIX, isThadeusPath, readRecord, removeActions, setProtectedMain } from './planningRecord.js';
 import { detectProtection, openPull, pushFrom, remoteBase, serial, targetOf, withWorktree } from './planningSync.js';
 
 export { HARNESS_FILES, isThadeusPath };
@@ -211,7 +211,10 @@ export function watchThadeus(root, onChange, { onError = console.error, debounce
   const relOf = (p) => path.relative(base, path.resolve(p)).split(path.sep).join('/');
   const ours = (rel) => isThadeusPath(rel) || Boolean(rowOf(rel));
   const keep = (rel) =>
-    rel === '' || rel === '.thadeus' || rel.startsWith('.thadeus/') || HARNESS_FILES.some((h) => h.path === rel || h.path.startsWith(`${rel}/`));
+    rel === '' ||
+    rel === '.thadeus' ||
+    (rel.startsWith('.thadeus/') && `${rel}/` !== JOURNAL_PREFIX && !rel.startsWith(JOURNAL_PREFIX)) || // US-0079 FR1: the journal is not watched
+    HARNESS_FILES.some((h) => h.path === rel || h.path.startsWith(`${rel}/`));
   const seen = new Set();
   let timer = null;
   const watcher = chokidar.watch(base, { ignoreInitial: true, ignored: (p) => !keep(relOf(p)) });

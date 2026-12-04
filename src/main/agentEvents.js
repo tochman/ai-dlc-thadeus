@@ -22,6 +22,8 @@ import { GONE_MS, IDLE_MS, activityRows, dropSession, emptyActivity, reduceActiv
 
 // US-0214 FR2.3: activity pushes are gathered for this long, well inside the 2 s the rows may lag.
 const ACTIVITY_PUSH_MS = 250;
+// US-0079 FR3: how far back a refresh still looks for an opencode event that reached the database late.
+const IMPORT_LATE_MS = 10 * 60 * 1000;
 /**
  * US-0214 FR1.1: what the dialog kinds already reported say about activity (a Notification of idle_prompt is not a wait).
  * US-0030 FR1.1, FR1.4: a permission waits on the row of the agent that asked; the permission_prompt Notification that
@@ -126,6 +128,9 @@ export function createAgentEventStore({
   const sessions = new Map(); // sessionId -> { projectId, tabId, harness, intentId, waitSeconds }
   const importedActivity = new Set(); // opencode database events already folded into the activity reducer
   const importedSessions = new Map(); // projectId -> session ids created by database activity
+  // US-0079 FR3: projectId -> the time below which a refreshed batch is already in. Without it a history longer than
+  // the dedupe set's 20,000 keys came back as new on every refresh (2 cores busy, journals refilled).
+  const importedFloor = new Map();
   const events = new Map(); // eventId -> event
   const changed = new Set();
   const added = new Set();
@@ -466,8 +471,24 @@ export function createAgentEventStore({
       importedSessions.get(projectId).add(activity.sessionId);
       feedActivity({ sessionId: activity.sessionId, arrivedAtMs: activity.atMs }, session, { kind: 'activity', activity });
     },
+    /**
+     * US-0079 FR3: one refresh's events (any order). Only those at or after the project's floor are taken in; the floor
+     * then rises to the newest event less IMPORT_LATE_MS, so the dedupe set only ever holds that window's keys.
+     * ponytail: the database is still read whole on every refresh; read rows newer than the floor if that shows.
+     */
+    ingestActivities(projectId, list) {
+      const floor = importedFloor.get(projectId) ?? -Infinity;
+      let newest = floor;
+      for (const activity of list) {
+        if (!(activity.atMs >= floor)) continue;
+        this.ingestActivity({ projectId, ...activity });
+        newest = Math.max(newest, activity.atMs);
+      }
+      if (Number.isFinite(newest)) importedFloor.set(projectId, Math.max(floor, newest - IMPORT_LATE_MS));
+    },
     /** US-0058 FR1, FR3: remove database-derived rows and dedupe keys when their project closes. */
     clearImportedActivity(projectId) {
+      importedFloor.delete(projectId); // US-0079 FR3
       for (const sessionId of importedSessions.get(projectId) ?? []) {
         if (sessions.get(sessionId)?.projectId === projectId) sessions.delete(sessionId);
         activityState = dropSession(activityState, sessionId);
