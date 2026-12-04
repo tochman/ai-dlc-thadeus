@@ -23,6 +23,16 @@ The end to end suite in `tests/e2e/` already launches the built app through Play
 
 That foundation means the review does not need a new test stack. It needs a state matrix, a few rules, and agents on top.
 
+## Personas
+
+The review judges the app through three personas, taken from the audiences the README names ("for you, the developer", "for your team") and from free flight. They are ranked, so a conflict between them is settled in favour of the first.
+
+| Rank | Persona | Knows | Comes to THADEUS to | Journeys |
+| --- | --- | --- | --- | --- |
+| 1 | Solo developer new to AI-DLC | Git, a coding agent, the terminal | Follow and steer AI-DLC or Spec Kit work without living in the terminal | 1 to 6, 8, 9 |
+| 2 | Team member | The above, plus pull requests and a shared repository | See what teammates and their agents did, plan releases, avoid overlapping work | 3, 7, 9 |
+| 3 | Free flight user | A coding agent, no framework | See and cost the agent work done without a framework | 1, 6, 9 |
+
 ## Layer 1: the control state matrix
 
 The question "is every button enabled or disabled at the right time" is a question about states, so the review starts by naming them. A state is a combination of conditions the app can be in, each reproducible with a fixture and stand-in tools.
@@ -34,7 +44,7 @@ The question "is every button enabled or disabled at the right time" is a questi
 | Agent | no agent tab, Claude Code running, opencode running, agent busy |
 | Tools | all present, one missing, not signed in |
 | Git | clean, dirty, behind `main`, offline remote |
-| Window | 1280 wide, 1600 wide, smallest supported size |
+| Window | 960 × 600 (the minimum set in `src/main/index.js`), 1280 × 900, 1440 × 900 (the default) |
 
 Not every combination is meaningful, so the matrix uses pairwise selection: every pair of values appears in at least one state, which keeps the count near forty instead of thousands. A spec named `controlMatrix.spec.js` opens the app in each state, visits every view, and for every button, link, pill and input records its test id, accessible name, visibility, enabled state and tooltip text. It writes the result to a JSON file and a readable table.
 
@@ -70,7 +80,7 @@ Playwright ships three test agents for this kind of work: a planner that explore
 
 Layers 1 to 4 prove that the app behaves as specified. They cannot tell whether the specification makes sense to a user. Layer 5 uses AI agents to judge that, from the screenshots and accessibility snapshots the journeys produce.
 
-A reviewer agent walks each journey step by step in the role of a defined persona, for example a developer who knows Git well but has never used AI-DLC, and records at each step what the persona would expect to do next and whether the screen supports it. It scores each step against Nielsen's ten usability heuristics, plus three of our own: LCARS consistency, clarity of Swedish and English copy, and whether a disabled control explains itself. Each finding gets a severity from 0 to 4, the step and screenshot it concerns, and a suggested fix.
+A reviewer agent walks each journey step by step in the role of one of the personas below, and records at each step what the persona would expect to do next and whether the screen supports it. It scores each step against Nielsen's ten usability heuristics, plus three of our own: LCARS consistency, clarity of Swedish and English copy, and whether a disabled control explains itself. Each finding gets a severity from 0 to 4, the step and screenshot it concerns, and a suggested fix.
 
 A second agent, a challenger that has not seen the reviewer's reasoning, then reviews the findings against the same screenshots, rejects those it cannot reproduce from the evidence, and flags what the reviewer missed. This keeps the review from grading itself and cuts the noise that AI reviews tend to produce. Both agents are defined once and stored for Claude Code (`.claude/agents/`) and opencode (`.opencode/agents/`), so the review runs in either harness. The review can also run as an AI-DLC intent, with the quality agent leading and the product lead agent as reviewer, which gives it the usual record and approval gates.
 
@@ -78,18 +88,18 @@ The honest limit of this layer is that agents judge pictures and trees, not expe
 
 ## Layer 6: people
 
-Before 1.0.0, three to five people who match the personas each work through four or five journeys while thinking aloud, on a recorded screen. Their sessions are short, about forty minutes each, and the findings go into the same register with the same severity scale. Research on small usability tests suggests that five users find most of the serious problems in a flow, which is enough for a release gate.
+Before 1.0.0, three to five people who match the personas, at least two of them matching the first, each work through four or five journeys while thinking aloud, on a recorded screen. Their sessions are short, about forty minutes each, and the findings go into the same register with the same severity scale. Research on small usability tests suggests that five users find most of the serious problems in a flow, which is enough for a release gate.
 
 ## Findings register and release gate
 
-All layers write to one register, `docs/usability/findings.md`, one row per finding: id, layer, journey or view, severity, evidence, status and the story that fixes it. Findings of severity 3 and 4 become stories in EPIC-00 or in the topic's own epic; lower ones are batched.
+All layers write to one register: GitHub issues labelled `usability`, with `accessibility` added for layer 3 findings and a `severity:0` to `severity:4` label each. Issues are where the project already plans from (EPIC-15 was planned from issues #107 to #112), they can be filtered and linked from stories, and an agent can file them through `gh`. Each issue holds the layer, the journey or view, the evidence (screenshot, snapshot or spec), and the persona. Findings of severity 3 and 4 become stories in EPIC-00 or in the topic's own epic; lower ones are batched. A short summary, `docs/usability/README.md`, links the issue query and records each review run.
 
 The gate for v1.0.0 is:
 
 - The control state matrix passes, with every disabled control explained and every rule in `controlRules.json` met.
 - No serious or critical axe violations in any matrix state, and every keyboard spec passes.
-- Every journey spec passes on macOS, Windows and Linux.
-- No open finding of severity 3 or 4 from layers 5 and 6.
+- Every journey spec passes on macOS and Linux, the two platforms `release.yml` builds.
+- No open `usability` issue of severity 3 or 4.
 
 ## Rollout
 
@@ -102,14 +112,23 @@ The gate for v1.0.0 is:
 | 5 | Spike: Playwright test agents against Electron, with Claude Code and opencode | none |
 | 6 | Journey specs with step screenshots and snapshots | Steps 1 and 5 |
 | 7 | Reviewer and challenger agents, personas, heuristic rubric, first review run | Step 6 |
-| 8 | Think-aloud sessions and the final gate check | Step 7 |
+| 8 | Think-aloud sessions | Step 7 |
+| 9 | Fix the severity 3 and 4 findings and check the gate | Steps 2 to 8 |
 
-## Open questions
+The release plan is [docs/releases/1.0.0.md](../releases/1.0.0.md), and the stories are in [EPIC-17](../features/epic-17-usability.md).
 
-- [ ] Which personas matter most for 1.0.0: a solo developer new to AI-DLC, a team lead following others' work, or someone who only uses free flight?
-- [ ] What is the smallest window size THADEUS supports?
-- [ ] Should the findings register live in the repository or as GitHub issues with a `usability` label?
-- [ ] Who are the three to five people for layer 6?
+## Decisions and open questions
+
+Settled on 4 December 2026, from the code and the project's own practice:
+
+- **Personas:** the three above, ranked, with the solo developer new to AI-DLC first.
+- **Smallest window:** 960 × 600, the `minWidth` and `minHeight` already set in `src/main/index.js`. The matrix also covers 1280 × 900 and the 1440 × 900 default.
+- **Findings register:** GitHub issues labelled `usability`, summarised in `docs/usability/README.md`.
+- **Platforms:** macOS and Linux, the builds `release.yml` makes. Windows joins the gate if it becomes a release platform.
+
+Still open:
+
+- [ ] Who are the three to five people for layer 6? At least two should match the first persona.
 
 ## Sources
 
