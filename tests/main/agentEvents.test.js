@@ -135,7 +135,7 @@ describe('order and lifecycle', () => {
     expect(touches).toHaveLength(25000);
     store.ingestActivities('p1', [...batch, { ...batch[0], toolId: 'call-new', atMs: now + 1 }]);
     expect(touches).toHaveLength(25001);
-  });
+  }, 30000); // 25,000 events, past the old 20,000 cap, take longer than the default 5 s on a CI runner
 
   it('takes a project’s batch in again after the project closed and reopened (US-0079 FR3)', () => {
     const item = { sessionId: 'oc1', harness: 'opencode', atMs: Date.now(), name: 'toolStart', tool: 'read', toolId: 'call-1' };
