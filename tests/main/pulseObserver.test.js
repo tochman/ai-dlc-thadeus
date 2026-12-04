@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import chokidar from 'chokidar';
 import { watchProjectFiles } from '../../src/main/watcher.js';
 import { createPulseHub, UNATTRIBUTED } from '../../src/main/pulse.js';
 
@@ -61,6 +62,40 @@ describe('watchProjectFiles', { retry: 2 }, () => {
     watcher = watchProjectFiles(TMP, () => {});
     await watcher.close();
     await expect(watcher.ready).resolves.toBeUndefined();
+  });
+
+  it('US-0077 FR2, NFR2: polls every second when asked, and still reports writes and deletes', async () => {
+    const spy = vi.spyOn(chokidar, 'watch');
+    const seen = [];
+    watcher = watchProjectFiles(TMP, (c) => seen.push(c), undefined, { usePolling: true });
+    await watcher.ready;
+    expect(spy).toHaveBeenCalledWith(path.resolve(TMP), expect.objectContaining({ usePolling: true, interval: 1000 }));
+    spy.mockRestore();
+    await fs.writeFile(path.join(TMP, 'src', 'p.js'), 'p');
+    await fs.rm(path.join(TMP, 'old.txt'));
+    await wait(2500);
+    expect(seen).toContainEqual({ path: 'src/p.js', kind: 'write' });
+    expect(seen).toContainEqual({ path: 'old.txt', kind: 'delete' });
+  });
+
+  it('US-0077 NFR1: does not poll by default, so macOS keeps its native events', async () => {
+    const spy = vi.spyOn(chokidar, 'watch');
+    watcher = watchProjectFiles(TMP, () => {});
+    await watcher.ready;
+    expect(spy.mock.calls.at(-1)[1].usePolling).toBeFalsy();
+    spy.mockRestore();
+  });
+
+  it('US-0077 FR2: skips git-ignored files while polling too', async () => {
+    const seen = [];
+    watcher = watchProjectFiles(TMP, (c) => seen.push(c), undefined, { usePolling: true });
+    await watcher.ready;
+    await fs.writeFile(path.join(TMP, 'dist', 'd.js'), 'd');
+    await fs.writeFile(path.join(TMP, 'node_modules', 'm.js'), 'm');
+    await fs.writeFile(path.join(TMP, 'kept.md'), 'k');
+    await wait(2500);
+    expect(seen.map((c) => c.path)).toContain('kept.md');
+    expect(seen.filter((c) => c.path !== 'kept.md')).toEqual([]);
   });
 });
 

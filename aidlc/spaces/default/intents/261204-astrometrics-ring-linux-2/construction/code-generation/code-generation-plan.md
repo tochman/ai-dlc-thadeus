@@ -8,11 +8,13 @@
 
 ## Plan Steps
 
-1. [ ] Add `usePolling` option to `watchProjectFiles` in `src/main/watcher.js` (FR2)
-2. [ ] Pass `{ usePolling: process.platform === 'linux' }` from `pulseHub` in `src/main/ipc.js` (FR2)
-3. [ ] Keep `setActive` watching while the project is open, not only while an agent works, so changes outside an agent turn are credited (FR1, FR5)
-4. [ ] Write unit tests for `watchProjectFiles` `usePolling` behavior (~5-8 tests)
-5. [ ] Trace requirements FR1, FR2, FR3, FR4, FR5 to implementation files
+1. [x] Verify the runner: `npx vitest run tests/main/watcher.test.js tests/main/pulseObserver.test.js` passes on the unchanged tree
+2. [x] Red: failing tests for `watchProjectFiles` accepting `{ usePolling }` (polling watcher still reports add/change/unlink) (FR2)
+3. [x] Green: add the `usePolling` option (1 s interval) to `watchProjectFiles` in `src/main/watcher.js` (FR2, NFR2)
+4. [x] Red: failing test that the Pulse observer keeps watching the project root while no agent is working (FR1, FR5)
+5. [x] Green: keep `setActive` watching while the project is open, and pass `{ usePolling: process.platform === 'linux' }` from `pulseHub` in `src/main/ipc.js` (FR1, FR2, FR5, NFR1)
+6. [x] Refactor with the tests green; ~5-8 tests total
+7. [x] Trace FR1–FR5 to implementation files (FR3, FR4 follow from touches reaching the store again)
 
 ## Testing Contract
 
@@ -28,7 +30,7 @@
   "applicable_notes": [
     {
       "layer": "org",
-      "text": "We treat tests as a first-class deliverable in every Bolt. The specific\nmethodology (TDD, BDD, ATDD, or classic test-after) is affirmed at\npractices-discovery and recorded in `team.md` under this heading with explicit\n`Methodology` and `Ordering` fields; Code Generation resolves those fields\nindependently from coverage, tooling, and scope notes.\n\nWhen no posture has been affirmed, our default per scope is:\n- **Methodology**: test-after\n- **Ordering**: implement each applicable testable layer, then write and run\n  that layer's tests.\n- `mvp`, `enterprise`, `feature`, `infra`, `classic` add an 80% line-coverage\n  floor and CI execution before merge.\n- `bugfix`, `security-patch` add a targeted regression for the specific\n  bug/vulnerability and require the existing suite to remain green.\n- `express` uses the Minimal strategy: requirement-driven unit tests (one per\n  requirement, with a happy-path floor per component); existing tests remain\n  green.\n- `poc`, `refactor`, `workshop` add no extra new-test floor and require the existing suite to remain green.\n\nThe active `Test Strategy` still applies in every scope and determines test\nvolume/types. Scope floors are additive; they never reduce or replace the\nselected strategy.\n\nBuild and Test verifies defined coverage floors and affirmed quality targets;\nthey may not be weakened to make a step pass.\n\nAffirm a stricter posture in `team.md` if the team commits to one."
+      "text": "We treat tests as a first-class deliverable in every Bolt. The specific\nmethodology (TDD, BDD, ATDD, or classic test-after) is affirmed at\npractices-discovery and recorded in `team.md` under this heading with explicit\n`Methodology` and `Ordering` fields; Code Generation resolves those fields\nindependently from coverage, tooling, and scope notes.\n\nWhen no posture has been affirmed, our default per scope is:\n- **Methodology**: test-after\n- **Ordering**: implement each applicable testable layer, then write and run\n  that layer's tests.\n- `mvp`, `enterprise`, `feature`, `infra`, `classic` add an 80% line-coverage\n  floor and CI execution before merge.\n- `bugfix`, `security-patch` add a targeted regression for the specific\n  bug/vulnerability and require the existing suite to remain green.\n- `express` uses the Minimal strategy: requirement-driven unit tests (one per\n  requirement, with a happy-path floor per component); existing tests remain\n  green.\n- `poc`, `refactor`, `workshop` add no extra new-test floor and require the\n  existing suite to remain green.\n\nThe active `Test Strategy` still applies in every scope and determines test\nvolume/types. Scope floors are additive; they never reduce or replace the\nselected strategy.\n\nBuild and Test verifies defined coverage floors and affirmed quality targets;\nthey may not be weakened to make a step pass.\n\nAffirm a stricter posture in `team.md` if the team commits to one."
     },
     {
       "layer": "team",

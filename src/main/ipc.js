@@ -645,7 +645,11 @@ function agentWiring() {
   });
   // US-0418 FR3, FR4: the Pulse view's touches per project, one batched push per 2 s to the project's window.
   pulseHub = createPulseHub({
-    watch: (root, onChange) => watchProjectFiles(root, onChange, (err) => console.warn(`[pulse] watch failed for ${root}:`, err.code ?? err.message)),
+    // US-0077 FR2, NFR1: Linux polls (inotify is not recursive and runs out of watches); macOS keeps FSEvents.
+    watch: (root, onChange) =>
+      watchProjectFiles(root, onChange, (err) => console.warn(`[pulse] watch failed for ${root}:`, err.code ?? err.message), {
+        usePolling: process.platform === 'linux'
+      }),
     push: (projectId, snapshot) => {
       const p = projects.get(projectId);
       if (p && !p.sender.isDestroyed()) p.sender.send('pulse:changed', { projectId, snapshot });
@@ -1180,6 +1184,7 @@ const handlers = {
     watchThadeusFiles(projectId); // US-0609 FR3.1
     // US-0506 u4 PD31: the hooks status is computed after the first render and pushed as agent-hooks:changed.
     agentWiring();
+    pulseHub.setActive(projectId, root); // US-0077 FR1, FR5: Pulse observes the open project, not only an agent's turn
     refreshOpencodeActivity(projectId).catch((err) => console.warn(`[opencode] activity refresh failed for ${root}:`, err.message));
     opencodeActivityTimers.set(
       projectId,
