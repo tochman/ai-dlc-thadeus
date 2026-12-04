@@ -222,5 +222,11 @@ contextBridge.exposeInMainWorld('bridge', {
     waitReady: call('handoff:waitReady'),
     waiting: call('handoff:waiting'),
     sent: call('handoff:sent')
+  },
+  // The Journal section (US-1501 FR8, FR7.2): a project id, a share flag and retention days cross the bridge.
+  journal: {
+    getSetting: call('journal:get-setting'),
+    preview: call('journal:preview'),
+    setSetting: call('journal:set-setting')
   }
 });

@@ -412,7 +412,117 @@ function AgentSection({ projectId, settings, harness, harnesses, onAddHarness, a
         <AgentHooksSection projectId={projectId} focus={agentHooksFocus} />
       </Section>
       <HandoffSection projectId={projectId} settings={settings} motion={motion} />
+      <JournalSection projectId={projectId} motion={motion} />
     </>
+  );
+}
+
+const JOURNAL_DAYS_MAX = 3650;
+
+/**
+ * US-1501 FR8, FR7.2: share the session journal and keep it so many days, saved in `.thadeus/project.json`. A save that
+ * adds or removes the nested `.gitignore` shows that change first; only a confirm applies it.
+ */
+export function JournalSection({ projectId, motion }) {
+  const { t } = useTranslation();
+  const [form, setForm] = useState({ share: false, retentionDays: '90' });
+  const [preview, setPreview] = useState(null);
+  const [status, setStatus] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const days = Number(form.retentionDays);
+  const valid = form.retentionDays !== '' && Number.isInteger(days) && days >= 1 && days <= JOURNAL_DAYS_MAX;
+
+  useEffect(() => {
+    let live = true;
+    window.bridge.journal
+      .getSetting(projectId)
+      .then((s) => live && setForm({ share: s.share, retentionDays: String(s.retentionDays) }))
+      .catch((err) => live && setStatus({ ok: false, text: errorText(err) }));
+    return () => {
+      live = false;
+    };
+  }, [projectId]);
+
+  const edit = (patch) => {
+    setForm((f) => ({ ...f, ...patch }));
+    setPreview(null);
+    setStatus(null);
+  };
+  async function apply() {
+    setPreview(null);
+    setSaving(true);
+    try {
+      const res = await window.bridge.journal.setSetting(projectId, { share: form.share, retentionDays: days });
+      setStatus(res.ok ? { ok: true, text: t('settings.project.journal.saved') } : { ok: false, text: res.error.message });
+    } catch (err) {
+      setStatus({ ok: false, text: errorText(err) });
+    } finally {
+      setSaving(false);
+    }
+  }
+  async function submit(e) {
+    e.preventDefault();
+    if (!valid) return;
+    setStatus(null);
+    try {
+      const change = await window.bridge.journal.preview(projectId, form.share);
+      if (change.change) setPreview(change);
+      else await apply();
+    } catch (err) {
+      setStatus({ ok: false, text: errorText(err) });
+    }
+  }
+  return (
+    <form onSubmit={submit}>
+      <Section id="project-journal" motion={motion} title={t('settings.project.journal.title')}>
+        <label className="check">
+          <input type="checkbox" checked={form.share} onChange={(e) => edit({ share: e.target.checked })} data-testid="project-journal-share" />
+          {t('settings.project.journal.share')}
+        </label>
+        <span className="muted">{t('settings.project.journal.shareHelp')}</span>
+        <label className="field">
+          <span className="field-label">{t('settings.project.journal.retention')}</span>
+          <input
+            type="number"
+            className="lcars-input"
+            min={1}
+            max={JOURNAL_DAYS_MAX}
+            step={1}
+            value={form.retentionDays}
+            onChange={(e) => edit({ retentionDays: e.target.value })}
+            data-testid="project-journal-retention"
+          />
+        </label>
+        {!valid && (
+          <p className="refresh-error" role="alert" data-testid="project-journal-invalid">
+            {t('settings.project.journal.invalid', { max: JOURNAL_DAYS_MAX })}
+          </p>
+        )}
+        {preview && (
+          <div className="settings-setup" data-testid="project-journal-preview">
+            <p>{t(preview.change === 'remove' ? 'settings.project.journal.previewRemove' : 'settings.project.journal.previewAdd', { file: preview.file })}</p>
+            <div className="settings-actions">
+              <button type="button" className="btn btn-accent" onClick={apply} disabled={saving} data-testid="project-journal-confirm">
+                {t('settings.project.journal.confirm')}
+              </button>
+              <button type="button" className="btn" onClick={() => setPreview(null)} data-testid="project-journal-cancel">
+                {t('common.cancel')}
+              </button>
+            </div>
+          </div>
+        )}
+        <div className="settings-actions">
+          <button type="submit" className="btn btn-accent" disabled={!valid || saving || !!preview} data-testid="project-journal-save">
+            {t('common.save')}
+          </button>
+          {status && (
+            <span className={status.ok ? 'muted' : 'refresh-error'} role={status.ok ? undefined : 'alert'} data-testid="project-journal-status">
+              {status.text}
+            </span>
+          )}
+        </div>
+      </Section>
+    </form>
   );
 }
 

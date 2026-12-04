@@ -10,13 +10,13 @@
 
 **Stories:** US-1501–US-1506
 
-**Status (2026-11-29):** 📋 US-1501–US-1503 planned, for v0.4.0. 🚧 US-1504 in progress, for v0.4.1. 📋 US-1505–US-1506 planned, for v0.4.1.
+**Status (2026-12-04):** ✅ US-1501 done, for v0.4.0. 📋 US-1502–US-1503 planned, for v0.4.0. 🚧 US-1504 in progress, for v0.4.1. 📋 US-1505–US-1506 planned, for v0.4.1.
 
 ---
 
 ## User Stories
 
-**US-1501: A journal of every agent session, in every project** 📋 Planned, for v0.4.0
+**US-1501: A journal of every agent session, in every project** ✅ Done, for v0.4.0
 - As a **developer**, in order to **see what my agents did even when I did not use the project's framework**, I would like **THADEUS to keep a journal of every agent session in the project, whatever framework the project follows**.
 - **Epic:** EPIC-15
 - **Priority:** High
@@ -24,13 +24,13 @@
 - **Source:** GitHub issue [#107](https://github.com/tochman/ai-dlc-thadeus/issues/107)
 - **Background:** The hooks already report a harness neutral activity stream (`src/main/agentAdapters.js`, `src/shared/agentActivity.js`), but it lives in memory and is gone when a session ends.
 - **Acceptance Criteria:**
-  - [ ] **Given** a project that follows AI-DLC, Spec Kit or neither, **when** a session runs in the app's agent tab, **then** `.thadeus/journal/<harness>-<sessionId>.jsonl` receives its events, one per line, with only the fields `agentActivity.js` already copies, plus turn numbers, the prompt's leading slash command, and `HEAD`, branch and dirty state at each turn's start and end.
-  - [ ] **Given** a prompt `/speckit-plan add login`, **then** the prompt line has `"command":"/speckit-plan"`, and `add login` appears nowhere in the journal. **Given** no leading slash command, **then** there is no `command` field.
-  - [ ] **Given** a turn during which a commit was made, **then** the turn's start and end lines carry different `HEAD` values.
-  - [ ] **Given** the app quits during a session, **then** the journal is complete up to the last batch, and the next start does not corrupt it.
-  - [ ] **Given** Share the journal is off (the default), **then** `.thadeus/journal/` is ignored by git; turning it on shows the `.gitignore` change in a preview first.
-  - [ ] Retention (90 days by default) and the 5 MB cap per session work, tested in `tests/main/journal.test.js` with a fake clock.
-  - [ ] A test feeds every fixture in `tests/fixtures/agent-events/` through the journal and asserts that no prompt text, tool input or message text is written.
+  - [x] **Given** a project that follows AI-DLC, Spec Kit or neither, **when** a session runs in the app's agent tab, **then** `.thadeus/journal/<harness>-<sessionId>.jsonl` receives its events, one per line, with only the fields `agentActivity.js` already copies, plus turn numbers, the prompt's leading slash command, and `HEAD`, branch and dirty state at each turn's start and end.
+  - [x] **Given** a prompt `/speckit-plan add login`, **then** the prompt line has `"command":"/speckit-plan"`, and `add login` appears nowhere in the journal. **Given** no leading slash command, **then** there is no `command` field.
+  - [x] **Given** a turn during which a commit was made, **then** the turn's start and end lines carry different `HEAD` values.
+  - [x] **Given** the app quits during a session, **then** the journal is complete up to the last batch, and the next start does not corrupt it.
+  - [x] **Given** Share the journal is off (the default), **then** `.thadeus/journal/` is ignored by git; turning it on shows the `.gitignore` change in a preview first.
+  - [x] Retention (90 days by default) and the 5 MB cap per session work, tested in `tests/main/journal.test.js` with a fake clock.
+  - [x] A test feeds every fixture in `tests/fixtures/agent-events/` through the journal and asserts that no prompt text, tool input or message text is written.
 - **Notes:** Sessions run outside the app are rebuilt from transcripts in US-1504.
 - **Dependencies:** US-0030, US-0214
 

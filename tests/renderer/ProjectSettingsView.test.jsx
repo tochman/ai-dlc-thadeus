@@ -19,7 +19,11 @@ const detected = [
 
 beforeEach(() => {
   // Same shape projectSettings:set returns.
-  window.bridge = { setProjectSettings: vi.fn(async (_id, partial) => ({ ...settings, ...partial })) };
+  window.bridge = {
+    setProjectSettings: vi.fn(async (_id, partial) => ({ ...settings, ...partial })),
+    // US-1501: the Journal section loads its setting on mount.
+    journal: { getSetting: vi.fn(async () => ({ share: false, retentionDays: 90 })) }
+  };
 });
 
 afterEach(() => {

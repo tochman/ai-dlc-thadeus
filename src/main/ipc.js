@@ -90,6 +90,8 @@ import { harnessResumeCommand, selectableHarness, setupHarness } from '../shared
 import { PLANNING_BRANCH_DEFAULT, PLANNING_PUSH_DEFAULT, getProjectSettings, getSettings, setProjectSettings, setSettings, settingsNow } from './settings.js';
 import { watchFiles, watchForAidlc, watchIntents, watchOpenFiles, watchProjectFiles } from './watcher.js';
 import { createPulseHub, wirePulse } from './pulse.js'; // US-0418
+import { createJournal } from './journal.js'; // US-1501
+import { prepareJournal, previewJournalShare, readJournalSetting, writeJournalSetting } from './projectFile.js'; // US-1501
 import { listTree, readForEdit, writeFileSafe } from './fileWrite.js';
 import { featureWatchPaths, loadFeatures, loadPlanningFeatures, loadStoryLinks } from './features.js';
 import { loadDelivered, setHandLink } from './storyLinks.js'; // US-1303
@@ -637,7 +639,24 @@ function agentWiring() {
     }
   });
   wirePulse({ events: store, hub: pulseHub, rootOf: (projectId) => projects.get(projectId)?.root ?? null });
+  // US-1501 FR1: every parsed event goes to its project's journal; an event of an unknown project is not written.
+  store.onEvent((ev) => journalOf(projects.get(ev.projectId)?.root)?.record(ev));
   return agent;
+}
+
+/** US-1501 FR1, FR6: one journal per project root, made on its first event; old journals are pruned once at that point. */
+const journals = new Map();
+function journalOf(root) {
+  if (!root) return null;
+  let journal = journals.get(root);
+  if (!journal) {
+    journal = createJournal({ root, prepare: () => prepareJournal(root) });
+    journals.set(root, journal);
+    readJournalSetting(root)
+      .then((setting) => journal.prune(setting))
+      .catch((err) => console.warn(`[journal] prune failed for ${root}:`, err.message));
+  }
+  return journal;
 }
 
 /** US-0213 NFR4: the handoff page's calls; the renderer names an event id and one fixed choice only. */
@@ -657,6 +676,13 @@ const handoffHandlers = {
   'handoff:waitReady': async (_event, id) => handoff?.waitReady(handoffId(id)) ?? false,
   'handoff:waiting': async (_event, id, on) => agentStore?.setHandoff(handoffId(id), on === true ? 'waiting' : 'shown'),
   'handoff:sent': async (_event, id, choice) => handoff?.sent(handoffId(id), handoffChoice(choice))
+};
+
+// The Journal section (US-1501 FR8, FR7.2): the renderer names a project id only; main resolves its root.
+const journalHandlers = {
+  'journal:get-setting': async (_event, projectId) => readJournalSetting(project(projectId).root),
+  'journal:preview': async (_event, projectId, share) => previewJournalShare(project(projectId).root, share === true),
+  'journal:set-setting': async (_event, projectId, setting) => writeJournalSetting(project(projectId).root, setting)
 };
 
 // Model profile switch (US-0210). Per project a tracker over the intent list; the intents open when the space is
@@ -2000,7 +2026,7 @@ export function registerIpc() {
   planningTimer.unref?.();
   const { handlers: agentHandlers, listeners } = agentWiring();
   for (const [channel, listener] of Object.entries(listeners)) ipcMain.on(channel, listener); // timing only (OD1)
-  for (const [channel, handler] of Object.entries({ ...handlers, ...agentHandlers, ...hooksHandlers(installer), ...handoffHandlers })) {
+  for (const [channel, handler] of Object.entries({ ...handlers, ...agentHandlers, ...hooksHandlers(installer), ...handoffHandlers, ...journalHandlers })) {
     ipcMain.handle(channel, async (...args) => {
       try {
         return await handler(...args);
@@ -2014,6 +2040,9 @@ export function registerIpc() {
 
 export async function shutdown() {
   clearInterval(planningTimer);
+  // US-1501 FR4: the last batch of every journal. ponytail: will-quit does not wait for this promise, so a write still
+  // under way when the process exits can be lost (at most one flush interval, 1 s); hold the quit when that matters.
+  await Promise.all([...journals.values()].map((j) => (j.close(), j.flushAll())));
   await agent?.shutdown(); // every channel session closes before the ptys are killed (US-0506 RD5)
   killAllSessions();
   await Promise.all([...projects.values()].map(closeWatcher));

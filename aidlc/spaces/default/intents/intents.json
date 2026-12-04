@@ -700,7 +700,7 @@
     "slug": "intent-spans",
     "dirName": "261129-intent-spans",
     "scope": "ultra-express",
-    "status": "complete",
+    "status": "archived",
     "request": "eb1cd2a4"
   },
   {
@@ -902,5 +902,13 @@
     "scope": "ultra-express",
     "status": "complete",
     "request": "0e3e2b2c"
+  },
+  {
+    "uuid": "01a23e3e-649c-7a42-84f2-52888434ed64",
+    "slug": "session-journal",
+    "dirName": "261203-session-journal",
+    "scope": "ultra-express",
+    "status": "in-flight",
+    "request": "3cb81222"
   }
 ]

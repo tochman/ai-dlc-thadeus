@@ -1548,6 +1548,17 @@
         "autoCompactWindow": "Let Claude Code compact by itself at the threshold (CLAUDE_CODE_AUTO_COMPACT_WINDOW, for new agent tabs)",
         "saved": "Saved."
       },
+      "journal": {
+        "title": "Session journal",
+        "share": "Share the journal",
+        "shareHelp": "The journal in .thadeus/journal/ becomes visible to git and can be committed with the project.",
+        "retention": "Keep journals (days)",
+        "invalid": "Enter a whole number from 1 to {max}.",
+        "previewRemove": "{file} is removed, so the journal files become visible to git.",
+        "previewAdd": "{file} is put back, so git ignores the journal files again.",
+        "confirm": "Save anyway",
+        "saved": "Saved."
+      },
       "noDocs": "The project has no feature docs yet.",
       "harnessLabel": "Agent terminal",
       "tabsLegend": "Agent tabs",
@@ -2409,7 +2420,9 @@
       "invalidFramework": "Only AI-DLC or Spec Kit can be saved as the project's framework.",
       "newerVersion": "{file} was written by a newer version of the app (version {version}) and is not changed.",
       "newerVersionUnknown": "{file} was written by a newer version of the app and is not changed.",
-      "writeFailed": "{file} could not be written: {reason}"
+      "writeFailed": "{file} could not be written: {reason}",
+      "invalidJournal": "The journal setting needs sharing on or off and a retention of 1 to 3650 days.",
+      "noProjectFile": "Choose the project's framework first: the journal setting is kept in {file}."
     }
   },
   "framework": {

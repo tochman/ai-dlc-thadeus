@@ -1217,6 +1217,51 @@ describe('US-1406 the framework choice (C4, NFR3.3, NFR7.1)', () => {
   });
 });
 
+describe('US-1501 journal setting IPC (FR8, FR7.2)', () => {
+  const tempRoot = async () => {
+    const { promises: fsp } = await import('node:fs');
+    const os = await import('node:os');
+    const nodePath = await import('node:path');
+    const root = await fsp.mkdtemp(nodePath.join(os.tmpdir(), 'ipc-journal-'));
+    return { fsp, nodePath, root };
+  };
+
+  it('journal:get-setting gives the default setting and journal:preview the .gitignore change', async () => {
+    const { fsp, root } = await tempRoot();
+    try {
+      const { projectId } = await openProject(root);
+      expect(await call('journal:get-setting', {}, projectId)).toEqual({ share: false, retentionDays: 90 });
+      expect(await call('journal:preview', {}, projectId, false)).toEqual({ file: '.thadeus/journal/.gitignore', change: 'add' });
+      expect(await call('journal:preview', {}, projectId, 'yes')).toEqual({ file: '.thadeus/journal/.gitignore', change: 'add' });
+    } finally {
+      await fsp.rm(root, { recursive: true, force: true });
+    }
+  });
+
+  // The saving itself runs against a real folder in journalSetting.test.js; fileWrite.js is mocked in this file.
+  it('journal:set-setting passes main refusals back: no project file, then a bad retention', async () => {
+    const { fsp, nodePath, root } = await tempRoot();
+    try {
+      const { projectId } = await openProject(root);
+      const refused = await call('journal:set-setting', {}, projectId, { share: true, retentionDays: 30 });
+      expect(refused).toMatchObject({ ok: false, error: { code: 'noProjectFile' } });
+      await fsp.mkdir(nodePath.join(root, '.thadeus'), { recursive: true });
+      await fsp.writeFile(nodePath.join(root, '.thadeus/project.json'), JSON.stringify({ version: 1, framework: 'aidlc' }));
+      const invalid = await call('journal:set-setting', {}, projectId, { share: true, retentionDays: 0 });
+      expect(invalid).toMatchObject({ ok: false, error: { code: 'invalidJournal' } });
+      expect(await call('journal:get-setting', {}, projectId)).toEqual({ share: false, retentionDays: 90 });
+    } finally {
+      await fsp.rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('every journal channel refuses an unknown project', async () => {
+    await expect(call('journal:get-setting', {}, 'nope')).rejects.toThrow('Okänt projekt: nope');
+    await expect(call('journal:preview', {}, 'nope', true)).rejects.toThrow('Okänt projekt: nope');
+    await expect(call('journal:set-setting', {}, 'nope', { share: true, retentionDays: 30 })).rejects.toThrow('Okänt projekt: nope');
+  });
+});
+
 describe('files, shell and git', () => {
   it('reads, edits and lists files in the project root', async () => {
     const { projectId } = await openProject('/work/files');
