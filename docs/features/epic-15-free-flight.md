@@ -6,11 +6,11 @@
 
 > Asked for 2026-11-23 in GitHub issues #107 to #112. Free flight makes agent work visible when it runs without a framework. It is **not** a third framework next to AI-DLC and Spec Kit (US-1401): it is a layer that is always on, in every project, because even in a project that follows AI-DLC or Spec Kit we often ask the agent for small tasks outside the framework. Its base is a journal of every agent session, built from the activity the dialog hooks already report. No prompt text, tool input or agent message is ever written to it.
 >
-> Planned 2026-11-24 as its own minor release, v0.4.0 (journal, turn kinds and the view), followed by v0.4.1 (transcript backfill, the bridge visuals and promotion), as the project rule asks for a large addition.
+> Planned 2026-11-24 as its own minor release, v0.4.0 (journal, turn kinds and the view), followed by v0.4.2 (transcript backfill, the bridge visuals and promotion; planned as v0.4.1, moved on 2026-12-04 when the US-0077 fix took v0.4.1), as the project rule asks for a large addition.
 
 **Stories:** US-1501–US-1506
 
-**Status (2026-12-04):** ✅ US-1501, US-1502 and US-1503 released in v0.4.0. 🚧 US-1504 in progress, for v0.4.1. 📋 US-1505–US-1506 planned, for v0.4.1.
+**Status (2026-12-04):** ✅ US-1501, US-1502 and US-1503 released in v0.4.0. 🚧 US-1504 in progress, for v0.4.2. 📋 US-1505–US-1506 planned, for v0.4.2.
 
 ---
 
@@ -65,7 +65,7 @@
   - [x] Renderer tests in Swedish, a Playwright check that a plain folder opens, every text through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-1501, US-1502, US-1401, US-1406, US-1409
 
-**US-1504: Rebuild free sessions from agent transcripts** 🚧 In progress, for v0.4.1
+**US-1504: Rebuild free sessions from agent transcripts** 🚧 In progress, for v0.4.2
 - **Work in progress:** draft PR #177 on `feat/US-1504`, intent `261128-rebuild-free-sessions`, parked at Requirements Analysis on 2026-11-28. Check out the branch and run `/aidlc` to pick it up.
 - As a **developer**, in order to **see free agent work I did outside the app or before free flight existed**, I would like **THADEUS to rebuild journal entries from the agent's own session transcripts for this project**.
 - **Epic:** EPIC-15
@@ -81,7 +81,7 @@
   - [ ] Tests in `tests/main/journalBackfill.test.js` with transcript fixtures. Every text through `t()` in Swedish and English.
 - **Dependencies:** US-1501, US-1502, US-1503, US-0215
 
-**US-1505: Journal spans, so the waterfall, graph and replay work for free sessions** 📋 Planned, for v0.4.1
+**US-1505: Journal spans, so the waterfall, graph and replay work for free sessions** 📋 Planned, for v0.4.2
 - As a **developer**, in order to **see a free flight session with the same waterfall and replay as an intent**, I would like **the journal to produce the same spans as the AI-DLC log, so every bridge view works on both**.
 - **Epic:** EPIC-15
 - **Priority:** Medium
@@ -96,7 +96,7 @@
   - [ ] Tests extend `tests/main/spans.test.js`. Every text through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-1501, US-1502, US-1503, US-0304, US-0305, US-0306, US-0308
 
-**US-1506: Promote a free session to an intent or a feature, and show the free share** 📋 Planned, for v0.4.1
+**US-1506: Promote a free session to an intent or a feature, and show the free share** 📋 Planned, for v0.4.2
 - As a **developer**, in order to **give a free task the structure it turned out to need, without starting over**, I would like **to promote a free flight session to an AI-DLC intent or a Spec Kit feature, with its files and commits handed over as context, and to see how much of the project's AI work is free**.
 - **Epic:** EPIC-15
 - **Priority:** Medium

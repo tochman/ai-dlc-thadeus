@@ -8,7 +8,7 @@
 
 **Stories:** US-0201, US-0202, US-0203, US-0204, US-0205, US-0206, US-0207, US-0208, US-0209, US-0210, US-0211, US-0212, US-0213, US-0214, US-0215, US-0216, US-0217
 
-**Status (2026-12-03):** ✅ US-0201–US-0205 and US-0207 released (v0.2.0–v0.2.4; CSV export in US-0203 deferred). ➡️ US-0206 moved to US-0904. ✅ US-0208 released in v0.2.7. ✅ US-0209 released in v0.2.8. ✅ US-0212 released in v0.2.9. ✅ US-0210 released in v0.2.9. ✅ US-0211 released in v0.2.9. ✅ US-0213 released in v0.2.9. ✅ US-0214 released in v0.2.9. ✅ US-0215 released in v0.2.10. 📋 US-0216 planned, for v0.4.1. 📋 US-0217 planned. Each story names its release.
+**Status (2026-12-03):** ✅ US-0201–US-0205 and US-0207 released (v0.2.0–v0.2.4; CSV export in US-0203 deferred). ➡️ US-0206 moved to US-0904. ✅ US-0208 released in v0.2.7. ✅ US-0209 released in v0.2.8. ✅ US-0212 released in v0.2.9. ✅ US-0210 released in v0.2.9. ✅ US-0211 released in v0.2.9. ✅ US-0213 released in v0.2.9. ✅ US-0214 released in v0.2.9. ✅ US-0215 released in v0.2.10. 📋 US-0216 planned, for v0.4.2. 📋 US-0217 planned. Each story names its release.
 
 ---
 
@@ -306,7 +306,7 @@ The key format of `workflows` was confirmed during requirements analysis (see ab
 - **Notes:** Decided 2026-11-17: a rebuilt history is not saved as readings in `.thadeus/tokens/`; the transcripts stay the source, and nothing is written for a past intent. Decided 2026-11-17: comparing several intents side by side is a later story, not part of this one. Transcripts are local to the machine that ran the work: a teammate's intent has the ledger totals only (see US-0209).
 - **Dependencies:** US-0208, US-0209
 
-**US-0216: See which large files the agents read again and again** 📋 Planned, for v0.4.1
+**US-0216: See which large files the agents read again and again** 📋 Planned, for v0.4.2
 - As a **developer paying for AI-DLC runs**, in order to **know whether large file reads waste tokens before anything is changed to stop them**, I would like **the token view to show which large files the agents read in full, how often, and roughly what those reads cost**.
 - **Epic:** EPIC-02
 - **Priority:** Medium
