@@ -236,8 +236,17 @@ describe('the sync cycle (US-0609 FR3)', () => {
     const seen = [];
     const w = watchThadeus(clone, (files) => seen.push(...files.map((f) => f.file)), { debounceMs: 50 });
     await w.ready;
+    // US-0076: on macOS a change in the first moments after `ready` can be dropped; wait until the watcher sees one.
+    await vi.waitFor(
+      async () => {
+        await write('.thadeus/warm-up.txt', String(Math.random()));
+        await new Promise((r) => setTimeout(r, 100));
+        expect(seen).toContain('.thadeus/warm-up.txt');
+      },
+      { timeout: 5000, interval: 0 }
+    );
     await write('.thadeus/fresh/a.json', '{}');
-    await vi.waitFor(() => expect(seen).toContain('.thadeus/fresh/a.json'), { timeout: 10000 }); // a new folder is scanned late under full-suite load
+    await vi.waitFor(() => expect(seen).toContain('.thadeus/fresh/a.json'), { timeout: 5000 });
     await w.close();
 
     expect(seen).not.toContain('.thadeus/fresh');
