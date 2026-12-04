@@ -1662,3 +1662,46 @@
 **Message**: <analysis>\nThe user ran `/aidlc --resume`. Earlier in the session the work was unparked and the rules were loaded. After compaction I ran `continue gPKLdd45` and got the deployment-pipeline run-stage.
 
 ---
+
+## Stage Skip
+**Timestamp**: 2026-12-04T10:06:06Z
+**Event**: STAGE_SKIPPED
+**Stage**: deployment-execution
+**Reason**: A story has no deploy target: the desktop app ships through its own release workflow (tag vX.Y.Z). US-1503 is merged in #233 and goes into v0.4.0.
+**Skip Kind**: conditional-runtime
+
+---
+
+## Phase Completion
+**Timestamp**: 2026-12-04T10:06:06Z
+**Event**: PHASE_COMPLETED
+**From phase**: operation
+**To phase**: (end)
+**Stages completed**: 6
+
+---
+
+## Phase Verification
+**Timestamp**: 2026-12-04T10:06:06Z
+**Event**: PHASE_VERIFIED
+**Phase boundary**: operation → end
+
+---
+
+## Workflow Completion
+**Timestamp**: 2026-12-04T10:06:06Z
+**Event**: WORKFLOW_COMPLETED
+**Scope**: ultra-express
+**Details**: Scope: ultra-express, final stage deployment-execution skipped
+**Reason**: A story has no deploy target: the desktop app ships through its own release workflow (tag vX.Y.Z). US-1503 is merged in #233 and goes into v0.4.0.
+**Tokens In**: 792
+**Tokens Out**: 183910
+**Cache Read**: 36651414
+**Cache Write**: 4087685
+**Cost USD**: 35.44
+**By Model**: opus-5-5=35.44
+**By Agent**: main=13.48; Explore=0.81; aidlc-developer-agent=21.15
+**Tokens By Model**: opus-5-5=792/183.9k/36.7M/4.1M
+**Tokens By Agent**: main=204/47.7k/9.4M/1.3M; Explore=38/9k/1.1M/81.1k; aidlc-developer-agent=550/127.2k/26.1M/2.7M
+
+---
