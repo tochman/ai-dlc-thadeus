@@ -125,17 +125,17 @@ describe('order and lifecycle', () => {
       sessionId: 'oc1',
       harness: 'opencode',
       atMs: now - 25000 + i,
-      name: 'toolStart',
+      name: i % 2 ? 'toolEnd' : 'toolStart', // start/end pairs, as opencode writes them; 25,000 open tools is quadratic
       tool: 'read',
-      toolId: `call-${i}`
+      toolId: `call-${i >> 1}`
     }));
     store.ingestActivities('p1', batch);
     expect(touches).toHaveLength(25000);
     store.ingestActivities('p1', batch);
     expect(touches).toHaveLength(25000);
-    store.ingestActivities('p1', [...batch, { ...batch[0], toolId: 'call-new', atMs: now + 1 }]);
+    store.ingestActivities('p1', [...batch, { ...batch[0], name: 'toolStart', toolId: 'call-new', atMs: now + 1 }]);
     expect(touches).toHaveLength(25001);
-  }, 30000); // 25,000 events, past the old 20,000 cap, take longer than the default 5 s on a CI runner
+  });
 
   it('takes a project’s batch in again after the project closed and reopened (US-0079 FR3)', () => {
     const item = { sessionId: 'oc1', harness: 'opencode', atMs: Date.now(), name: 'toolStart', tool: 'read', toolId: 'call-1' };
