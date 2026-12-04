@@ -37,8 +37,13 @@ export const HARNESS_FILES = [
 ];
 // US-0047: the last one is writeAtomic's temporary file, `.<name>.<uuid>.tmp` (fileWrite.js).
 const JUNK = /^(\.DS_Store|\.#.*|.*\.swp|.*~|\..+\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp)$/;
-/** US-0609 FR3.1, US-0047: a file under `.thadeus/` the app syncs; editor swap files, `.DS_Store` and temporary files are not. */
-export const isThadeusPath = (f) => relPath(f) && f.startsWith('.thadeus/') && !JUNK.test(path.posix.basename(f));
+/** US-1501 FR7: the session journal; git ignores it unless sharing is on, and then it goes with the person's own commits. */
+export const JOURNAL_PREFIX = '.thadeus/journal/';
+/**
+ * US-0609 FR3.1, US-0047: a file under `.thadeus/` the app syncs; editor swap files, `.DS_Store` and temporary files are not.
+ * US-0079 FR1, FR2: nor is the journal: it could never be committed, so each appended line re-queued it and woke a cycle.
+ */
+export const isThadeusPath = (f) => relPath(f) && f.startsWith('.thadeus/') && !f.startsWith(JOURNAL_PREFIX) && !JUNK.test(path.posix.basename(f));
 const validThadeus = (a) => (isThadeusPath(a.file) || HARNESS_FILES.some((h) => h.path === a.file)) && typeof a.at === 'string';
 
 const validPlanning = (a) =>

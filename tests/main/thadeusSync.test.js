@@ -89,6 +89,13 @@ describe('which files are the app’s (US-0609 AC3.1.1)', () => {
     }
   });
 
+  it('skips the session journal, which git ignores (US-0079 FR1)', () => {
+    for (const f of ['.thadeus/journal/claude-abc.jsonl', '.thadeus/journal/opencode-ses_x.jsonl', '.thadeus/journal/.gitignore']) {
+      expect(isThadeusPath(f)).toBe(false);
+    }
+    expect(isThadeusPath('.thadeus/journalnotes.json')).toBe(true);
+  });
+
   it('skips the atomic write’s temporary files, but not another .tmp file (US-0047 AC1)', () => {
     expect(isThadeusPath(TEMP)).toBe(false);
     expect(isThadeusPath('.thadeus/notes.tmp')).toBe(true);

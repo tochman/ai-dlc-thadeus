@@ -150,7 +150,7 @@ async function refreshOpencodeActivity(projectId) {
   if (!p || !agentStore) return;
   const records = await readOpencodeActivityRecords(p.root);
   if (projects.get(projectId) !== p || !agentStore) return;
-  for (const activity of opencodeActivityEvents(records, p.root)) agentStore.ingestActivity({ projectId, ...activity });
+  agentStore.ingestActivities(projectId, opencodeActivityEvents(records, p.root)); // US-0079 FR3: only what is new
 }
 
 // The app updater (EPIC-04 US-0407); download progress reaches every window as `update:state`.
