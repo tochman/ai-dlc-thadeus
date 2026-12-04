@@ -10,7 +10,7 @@
 
 **Stories:** US-1501–US-1506
 
-**Status (2026-12-04):** ✅ US-1501–US-1502 done, for v0.4.0. 🚧 US-1503 in progress, for v0.4.0. 🚧 US-1504 in progress, for v0.4.1. 📋 US-1505–US-1506 planned, for v0.4.1.
+**Status (2026-12-04):** ✅ US-1501–US-1503 done, for v0.4.0. 🚧 US-1504 in progress, for v0.4.1. 📋 US-1505–US-1506 planned, for v0.4.1.
 
 ---
 
@@ -50,7 +50,7 @@
 - **Spike result (2026-12-04):** Yes for Claude Code: the `Session` in `HUMAN_TURN` and `HOST_TURN` is the Claude session id, the same `session_id` the hooks send (checked against the transcript files). For opencode it is the opencode id (`ses_…`) when AI-DLC's opencode plugin wrote the entry, but many opencode sessions never appear in the log, so the shard-growth rule is still needed.
 - **Dependencies:** US-1501, US-1401
 
-**US-1503: The Free flight view: free sessions with files, commits and cost** 🚧 In progress, for v0.4.0
+**US-1503: The Free flight view: free sessions with files, commits and cost** ✅ Done, for v0.4.0
 - As a **developer**, in order to **see and follow the tasks I gave my agents outside the framework**, I would like **a Free flight view in every project, listing those sessions with what they touched, what they committed and what they cost**.
 - **Epic:** EPIC-15
 - **Priority:** High
