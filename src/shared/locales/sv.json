@@ -2458,5 +2458,14 @@
     "hide": "Fäll ihop listan",
     "show": "Visa listan",
     "showN": "Visa listan ({n})"
+  },
+  "turnKind": {
+    "rule": {
+      "command": "Avgjort av kommandot {command}",
+      "audit": "Avgjort av AI-DLC:s granskningslogg: samma session skrev i den under den här turen",
+      "shard": "Avgjort av granskningsloggen på den här datorn: den växte under den här turen",
+      "carry": "Överförd: den här prompten svarar på frågan som förra turen ställde",
+      "free": "Inget tecken på AI-DLC eller Spec Kit: en fri prompt"
+    }
   }
 }

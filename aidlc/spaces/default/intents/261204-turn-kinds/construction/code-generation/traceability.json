@@ -1,0 +1,20 @@
+{
+  "story": "US-1502",
+  "requirements": {
+    "FR1": { "code": ["src/shared/turnKind.js"], "tests": ["tests/main/turnKind.test.js"] },
+    "FR1.1": { "code": ["src/shared/turnKind.js"], "tests": ["tests/main/turnKind.test.js#lists the rules in the order they are tried", "tests/main/turnKind.test.js#FR1.1"] },
+    "FR1.2": { "code": ["src/shared/turnKind.js"], "tests": ["tests/main/turnKind.test.js#FR1.2"] },
+    "FR2": { "code": ["src/shared/turnKind.js"], "tests": ["tests/main/turnKind.test.js#FR2.1", "tests/main/turnKind.test.js#FR2.2"] },
+    "FR2.1": { "code": ["src/shared/turnKind.js"], "tests": ["tests/main/turnKind.test.js#FR2.1"] },
+    "FR2.2": { "code": ["src/shared/turnKind.js"], "tests": ["tests/main/turnKind.test.js#FR2.2"] },
+    "FR3": { "code": ["src/shared/turnKind.js"], "tests": ["tests/main/turnKind.test.js#FR3"] },
+    "FR4": { "code": ["src/shared/turnKind.js", "src/main/ipc.js"], "tests": ["tests/main/turnKind.test.js#FR4"] },
+    "FR4.1": { "code": ["src/main/journal.js", "src/main/ipc.js"], "tests": ["tests/main/journal.test.js"] },
+    "FR5": { "code": ["src/shared/turnKind.js"], "tests": ["tests/main/turnKind.test.js#FR5"] },
+    "FR6": { "code": ["src/shared/turnKind.js"], "tests": ["tests/main/turnKind.test.js#FR2.1", "tests/main/turnKind.test.js#FR5"] },
+    "FR7": { "code": ["src/shared/locales/sv.json", "src/shared/locales/en.json"], "tests": ["tests/main/i18nKeys.test.js"] },
+    "NFR1": { "code": ["src/main/journal.js"], "tests": ["tests/main/journal.test.js"] },
+    "NFR2": { "code": ["src/shared/turnKind.js"], "tests": ["tests/main/turnKind.test.js#NFR2"] },
+    "NFR3": { "code": [], "tests": ["tests/main/turnKind.test.js", "tests/main/journal.test.js"], "checks": ["npx eslint", "npx prettier --check"] }
+  }
+}

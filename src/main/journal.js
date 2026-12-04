@@ -1,7 +1,8 @@
 // US-1501 FR1–FR6, NFR2: the session journal. Every agent event the store parses becomes one line in
 // `.thadeus/journal/<harness>-<sessionId>.jsonl`, with only whitelisted fields, turn numbers, the prompt's leading
 // slash command and git state at each turn's edges. Lines are appended in batches, never synchronously, and a failed
-// write is logged and never thrown, so the activity feed and the agent tab go on.
+// write is logged and never thrown, so the activity feed and the agent tab go on. US-1502 FR4.1: each turn edge also
+// carries `shard`, the byte size of this clone's audit shard, when `shardSize()` gives a number.
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { runFixed } from './exec.js';
@@ -11,7 +12,7 @@ export const JOURNAL_DIR = '.thadeus/journal';
 export const DEFAULT_RETENTION_DAYS = 90;
 const DAY_MS = 86400000;
 
-/** US-1501 FR1.1: the only fields a line may hold, besides `turn`, `command` and `git`. */
+/** US-1501 FR1.1: the only fields a line may hold, besides `turn`, `command`, `git` and (US-1502 FR4.1) `shard`. */
 const FIELDS = ['sessionId', 'harness', 'atMs', 'name', 'tool', 'toolId', 'agentId', 'agentType', 'ref', 'reason', 'error', 'final', 'intentId'];
 const SESSION_ID = /^[\w.:@-]{1,128}$/;
 const HARNESS = /^[a-z][\w-]{0,31}$/;
@@ -50,8 +51,18 @@ export async function gitTurnState(root, { exec } = {}) {
  * US-1501 FR1–FR6: a journal for one project root. `record(ev)` takes every parsed agent event and returns at once;
  * `flushAll()` writes every open batch (for quit); `prune({retentionDays})` deletes old journals (at start); `close()`
  * stops the batch timer. `prepare()` runs once before the first write (the share setting's nested `.gitignore`).
+ * US-1502 FR4.1: `shardSize()` is awaited at each turn edge; a finite number becomes `shard`, anything else nothing.
  */
-export function createJournal({ root, now = Date.now, exec, log = console, maxBytes = 5 * 1024 * 1024, flushMs = 1000, prepare = async () => {} }) {
+export function createJournal({
+  root,
+  now = Date.now,
+  exec,
+  log = console,
+  maxBytes = 5 * 1024 * 1024,
+  flushMs = 1000,
+  prepare = async () => {},
+  shardSize = async () => null
+}) {
   const dir = path.join(root, JOURNAL_DIR);
   const sessions = new Map();
   let prepared = null;
@@ -149,6 +160,8 @@ export function createJournal({ root, now = Date.now, exec, log = console, maxBy
     }
     s.chain = s.chain.then(async () => {
       line.git = await gitTurnState(root, { exec });
+      const shard = await shardSize().catch(() => null);
+      if (Number.isFinite(shard)) line.shard = shard;
       s.buffer.push(line);
     });
     if (edge === 'end') flush(s);

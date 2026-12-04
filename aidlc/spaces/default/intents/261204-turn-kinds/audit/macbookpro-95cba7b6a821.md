@@ -593,3 +593,412 @@
 **Message Id**: 9f3f9061
 
 ---
+
+## Human Turn
+**Timestamp**: 2026-12-04T07:26:50Z
+**Event**: HUMAN_TURN
+**Session**: 66d74691-3969-4ca2-a44e-9fdcd52bad3b
+**Origin**: person
+**Source**: typed
+**Reply**: command
+**Message Id**: ab6ba630
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261204-turn-kinds/construction/code-generation/code-generation-questions.md","entries":{"Plan Approval":"ca60a19b4813604c"}}
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-12-04T07:26:50Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: code-generation
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-04T07:27:09Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: a687a7eee6ffd191b
+**Message**: <analysis>\nThe person ran `/aidlc --resume` for intent 261204-turn-kinds. That is story US-1502, on branch `feat/US-1502`, scope ultra-express. The compaction instruction names intent 261203-session-j
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-12-04T07:27:16Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: code-generation
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-04T07:27:34Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: aa9ead6b5cd434469
+**Message**: <analysis>\nThe person ran `/aidlc --resume` in a fresh session to start the build of the approved US-1502 plan. My first `next --resume` returned a print saying the workflow is parked, and to run `aid
+
+---
+
+## Workflow Unparked
+**Timestamp**: 2026-12-04T07:27:38Z
+**Event**: WORKFLOW_UNPARKED
+
+---
+
+## Subagent Dispatched
+**Timestamp**: 2026-12-04T07:28:02Z
+**Event**: SUBAGENT_DISPATCHED
+**Agent Type**: aidlc-developer-agent
+
+---
+
+## Plan Approval Blocked
+**Timestamp**: 2026-12-04T07:28:05Z
+**Event**: PLAN_APPROVAL_BLOCKED
+**Guard**: plan-approval-guard
+**Reason**: plan-approval
+**Tool**: Agent
+**Target**: aidlc-developer-agent
+**Session**: 66d74691-3969-4ca2-a44e-9fdcd52bad3b
+**Stage**: code-generation
+**Unit**: (missing marker)
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-12-04T07:28:11Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: code-generation
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-04T07:28:36Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: abbad4f63b76c43da
+**Message**: <analysis>\nIn this session the person typed `/aidlc --resume` again. I unparked the workflow (`aidlc engine state unpark`) and ran `aidlc engine orchestrate next --resume`. It returned a `run-stage` f
+
+---
+
+## Subagent Dispatched
+**Timestamp**: 2026-12-04T07:28:52Z
+**Event**: SUBAGENT_DISPATCHED
+**Agent Type**: aidlc-developer-agent
+
+---
+
+## Change Accepted
+**Timestamp**: 2026-12-04T07:29:02Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: code-generation
+**Checkpoint**: plan-approval
+**Changed**: .thadeus/tokens/261204-turn-kinds.json, .thadeus/usage/macbookpro-95cba7b6a821.json
+**Recorded**: b2f2846733f6734e9d9569d748280dced2b46ce029ef09b98efb303747f07bc3
+**Current**: 169ad360d2b9023e201bd6c394e92c7d9b838854f48f44b8caf879a78a8b7ac1
+**Details**: 2 files changed since this plan was approved: .thadeus/tokens/261204-turn-kinds.json, .thadeus/usage/macbookpro-95cba7b6a821.json. Building the code now.
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-04T07:29:03Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: plan-approval
+**Authority**: instruction
+**Grant**: none
+**Actor**: subagent
+**Stage**: code-generation
+**Tool**: Agent
+**Details**: dispatch of aidlc-developer-agent
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-12-04T07:29:04Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: code-generation
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-04T07:29:24Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: a4a7cc2392786e93e
+**Message**: <analysis>\nThe session resumed US-1502. The workflow was parked, so it was unparked and the code-generation build directive was obtained; Plan Approval had already been recorded in an earlier session.
+
+---
+
+## Subagent Dispatched
+**Timestamp**: 2026-12-04T07:30:04Z
+**Event**: SUBAGENT_DISPATCHED
+**Agent Type**: aidlc-developer-agent
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-12-04T07:30:04Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: code-generation
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-04T07:30:23Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: a96f03096d59448d9
+**Message**: <analysis>\nThe person resumed the work with /aidlc --resume. The workflow is at Code Generation for US-1502, and Plan Approval was recorded earlier. After the previous compaction I fetched the develop
+
+---
+
+## Subagent Dispatched
+**Timestamp**: 2026-12-04T07:32:10Z
+**Event**: SUBAGENT_DISPATCHED
+**Agent Type**: aidlc-developer-agent
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-12-04T07:32:11Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: code-generation
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-04T07:32:25Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: a1424f9454ac751f7
+**Message**: <analysis>\nThe person resumed AI-DLC for US-1502. I had already recorded their Plan Approval ("1") in an earlier session. After compaction, I dispatched the developer agent. The first try was refused 
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-12-04T07:32:42Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: code-generation
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-04T07:33:15Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: af2f0b9427226df4a
+**Message**: <analysis>\nI'm a developer subagent dispatched to build US-1502 "Turn kinds" in the code-generation stage. So far I have only done reading: the knowledge preflight, the plan, the requirements, journal
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-12-04T07:35:41Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: code-generation
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-04T07:36:10Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: a511c5350413d85c2
+**Message**: <analysis>\nI am continuing as the delegated developer agent for US-1502. Steps 1–6 are done and ticked in the plan. Step 7 (Red tests for turnKind) comes next. One deviation to note: I used python3 an
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-04T07:36:21Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261204-turn-kinds/construction/code-generation/code-generation-plan.md
+**Context**: construction > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-04T07:36:47Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261204-turn-kinds/construction/code-generation/code-generation-plan.md
+**Context**: construction > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-04T07:36:48Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261204-turn-kinds/construction/code-generation/code-generation-plan.md
+**Context**: construction > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-04T07:37:16Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261204-turn-kinds/construction/code-generation/code-generation-plan.md
+**Context**: construction > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-04T07:38:46Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261204-turn-kinds/construction/code-generation/code-generation-plan.md
+**Context**: construction > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-04T07:38:47Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261204-turn-kinds/construction/code-generation/code-generation-plan.md
+**Context**: construction > code-generation > code-generation-plan.md
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-12-04T07:38:49Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: code-generation
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-04T07:39:08Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: a638c9d2f593302f8
+**Message**: <analysis>\nSteps 1–11 are done. Step 12 (lint and format) passed but its box is not ticked yet. Step 13 remains, then the handback report.\n</analysis>\n\n<summary>\n1. **Primary request and intent.**\n   
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-04T07:39:30Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261204-turn-kinds/construction/code-generation/code-summary.md
+**Context**: construction > code-generation > code-summary.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-04T07:39:37Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261204-turn-kinds/construction/code-generation/traceability.json
+**Context**: construction > code-generation > traceability.json
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-04T07:39:52Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261204-turn-kinds/construction/code-generation/code-generation-plan.md
+**Context**: construction > code-generation > code-generation-plan.md
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-04T07:40:12Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: aidlc-developer-agent
+**Agent ID**: a07ad52898877436e
+
+---
+
+## Host Turn
+**Timestamp**: 2026-12-04T07:40:12Z
+**Event**: HOST_TURN
+**Session**: 66d74691-3969-4ca2-a44e-9fdcd52bad3b
+**Origin**: host
+**Reason**: claude agent message
+**Source**: template
+
+---
+
+## Stage Awaiting Approval
+**Timestamp**: 2026-12-04T07:40:30Z
+**Event**: STAGE_AWAITING_APPROVAL
+**Stage**: code-generation
+**Next Stage**: build-and-test
+**Brief Digest**: none
+**Sensor State**: required-sections@aidlc/spaces/default/intents/261204-turn-kinds/construction/code-generation/code-generation-plan.md=not-run; required-sections@aidlc/spaces/default/intents/261204-turn-kinds/construction/code-generation/unit-test-instructions.md=not-run; required-sections@aidlc/spaces/default/intents/261204-turn-kinds/construction/code-generation/code-summary.md=not-run; required-sections@aidlc/spaces/default/intents/261204-turn-kinds/construction/code-generation/traceability.json=not-run; traceability@aidlc/spaces/default/intents/261204-turn-kinds/construction/code-generation/traceability.json=not-run
+**Open Decisions**: 0
+**Question Id**: 011c3056
+**Question Type**: gate
+**Question Chat**: 66d74691-3969-4ca2-a44e-9fdcd52bad3b
+**Question Shows**: sha256:028246aec3c51478d6b44f5ed88dcd201d64d1acb06145d5e92f1620986b3d2f
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-04T07:47:09Z
+**Event**: HUMAN_TURN
+**Session**: 66d74691-3969-4ca2-a44e-9fdcd52bad3b
+**Origin**: person
+**Source**: typed
+**Message Id**: 0ad952c0
+**Open Questions**: 011c3056
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261204-turn-kinds/construction/code-generation/code-generation-questions.md","entries":{"Plan Approval":"ca60a19b4813604c"}}
+
+---
+
+## Gate Approved
+**Timestamp**: 2026-12-04T07:47:14Z
+**Event**: GATE_APPROVED
+**Stage**: code-generation
+**User Input**: Approve
+**Person Reply**: 1
+**Message Id**: 0ad952c0
+**Brief Digest**: none
+
+---
+
+## Stage Completion
+**Timestamp**: 2026-12-04T07:47:14Z
+**Event**: STAGE_COMPLETED
+**Stage**: code-generation
+**Validation Basis**: {"graphContract":"sha256:ac0ef7ae03ae2fcfab9e2a94500d84c4fe00d00384d1f8dcff92c96b2e1f50de","inputs":[{"artifact":"requirements","contentHash":"sha256:74e8cd0322987f28daa9debbcda17a8c7d42b625f998dd0aa77d68cfa42d0291","instanceCount":1,"presentCount":1,"producer":"requirements-analysis","required":true,"structureHash":"sha256:ba5b2e05d97d177e0a6113e1cce0fa5a4b98a6d4d59ccda71c3f3ecd21084edd"},{"artifact":"unit-of-work","contentHash":"sha256:3fab1c52ef7ef29fcef2673284a4c3e6c36393ba4d0d4c2f8f62892ac2e98c53","instanceCount":1,"presentCount":0,"producer":"units-generation","required":true,"structureHash":"sha256:91a78d618e582df84f9496c9f4e8d9c2237bd10164153c07f12eea637466573f"}],"outputs":[{"artifact":"code-generation-plan","contentHash":"sha256:1039cc7fca413eeb82e6b173372a1bfd61b86323fa00f6554b9e8b85f5e9b1fc","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:ccf4627a0bf3f89cb5d75d70a24f776d82628f30afac36fef50b12a19e641269"},{"artifact":"code-summary","contentHash":"sha256:7d96318d96e9951258e80e5eb91915725588917fbece85aef7130e4bc2050e1d","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:e10aadcc3879ea1f9f636e30ec83aa9dfd6ee779345ddf75234d1716bcebb8d6"},{"artifact":"traceability","contentHash":"sha256:4771138613f54b4dbf70c3a269238b487d6b89925967d56b4d0d314fd51486e3","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:94ea1064b0a52cf39247bf42f5a0fc14a698be99b02e1986ad8580abaee52148"},{"artifact":"unit-test-instructions","contentHash":"sha256:55c46aca5365ec2f1f4473e12bca7fd5f844092810e55f1cc8d5beeb86cc168c","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:48b2e818d36fe613a4c90f8fb1f85bec79a737d3bc46debdc6906f78f4811c19"}],"projectType":"brownfield","schema":3}
+**Details**: Stage Code Generation approved by gate
+**Tokens In**: 162
+**Tokens Out**: 64334
+**Cache Read**: 7401411
+**Cache Write**: 1300379
+**Cost USD**: 11.93
+**By Model**: opus-5-5=11.93
+**By Agent**: main=8.51; aidlc-developer-agent=3.42
+**Tokens By Model**: opus-5-5=162/64.3k/7.4M/1.3M
+**Tokens By Agent**: main=84/33.9k/3.7M/887.1k; aidlc-developer-agent=78/30.4k/3.7M/413.3k
+
+---
+
+## Stage Start
+**Timestamp**: 2026-12-04T07:47:14Z
+**Event**: STAGE_STARTED
+**Stage**: build-and-test
+**Agent**: aidlc-quality-agent
+
+---
+
+## Workflow Parked
+**Timestamp**: 2026-12-04T07:47:23Z
+**Event**: WORKFLOW_PARKED
+**Stage**: build-and-test
+**Person Reply**: 1
+**Message Id**: 0ad952c0
+
+---
