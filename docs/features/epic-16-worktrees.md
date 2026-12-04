@@ -10,13 +10,13 @@
 
 **Stories:** US-1601–US-1611
 
-**Status (2026-12-04):** 📋 US-1601–US-1611 planned. Releases are not yet chosen.
+**Status (2026-12-04):** 📋 US-1601–US-1611 planned, for v0.5.0 ([release plan](../releases/0.5.0.md)).
 
 ---
 
 ## User Stories
 
-**US-1601: A worktree inventory that says what is safe to remove** 📋 Planned
+**US-1601: A worktree inventory that says what is safe to remove** 📋 Planned, for v0.5.0
 - As a **developer**, in order to **know which worktrees in a project are live, finished or forgotten**, I would like **THADEUS to list every worktree with its state and what removing it would lose**.
 - **Epic:** EPIC-16
 - **Priority:** High
@@ -31,7 +31,7 @@
   - [ ] Tests in `tests/main/worktreeInventory.test.js` with audit and porcelain fixtures. Every text through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-0507
 
-**US-1602: Drift and conflict prediction for each worktree** 📋 Planned
+**US-1602: Drift and conflict prediction for each worktree** 📋 Planned, for v0.5.0
 - As a **developer**, in order to **see a merge conflict while it is still cheap to fix**, I would like **each open worktree to show how far behind its target it is and whether a merge would conflict**.
 - **Epic:** EPIC-16
 - **Priority:** High
@@ -44,7 +44,7 @@
   - [ ] Tests with a temporary repository that build a clean merge, a behind but clean branch and a real conflict. Every text through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-1601
 
-**US-1603: Overlap check at Units Generation** 📋 Planned
+**US-1603: Overlap check at Units Generation** 📋 Planned, for v0.5.0
 - As a **developer**, in order to **keep units that touch the same files out of the same parallel batch**, I would like **THADEUS to flag likely overlap between units at Units Generation and offer a dependency edge between them**.
 - **Epic:** EPIC-16
 - **Priority:** Medium
@@ -58,7 +58,7 @@
   - [ ] Tests with the unit documents of two recorded intents in this repository as fixtures. Every text through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-0507
 
-**US-1604: Overlap warning at worktree Plan Approval** 📋 Planned
+**US-1604: Overlap warning at worktree Plan Approval** 📋 Planned, for v0.5.0
 - As a **developer**, in order to **redirect a unit before its code is written**, I would like **THADEUS to compare the code generation plans of running Bolts and warn me when two plan to change the same files**.
 - **Epic:** EPIC-16
 - **Priority:** High
@@ -71,7 +71,7 @@
   - [ ] Tests in `tests/main/planOverlap.test.js` with plan fixtures. Every text through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-1601, US-0507
 
-**US-1605: Set up every new worktree from a recipe, through Git's own hook** 📋 Planned
+**US-1605: Set up every new worktree from a recipe, through Git's own hook** 📋 Planned, for v0.5.0
 - As a **developer**, in order to **have a new worktree ready to build and test within a minute, whoever created it**, I would like **THADEUS to install a `post-checkout` hook that sets up each new worktree from a recipe the project commits**.
 - **Epic:** EPIC-16
 - **Priority:** High
@@ -89,7 +89,7 @@
 - **Notes:** Open question from the design: whether the hook should also skip other app-owned worktrees.
 - **Dependencies:** US-1601
 
-**US-1606: Keep build output out of AI-DLC's source fingerprint** 📋 Planned
+**US-1606: Keep build output out of AI-DLC's source fingerprint** 📋 Planned, for v0.5.0
 - As a **developer**, in order to **build and test inside a Bolt without invalidating its approvals**, I would like **this repository's build output to be excluded from AI-DLC's source fingerprint**.
 - **Epic:** EPIC-16
 - **Priority:** Medium
@@ -101,7 +101,7 @@
   - [ ] **Given** a project opened in THADEUS whose build output folder is not excluded, **then** the worktree view offers to add it, with a preview of the file change.
 - **Dependencies:** none
 
-**US-1607: Runtime slots, a port map and the worktree rules for agents** 📋 Planned
+**US-1607: Runtime slots, a port map and the worktree rules for agents** 📋 Planned, for v0.5.0
 - As a **developer**, in order to **run dev servers, databases and tests in several worktrees at once**, I would like **each worktree to get its own ports and resources, and every agent to be told how to use them**.
 - **Epic:** EPIC-16
 - **Priority:** High
@@ -116,7 +116,7 @@
 - **Notes:** Open question from the design: which base ports and databases each active project needs.
 - **Dependencies:** US-1605, US-0212
 
-**US-1608: Open an agent tab in any worktree, for free flight** 📋 Planned
+**US-1608: Open an agent tab in any worktree, for free flight** 📋 Planned, for v0.5.0
 - As a **developer**, in order to **give an agent a free task while another agent works in the main checkout**, I would like **to open an agent tab in a new or existing worktree, with the journal recording where each turn ran**.
 - **Epic:** EPIC-16
 - **Priority:** Medium
@@ -132,7 +132,7 @@
 - **Notes:** Open question from the design: how such a worktree is merged back.
 - **Dependencies:** US-1501, US-1502, US-1605
 
-**US-1609: Spec Kit features across worktrees** 📋 Planned
+**US-1609: Spec Kit features across worktrees** 📋 Planned, for v0.5.0
 - As a **developer**, in order to **work on two Spec Kit features at once**, I would like **THADEUS to show features in every worktree and to start a feature in a new worktree**.
 - **Epic:** EPIC-16
 - **Priority:** Medium
@@ -145,7 +145,7 @@
   - [ ] Tests extend the Spec Kit feature tests with a worktree fixture. Every text through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-1401, US-1605, US-1608
 
-**US-1610: Merge order and a rebase prompt after each merge** 📋 Planned
+**US-1610: Merge order and a rebase prompt after each merge** 📋 Planned, for v0.5.0
 - As a **developer**, in order to **merge a batch of Bolts with as few conflicts as possible**, I would like **THADEUS to suggest which Bolt to merge next and to help an agent rebase a Bolt that now conflicts**.
 - **Epic:** EPIC-16
 - **Priority:** Medium
@@ -158,7 +158,7 @@
   - [ ] Every text through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-1602
 
-**US-1611: Clean up worktrees through AI-DLC from the inventory** 📋 Planned
+**US-1611: Clean up worktrees through AI-DLC from the inventory** 📋 Planned, for v0.5.0
 - As a **developer**, in order to **remove finished worktrees without fear**, I would like **to discard, purge or prune them from the inventory, through the framework's own commands**.
 - **Epic:** EPIC-16
 - **Priority:** Medium
