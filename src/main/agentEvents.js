@@ -457,7 +457,6 @@ export function createAgentEventStore({
       const dedupeKey = `${projectId}:${activity.sessionId}:${activity.agentId ?? ''}:${activity.toolId ?? ''}:${activity.name}:${activity.atMs}`;
       if (importedActivity.has(dedupeKey)) return;
       importedActivity.add(dedupeKey);
-      if (importedActivity.size > 20000) importedActivity.delete(importedActivity.values().next().value);
       const session = sessions.get(activity.sessionId) ?? {
         projectId,
         tabId: 'agent:opencode',
@@ -473,7 +472,7 @@ export function createAgentEventStore({
     },
     /**
      * US-0079 FR3: one refresh's events (any order). Only those at or after the project's floor are taken in; the floor
-     * then rises to the newest event less IMPORT_LATE_MS, so the dedupe set only ever holds that window's keys.
+     * then rises to the newest event less IMPORT_LATE_MS, and the dedupe set keeps only the keys at or above it.
      * ponytail: the database is still read whole on every refresh; read rows newer than the floor if that shows.
      */
     ingestActivities(projectId, list) {
@@ -484,7 +483,13 @@ export function createAgentEventStore({
         this.ingestActivity({ projectId, ...activity });
         newest = Math.max(newest, activity.atMs);
       }
-      if (Number.isFinite(newest)) importedFloor.set(projectId, Math.max(floor, newest - IMPORT_LATE_MS));
+      if (!Number.isFinite(newest)) return;
+      const next = Math.max(floor, newest - IMPORT_LATE_MS);
+      importedFloor.set(projectId, next);
+      // The keys below the floor can never match again; dropping them bounds the set to one window of events, with no
+      // fixed cap that a busy window could outgrow (a cap evicted keys still inside it, and they came back as new).
+      for (const key of importedActivity)
+        if (key.startsWith(`${projectId}:`) && Number(key.slice(key.lastIndexOf(':') + 1)) < next) importedActivity.delete(key);
     },
     /** US-0058 FR1, FR3: remove database-derived rows and dedupe keys when their project closes. */
     clearImportedActivity(projectId) {
