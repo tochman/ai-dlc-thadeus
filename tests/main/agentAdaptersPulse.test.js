@@ -70,6 +70,22 @@ describe('the adapters carry the paths (FR3.1, FR5.3)', () => {
     expect(oc.activity.paths).toEqual([{ path: 'b.md', kind: 'write' }]);
   });
 
+  it('US-1503 FR2, FR2.1: a written file becomes `path`; a read, an outside path or one with .. gives none', () => {
+    const pre = (tool, input) => claude({ hook_event_name: 'PreToolUse', tool_name: tool, tool_use_id: 't1', tool_input: input });
+    expect(pre('Write', { file_path: `${ROOT}/src/a.js`, content: 'SECRET' })).toMatchObject({ path: 'src/a.js' });
+    expect(JSON.stringify(pre('Write', { file_path: `${ROOT}/src/a.js`, content: 'SECRET' }))).not.toContain('SECRET');
+    expect(pre('Read', { file_path: `${ROOT}/a.js` }).path).toBeUndefined();
+    expect(pre('Edit', { file_path: '/etc/passwd' }).path).toBeUndefined();
+    expect(pre('Edit', { file_path: '../other/x.js' }).path).toBeUndefined();
+    const oc = (input) =>
+      adapters.opencode.parse(
+        'activity',
+        Buffer.from(JSON.stringify({ type: 'session.tool.input.started', data: { sessionID: 'o1', callID: 'c1', tool: 'edit', input } }))
+      ).activity;
+    expect(oc({ filePath: 'b.md' }).path).toBe('b.md');
+    expect(oc({ filePath: '../b.md' }).path).toBeUndefined();
+  });
+
   it('no fixture tool input lets an absolute path, content or command text through', () => {
     for (const name of readdirSync(path.join(FIX, 'claude'))) {
       const body = JSON.parse(readFileSync(path.join(FIX, 'claude', name), 'utf8'));

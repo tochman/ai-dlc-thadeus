@@ -42,6 +42,16 @@ describe('fields (FR1)', () => {
     expect(await lines()).toEqual([{ sessionId: 's1', harness: 'claude', atMs: 1000, name: 'toolStart', tool: 'Bash', toolId: 't1' }]);
   });
 
+  it('US-1503 FR2, FR2.1: keeps a project-relative path and drops an absolute one or one with ..', async () => {
+    make();
+    journal.record(ev('toolStart', { tool: 'Write', toolId: 't1', path: 'src/a.js' }));
+    journal.record(ev('toolStart', { tool: 'Write', toolId: 't2', path: '/etc/passwd' }));
+    journal.record(ev('toolStart', { tool: 'Write', toolId: 't3', path: '../x.js' }));
+    journal.record(ev('toolStart', { tool: 'Write', toolId: 't4', path: { evil: 1 } }));
+    await journal.flushAll();
+    expect((await lines()).map((l) => l.path)).toEqual(['src/a.js', undefined, undefined, undefined]);
+  });
+
   it('never writes prompt, message or reasoning text', async () => {
     make();
     journal.record(ev('prompt', { prompt: 'add login', text: 'hello', message: 'm' }));

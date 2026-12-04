@@ -442,10 +442,11 @@ export default function App() {
   // One view at a time. Features needs the feature docs (US-0901 FR1.1); a view not offered falls back to the default (R-01).
   const views = shownViews(active?.detection.views, showFeatures);
   // US-0418 FR1.1: Pulse watches every open project, whatever its framework, so it sits outside the views table.
-  const offers = (id) => (id === 'pulse' && active !== null) || views.includes(id);
+  // US-1503 FR7.1: so does Free flight; a project with "Neither" has it as its default view.
+  const offers = (id) => (['pulse', 'freeflight'].includes(id) && active !== null) || views.includes(id);
   const defaultView = active?.detection.defaultView ?? 'intents';
   const view = offers(activeUi.view) ? activeUi.view : defaultView;
-  const firstLabel = { intents: t('app.intents'), specs: t('app.specs') }[defaultView] ?? t('app.setup');
+  const firstLabel = { intents: t('app.intents'), specs: t('app.specs'), freeflight: t('app.freeflight') }[defaultView] ?? t('app.setup');
   // A project with no framework yet shows AI-DLC's views disabled, as before US-1401; a Spec Kit one does not show them.
   const armShows = (id) => offers(id) || framework === null;
   const viewLabel =
@@ -456,6 +457,7 @@ export default function App() {
       cost: t('app.cost'),
       velocity: t('app.velocity'),
       pulse: t('app.pulse'),
+      freeflight: t('app.freeflight'),
       github: t('app.github')
     }[view] ?? firstLabel;
 
@@ -698,6 +700,11 @@ export default function App() {
             <ArmBlock current={!settingsView && view === 'pulse'} onClick={() => showView('pulse')} data-testid="arm-pulse">
               {t('app.pulse')}
             </ArmBlock>
+            {defaultView !== 'freeflight' && (
+              <ArmBlock current={!settingsView && view === 'freeflight'} onClick={() => showView('freeflight')} data-testid="arm-freeflight">
+                {t('app.freeflight')}
+              </ArmBlock>
+            )}
             {armShows('cost') && (
               <ArmBlock current={!settingsView && view === 'cost'} disabled={!offers('cost')} onClick={() => showView('cost')} data-testid="arm-cost">
                 {t('app.cost')}
@@ -814,7 +821,7 @@ export default function App() {
               <ProjectView
                 project={tab}
                 visible={!settingsView && tab.projectId === activeId}
-                view={tabUi.view}
+                view={ui[tab.projectId]?.view ?? tab.detection?.defaultView ?? tabUi.view} // US-1503 FR7.1: no chosen view opens the framework's own
                 section={tabUi.configSection}
                 aidlcTab={tabUi.aidlcTab}
                 teamSection={tabUi.teamSection}

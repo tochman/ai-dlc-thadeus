@@ -99,6 +99,18 @@ export default function FrameworkChoice({ projectId, root, setupProps = {} }) {
                 {scan.proposal === id && <span className="framework-choice-proposed">{t('frameworkChoice.proposed')}</span>}
               </button>
             ))}
+            {/* US-1503 FR7: Neither, Free flight; nothing to find and no setup. */}
+            <button
+              type="button"
+              aria-pressed={picked === 'none'}
+              className={`lcars-block lcars-block--${picked === 'none' ? 'active' : 'dark'} framework-choice-option`}
+              disabled={phase === 'saving'}
+              onClick={() => setPicked('none')}
+              data-testid="framework-choice-option-none"
+            >
+              <strong>{t('frameworkChoice.none')}</strong>
+              <span>{t('frameworkChoice.noneDescription')}</span>
+            </button>
           </div>
           <div className="setup-actions">
             <button className="btn btn-accent" disabled={!picked || phase === 'saving'} onClick={() => save(picked)} data-testid="framework-choice-confirm">

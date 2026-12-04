@@ -158,6 +158,7 @@
     "cost": "Kostnad",
     "velocity": "Takt",
     "pulse": "Astrometrik",
+    "freeflight": "Fri flygning",
     "github": "Version control",
     "settings": "Inställningar",
     "config": "Konfiguration",
@@ -1281,6 +1282,8 @@
     "timeout": "specify init blev inte klart inom 120 s. Projektet är som det var i appen."
   },
   "frameworkChoice": {
+    "none": "Inget",
+    "noneDescription": "Fri flygning: följ sessionerna utan ramverk",
     "title": "Välj projektets ramverk",
     "intro": "Appen följer ett ramverk per projekt. Inget skrivs i projektet innan du bekräftar.",
     "scanning": "Tittar på projektet…",
@@ -2467,5 +2470,23 @@
       "carry": "Överförd: den här prompten svarar på frågan som förra turen ställde",
       "free": "Inget tecken på AI-DLC eller Spec Kit: en fri prompt"
     }
+  },
+  "freeFlight": {
+    "title": "Fri flygning",
+    "total": "Projektets totalt {usd}",
+    "freeTurns": "{n, plural, one {# fri tur} other {# fria turer}}",
+    "open": "Detaljer",
+    "titleLabel": "Sessionens titel",
+    "rename": "Byt namn",
+    "turns": "Turer",
+    "files": "Filer",
+    "commits": "Commits",
+    "kind": {
+      "aidlc": "AI-DLC",
+      "speckit": "Spec Kit",
+      "free": "Fri"
+    },
+    "empty": "Ingen session med fria turer än.",
+    "loadFailed": "Kunde inte läsa sessionerna: {reason}"
   }
 }

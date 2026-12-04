@@ -193,7 +193,10 @@ const m = vi.hoisted(() => {
       unarchiveIntent: vi.fn(async () => ({ ok: true, files: ['f'] })),
       beforeArchive: vi.fn(async () => ({ branch: 'main', dirtyIndex: false })),
       commitArchive: vi.fn(async () => ({ state: 'waiting' })),
-      hasAgentSession: vi.fn(() => false)
+      hasAgentSession: vi.fn(() => false),
+      onTurn: vi.fn(async () => {}), // US-1503
+      writeTitle: vi.fn(async () => {}), // US-1503
+      commitsBetween: vi.fn(async () => []) // US-1503
     }
   };
 });
@@ -307,8 +310,11 @@ vi.mock('../../src/main/git.js', () => ({
   remoteStoryBranches: m.svc.remoteStoryBranches,
   storyMarkerHistory: m.svc.storyMarkerHistory,
   mergedPrLog: m.svc.mergedPrLog,
-  userEmail: m.svc.userEmail
+  userEmail: m.svc.userEmail,
+  commitsBetween: m.svc.commitsBetween
 }));
+vi.mock('../../src/main/speckitTokens.js', () => ({ createSpeckitTokens: () => ({ onTurn: m.svc.onTurn }) }));
+vi.mock('../../src/main/freeSessions.js', async (importOriginal) => ({ ...(await importOriginal()), writeTitle: m.svc.writeTitle }));
 vi.mock('../../src/main/setup.js', () => ({ getSetupInfo: m.svc.getSetupInfo, runSetup: m.svc.runSetup }));
 vi.mock('../../src/main/speckitSetup.js', () => ({ getSpeckitSetupInfo: m.svc.getSpeckitSetupInfo, runSpeckitSetup: m.svc.runSpeckitSetup }));
 vi.mock('../../src/main/frameworkChoice.js', () => ({ frameworkScan: m.svc.frameworkScan, chooseFramework: m.svc.chooseFramework }));
@@ -340,6 +346,12 @@ vi.mock('../../src/main/agentEvents.js', async (importOriginal) => {
       store.onAdded = (fn) => {
         m.onAdded = fn;
         return onAdded(fn);
+      };
+      const onSignal = store.onSignal; // US-1503: the turn-end subscribers, fired by hand
+      m.onSignal = [];
+      store.onSignal = (fn) => {
+        m.onSignal.push(fn);
+        return onSignal(fn);
       };
       return store;
     }
@@ -1259,6 +1271,84 @@ describe('US-1501 journal setting IPC (FR8, FR7.2)', () => {
     await expect(call('journal:get-setting', {}, 'nope')).rejects.toThrow('Okänt projekt: nope');
     await expect(call('journal:preview', {}, 'nope', true)).rejects.toThrow('Okänt projekt: nope');
     await expect(call('journal:set-setting', {}, 'nope', { share: true, retentionDays: 30 })).rejects.toThrow('Okänt projekt: nope');
+  });
+});
+
+describe('US-1503 free flight IPC (FR1, FR4.1, FR5)', () => {
+  const PLAIN = { framework: null, isAidlc: false };
+  const KIT = { framework: 'speckit', isAidlc: false, views: ['specs'], activeSpace: null, spaces: [] };
+  /** A temp project with one session journal `<harness>-<sessionId>.jsonl` made of `lines`. */
+  const withJournal = async (key, lines) => {
+    const { promises: fsp } = await import('node:fs');
+    const os = await import('node:os');
+    const nodePath = await import('node:path');
+    const root = await fsp.mkdtemp(nodePath.join(os.tmpdir(), 'ipc-free-'));
+    await fsp.mkdir(nodePath.join(root, '.thadeus/journal'), { recursive: true });
+    await fsp.writeFile(nodePath.join(root, `.thadeus/journal/${key}.jsonl`), lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
+    return { root, done: () => fsp.rm(root, { recursive: true, force: true }) };
+  };
+  const turn = (n, command) => [
+    { name: 'prompt', turn: n, atMs: n, command },
+    { name: 'stop', turn: n, atMs: n }
+  ];
+  const usageEnd = (projectId, sessionId) => ({ projectId, harness: 'claude', sessionId, kind: 'usage', parsed: { usage: { cost: 1 } } });
+  const fire = async (note) => {
+    for (const fn of m.onSignal) fn(note);
+    await flush();
+    await new Promise((r) => setTimeout(r, 20));
+  };
+
+  it('freeflight:list returns the free sessions of the project with the total', async () => {
+    const { root, done } = await withJournal('claude-s1', turn(1));
+    try {
+      const { projectId } = await openProject(root, PLAIN);
+      const res = await call('freeflight:list', {}, projectId);
+      expect(res.sessions.map((s) => s.key)).toEqual(['claude-s1']);
+      expect(res.total).toMatchObject({ usd: 0 });
+    } finally {
+      await done();
+    }
+  });
+
+  it('freeflight:rename saves the title for the project root', async () => {
+    const { root, done } = await withJournal('claude-s1', turn(1));
+    try {
+      const { projectId } = await openProject(root, PLAIN);
+      await call('freeflight:rename', {}, projectId, 'claude-s1', 'Login fix');
+      expect(svc.writeTitle).toHaveBeenLastCalledWith(root, 'claude-s1', 'Login fix');
+    } finally {
+      await done();
+    }
+  });
+
+  it("a free turn's end writes the free token log, also outside Spec Kit", async () => {
+    const { root, done } = await withJournal('claude-s1', turn(1));
+    try {
+      const { projectId } = await openProject(root, PLAIN);
+      svc.onTurn.mockClear();
+      await fire(usageEnd(projectId, 's1'));
+      expect(svc.onTurn).toHaveBeenCalledWith(expect.objectContaining({ root, sessionId: 's1', bucket: 'free-claude-s1' }));
+    } finally {
+      await done();
+    }
+  });
+
+  it("a Spec Kit turn's end keeps its feature bucket, not the free one", async () => {
+    const { root, done } = await withJournal('claude-s2', turn(1, '/speckit-plan'));
+    try {
+      const { projectId } = await openProject(root, KIT);
+      svc.onTurn.mockClear();
+      await fire(usageEnd(projectId, 's2'));
+      expect(svc.onTurn).toHaveBeenCalledTimes(1);
+      expect(svc.onTurn.mock.calls[0][0].bucket).toBeUndefined();
+    } finally {
+      await done();
+    }
+  });
+
+  it('both channels refuse an unknown project', async () => {
+    await expect(call('freeflight:list', {}, 'nope')).rejects.toThrow('Okänt projekt: nope');
+    await expect(call('freeflight:rename', {}, 'nope', 'claude-s1', 'x')).rejects.toThrow('Okänt projekt: nope');
   });
 });
 

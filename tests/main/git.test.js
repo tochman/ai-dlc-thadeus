@@ -7,6 +7,7 @@ import {
   behindCount,
   catFileBatch,
   changedFiles,
+  commitsBetween,
   getGitStatus,
   getRemoteChanges,
   listReleaseTags,
@@ -35,6 +36,30 @@ function fakeExec(responses) {
 }
 
 const REPO = { 'rev-parse --is-inside-work-tree': 'true\n', 'rev-parse --abbrev-ref HEAD': 'feature/x\n' };
+
+describe('commitsBetween (US-1503 FR3, FR3.2)', () => {
+  it('lists the commits of a..b as {hash, subject}', async () => {
+    const { exec } = fakeExec({ 'log --format=%H%x09%s aaa..bbb': 'c1\tfeat: one\nc2\tfix: two\tthree\n' });
+    expect(await commitsBetween(PROJECT, 'aaa', 'bbb', { exec })).toEqual([
+      { hash: 'c1', subject: 'feat: one' },
+      { hash: 'c2', subject: 'fix: two\tthree' }
+    ]);
+  });
+
+  it('runs no git when the HEAD did not change or a side is missing', async () => {
+    const { exec, calls } = fakeExec({});
+    expect(await commitsBetween(PROJECT, 'aaa', 'aaa', { exec })).toEqual([]);
+    expect(await commitsBetween(PROJECT, null, 'bbb', { exec })).toEqual([]);
+    expect(await commitsBetween(PROJECT, 'aaa', undefined, { exec })).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+
+  it('gives [] when git fails or a head looks like an option', async () => {
+    const { exec } = fakeExec({});
+    expect(await commitsBetween(PROJECT, 'aaa', 'bbb', { exec })).toEqual([]);
+    expect(await commitsBetween(PROJECT, '--output=x', 'bbb', { exec })).toEqual([]);
+  });
+});
 
 describe('getGitStatus', () => {
   it('reports branch, upstream, ahead/behind and uncommitted files split into aidlc/ and other (FR3.5, FR3.1)', async () => {

@@ -5,6 +5,7 @@
 // working tree, the index or a ref.
 // US-0606/US-0607 add the release planning helpers at the end (worktree, push), which never touch the person's checkout.
 // US-1306 adds `log main --first-parent --numstat` and `cat-file --batch`, which only read.
+// US-1503 adds `log --format=%H%x09%s a..b` for a free session's commits.
 import { runFixed } from './exec.js';
 import { readJsonSafe } from './projectAccess.js';
 import { t } from '../shared/i18n.js';
@@ -196,6 +197,27 @@ export async function mergedPrLog(root, { exec } = {}) {
   } catch (err) {
     console.info('git log över main gick inte, AI-andelen saknar PR:er:', err.message);
     return null;
+  }
+}
+
+/**
+ * US-1503 FR3, FR3.2: the commits made between two HEADs, `[{hash, subject}]`. No git runs when the HEAD did not change
+ * or a side is missing; failing git or a head that looks like an option gives [] and a log line.
+ */
+export async function commitsBetween(root, from, to, { exec } = {}) {
+  if (!from || !to || from === to) return [];
+  try {
+    const out = await git(root, ['log', '--format=%H%x09%s', `${safeArg(from, 'ref')}..${safeArg(to, 'ref')}`], exec);
+    return String(out)
+      .split('\n')
+      .filter(Boolean)
+      .map((l) => {
+        const [hash, ...subject] = l.split('\t');
+        return { hash, subject: subject.join('\t') };
+      });
+  } catch (err) {
+    console.info(`[free flight] no commits for ${from}..${to}: ${err.message}`);
+    return [];
   }
 }
 

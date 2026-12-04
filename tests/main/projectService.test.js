@@ -109,6 +109,11 @@ describe('projectService.detectProject', () => {
     expect(res).toMatchObject({ framework: 'aidlc', source: 'file', reason: null, isAidlc: true, activeSpace: 'team', spaces: ['team'] });
   });
 
+  it('US-1503 FR7: a saved none is followed with the Free flight views, even with a framework folder present', async () => {
+    const res = await detectProject(await fixture({ spaces: ['default'], saved: { version: 1, framework: 'none' } }));
+    expect(res).toMatchObject({ framework: 'none', source: 'file', reason: null, defaultView: 'freeflight', isAidlc: false, activeSpace: null });
+  });
+
   it('US-1408 BR1.4: an unusable file with an empty aidlc/spaces/ gives no framework and today’s reason', async () => {
     const empty = await detectProject(await fixture({ spaces: [], saved: '[]' }));
     expect(empty).toMatchObject({ framework: null, source: 'detected', isAidlc: false });

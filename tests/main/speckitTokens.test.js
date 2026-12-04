@@ -228,6 +228,26 @@ describe('the write boundary (US-1409 BR3.1, BR3.2, NFR3.1, NFR3.4, W1)', () => 
     for (const p of all.filter((p) => p.startsWith(root + path.sep))) expect(path.relative(root, p).startsWith('.thadeus')).toBe(true);
   });
 
+  it('US-1503 FR4.1: a free turn writes only its own turn to .thadeus/tokens/free-<harness>-<sessionId>.json', async () => {
+    await feature('001-login');
+    const t = tokens();
+    await writeTranscript([prompt(T0), call('msg_a', T0 + 1, { input: 7 }), prompt(T0 + 10), call('msg_b', T0 + 11, { input: 100 })]);
+    await t.onTurn({ root, harness: 'claude', sessionId: 's1', transcriptPath: transcript, bucket: 'free-claude-s1' });
+    expect((await bucket('free-claude-s1')).map((r) => r.input)).toEqual([100]);
+    expect(await bucket('speckit-project')).toBeNull();
+    expect(await bucket('speckit-001-login')).toBeNull();
+  });
+
+  it('US-1503 FR4.1: a turn that is not free (bucket null) writes nothing but moves the cursor, so the next free turn counts only itself', async () => {
+    const t = tokens();
+    await writeTranscript([prompt(T0), call('msg_a', T0 + 1, { input: 7 })]);
+    await t.onTurn({ root, harness: 'claude', sessionId: 's1', transcriptPath: transcript, bucket: null });
+    await expect(fs.access(path.join(root, '.thadeus'))).rejects.toThrow();
+    await writeTranscript([prompt(T0), call('msg_a', T0 + 1, { input: 7 }), prompt(T0 + 10), call('msg_b', T0 + 11, { input: 3 })]);
+    await t.onTurn({ root, harness: 'claude', sessionId: 's1', transcriptPath: transcript, bucket: 'free-claude-s1' });
+    expect((await bucket('free-claude-s1')).map((r) => r.input)).toEqual([3]);
+  });
+
   it('runs two turns of one project one after the other, so a call is credited once', async () => {
     const t = tokens();
     await writeTranscript([prompt(T0), call('msg_1', T0 + 1)]);

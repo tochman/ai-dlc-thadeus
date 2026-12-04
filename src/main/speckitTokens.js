@@ -176,14 +176,18 @@ async function bucketsOf(root, { earlier, turn }) {
 export function createSpeckitTokens({ userDataDir, projectsDir, ratesOf, now = Date.now, write = (...args) => writeAtomic(...args) }) {
   const queues = new Map(); // project root -> the last queued turn
 
-  async function credit({ root, harness, sessionId, transcriptPath, usage }) {
+  async function credit({ root, harness, sessionId, transcriptPath, usage, bucket: free }) {
+    if (typeof free === 'string' && (!/^free-[\w.-]+$/.test(free) || free.includes('..'))) throw new Error(`bad free bucket: ${free}`);
     const cursor = await readCursor(userDataDir, root);
     const key = harness === 'opencode' ? `opencode:${sessionId}` : `claude:${transcriptPath}`;
     const prev = cursor.sessions[key] ?? null;
     const found = harness === 'opencode' ? opencodeUsage(usage, prev) : await claudeUsage(transcriptPath, prev, { projectsDir, ratesOf, root });
     if (!found || (prev && !hasUsage(found.turn))) return;
     const at = now();
-    for (const [bucket, part] of await bucketsOf(root, found)) {
+    // US-1503 FR4.1: a free turn credits only its own turn to its session's bucket; a turn that is not free (null) only
+    // moves the cursor. Undefined keeps the Spec Kit buckets.
+    const parts = free === undefined ? await bucketsOf(root, found) : new Map(free && hasUsage(found.turn) ? [[free, found.turn]] : []);
+    for (const [bucket, part] of parts) {
       try {
         await writeReadings(root, bucket, mergeReading(await readReadings(root, bucket), part, at), write);
       } catch (err) {

@@ -228,5 +228,10 @@ contextBridge.exposeInMainWorld('bridge', {
     getSetting: call('journal:get-setting'),
     preview: call('journal:preview'),
     setSetting: call('journal:set-setting')
+  },
+  // The Free flight view (US-1503 FR6): a project id, a session key and a title cross the bridge.
+  freeFlight: {
+    list: call('freeflight:list'),
+    rename: call('freeflight:rename')
   }
 });

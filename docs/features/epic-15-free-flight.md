@@ -10,7 +10,7 @@
 
 **Stories:** US-1501–US-1506
 
-**Status (2026-12-04):** ✅ US-1501–US-1502 done, for v0.4.0. 📋 US-1503 planned, for v0.4.0. 🚧 US-1504 in progress, for v0.4.1. 📋 US-1505–US-1506 planned, for v0.4.1.
+**Status (2026-12-04):** ✅ US-1501–US-1502 done, for v0.4.0. 🚧 US-1503 in progress, for v0.4.0. 🚧 US-1504 in progress, for v0.4.1. 📋 US-1505–US-1506 planned, for v0.4.1.
 
 ---
 
@@ -50,19 +50,19 @@
 - **Spike result (2026-12-04):** Yes for Claude Code: the `Session` in `HUMAN_TURN` and `HOST_TURN` is the Claude session id, the same `session_id` the hooks send (checked against the transcript files). For opencode it is the opencode id (`ses_…`) when AI-DLC's opencode plugin wrote the entry, but many opencode sessions never appear in the log, so the shard-growth rule is still needed.
 - **Dependencies:** US-1501, US-1401
 
-**US-1503: The Free flight view: free sessions with files, commits and cost** 📋 Planned, for v0.4.0
+**US-1503: The Free flight view: free sessions with files, commits and cost** 🚧 In progress, for v0.4.0
 - As a **developer**, in order to **see and follow the tasks I gave my agents outside the framework**, I would like **a Free flight view in every project, listing those sessions with what they touched, what they committed and what they cost**.
 - **Epic:** EPIC-15
 - **Priority:** High
 - **Complexity:** Large
 - **Source:** GitHub issue [#109](https://github.com/tochman/ai-dlc-thadeus/issues/109)
 - **Acceptance Criteria:**
-  - [ ] **Given** a project that follows AI-DLC, **when** I ask the agent for a task without `/aidlc`, **then** a Free flight session shows with that turn, while the `/aidlc` turns of the same session link to their intent and are not counted as free.
-  - [ ] **Given** a folder with no framework, **then** it opens with the shared shell and Free flight, and the setup choice (US-1406) offers Neither, just free flight.
-  - [ ] **Given** a free session that edited three files and made one commit, **then** its detail lists the files (opening in the editor) and the commit, linked to its pull request when there is one.
-  - [ ] **Given** recorded token readings, **then** a session's cost counts only its free turns, and every free session plus every intent and Spec Kit feature adds up to the project total.
-  - [ ] **When** I rename a session, **then** the new title shows after a restart. A running session updates live.
-  - [ ] Renderer tests in Swedish, a Playwright check that a plain folder opens, every text through `t()` in Swedish and English, in the LCARS look.
+  - [x] **Given** a project that follows AI-DLC, **when** I ask the agent for a task without `/aidlc`, **then** a Free flight session shows with that turn, while the `/aidlc` turns of the same session link to their intent and are not counted as free.
+  - [x] **Given** a folder with no framework, **then** it opens with the shared shell and Free flight, and the setup choice (US-1406) offers Neither, just free flight.
+  - [x] **Given** a free session that edited three files and made one commit, **then** its detail lists the files (opening in the editor) and the commit, linked to its pull request when there is one.
+  - [x] **Given** recorded token readings, **then** a session's cost counts only its free turns, and every free session plus every intent and Spec Kit feature adds up to the project total.
+  - [x] **When** I rename a session, **then** the new title shows after a restart. A running session updates live.
+  - [x] Renderer tests in Swedish, a Playwright check that a plain folder opens, every text through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-1501, US-1502, US-1401, US-1406, US-1409
 
 **US-1504: Rebuild free sessions from agent transcripts** 🚧 In progress, for v0.4.1

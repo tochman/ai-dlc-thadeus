@@ -2,7 +2,8 @@
 // `.thadeus/journal/<harness>-<sessionId>.jsonl`, with only whitelisted fields, turn numbers, the prompt's leading
 // slash command and git state at each turn's edges. Lines are appended in batches, never synchronously, and a failed
 // write is logged and never thrown, so the activity feed and the agent tab go on. US-1502 FR4.1: each turn edge also
-// carries `shard`, the byte size of this clone's audit shard, when `shardSize()` gives a number.
+// carries `shard`, the byte size of this clone's audit shard, when `shardSize()` gives a number. US-1503 FR2: a tool
+// start may carry `path`, the project-relative file it writes, so free flight can list the files a session changed.
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { runFixed } from './exec.js';
@@ -20,9 +21,13 @@ const HARNESS = /^[a-z][\w-]{0,31}$/;
 const COMMAND = /^\/[\w:.-]{1,64}$/;
 const TURN_END = new Set(['stop', 'idle', 'error']);
 
+/** US-1503 FR2.1: a written file's path, only relative to the project: not absolute, not from home, no `..` segment. */
+const safePath = (p) => typeof p === 'string' && p.length > 0 && !p.startsWith('/') && !p.startsWith('~') && !p.split('/').includes('..');
+
 function pick(ev) {
   const line = {};
   for (const key of FIELDS) if (ev[key] != null) line[key] = ev[key];
+  if (safePath(ev.path)) line.path = ev.path;
   return line;
 }
 

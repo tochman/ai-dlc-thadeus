@@ -20,7 +20,7 @@ import { t } from '../shared/i18n.js';
 import { isArchived, isFinished } from '../shared/intentArchive.js';
 import { viewFields } from '../shared/frameworkViews.js';
 import { PROJECT_FILE, readProjectFile } from './projectFile.js';
-import { readReadings } from './tokenReadings.js';
+import { readReadings, tokenTotals } from './tokenReadings.js';
 import { overviewRework } from './rework.js'; // US-1301
 import { qualityOf } from './parsers/quality.js'; // US-1305
 
@@ -71,6 +71,7 @@ export async function foundFrameworks(root) {
 function pickFramework(found, read) {
   if (!read.ok && read.reason === 'missing') return { framework: null, source: 'ask' }; // no saved choice: the choice screen
   const saved = read.ok ? read.value.framework : null;
+  if (saved === 'none') return { framework: 'none', source: 'file' }; // US-1503 FR7: Neither needs no folder
   if (found[saved] === true) return { framework: saved, source: 'file' };
   if (found.aidlc) return { framework: 'aidlc', source: 'detected' };
   if (found.speckit) return { framework: 'speckit', source: 'detected' };
@@ -336,9 +337,15 @@ async function buildDetail(root, space, dirName, prev) {
 /**
  * Reads AI-DLC's usage ledger (read-only, root-confined). Never throws: a missing or broken
  * ledger only hides the cost views (FR1.5, NFR3); a half-written one keeps the last good value (FR5.3).
- * @returns {Promise<{available: true, ledger: object, stale?: boolean, warning?: string} | {available: false, reason: string}>}
+ * US-1503 FR4.2: `tokens` adds the token logs' totals (`tokenTotals`), the free sessions' among them.
+ * ponytail: reads every token log on each call; cache by folder mtime if a project keeps hundreds.
+ * @returns {Promise<({available: true, ledger: object, stale?: boolean, warning?: string} | {available: false, reason: string}) & {tokens: object}>}
  */
 export async function loadCost(root) {
+  return { ...(await loadLedger(root)), tokens: await tokenTotals(root) };
+}
+
+async function loadLedger(root) {
   const res = await readJsonSafe(root, LEDGER_PATH);
   const valid = res.ok && res.value && typeof res.value === 'object' && !Array.isArray(res.value);
   if (valid) {
