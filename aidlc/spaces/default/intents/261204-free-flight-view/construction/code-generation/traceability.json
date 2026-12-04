@@ -1,16 +1,110 @@
 {
-  "story": "US-1503",
-  "requirements": {
-    "FR1": { "code": ["src/main/freeSessions.js", "src/main/ipc.js", "src/preload/index.js", "src/renderer/FreeFlightView.jsx"], "tests": ["tests/main/freeSessions.test.js", "tests/renderer/FreeFlightView.test.jsx"] },
-    "FR2": { "code": ["src/main/journal.js", "src/main/agentAdapters.js", "src/renderer/FreeFlightView.jsx"], "tests": ["tests/main/journal.test.js", "tests/main/agentAdaptersPulse.test.js", "tests/renderer/FreeFlightView.test.jsx"] },
-    "FR3": { "code": ["src/main/git.js", "src/main/freeSessions.js", "src/renderer/FreeFlightView.jsx"], "tests": ["tests/main/git.test.js", "tests/main/freeSessions.test.js", "tests/renderer/FreeFlightView.test.jsx"] },
-    "FR4": { "code": ["src/main/speckitTokens.js", "src/main/tokenReadings.js", "src/main/freeSessions.js", "src/main/projectService.js"], "tests": ["tests/main/speckitTokens.test.js", "tests/main/freeSessions.test.js", "tests/main/projectService.test.js"] },
-    "FR5": { "code": ["src/main/freeSessions.js", "src/main/ipc.js", "src/renderer/FreeFlightView.jsx"], "tests": ["tests/main/freeSessions.test.js", "tests/main/ipc.test.js", "tests/renderer/FreeFlightView.test.jsx"] },
-    "FR6": { "code": ["src/renderer/FreeFlightView.jsx"], "tests": ["tests/renderer/FreeFlightView.test.jsx"] },
-    "FR7": { "code": ["src/main/projectFile.js", "src/main/frameworkChoice.js", "src/shared/frameworkViews.js", "src/renderer/FrameworkChoice.jsx", "src/renderer/ProjectView.jsx", "src/renderer/App.jsx"], "tests": ["tests/main/projectFile.test.js", "tests/main/frameworkChoice.test.js", "tests/main/frameworkViews.test.js", "tests/main/journalSetting.test.js", "tests/renderer/FrameworkChoice.test.jsx", "tests/renderer/AppShell.test.jsx", "tests/e2e/freeFlight.spec.js"] },
-    "FR8": { "code": ["src/renderer/FreeFlightView.jsx", "src/shared/locales/sv.json", "src/shared/locales/en.json"], "tests": ["tests/main/i18nKeys.test.js", "tests/renderer/FreeFlightView.test.jsx"] },
-    "NFR1": { "code": ["src/main/journal.js"], "tests": ["tests/main/journal.test.js"] },
-    "NFR2": { "code": ["src/main/freeSessions.js"], "tests": ["tests/main/freeSessions.test.js"] },
-    "NFR3": { "code": [], "tests": ["tests/e2e/freeFlight.spec.js", "tests/renderer/FreeFlightView.test.jsx"] }
-  }
+  "stage": "code-generation",
+  "upstream_ids": [
+    "FR1.1",
+    "FR1.2",
+    "FR1.3",
+    "FR2.1",
+    "FR2.2",
+    "FR3.1",
+    "FR3.2",
+    "FR4.1",
+    "FR4.2",
+    "FR5",
+    "FR6",
+    "FR7.1",
+    "FR7.2",
+    "FR8",
+    "NFR1",
+    "NFR2",
+    "NFR3"
+  ],
+  "deferred_ids": [],
+  "coverage": [
+    {
+      "id": "FR1.1",
+      "status": "OK",
+      "target": "src/main/freeSessions.js"
+    },
+    {
+      "id": "FR1.2",
+      "status": "OK",
+      "target": "src/main/freeSessions.js"
+    },
+    {
+      "id": "FR1.3",
+      "status": "OK",
+      "target": "src/main/freeSessions.js"
+    },
+    {
+      "id": "FR2.1",
+      "status": "OK",
+      "target": "src/main/journal.js"
+    },
+    {
+      "id": "FR2.2",
+      "status": "OK",
+      "target": "src/main/journal.js"
+    },
+    {
+      "id": "FR3.1",
+      "status": "OK",
+      "target": "src/main/git.js"
+    },
+    {
+      "id": "FR3.2",
+      "status": "OK",
+      "target": "src/main/git.js"
+    },
+    {
+      "id": "FR4.1",
+      "status": "OK",
+      "target": "src/main/speckitTokens.js"
+    },
+    {
+      "id": "FR4.2",
+      "status": "OK",
+      "target": "src/main/speckitTokens.js"
+    },
+    {
+      "id": "FR5",
+      "status": "OK",
+      "target": "src/main/freeSessions.js"
+    },
+    {
+      "id": "FR6",
+      "status": "OK",
+      "target": "src/renderer/FreeFlightView.jsx"
+    },
+    {
+      "id": "FR7.1",
+      "status": "OK",
+      "target": "src/main/projectFile.js"
+    },
+    {
+      "id": "FR7.2",
+      "status": "OK",
+      "target": "src/main/projectFile.js"
+    },
+    {
+      "id": "FR8",
+      "status": "OK",
+      "target": "src/renderer/FreeFlightView.jsx"
+    },
+    {
+      "id": "NFR1",
+      "status": "OK",
+      "target": "src/main/journal.js"
+    },
+    {
+      "id": "NFR2",
+      "status": "OK",
+      "target": "src/main/freeSessions.js"
+    },
+    {
+      "id": "NFR3",
+      "status": "OK",
+      "target": "tests/e2e/freeFlight.spec.js"
+    }
+  ]
 }

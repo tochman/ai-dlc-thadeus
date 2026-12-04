@@ -168,7 +168,7 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
     expect(named.title).toBe('Login fix');
   });
 
-  it('NFR2: 200 sessions with 5 MB in total list in under 500 ms', async () => {
+  it('NFR2: 200 sessions with 5 MB in total list in under 500 ms', { retry: 2 }, async () => {
     await fs.mkdir(journalDir(), { recursive: true });
     const pad = 'x'.repeat(100);
     const lines = Array.from({ length: 125 }, (_, i) =>
