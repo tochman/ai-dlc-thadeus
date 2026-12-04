@@ -1002,3 +1002,313 @@
 **Message Id**: 0ad952c0
 
 ---
+
+## Session End
+**Timestamp**: 2026-12-04T07:48:02Z
+**Event**: SESSION_ENDED
+**Reason**: clear
+
+---
+
+## Session Start
+**Timestamp**: 2026-12-04T07:48:03Z
+**Event**: SESSION_STARTED
+**Source**: clear
+**Session**: 5a93d96c-0392-4307-9ba6-5f014f1b86f2
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-04T07:48:11Z
+**Event**: HUMAN_TURN
+**Session**: 5a93d96c-0392-4307-9ba6-5f014f1b86f2
+**Origin**: person
+**Source**: typed
+**Reply**: command
+**Message Id**: 814ade5e
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261204-turn-kinds/construction/code-generation/code-generation-questions.md","entries":{"Plan Approval":"ca60a19b4813604c"}}
+
+---
+
+## Workflow Unparked
+**Timestamp**: 2026-12-04T07:48:20Z
+**Event**: WORKFLOW_UNPARKED
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-12-04T07:48:30Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: build-and-test
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-04T07:48:48Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: a90c2962463c19d37
+**Message**: <analysis>\nThe user cleared the session and ran `/aidlc --resume` to carry on with the active AI-DLC workflow. The session-start context described the active work as scope ultra-express, phase CONSTRU
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-04T08:10:28Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261204-turn-kinds/construction/code-generation/traceability.json
+**Context**: construction > code-generation > traceability.json
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-12-04T08:10:30Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: build-and-test
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-04T08:11:01Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: ad431b01d9bd31e47
+**Message**: <analysis>\nSession flow: the user ran /aidlc --resume. The work was parked; I unparked it and loaded the rule parts. The engine then returned a run-stage for build-and-test: intent 261204-turn-kinds, 
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-04T08:11:10Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261204-turn-kinds/construction/build-and-test/build-instructions.md
+**Context**: construction > build-and-test > build-instructions.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-04T08:11:14Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261204-turn-kinds/construction/build-and-test/integration-test-instructions.md
+**Context**: construction > build-and-test > integration-test-instructions.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-04T08:11:19Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261204-turn-kinds/construction/build-and-test/test-results.md
+**Context**: construction > build-and-test > test-results.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-04T08:11:21Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261204-turn-kinds/construction/build-and-test/cross-unit-traceability.md
+**Context**: construction > build-and-test > cross-unit-traceability.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-04T08:11:26Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261204-turn-kinds/construction/build-and-test/build-and-test-summary.md
+**Context**: construction > build-and-test > build-and-test-summary.md
+
+---
+
+## Stage Awaiting Approval
+**Timestamp**: 2026-12-04T08:11:27Z
+**Event**: STAGE_AWAITING_APPROVAL
+**Stage**: build-and-test
+**Next Stage**: deployment-pipeline
+**Brief Digest**: none
+**Sensor State**: required-sections@aidlc/spaces/default/intents/261204-turn-kinds/construction/build-and-test/build-instructions.md=not-run; required-sections@aidlc/spaces/default/intents/261204-turn-kinds/construction/build-and-test/build-and-test-summary.md=not-run; required-sections@aidlc/spaces/default/intents/261204-turn-kinds/construction/build-and-test/test-results.md=not-run; required-sections@aidlc/spaces/default/intents/261204-turn-kinds/construction/build-and-test/cross-unit-traceability.md=not-run; required-sections@aidlc/spaces/default/intents/261204-turn-kinds/construction/build-and-test/integration-test-instructions.md=not-run; upstream-coverage@aidlc/spaces/default/intents/261204-turn-kinds/construction/build-and-test/build-instructions.md=not-run
+**Open Decisions**: 0
+**Question Id**: 57af3d7d
+**Question Type**: gate
+**Question Chat**: 5a93d96c-0392-4307-9ba6-5f014f1b86f2
+**Question Shows**: sha256:403fd56cb186f4338d2b83aa49686622ddb36c130684a684e89c10e2a3b84737
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-04T08:11:52Z
+**Event**: HUMAN_TURN
+**Session**: 5a93d96c-0392-4307-9ba6-5f014f1b86f2
+**Origin**: person
+**Source**: picker
+**Picked**: ["Approve"]
+**Message Id**: 25a8cff7
+**Open Questions**: 57af3d7d
+
+---
+
+## Question Replied
+**Timestamp**: 2026-12-04T08:11:52Z
+**Event**: QUESTION_REPLIED
+**Session**: 5a93d96c-0392-4307-9ba6-5f014f1b86f2
+**Question**: Build and Test for US-1502 (turn kinds) passed: 3772 tests, 95.21% line coverage, ESLint and Prettier clean. Approve it?
+**Reply**: Approve
+**Options**: ["Approve","Request Changes"]
+
+---
+
+## Gate Approved
+**Timestamp**: 2026-12-04T08:11:56Z
+**Event**: GATE_APPROVED
+**Stage**: build-and-test
+**User Input**: Approve
+**Person Reply**: Approve
+**Message Id**: 25a8cff7
+**Brief Digest**: none
+
+---
+
+## Stage Completion
+**Timestamp**: 2026-12-04T08:11:56Z
+**Event**: STAGE_COMPLETED
+**Stage**: build-and-test
+**Validation Basis**: {"graphContract":"sha256:1aed809bd5f1f235d6ab1b1495c41997dd8cc201478d4991c474c4f1638a2b55","inputs":[{"artifact":"code-generation-plan","contentHash":"sha256:1039cc7fca413eeb82e6b173372a1bfd61b86323fa00f6554b9e8b85f5e9b1fc","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:ccf4627a0bf3f89cb5d75d70a24f776d82628f30afac36fef50b12a19e641269"},{"artifact":"code-summary","contentHash":"sha256:7d96318d96e9951258e80e5eb91915725588917fbece85aef7130e4bc2050e1d","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:e10aadcc3879ea1f9f636e30ec83aa9dfd6ee779345ddf75234d1716bcebb8d6"},{"artifact":"unit-test-instructions","contentHash":"sha256:55c46aca5365ec2f1f4473e12bca7fd5f844092810e55f1cc8d5beeb86cc168c","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:48b2e818d36fe613a4c90f8fb1f85bec79a737d3bc46debdc6906f78f4811c19"}],"outputs":[{"artifact":"build-and-test-summary","contentHash":"sha256:f8482fb5dbbc290c2c7cc46ca3fe1f7b03a7bf39eb49a97103b1b9355edfc4fb","instanceCount":1,"presentCount":1,"producer":"build-and-test","required":true,"structureHash":"sha256:ebdb29f9461d9f1230db1de4d9d30480ee08bc8a33bf78904746d8b43a49208b"},{"artifact":"build-instructions","contentHash":"sha256:92e9ed711b60b3e77a19240942a775828222fae95c717606e8aa8508529cacee","instanceCount":1,"presentCount":1,"producer":"build-and-test","required":true,"structureHash":"sha256:af31f483fd7a76c433547dafba64ce7cc279a59c0dc7e5740b516b263b8ca93c"},{"artifact":"build-test-results","contentHash":"sha256:40d0903dde5802f3c15b4ba3ae845bd9a18b116285f4cd72f64ee4d4130e00d5","instanceCount":1,"presentCount":1,"producer":"build-and-test","required":true,"structureHash":"sha256:740d04e0a16a0763a0f6b24d86f30621bf54f89d83ad969e12d2ab4e422c1b70"},{"artifact":"cross-unit-traceability","contentHash":"sha256:bcb52087a103ddb9ac087a897eb1b37e202fc81d05c33cab6f84197f28bb5de8","instanceCount":1,"presentCount":1,"producer":"build-and-test","required":true,"structureHash":"sha256:ecaf23a7faa348c56af8fe5d2abee4231cefc0c9cb8dd66e0dab2aceb6e90a71"},{"artifact":"integration-test-instructions","contentHash":"sha256:f9abe5aab2d2c22c10cc8da6c30b9894ee731717081dda2dd658f454937a67e5","instanceCount":1,"presentCount":1,"producer":"build-and-test","required":false,"structureHash":"sha256:0884e7c46923e1131e2fc954be2fa58bc60f327798fd97a31b9bd90ef995c3e2"}],"projectType":"brownfield","schema":3}
+**Details**: Stage Build and Test approved by gate
+**Tokens In**: 44
+**Tokens Out**: 8440
+**Cache Read**: 2080906
+**Cache Write**: 251512
+**Cost USD**: 2.60
+**By Model**: opus-5-5=2.60
+**By Agent**: main=2.60
+**Tokens By Model**: opus-5-5=44/8.4k/2.1M/251.5k
+**Tokens By Agent**: main=44/8.4k/2.1M/251.5k
+
+---
+
+## Phase Completion
+**Timestamp**: 2026-12-04T08:11:56Z
+**Event**: PHASE_COMPLETED
+**From phase**: construction
+**To phase**: operation
+**Stages completed**: 6
+
+---
+
+## Phase Verification
+**Timestamp**: 2026-12-04T08:11:56Z
+**Event**: PHASE_VERIFIED
+**Phase boundary**: construction → operation
+
+---
+
+## Phase Start
+**Timestamp**: 2026-12-04T08:11:56Z
+**Event**: PHASE_STARTED
+**Phase**: operation
+**Scope**: ultra-express
+
+---
+
+## Stage Start
+**Timestamp**: 2026-12-04T08:11:56Z
+**Event**: STAGE_STARTED
+**Stage**: deployment-pipeline
+**Agent**: aidlc-pipeline-deploy-agent
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-12-04T08:12:41Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: deployment-pipeline
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-04T08:13:03Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: af1c7856658f49807
+**Message**: <analysis>\nSession flow:\n- The user ran `/aidlc --resume`.\n- Build-and-test was in progress. I fixed the traceability.json shape and the coverage check passed.\n- I wrote five stage files, reported awa
+
+---
+
+## Stage Awaiting Approval
+**Timestamp**: 2026-12-04T08:13:21Z
+**Event**: STAGE_AWAITING_APPROVAL
+**Stage**: deployment-pipeline
+**Next Stage**: deployment-execution
+**Brief Digest**: none
+**Sensor State**: required-sections@aidlc/spaces/default/intents/261204-turn-kinds/operation/deployment-pipeline/cd-config.md=not-run; required-sections@aidlc/spaces/default/intents/261204-turn-kinds/operation/deployment-pipeline/deployment-strategy.md=not-run; required-sections@aidlc/spaces/default/intents/261204-turn-kinds/operation/deployment-pipeline/rollback-runbook.md=not-run; required-sections@aidlc/spaces/default/intents/261204-turn-kinds/operation/deployment-pipeline/deployment-pipeline-questions.md=not-run; upstream-coverage@aidlc/spaces/default/intents/261204-turn-kinds/operation/deployment-pipeline/cd-config.md=not-run
+**Open Decisions**: 0
+**Question Id**: e712690f
+**Question Type**: gate
+**Question Chat**: 5a93d96c-0392-4307-9ba6-5f014f1b86f2
+**Question Shows**: sha256:f162b01cc7422a17f08d9e25a08773fbd8a718b45828e842cf879c2134c5482d
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-04T08:13:32Z
+**Event**: HUMAN_TURN
+**Session**: 5a93d96c-0392-4307-9ba6-5f014f1b86f2
+**Origin**: person
+**Source**: picker
+**Picked**: ["Approve"]
+**Message Id**: 8251ecfa
+**Open Questions**: e712690f
+
+---
+
+## Question Replied
+**Timestamp**: 2026-12-04T08:13:33Z
+**Event**: QUESTION_REPLIED
+**Session**: 5a93d96c-0392-4307-9ba6-5f014f1b86f2
+**Question**: 🚀 The Deployment Pipeline step is ready for your review in aidlc/spaces/default/intents/261204-turn-kinds/operation/deployment-pipeline/. US-1502 changes no workflow file. It ships in v0.4.0 through the usual tag-driven release. The rollback is fix forward: mark the release as a prerelease and ship v0.4.1. Approve?
+**Reply**: Approve
+**Options**: ["Approve","Request Changes"]
+
+---
+
+## Gate Approved
+**Timestamp**: 2026-12-04T08:13:37Z
+**Event**: GATE_APPROVED
+**Stage**: deployment-pipeline
+**User Input**: Approve
+**Person Reply**: Approve
+**Message Id**: 8251ecfa
+**Brief Digest**: none
+
+---
+
+## Stage Completion
+**Timestamp**: 2026-12-04T08:13:37Z
+**Event**: STAGE_COMPLETED
+**Stage**: deployment-pipeline
+**Validation Basis**: {"graphContract":"sha256:df6962deab365ec2f79f186c672b0f382b3fff1ebf396ae0771425695c8f11eb","inputs":[{"artifact":"ci-config","contentHash":"sha256:4b3d1a0ed4aa12309dd1a5f1daf26703d12d7c35b4fa536eef84ce60bd12409b","instanceCount":1,"presentCount":0,"producer":"ci-pipeline","required":true,"structureHash":"sha256:47fb3692b909b4e9be50d9502efc8e124b2765df93642141a1b0bdab2b09913a"},{"artifact":"cicd-pipeline","contentHash":"sha256:c7ff0d5175a562ed79b0349c511c7b42282f2291373c410848f1d369de7baecc","instanceCount":1,"presentCount":0,"producer":"infrastructure-design","required":true,"structureHash":"sha256:54d79e0e0cf7f6de0bd89e49ad602298f75dd088b7650c6bb26a31f306e5eb67"},{"artifact":"infrastructure-specification","contentHash":"sha256:be55e7006bbf13fe5305916ad387cb3dc53d8530412d69cd2863b722491aae69","instanceCount":1,"presentCount":0,"producer":"infrastructure-design","required":true,"structureHash":"sha256:f65e525dfa5727e7ed148ef52050a12c7eaf1093a66fc3d460552ce401be880a"},{"artifact":"quality-gates","contentHash":"sha256:cc09221afafc7eb2eac99800510ca3753576fe391bb2913647e63f0bf75df6fb","instanceCount":1,"presentCount":0,"producer":"ci-pipeline","required":true,"structureHash":"sha256:1a75ea10a5c3dcd0126ca4acbbf3b78e5a2e08e9911b9200e9f53bbcbaec9b07"}],"outputs":[{"artifact":"cd-config","contentHash":"sha256:5d82f90f3e40c191549abbe39b2c4055dd820b7f273f376ee8f5e334bc5a1b05","instanceCount":1,"presentCount":1,"producer":"deployment-pipeline","required":true,"structureHash":"sha256:3bb844e969d0dd4cc033d00671c637e4716dce0d2b4359fbb8e71dd5fe963388"},{"artifact":"deployment-pipeline-questions","contentHash":"sha256:418dad4f36af9c21a30878a00c8b82ceff893a92c2148553f685d3c80da9d082","instanceCount":1,"presentCount":1,"producer":"deployment-pipeline","required":true,"structureHash":"sha256:935e0731e41938d6cd5fc04279a9fcfac585d3fb38a907cf8542f2364d4f1597"},{"artifact":"deployment-strategy","contentHash":"sha256:3bd846c4591a1d3ae5d44611ee3bfc4d54395854b7383186d7133219d8755221","instanceCount":1,"presentCount":1,"producer":"deployment-pipeline","required":true,"structureHash":"sha256:05289f9772496d60ba9bc2966c240793d8f62b7fcc16c8bd45f20e64c47a625e"},{"artifact":"rollback-runbook","contentHash":"sha256:6ca73e0f98024c75bef44ee24de69754bb496bbb88b17bfab6eec58e57ad950b","instanceCount":1,"presentCount":1,"producer":"deployment-pipeline","required":true,"structureHash":"sha256:481a57e79ea202b164172ee2689ee6cd7a3e07ba5d06003f2444b38f53353e91"}],"projectType":"brownfield","schema":3}
+**Details**: Stage Deployment Pipeline approved by gate
+**Tokens In**: 26
+**Tokens Out**: 3688
+**Cache Read**: 1300526
+**Cache Write**: 89352
+**Cost USD**: 1.05
+**By Model**: opus-5-5=1.05
+**By Agent**: main=1.05
+**Tokens By Model**: opus-5-5=26/3.7k/1.3M/89.4k
+**Tokens By Agent**: main=26/3.7k/1.3M/89.4k
+
+---
+
+## Stage Start
+**Timestamp**: 2026-12-04T08:13:37Z
+**Event**: STAGE_STARTED
+**Stage**: deployment-execution
+**Agent**: aidlc-pipeline-deploy-agent
+
+---
