@@ -90,6 +90,26 @@ export async function recordReading(root, dirName, reading) {
 }
 
 /**
+ * US-1503 FR4.2: the last reading of every `.thadeus/tokens/*.json`, as `{total, free, byKey}`: the sum over all files,
+ * the sum over the `free-*` ones, and each file's last reading by its key. No folder gives zeros; a bad file is skipped.
+ */
+export async function tokenTotals(root) {
+  const zero = () => Object.fromEntries(KINDS.map((k) => [k, 0]));
+  const out = { total: zero(), free: zero(), byKey: {} };
+  const names = await fs.readdir(path.join(root, TOKENS_DIR)).catch(() => []);
+  for (const name of names.filter((n) => n.endsWith('.json'))) {
+    const key = name.slice(0, -'.json'.length);
+    const last = await readReadings(root, key)
+      .then((l) => l.at(-1))
+      .catch(() => null);
+    if (!last) continue;
+    out.byKey[key] = Object.fromEntries(KINDS.map((k) => [k, Number(last[k]) || 0]));
+    for (const sum of key.startsWith('free-') ? [out.total, out.free] : [out.total]) for (const k of KINDS) sum[k] += out.byKey[key][k];
+  }
+  return out;
+}
+
+/**
  * US-0208 FR2.1, US-1409 BR3.1, NFR3.4: writes `list` atomically as `.thadeus/tokens/<key>.json`. The key passes the
  * name check; a `.thadeus` that links out of the project is refused. `write` is writeAtomic (a test may wrap it).
  */

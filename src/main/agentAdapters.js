@@ -12,6 +12,7 @@
 // texts, a tool call's description (`detail`) and the Agent tool's task (`task`, with `taskType`).
 //
 // US-0418 FR3.1, FR5: a tool start also carries `paths`, the project-relative files it touches (pulse.js pulsePaths).
+// US-1503 FR2, FR2.1: and `path`, the first of them it writes, for the journal; a path outside the root never gets there.
 import { cleanLine, cutGraphemes, stripUnsafe, visibleText } from '../shared/agentText.js';
 import { t } from '../shared/i18n.js';
 import { opencodeContext } from './contextSize.js';
@@ -301,12 +302,15 @@ function agentLine(value, cwd) {
   return line ? cutGraphemes(line, MAX_AGENT_TEXT - 1) : null;
 }
 
+/** US-1503 FR2: the first project-relative file a tool writes, for the journal; pulsePaths already hides outside paths. */
+const writtenPath = (paths) => paths?.find((e) => e.kind === 'write' && e.path)?.path;
+
 /** US-0030 FR2.1, FR4.1: a tool start with its description; the Agent tool's is also the task of the agent it starts. */
 function claudeToolStart(p) {
   const input = isObject(p.tool_input) ? p.tool_input : {};
   const detail = agentLine(input.description, p.cwd);
   const paths = pulsePaths(p.tool_name, input, p.cwd, p.cwd); // US-0418 FR3.1: Claude Code's cwd is the project
-  const fields = { name: 'toolStart', tool: ident(p.tool_name), toolId: ident(p.tool_use_id), detail, paths };
+  const fields = { name: 'toolStart', tool: ident(p.tool_name), toolId: ident(p.tool_use_id), detail, paths, path: writtenPath(paths) };
   return AGENT_TOOLS.has(p.tool_name) ? { ...fields, task: detail, taskType: ident(input.subagent_type) } : fields;
 }
 
@@ -344,12 +348,10 @@ function claudeActivity(body) {
 
 /** opencode V2 activity events, by type; `final` for the text and reasoning streams comes from the type's last part. */
 const OPENCODE_ACTIVITY = {
-  'session.tool.input.started': (d) => ({
-    name: 'toolStart',
-    tool: ident(d.tool ?? d.name),
-    toolId: ident(d.callID ?? d.toolCallID ?? d.id),
-    paths: pulsePaths(d.tool ?? d.name, d.input ?? d.args, d.cwd ?? null, d.cwd ?? null) // US-0418 FR6.1
-  }),
+  'session.tool.input.started': (d) => {
+    const paths = pulsePaths(d.tool ?? d.name, d.input ?? d.args, d.cwd ?? null, d.cwd ?? null); // US-0418 FR6.1
+    return { name: 'toolStart', tool: ident(d.tool ?? d.name), toolId: ident(d.callID ?? d.toolCallID ?? d.id), paths, path: writtenPath(paths) };
+  },
   'session.tool.success': (d) => ({ name: 'toolEnd', toolId: ident(d.callID ?? d.toolCallID ?? d.id) }),
   'session.tool.failed': (d) => ({ name: 'toolEnd', toolId: ident(d.callID ?? d.toolCallID ?? d.id) }),
   'session.status': (d) => ({ name: isObject(d.status) && d.status.type === 'idle' ? 'idle' : 'busy' }),

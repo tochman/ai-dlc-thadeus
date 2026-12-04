@@ -5,7 +5,9 @@
 const VIEWS = {
   aidlc: ['intents', 'features', 'config', 'cost', 'velocity', 'github', 'editor'],
   speckit: ['specs', 'features', 'config', 'editor'],
-  none: ['setup', 'features', 'config', 'editor']
+  // US-1503 FR7: `none` is the saved choice "Neither" (Free flight); `unset` is a folder with no framework yet.
+  none: ['freeflight', 'features', 'config', 'editor'],
+  unset: ['setup', 'features', 'config', 'editor']
 };
 
 /**
@@ -20,9 +22,9 @@ const SWITCH_SECTIONS = ['framework'];
 const OWN = { aidlc: [...AIDLC_SECTIONS, ...SWITCH_SECTIONS], speckit: [...SPECKIT_SECTIONS, ...SWITCH_SECTIONS] };
 const OWNED = new Set(Object.values(OWN).flat());
 
-/** US-1401 FR1.4: the views a framework offers ('aidlc', 'speckit', or null for none); an unknown value is none. */
+/** US-1401 FR1.4, US-1503 FR7: the views a framework offers ('aidlc', 'speckit', 'none', or null); an unknown value is null. */
 export function viewsFor(framework) {
-  return [...(VIEWS[framework] ?? VIEWS.none)];
+  return [...(VIEWS[framework] ?? VIEWS.unset)];
 }
 
 /** US-1401 FR1.2: the Detection's view fields (C1), with `isAidlc` kept for one release (BR1.7). */

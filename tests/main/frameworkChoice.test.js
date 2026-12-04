@@ -122,6 +122,12 @@ describe('chooseFramework (US-1406 BR4.5, BR4.6, BR4.8)', () => {
     expect(await readSaved(root)).toEqual({ version: 1, framework: 'speckit' });
   });
 
+  it('US-1503 FR7: "none" is saved straight away in a project with neither framework, and needs nothing next', async () => {
+    const root = await project();
+    expect(await chooseFramework(root, 'none')).toEqual({ ok: true, file: '.thadeus/project.json', next: 'none' });
+    expect(await readSaved(root)).toEqual({ version: 1, framework: 'none' });
+  });
+
   it('a missing framework writes nothing, runs nothing and asks for its setup (BR4.6, NFR4.2)', async () => {
     const root = await project();
     const spies = writeSpies();

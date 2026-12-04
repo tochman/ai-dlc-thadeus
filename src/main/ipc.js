@@ -37,7 +37,8 @@ import { readOpencodeActivityRecords, readOpencodeMessages } from './opencodeDb.
 import { opencodeActivityEvents } from './opencodeActivity.js';
 import { getConfiguredModels } from './models.js';
 import { loadRates } from './modelRates.js';
-import { readReadings, readingOf, recordReading } from './tokenReadings.js';
+import { readReadings, readingOf, recordReading, tokenTotals } from './tokenReadings.js';
+import { lastTurnFree, listFreeSessions, readTitles, writeTitle } from './freeSessions.js'; // US-1503
 import { createSpeckitTokens } from './speckitTokens.js';
 import { USAGE_DIR, localClone, snapshotOf, writeSnapshot } from './usageSnapshot.js';
 import { CONFIG_WATCH_PATHS, checkHarness, getAidlcConfig } from './aidlcConfig.js';
@@ -98,7 +99,7 @@ import { featureWatchPaths, loadFeatures, loadPlanningFeatures, loadStoryLinks }
 import { loadDelivered, setHandLink } from './storyLinks.js'; // US-1303
 import { loadAiShare, parseMergedPrs } from './aiShare.js'; // US-1306
 import { intentRows } from './parsers/teamInsights.js'; // US-1307
-import { SPECKIT_WATCH_PATHS, listedFeatures, loadSpeckitFeatures } from './speckitFeatures.js';
+import { SPECKIT_WATCH_PATHS, activeFeature, listedFeatures, loadSpeckitFeatures } from './speckitFeatures.js';
 import { addMark, markFile, removeMark } from './speckitArchive.js'; // US-1411
 import { loadSpeckitRules } from './speckitRules.js'; // US-1404
 import { applyHookEdit, previewHookEdit } from './speckitHooksEdit.js'; // US-0906
@@ -614,18 +615,29 @@ function agentWiring() {
   });
   store.onSignal((note) => handoff.onSignal(note));
   // US-1409 BR1.1: a turn end of a Spec Kit project credits its feature's token log (cursor in user data, NFR3.5);
-  // an AI-DLC project keeps its ledger readings untouched.
+  // an AI-DLC project keeps its ledger readings untouched. US-1503 FR4.1: a free turn, in any project, credits the
+  // session's own `free-<harness>-<sessionId>` bucket instead.
   const speckitTokens = createSpeckitTokens({
     userDataDir: userData,
     projectsDir: CLAUDE_PROJECTS,
     ratesOf: async (root) => (await costRates(root))?.rates ?? {}
   });
-  store.onSignal((note) => {
+  store.onSignal(async (note) => {
     const p = projects.get(note.projectId);
-    if (p?.framework !== 'speckit') return;
     const transcriptPath = note.kind === 'reply' ? note.parsed.signals?.transcriptPath : null;
     const usage = note.kind === 'usage' ? note.parsed.usage : null;
-    if (transcriptPath || usage) speckitTokens.onTurn({ root: p.root, harness: note.harness, sessionId: note.sessionId, transcriptPath, usage });
+    if (!p || !(transcriptPath || usage)) return;
+    try {
+      // ponytail: audit turns are not gathered here and the stop event may still be on its way to the journal, so an
+      // AI-DLC turn that only the audit marks can count as free. Pass auditTurns if the free bucket over-counts.
+      await journalOf(p.root)?.flushAll();
+      const free = await lastTurnFree(p.root, note.harness, note.sessionId, await turnContext(p));
+      const bucket = free ? `free-${note.harness}-${note.sessionId}` : p.framework === 'speckit' ? undefined : null;
+      // A null bucket only moves the transcript cursor, so a later free turn is not credited with this turn's tokens.
+      await speckitTokens.onTurn({ root: p.root, harness: note.harness, sessionId: note.sessionId, transcriptPath, usage, bucket });
+    } catch (err) {
+      console.warn(`[free flight] turn end not credited: ${err.message}`);
+    }
   });
   // US-0214 FR2.3: the activity rows of a project, pushed to every window within 2 s of a change.
   store.onActivity((change) => {
@@ -706,6 +718,34 @@ const journalHandlers = {
   'journal:preview': async (_event, projectId, share) => previewJournalShare(project(projectId).root, share === true),
   'journal:set-setting': async (_event, projectId, setting) => writeJournalSetting(project(projectId).root, setting)
 };
+
+// The Free flight view (US-1503 FR1, FR4, FR5): the renderer names a project id; main reads the journal under its root.
+const freeFlightHandlers = {
+  'freeflight:list': async (_event, projectId) => {
+    const p = project(projectId);
+    const [pulls, { total, byKey }, titles] = await Promise.all([
+      platformOf(p).then((platform) => asValue(() => listMergedPulls(platform, PLATFORM_DEPS))),
+      tokenTotals(p.root),
+      readTitles(p.root)
+    ]);
+    const sessions = await listFreeSessions(p.root, {
+      ...(await turnContext(p)),
+      pulls: pulls.ok ? pulls.value : [],
+      titles,
+      costs: byKey
+    });
+    return { sessions, total };
+  },
+  'freeflight:rename': async (_event, projectId, key, title) => writeTitle(project(projectId).root, key, title)
+};
+
+/** US-1503 FR1.1: the active intent and Spec Kit feature, so turns that belong to them are not free. Never throws. */
+async function turnContext(p) {
+  return {
+    activeIntent: (await activeIntent(p))?.dirName,
+    activeFeature: await activeFeature(p.root).catch(() => null)
+  };
+}
 
 // Model profile switch (US-0210). Per project a tracker over the intent list; the intents open when the space is
 // first watched are its baseline and never ask (FR2.4). The renderer shows the question and answers with its harness.
@@ -2048,7 +2088,14 @@ export function registerIpc() {
   planningTimer.unref?.();
   const { handlers: agentHandlers, listeners } = agentWiring();
   for (const [channel, listener] of Object.entries(listeners)) ipcMain.on(channel, listener); // timing only (OD1)
-  for (const [channel, handler] of Object.entries({ ...handlers, ...agentHandlers, ...hooksHandlers(installer), ...handoffHandlers, ...journalHandlers })) {
+  for (const [channel, handler] of Object.entries({
+    ...handlers,
+    ...agentHandlers,
+    ...hooksHandlers(installer),
+    ...handoffHandlers,
+    ...journalHandlers,
+    ...freeFlightHandlers
+  })) {
     ipcMain.handle(channel, async (...args) => {
       try {
         return await handler(...args);

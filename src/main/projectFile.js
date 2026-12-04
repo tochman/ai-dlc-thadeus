@@ -2,6 +2,7 @@
 // clone follows the same one. The bytes and the folder layout come from a cloned repository and are not trusted:
 // symlinks and anything that is not a plain folder and a regular file are refused (NFR3.1), at most 64 KiB is read
 // (NFR3.2) and only JSON.parse looks at the bytes (NFR3.3). Reading never writes (NFR3.6); writing is atomic (BR2.6).
+// US-1503 FR7: the file may also hold `none`, a project run in free flight without a framework.
 import { constants, promises as fs } from 'node:fs';
 import path from 'node:path';
 import { writeAtomic } from './fileWrite.js';
@@ -9,6 +10,8 @@ import { t } from '../shared/i18n.js';
 
 export const PROJECT_FILE = '.thadeus/project.json';
 export const FRAMEWORKS = ['aidlc', 'speckit'];
+/** US-1503 FR7: what the file may hold. `none` (free flight) is a choice, not a framework with a folder or a setup. */
+export const SAVED_FRAMEWORKS = [...FRAMEWORKS, 'none'];
 const MAX_BYTES = 64 * 1024;
 
 /** `lstat` of `abs`: null when it is missing, else whether it is the wanted kind and not a symlink. */
@@ -46,7 +49,7 @@ function classify(value) {
   // 1e400 parses to Infinity: still a newer app's number, not a broken file.
   if (typeof version === 'number' && version > 1 && (Number.isInteger(version) || version === Infinity)) return 'unknownVersion';
   if (version !== 1 || !Object.hasOwn(value, 'framework')) return 'invalid';
-  return FRAMEWORKS.includes(value.framework) ? null : 'unknownFramework';
+  return SAVED_FRAMEWORKS.includes(value.framework) ? null : 'unknownFramework';
 }
 
 /** The read with the parsed value kept for every reason after the parse, which the write needs (BR2.3). */
@@ -94,7 +97,7 @@ async function assertPlain(root) {
  * @returns {Promise<{ok: true, file: string, replaced: boolean} | {ok: false, error: {code: 'invalidFramework'|'newerVersion'|'writeFailed', message: string}}>}
  */
 export async function writeProjectFile(root, framework) {
-  if (!FRAMEWORKS.includes(framework)) return refuse('invalidFramework', 'projectFile.errors.invalidFramework');
+  if (!SAVED_FRAMEWORKS.includes(framework)) return refuse('invalidFramework', 'projectFile.errors.invalidFramework');
   const { reason, value } = await inspect(root);
   if (reason === 'unknownVersion') {
     if (!Number.isSafeInteger(value.version)) return refuse('newerVersion', 'projectFile.errors.newerVersionUnknown');

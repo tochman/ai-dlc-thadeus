@@ -22,6 +22,13 @@ describe('frameworkViews', () => {
     expect(viewsFor('unknown')).toEqual(viewsFor(null)); // an unknown value is treated as no framework
   });
 
+  it('US-1503 FR7: gives a project with none chosen Free flight first, and no AI-DLC or Spec Kit view', () => {
+    const views = viewsFor('none');
+    expect(views).toEqual(['freeflight', 'features', 'config', 'editor']);
+    for (const id of [...AIDLC_ONLY, 'specs', 'setup']) expect(views).not.toContain(id);
+    expect(sectionsFor('none')).toEqual(['docs', 'agent']);
+  });
+
   it('names a default view per framework (R-01)', () => {
     expect(viewFields('aidlc')).toEqual({ views: viewsFor('aidlc'), defaultView: 'intents', isAidlc: true });
     expect(viewFields('speckit')).toMatchObject({ defaultView: 'specs', isAidlc: false });

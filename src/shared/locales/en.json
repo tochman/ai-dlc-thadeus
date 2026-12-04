@@ -158,6 +158,7 @@
     "cost": "Cost",
     "velocity": "Velocity",
     "pulse": "Astrometrics",
+    "freeflight": "Free flight",
     "github": "Version control",
     "settings": "Settings",
     "config": "Configuration",
@@ -1281,6 +1282,8 @@
     "timeout": "specify init did not finish within 120 s. The project stays as it was in the app."
   },
   "frameworkChoice": {
+    "none": "Neither",
+    "noneDescription": "Free flight: follow the sessions without a framework",
     "title": "Choose the project's framework",
     "intro": "The app follows one framework per project. Nothing is written in the project before you confirm.",
     "scanning": "Looking at the project…",
@@ -2467,5 +2470,23 @@
       "carry": "Carried over: this prompt answers the question the previous turn asked",
       "free": "No AI-DLC or Spec Kit sign: a free prompt"
     }
+  },
+  "freeFlight": {
+    "title": "Free flight",
+    "total": "Project total {usd}",
+    "freeTurns": "{n, plural, one {# free turn} other {# free turns}}",
+    "open": "Details",
+    "titleLabel": "Session title",
+    "rename": "Rename",
+    "turns": "Turns",
+    "files": "Files",
+    "commits": "Commits",
+    "kind": {
+      "aidlc": "AI-DLC",
+      "speckit": "Spec Kit",
+      "free": "Free"
+    },
+    "empty": "No session with free turns yet.",
+    "loadFailed": "Could not read the sessions: {reason}"
   }
 }

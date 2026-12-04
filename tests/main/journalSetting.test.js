@@ -60,6 +60,16 @@ describe('writeJournalSetting (FR7.1, FR7.2)', () => {
     expect(await fs.readFile(file('.gitignore'), 'utf8')).toBe('node_modules\n'); // the project's own file is never touched
   });
 
+  it('US-1503 FR7.2: saves in a project with framework "none"', async () => {
+    await project({ version: 1, framework: 'none' });
+    expect(await writeJournalSetting(root, { share: true, retentionDays: 30 })).toEqual({ ok: true, setting: { share: true, retentionDays: 30 } });
+    expect(JSON.parse(await fs.readFile(file('.thadeus/project.json'), 'utf8'))).toEqual({
+      version: 1,
+      framework: 'none',
+      journal: { share: true, retentionDays: 30 }
+    });
+  });
+
   it('refuses a retention that is not a whole number of days from 1 to 3650, and writes nothing', async () => {
     await project({ version: 1, framework: 'aidlc' });
     const before = await fs.readFile(file('.thadeus/project.json'), 'utf8');

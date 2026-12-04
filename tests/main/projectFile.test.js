@@ -118,6 +118,11 @@ describe('projectFile.writeProjectFile (W2, BR2.1–BR2.6)', () => {
     expect(await snapshot()).toEqual(before);
   });
 
+  it('US-1503 FR7: saves and reads back framework "none"', async () => {
+    expect(await writeProjectFile(root, 'none')).toMatchObject({ ok: true });
+    expect(await readProjectFile(root)).toEqual({ ok: true, value: { version: 1, framework: 'none' } });
+  });
+
   it('BR2.6: creates .thadeus/ and the file on a fresh project; only .thadeus/project.json is new (NFR3.4)', async () => {
     await put('# readme\n', 'README.md');
     const before = await snapshot();
