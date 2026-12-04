@@ -115,3 +115,80 @@ export async function writeProjectFile(root, framework) {
   }
   return { ok: true, file: PROJECT_FILE, replaced };
 }
+
+/** US-1501 FR7.1: the nested ignore file that keeps the journal out of git while sharing is off. */
+export const JOURNAL_IGNORE = '.thadeus/journal/.gitignore';
+const JOURNAL_DEFAULT = { share: false, retentionDays: 90 };
+const validDays = (n) => Number.isInteger(n) && n >= 1 && n <= 3650;
+
+/** US-1501 FR6, FR7: `{share, retentionDays}` from the project file; off and 90 days for anything missing or malformed. */
+export async function readJournalSetting(root) {
+  const { value } = await inspect(root);
+  const j = value?.journal;
+  if (!j || typeof j !== 'object') return { ...JOURNAL_DEFAULT };
+  return {
+    share: typeof j.share === 'boolean' ? j.share : JOURNAL_DEFAULT.share,
+    retentionDays: validDays(j.retentionDays) ? j.retentionDays : JOURNAL_DEFAULT.retentionDays
+  };
+}
+
+/** Throws unless `.thadeus/` and, when there, `.thadeus/journal/` are plain folders (NFR3.1). */
+async function assertJournalPlain(root) {
+  const journal = await kindOf(path.join(root, '.thadeus/journal'), true);
+  if ((await kindOf(path.join(root, '.thadeus'), true)) !== true || journal === false) throw new Error(t('projectFile.notPlain'));
+  return journal === true;
+}
+
+/** US-1501 FR7.1: off puts `*` in the nested ignore file, on removes it; the project's own `.gitignore` is never touched. */
+async function applyJournalShare(root, share) {
+  const abs = path.join(root, JOURNAL_IGNORE);
+  const exists = await assertJournalPlain(root);
+  if (share) {
+    await fs.unlink(abs).catch((err) => {
+      if (err.code !== 'ENOENT') throw err;
+    });
+    return;
+  }
+  if (!exists) await fs.mkdir(path.dirname(abs));
+  if ((await kindOf(abs, false)) === true && (await fs.readFile(abs, 'utf8')) === '*\n') return;
+  await writeAtomic(abs, '*\n', { expect: () => assertJournalPlain(root) });
+}
+
+/** US-1501 FR7.1: brings the nested ignore file in line with the saved setting; the journal calls it before its first write. */
+export async function prepareJournal(root) {
+  await applyJournalShare(root, (await readJournalSetting(root)).share);
+}
+
+/**
+ * US-1501 FR7.2: the file change saving `share` would make, for the preview; changes nothing.
+ * @returns {Promise<{file: string, change: 'add'|'remove'|null}>}
+ */
+export async function previewJournalShare(root, share) {
+  const exists = (await kindOf(path.join(root, JOURNAL_IGNORE), false)) !== null;
+  const change = share ? (exists ? 'remove' : null) : exists ? null : 'add';
+  return { file: JOURNAL_IGNORE, change };
+}
+
+/**
+ * US-1501 FR6, FR7, FR7.1: saves `{share, retentionDays}` under `journal` in the project file, keeping its other keys,
+ * then adds or removes the nested ignore file. Never throws.
+ * @returns {Promise<{ok: true, setting: object} | {ok: false, error: {code: 'invalidJournal'|'noProjectFile'|'newerVersion'|'writeFailed', message: string}}>}
+ */
+export async function writeJournalSetting(root, { share, retentionDays } = {}) {
+  if (typeof share !== 'boolean' || !validDays(retentionDays)) return refuse('invalidJournal', 'projectFile.errors.invalidJournal');
+  const { reason, value } = await inspect(root);
+  if (reason === 'unknownVersion') return refuse('newerVersion', 'projectFile.errors.newerVersionUnknown');
+  // ponytail: a journal key on a file without a framework would make the app call the project file unusable, so the
+  // setting waits until a framework is saved. Write a bare `{version: 1, journal}` once classify accepts it.
+  if (reason) return refuse('noProjectFile', 'projectFile.errors.noProjectFile');
+  const setting = { share, retentionDays };
+  try {
+    await assertJournalPlain(root);
+    await assertPlain(root);
+    await writeAtomic(path.join(root, PROJECT_FILE), `${JSON.stringify({ ...value, journal: setting }, null, 2)}\n`, { expect: () => assertPlain(root) });
+    await applyJournalShare(root, share);
+  } catch (err) {
+    return refuse('writeFailed', 'projectFile.errors.writeFailed', { reason: err.code ?? err.message });
+  }
+  return { ok: true, setting };
+}

@@ -310,6 +310,13 @@ function claudeToolStart(p) {
   return AGENT_TOOLS.has(p.tool_name) ? { ...fields, task: detail, taskType: ident(input.subagent_type) } : fields;
 }
 
+/** US-1501 FR2.1: a prompt's leading slash command, first word only; the rest of the prompt is never read. */
+const SLASH_COMMAND = /^\/[\w:.-]{1,64}$/;
+function slashCommand(prompt) {
+  const word = typeof prompt === 'string' ? prompt.trimStart().split(/\s/, 1)[0] : '';
+  return SLASH_COMMAND.test(word) ? word : null;
+}
+
 /** Claude Code's activity hooks, by hook_event_name. A subagent's own events carry agent_id and agent_type. */
 const CLAUDE_ACTIVITY = {
   PreToolUse: claudeToolStart,
@@ -317,7 +324,7 @@ const CLAUDE_ACTIVITY = {
   PostToolUseFailure: (p) => ({ name: 'toolEnd', toolId: ident(p.tool_use_id) }),
   SubagentStart: () => ({ name: 'agentStart' }),
   SubagentStop: () => ({ name: 'agentEnd' }),
-  UserPromptSubmit: () => ({ name: 'prompt' }),
+  UserPromptSubmit: (p) => ({ name: 'prompt', command: slashCommand(p.prompt) }),
   MessageDisplay: (p) => ({ name: 'text', final: p.final === true }),
   StopFailure: (p) => ({ name: 'error', error: errorType(p.error) }),
   PermissionRequest: () => ({ name: 'waiting', reason: 'permission' }),

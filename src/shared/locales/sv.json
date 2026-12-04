@@ -1548,6 +1548,17 @@
         "autoCompactWindow": "Låt Claude Code komprimera själv vid gränsen (CLAUDE_CODE_AUTO_COMPACT_WINDOW, gäller nya agentflikar)",
         "saved": "Sparat."
       },
+      "journal": {
+        "title": "Sessionsjournal",
+        "share": "Dela journalen",
+        "shareHelp": "Journalen i .thadeus/journal/ blir synlig för git och kan checkas in med projektet.",
+        "retention": "Spara journaler (dagar)",
+        "invalid": "Ange ett heltal mellan 1 och {max}.",
+        "previewRemove": "{file} tas bort, så journalfilerna blir synliga för git.",
+        "previewAdd": "{file} läggs tillbaka, så git ignorerar journalfilerna igen.",
+        "confirm": "Spara ändå",
+        "saved": "Sparat."
+      },
       "noDocs": "Projektet har inga feature-beskrivningar ännu.",
       "harnessLabel": "Agent-terminal",
       "tabsLegend": "Agentflikar",
@@ -2409,7 +2420,9 @@
       "invalidFramework": "Bara AI-DLC eller Spec Kit kan sparas som projektets ramverk.",
       "newerVersion": "{file} skrevs av en nyare version av appen (version {version}) och ändras inte.",
       "newerVersionUnknown": "{file} skrevs av en nyare version av appen och ändras inte.",
-      "writeFailed": "{file} kunde inte skrivas: {reason}"
+      "writeFailed": "{file} kunde inte skrivas: {reason}",
+      "invalidJournal": "Journalinställningen behöver delning på eller av och en lagringstid på 1 till 3650 dagar.",
+      "noProjectFile": "Välj projektets ramverk först: journalinställningen sparas i {file}."
     }
   },
   "framework": {

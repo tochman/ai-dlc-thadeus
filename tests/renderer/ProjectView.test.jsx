@@ -78,7 +78,9 @@ beforeEach(() => {
       skipped: 0,
       hooksChecked: true,
       errors: []
-    }))
+    })),
+    // US-1501: Configuration › project settings shows the journal section.
+    journal: { getSetting: vi.fn(async () => ({ share: false, retentionDays: 90 })), preview: vi.fn(), setSetting: vi.fn() }
   };
 });
 afterEach(() => {

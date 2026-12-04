@@ -311,6 +311,7 @@ export function createAgentEventStore({
     }, ACTIVITY_PUSH_MS);
   }
   const touchFns = new Set();
+  const eventFns = new Set();
   function feedActivity(raw, session, parsed) {
     const fields = KIND_ACTIVITY[parsed.kind]?.(parsed);
     if (!fields) return;
@@ -334,6 +335,9 @@ export function createAgentEventStore({
       atMs
     });
     pushActivity(session.projectId);
+    // US-1501 FR1: every parsed event, for the session journal; the journal keeps only its whitelisted keys.
+    const ev = { ...fields, sessionId, harness: session.harness ?? null, intentId: session.intentId ?? null, atMs, projectId: session.projectId };
+    for (const fn of eventFns) fn(ev);
     const t = timersOf(session.projectId);
     clearTimeout(t.idle);
     t.idle = setTimeout(() => pushActivity(session.projectId), IDLE_MS); // A3: the quiet row turns idle
@@ -486,6 +490,11 @@ export function createAgentEventStore({
     onTouch(fn) {
       touchFns.add(fn);
       return () => touchFns.delete(fn);
+    },
+    /** US-1501 FR1: `{...fields, sessionId, harness, intentId, atMs, projectId}` per parsed event of a known session. */
+    onEvent(fn) {
+      eventFns.add(fn);
+      return () => eventFns.delete(fn);
     },
     list,
     harnessOf: (eventId) => events.get(eventId)?.harness ?? null,
