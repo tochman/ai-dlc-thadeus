@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEffect } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
@@ -31,6 +31,7 @@ beforeEach(() => {
     openInEditor: vi.fn()
   };
 });
+beforeAll(() => import('../../src/renderer/Markdown.jsx')); // US-0082: warm the on-demand markdown chunk
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -63,6 +64,7 @@ describe('EditorPanel (EPIC-10 US-1001)', () => {
     await type('# Notes\n\nMore.\n');
     expect(screen.getByTestId('editor-tab-dirty')).toBeTruthy();
     expect(dirtyFiles('p1')).toEqual(['docs/notes.md']);
+    await waitFor(() => expect(screen.queryByTestId('view-loading')).toBeNull()); // US-0082: markdown loads on first use
     expect(screen.getByTestId('editor-preview').textContent).toContain('More.'); // Markdown preview beside it
     fireEvent.keyDown(screen.getByTestId('editor-panel'), { key: 's', metaKey: true });
     await waitFor(() =>

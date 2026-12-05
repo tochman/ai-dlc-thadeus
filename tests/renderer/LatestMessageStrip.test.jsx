@@ -1,6 +1,6 @@
 // US-0506 u3 LC11: the latest-message strip in the Swedish locale (BR6.15, BR6.16, BR6.18, RD16, SD11, D11, W9;
 // review R-06; AC3.1.2, AC3.1.3, AC3.1.5).
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import LatestMessageStrip from '../../src/renderer/LatestMessageStrip.jsx';
 
@@ -54,6 +54,7 @@ beforeEach(() => {
     this.removeAttribute('open');
   };
 });
+beforeAll(() => import('../../src/renderer/Markdown.jsx')); // US-0082: warm the on-demand markdown chunk
 afterEach(() => {
   cleanup();
   terminal = null;
@@ -84,6 +85,7 @@ describe('LatestMessageStrip', () => {
     expect(screen.getByTestId('latest-message-tab').textContent).toContain('Claude Code');
     expect(strip().textContent).toMatch(/\d{2}[:.]\d{2}/);
     const line = screen.getByTestId('latest-message-line');
+    await waitFor(() => expect(line.querySelector('strong')).not.toBeNull()); // US-0082: markdown loads on first use
     expect(line.textContent).toBe('Vilket namn ska filen få?');
     expect(line.querySelector('strong')?.textContent).toBe('Vilket');
     expect(line.querySelectorAll(BLOCKS)).toHaveLength(0);
@@ -136,6 +138,7 @@ describe('LatestMessageStrip', () => {
     await mount(latestOf({ status: 'answered', truncated: true }));
     fireEvent.click(screen.getByTestId('latest-message-show'));
     const view = screen.getByTestId('latest-message-view');
+    await waitFor(() => expect(screen.queryByTestId('view-loading')).toBeNull()); // US-0082: markdown loads on first use
     expect(view.hasAttribute('open')).toBe(true);
     expect(view.querySelector('h2')?.textContent).toBe('Rubrik');
     expect(view.textContent).toContain('Förkortat vid 64 KB');

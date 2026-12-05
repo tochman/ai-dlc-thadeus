@@ -9,8 +9,6 @@ import IntentDetail from './IntentDetail.jsx';
 import CostPanel from './CostPanel.jsx';
 import RefreshPanel from './RefreshPanel.jsx';
 import MachinesView from './MachinesView.jsx';
-import VelocityView from './VelocityView.jsx';
-import PulseView from './PulseView.jsx';
 import FreeFlightView from './FreeFlightView.jsx'; // US-1503
 import SetupAidlc from './SetupAidlc.jsx';
 import TerminalPanel from './TerminalPanel.jsx';
@@ -18,7 +16,6 @@ import LatestMessageStrip from './LatestMessageStrip.jsx'; // US-0506 u3
 import AgentHooksStrip from './AgentHooksStrip.jsx'; // US-0506 u4
 import FeaturesView from './FeaturesView.jsx';
 import ConfigView from './ConfigView.jsx';
-import PlansView from './PlansView.jsx';
 import ProjectSettingsView, { AIDLC_SECTIONS, confirmHarnessSwitch } from './ProjectSettingsView.jsx';
 import SpeckitShell from './SpeckitShell.jsx'; // US-1401
 import FrameworkChoice from './FrameworkChoice.jsx'; // US-1406
@@ -36,6 +33,10 @@ import { useProject } from './useProject.js';
 import { useFeatures } from './useFeatures.js';
 import { harnessCommand, resolveHarness, selectableHarness } from '../shared/harnesses.js';
 import { isArchived } from '../shared/intentArchive.js'; // US-0513
+import { lazyView } from './LazyView.jsx'; // US-0082
+const VelocityView = lazyView(() => import('./VelocityView.jsx')); // US-0082 FR1.1
+const PulseView = lazyView(() => import('./PulseView.jsx')); // US-0082 FR1.1
+const PlansView = lazyView(() => import('./PlansView.jsx')); // US-0082 FR1.1
 
 const AIDLC_TABS = ['settings', 'plans']; // US-0905: the sub-views of Configuration › AI-DLC
 

@@ -2,7 +2,7 @@
 // charts with their text labels, the Diagram / Table and Tokens / $ switches, the empty states and the tooltip.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { summarizeLedger } from '../../src/main/parsers/ledger.js';
 
@@ -46,6 +46,8 @@ async function renderDetail(...args) {
 }
 
 beforeEach(() => document.documentElement.setAttribute('data-motion', 'full'));
+// US-0082: warm the on-demand TokenView and TokenDetail chunks
+beforeAll(() => Promise.all([import('../../src/renderer/TokenView.jsx'), import('../../src/renderer/TokenDetail.jsx')]));
 afterEach(() => {
   cleanup();
   delete window.bridge;
@@ -79,9 +81,11 @@ describe('opening and closing (US-0208 FR1)', () => {
 
   it('a click on the small view opens the detail in place of the main panel, and Back returns focus to it', async () => {
     open();
+    await screen.findByTestId('token-view'); // US-0082: TokenView loads on first use
     expect(small().getAttribute('role')).toBe('button');
     fireEvent.click(small());
-    expect(document.activeElement).toBe(await openedHeading());
+    const heading = await openedHeading();
+    await waitFor(() => expect(document.activeElement).toBe(heading)); // US-0082: focus moves once the lazy detail has mounted
     expect(screen.queryByTestId('intent-detail-tab-pipeline')).toBeNull();
     fireEvent.click(screen.getByTestId('token-detail-back'));
     await waitFor(() => expect(document.activeElement).toBe(small()));
@@ -90,6 +94,7 @@ describe('opening and closing (US-0208 FR1)', () => {
 
   it('Enter and Space on the small view open the detail, and Esc returns focus to it', async () => {
     open();
+    await screen.findByTestId('token-view'); // US-0082: TokenView loads on first use
     fireEvent.keyDown(small(), { key: 'Enter' });
     fireEvent.keyDown(await openedHeading(), { key: 'Escape' });
     await waitFor(() => expect(document.activeElement).toBe(small()));

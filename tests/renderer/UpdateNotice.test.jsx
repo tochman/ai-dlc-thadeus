@@ -1,6 +1,6 @@
 // EPIC-04 US-0407 (the updater's notice), EPIC-00 US-0034 (the Linux password) and US-0417 (one LCARS Update dialog
 // over the same logic: checking, up to date, available, downloading, password, ready to restart, error).
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import UpdateNotice, { openUpdateDialog } from '../../src/renderer/UpdateNotice.jsx';
 
@@ -28,6 +28,7 @@ function mockBridge(overrides = {}) {
   };
 }
 
+beforeAll(() => import('../../src/renderer/Markdown.jsx')); // US-0082: warm the on-demand markdown chunk
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -80,6 +81,7 @@ describe('UpdateDialog states (US-0417)', () => {
     await openFromNotice();
     const state = await screen.findByTestId('update-dialog-available');
     await waitFor(() => expect(within(state).getByTestId('update-dialog-versions').textContent).toMatch(/v0\.2\.3\s*→\s*v0\.2\.4/));
+    await waitFor(() => expect(screen.queryByTestId('view-loading')).toBeNull()); // US-0082: markdown loads on first use
     expect(screen.getByTestId('update-dialog-notes').querySelector('strong').textContent).toBe('Uppdateringar');
     const pills = ['update-dialog-update', 'update-dialog-later', 'update-dialog-skip'].map((id) => screen.getByTestId(id));
     expect(pills.map((p) => p.textContent)).toEqual(['Uppdatera nu', 'Senare', 'Hoppa över den här versionen']);

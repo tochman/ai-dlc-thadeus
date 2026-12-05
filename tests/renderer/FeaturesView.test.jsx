@@ -21,6 +21,7 @@ beforeAll(async () => {
   };
 });
 
+beforeAll(() => import('../../src/renderer/Markdown.jsx')); // US-0082: warm the on-demand markdown chunk
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -35,7 +36,7 @@ function WithTab({ initial, ...props }) {
 }
 
 describe('FeaturesView', () => {
-  it('lists epics with stories done, and an epic with criteria counts and the full story text (FR2.2–FR2.4, FR2.6)', () => {
+  it('lists epics with stories done, and an epic with criteria counts and the full story text (FR2.2–FR2.4, FR2.6)', async () => {
     const onOpenIntent = vi.fn();
     render(<FeaturesView projectId="p1" features={features} links={{ 'US-0102': ['261113-feature-docs'] }} onOpenIntent={onOpenIntent} />);
 
@@ -49,6 +50,7 @@ describe('FeaturesView', () => {
     expect(stories[1]).toMatch(/US-0102.*🚧 Pågår.*1\/3 kriterier.*1 intent/);
 
     // The intro before `## User Stories` is Markdown, not flattened text.
+    await waitFor(() => expect(screen.queryByTestId('view-loading')).toBeNull()); // US-0082: markdown loads on first use
     const intro = screen.getByTestId('features-view-epic-intro');
     expect(intro.querySelectorAll('blockquote')).toHaveLength(2);
     expect(intro.querySelector('strong').textContent).toBe('Stories:');
@@ -107,9 +109,10 @@ describe('FeaturesView', () => {
     expect(screen.getByText('Inga storys matchar filtret.')).toBeTruthy();
   });
 
-  it('falls back to Markdown or the format help instead of a blank view (FR1.4, FR3.2, FR4.5)', () => {
+  it('falls back to Markdown or the format help instead of a blank view (FR1.4, FR3.2, FR4.5)', async () => {
     render(<FeaturesView projectId="p1" features={features} />);
     fireEvent.click(screen.getAllByTestId('features-view-epic')[1]);
+    await waitFor(() => expect(screen.queryByTestId('view-loading')).toBeNull()); // US-0082: markdown loads on first use
     expect(screen.getByTestId('features-view-fallback').textContent).toMatch(/A story written in another way/);
     cleanup();
 
