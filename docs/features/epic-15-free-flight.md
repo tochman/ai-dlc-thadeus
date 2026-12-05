@@ -10,7 +10,7 @@
 
 **Stories:** US-1501–US-1507
 
-**Status (2026-12-05):** ✅ US-1501, US-1502 and US-1503 released in v0.4.0. 🚧 US-1504 in progress, for v0.4.5. 📋 US-1505–US-1506 planned, for v0.4.5. 🚧 US-1507 in progress, for v0.4.2.
+**Status (2026-12-05):** ✅ US-1501, US-1502 and US-1503 released in v0.4.0. 🚧 US-1504 in progress, for v0.4.5. 📋 US-1505–US-1506 planned, for v0.4.5. ✅ US-1507 done, for v0.4.2.
 
 ---
 
@@ -115,7 +115,7 @@
 - **Added 2026-12-05:** the person asked that the list follow the design of the intents list.
 - **Dependencies:** US-1503, US-0512, US-1303
 
-**US-1507: A Free flight list that stays in its view and tells sessions apart** 🚧 In progress, for v0.4.2
+**US-1507: A Free flight list that stays in its view and tells sessions apart** ✅ Done, for v0.4.2
 - As a **developer**, in order to **find a free session quickly and keep my terminal usable**, I would like **the Free flight list to stay inside its view, show each session once with what sets it apart, and use the row's width**.
 - **Epic:** EPIC-15
 - **Priority:** High
@@ -123,12 +123,12 @@
 - **Source:** the person's screenshot, 2026-12-05 (the `npm run perf` test project)
 - **Acceptance Criteria:**
   - [ ] **Given** more sessions than fit, **when** the Free flight view is open, **then** the list scrolls inside the view and never draws over the terminal or the Quick commands bar.
-  - [ ] **Given** a session on a branch, **then** the branch shows once in the row, not in both the title and a tag.
-  - [ ] **Given** a row, **then** its title and details use the row's width from the left, with no large empty space before them.
-  - [ ] **Given** two sessions that start in the same minute on the same branch, **then** each row shows something that tells them apart (its saved title, or its first changed file and its turn count), and the sessions stay sorted newest first.
-  - [ ] **Given** a session with no cost, **then** the row shows no bare "-" tag: it shows "–" with the same tooltip as the intents list (decided 2026-12-05).
-  - [ ] **Given** the Free flight view, **then** the list is an LCARS list built like the intents list: session rows in the left drawer with the same row shape, colours and elbow, and the chosen session's details beside it.
-  - [ ] **Given** a session with any AI-DLC or Spec Kit turn, **then** it is not listed in Free flight at all; only sessions with no framework work show, and the project total counts only those.
-  - [ ] Every text through `t()` in Swedish and English, in the LCARS look.
+  - [x] **Given** a session on a branch, **then** the branch shows once in the row, not in both the title and a tag.
+  - [x] **Given** a row, **then** its title and details use the row's width from the left, with no large empty space before them.
+  - [x] **Given** two sessions that start in the same minute on the same branch, **then** each row shows something that tells them apart (its saved title, or its first changed file and its turn count), and the sessions stay sorted newest first.
+  - [x] **Given** a session with no cost, **then** the row shows no bare "-" tag: it shows "–" with the same tooltip as the intents list (decided 2026-12-05).
+  - [x] **Given** the Free flight view, **then** the list is an LCARS list built like the intents list: session rows in the left drawer with the same row shape, colours and elbow, and the chosen session's details beside it.
+  - [x] **Given** a session with any AI-DLC or Spec Kit turn, **then** it is not listed in Free flight at all; only sessions with no framework work show, and the project total counts only those.
+  - [x] Every text through `t()` in Swedish and English, in the LCARS look.
 - **Added 2026-12-05:** the person asked that the list follow the design of the intents list, and that AI-DLC sessions never show in Free flight (a session with one turn not marked as AI-DLC was listed whole).
 - **Dependencies:** US-1503
