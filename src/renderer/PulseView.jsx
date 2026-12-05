@@ -44,6 +44,7 @@ const DRAG_THRESHOLD = 4;
 const DEGREES_PER_DRAG_PIXEL = 0.25;
 const ZOOM_STEP = 1.25; // US-0421 FR1.2: the pills and keys
 const WHEEL_STEP = 1.1; // US-0421 FR1.1: one wheel notch
+const FRAME_MS = 33; // US-0083 FR3.1: at most 30 frames a second
 
 const errorText = (err) => String(err?.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 const keyOf = (x) => (x.outside ? 'outside' : x.path);
@@ -263,11 +264,33 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     const frame = () => (cloudRef.current = drawFrame(ctx, scene, ring, geo, themes, Date.now(), { motion, hover: tip, tilt, view }));
     frame();
     if (!motion) return undefined; // NFR3: one still frame per change
-    let id = requestAnimationFrame(function tick() {
+    // US-0083 FR3.1: a frame within 33 ms of the last drawn one is skipped.
+    // ponytail: a fixed 30 fps cap; make it adaptive if a slower machine needs it.
+    let last = Date.now();
+    let id = null;
+    const tick = () => {
+      const t = Date.now();
+      if (t - last >= FRAME_MS) {
+        last = t;
+        frame();
+      }
+      id = requestAnimationFrame(tick);
+    };
+    // US-0083 FR3.2: no frames while hidden; shown again, draw at once and go on.
+    const start = () => {
+      cancelAnimationFrame(id);
+      id = null;
+      if (document.visibilityState === 'hidden') return;
+      last = Date.now();
       frame();
       id = requestAnimationFrame(tick);
-    });
-    return () => cancelAnimationFrame(id);
+    };
+    if (document.visibilityState !== 'hidden') id = requestAnimationFrame(tick);
+    document.addEventListener('visibilitychange', start);
+    return () => {
+      document.removeEventListener('visibilitychange', start);
+      cancelAnimationFrame(id);
+    };
   }, [scene, themes, tip, geo, tilt, view]);
 
   // US-0421 FR1.1: React's wheel listener is passive, so preventDefault needs a native one.

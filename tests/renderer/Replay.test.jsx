@@ -159,6 +159,58 @@ describe('Replay', () => {
     expect(screen.queryByTestId('replay-live')).toBeNull();
   });
 
+  describe('US-0083 timer only while playing or following live', () => {
+    let visibility = 'visible';
+    afterEach(() => {
+      visibility = 'visible';
+      delete document.visibilityState;
+    });
+
+    it('paused and not live, no interval is pending and nothing redraws over 5 s (FR1.2)', () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+      show();
+      const before = scrubber().value;
+      expect(vi.getTimerCount()).toBe(0);
+      act(() => vi.advanceTimersByTime(5000));
+      expect(scrubber().value).toBe(before);
+    });
+
+    it('live but moved off the live edge and paused, no interval is pending (FR1.2)', () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+      vi.setSystemTime(70 * M);
+      show({ live: true });
+      expect(vi.getTimerCount()).toBe(1);
+      seek(10 * M);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('live and playing, the end of the range moves each second (FR1.2)', () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+      vi.setSystemTime(70 * M);
+      show({ live: true });
+      seek(10 * M);
+      fireEvent.click(screen.getByTestId('replay-play'));
+      expect(vi.getTimerCount()).toBe(1);
+      act(() => vi.advanceTimersByTime(1000));
+      expect(scrubber().getAttribute('max')).toBe(String(70 * M + 1000));
+    });
+
+    it('hidden, the live follow stops; shown again it shows the real time (FR2, NFR3)', () => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+      vi.setSystemTime(70 * M);
+      show({ live: true });
+      visibility = 'hidden';
+      act(() => document.dispatchEvent(new Event('visibilitychange')));
+      expect(vi.getTimerCount()).toBe(0);
+      act(() => vi.advanceTimersByTime(5000));
+      expect(scrubber().value).toBe(String(70 * M));
+      visibility = 'visible';
+      act(() => document.dispatchEvent(new Event('visibilitychange')));
+      expect(scrubber().value).toBe(String(70 * M + 5000));
+    });
+  });
+
   it('shows an empty state without spans', () => {
     render(<Replay events={[]} spans={undefined} pipeline={pipeline} live={false} />);
     expect(screen.getByTestId('replay-empty')).toBeTruthy();

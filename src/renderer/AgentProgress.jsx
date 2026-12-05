@@ -15,6 +15,7 @@ import { STALE_MS } from '../shared/agentActivity.js';
 import AgentHooksPreview, { harnessLabel } from './AgentHooksPreview.jsx';
 import { useAgentHooks } from './AgentHooksSection.jsx';
 import { ReadoutTable, SectionHeading } from './Lcars.jsx';
+import { useTicker } from './useTicker.js';
 
 const nameOf = (row) => row.unit ?? stageTitle(row.stage);
 const TICK_MS = 1000;
@@ -96,18 +97,6 @@ function useActivity(projectId, on) {
   return rows;
 }
 
-/** A clock for the time in state, running only while activity rows show. */
-function useNow(on) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!on) return undefined;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), TICK_MS);
-    return () => clearInterval(timer);
-  }, [on]);
-  return now;
-}
-
 /** US-0214 FR4.1: one line per used harness whose hooks are not current, with Install or Update through the preview. */
 function HooksNotice({ projectId, harnesses }) {
   const { t } = useTranslation();
@@ -146,7 +135,11 @@ function ProgressTable({ rows }) {
 
 function ActivityRows({ rows, auditRows }) {
   const { t } = useTranslation();
-  const now = useNow(rows.length > 0);
+  // US-0083 FR1.1, FR2: the time-in-state clock runs only while a shown row is open (not idle, not ended in an error).
+  const now = useTicker(
+    rows.some((r) => r.state !== 'idle' && r.state !== 'error'),
+    TICK_MS
+  );
   return (
     <ProgressTable
       rows={rows.map((row) => {

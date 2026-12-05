@@ -110,6 +110,50 @@ describe('Waterfall', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  describe('US-0083 timers only while something runs and the window shows', () => {
+    let visibility = 'visible';
+    const setVisibility = (v) => {
+      visibility = v;
+      act(() => document.dispatchEvent(new Event('visibilitychange')));
+    };
+    const open = [
+      { kind: 'stage', name: 'a', attempt: 1, startMs: 0, endMs: 10 * M, open: false },
+      { kind: 'stage', name: 'b', attempt: 1, startMs: 10 * M, endMs: 12 * M, open: true }
+    ];
+    afterEach(() => {
+      visibility = 'visible';
+      delete document.visibilityState;
+    });
+
+    it('with nothing open runs no timer and draws nothing new over 5 s (FR1.1)', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(20 * M);
+      render(<Waterfall spans={spans} cost={null} finished={false} />);
+      const before = labels();
+      expect(vi.getTimerCount()).toBe(0);
+      act(() => vi.advanceTimersByTime(5000));
+      expect(labels()).toEqual(before);
+    });
+
+    it('hidden, the open bar stops; shown again it jumps to the real time and grows again (FR2, NFR3)', () => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
+      vi.useFakeTimers();
+      vi.setSystemTime(20 * M);
+      render(<Waterfall spans={open} cost={null} finished={false} />);
+      setVisibility('hidden');
+      expect(vi.getTimerCount()).toBe(0);
+      const hidden = w(screen.getAllByTestId('waterfall-bar')[1]);
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(w(screen.getAllByTestId('waterfall-bar')[1])).toBe(hidden);
+      setVisibility('visible');
+      const shown = w(screen.getAllByTestId('waterfall-bar')[1]);
+      expect(shown).toBeGreaterThan(hidden);
+      expect(vi.getTimerCount()).toBe(1);
+      act(() => vi.advanceTimersByTime(1000));
+      expect(w(screen.getAllByTestId('waterfall-bar')[1])).toBeGreaterThan(shown);
+    });
+  });
+
   it('two attempts give two labelled rows and a jump marker (FR6.1)', () => {
     const redo = [
       { kind: 'stage', name: 'design', attempt: 1, startMs: 0, endMs: 10 * M, open: false },

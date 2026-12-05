@@ -109,6 +109,39 @@ describe('BoltDag node states (US-0306 FR1)', () => {
     expect(clock.textContent).toBe('5 s');
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  it('runs no timer while live with no unit running (US-0083 FR1.1)', () => {
+    vi.useFakeTimers();
+    render(<BoltDag dag={dag} statuses={{ 'u1-a': 'done', 'u2-b': 'pending', 'u3-c': 'pending', 'u4-d': 'pending' }} info={info} live />);
+    expect(vi.getTimerCount()).toBe(0);
+    act(() => vi.advanceTimersByTime(5000));
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('stops the clock while the window is hidden and shows the real time once shown (US-0083 FR2, NFR3)', () => {
+    let visibility = 'visible';
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
+    const setVisibility = (v) => {
+      visibility = v;
+      act(() => document.dispatchEvent(new Event('visibilitychange')));
+    };
+    try {
+      vi.useFakeTimers();
+      vi.setSystemTime(START + 5000);
+      render(<BoltDag dag={dag} statuses={statuses} info={info} live />);
+      const clock = within(node('u2-b')).getByTestId('dag-clock');
+      setVisibility('hidden');
+      expect(vi.getTimerCount()).toBe(0);
+      act(() => vi.advanceTimersByTime(4000));
+      expect(clock.textContent).toBe('5 s');
+      setVisibility('visible');
+      expect(clock.textContent).toBe('9 s');
+      act(() => vi.advanceTimersByTime(1000));
+      expect(clock.textContent).toBe('10 s');
+    } finally {
+      delete document.visibilityState;
+    }
+  });
 });
 
 describe('BoltDag edges and rework (US-0306 FR2, FR3)', () => {
