@@ -1312,13 +1312,13 @@ describe('US-1503 free flight IPC (FR1, FR4.1, FR5)', () => {
     await new Promise((r) => setTimeout(r, 20));
   };
 
-  it('freeflight:list returns the free sessions of the project with the total', async () => {
+  it('freeflight:list returns the free sessions of the project, and no project-wide total (US-1507 FR8)', async () => {
     const { root, done } = await withJournal('claude-s1', turn(1));
     try {
       const { projectId } = await openProject(root, PLAIN);
       const res = await call('freeflight:list', {}, projectId);
       expect(res.sessions.map((s) => s.key)).toEqual(['claude-s1']);
-      expect(res.total).toMatchObject({ usd: 0 });
+      expect(res).not.toHaveProperty('total');
     } finally {
       await done();
     }

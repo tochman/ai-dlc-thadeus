@@ -1,0 +1,15 @@
+{
+  "stage": "code-generation",
+  "links": [
+    { "id": "FR1", "code": ["src/renderer/FreeFlightView.jsx"], "tests": ["tests/renderer/FreeFlightView.test.jsx"] },
+    { "id": "FR2", "code": ["src/renderer/theme.css", "src/renderer/FreeFlightView.jsx"], "tests": ["tests/renderer/FreeFlightView.test.jsx"], "note": "layout checked by hand in the built app" },
+    { "id": "FR3", "code": ["src/renderer/FreeFlightView.jsx"], "tests": ["tests/renderer/FreeFlightView.test.jsx"] },
+    { "id": "FR4", "code": ["src/renderer/FreeFlightView.jsx", "src/main/freeSessions.js"], "tests": ["tests/renderer/FreeFlightView.test.jsx", "tests/main/freeSessions.test.js"] },
+    { "id": "FR5", "code": ["src/renderer/FreeFlightView.jsx"], "tests": ["tests/renderer/FreeFlightView.test.jsx"] },
+    { "id": "FR6", "code": ["src/renderer/FreeFlightView.jsx"], "tests": ["tests/renderer/FreeFlightView.test.jsx"] },
+    { "id": "FR7", "code": ["src/shared/locales/sv.json", "src/shared/locales/en.json"], "tests": ["tests/main/i18nKeys.test.js"] },
+    { "id": "FR8", "code": ["src/main/freeSessions.js", "src/main/ipc.js", "src/renderer/FreeFlightView.jsx"], "tests": ["tests/main/freeSessions.test.js", "tests/renderer/FreeFlightView.test.jsx"] },
+    { "id": "NFR1", "code": ["src/renderer/FreeFlightView.jsx"], "tests": ["tests/renderer/FreeFlightView.test.jsx"] },
+    { "id": "NFR2", "code": ["src/main/freeSessions.js"], "tests": ["tests/main/freeSessions.test.js"] }
+  ]
+}

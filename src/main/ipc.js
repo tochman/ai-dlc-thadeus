@@ -728,7 +728,7 @@ const journalHandlers = {
 const freeFlightHandlers = {
   'freeflight:list': async (_event, projectId) => {
     const p = project(projectId);
-    const [pulls, { total, byKey }, titles] = await Promise.all([
+    const [pulls, { byKey }, titles] = await Promise.all([
       platformOf(p).then((platform) => asValue(() => listMergedPulls(platform, PLATFORM_DEPS))),
       tokenTotals(p.root),
       readTitles(p.root)
@@ -740,7 +740,7 @@ const freeFlightHandlers = {
       costs: byKey,
       indexDir: path.join(app.getPath('userData'), 'free-flight') // US-0081 FR3.2
     });
-    return { sessions, total };
+    return { sessions }; // US-1507 FR8: the view sums the total over these sessions only
   },
   'freeflight:rename': async (_event, projectId, key, title) => writeTitle(project(projectId).root, key, title)
 };

@@ -2491,7 +2491,6 @@
     "title": "Fri flygning",
     "total": "Projektets totalt {usd}",
     "freeTurns": "{n, plural, one {# fri tur} other {# fria turer}}",
-    "open": "Detaljer",
     "titleLabel": "Sessionens titel",
     "rename": "Byt namn",
     "turns": "Turer",

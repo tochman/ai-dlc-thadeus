@@ -286,15 +286,10 @@ export async function lastTurnFree(root, harness, sessionId, { activeIntent, act
   return classifyTurns(summaryLines(entry.summary), { sessionId, activeIntent, activeFeature }).at(-1)?.kind === 'free';
 }
 
-const pad = (n) => String(n).padStart(2, '0');
-const stamp = (ms) => {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
-
 /**
- * US-1503 FR1.1, FR2.2, FR3.1, FR4.1, FR5: the journal's sessions that have at least one free turn, as
- * `{key, harness, sessionId, title, startMs, branch, turns, files, commits, cost}`. `turns` is classifyTurns' result;
+ * US-1503 FR1.1, FR2.2, FR3.1, FR4.1, FR5: the journal's sessions whose turns are all free (US-1507 FR8: one AI-DLC or
+ * Spec Kit turn leaves the session out), as `{key, harness, sessionId, title, startMs, branch, turns, files, commits,
+ * cost}`. `title` is the saved title or null (US-1507 NFR2: the view builds the default). `turns` is classifyTurns' result;
  * `files` the paths touched, first touch first; `commits` those between the first and last HEAD, each with its matched
  * pull request or null; `cost` the session's `free-<key>` token total in dollars, or null. `indexDir` goes to
  * readJournals (US-0081 FR3).
@@ -303,7 +298,7 @@ export async function listFreeSessions(root, { auditTurns, activeIntent, activeF
   const out = [];
   for (const { key, harness, sessionId, lines, files, firstHead, lastHead, branch, startMs } of await readJournals(root, { indexDir })) {
     const turns = classifyTurns(lines, { sessionId, auditTurns, activeIntent, activeFeature });
-    if (!turns.some((t) => t.kind === 'free')) continue;
+    if (turns.length === 0 || turns.some((t) => t.kind !== 'free')) continue;
     const commits = (await commitsBetween(root, firstHead, lastHead, { exec })).map((c) => ({
       ...c,
       pull: matchPull(pulls, c.subject.match(/US-\d+/gi) ?? [])
@@ -312,7 +307,7 @@ export async function listFreeSessions(root, { auditTurns, activeIntent, activeF
       key,
       harness,
       sessionId,
-      title: titles[key] ?? (startMs === null ? key : branch ? `${stamp(startMs)} · ${branch}` : stamp(startMs)),
+      title: titles[key] ?? null,
       startMs,
       branch,
       turns,

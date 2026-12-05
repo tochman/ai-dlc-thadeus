@@ -2491,7 +2491,6 @@
     "title": "Free flight",
     "total": "Project total {usd}",
     "freeTurns": "{n, plural, one {# free turn} other {# free turns}}",
-    "open": "Details",
     "titleLabel": "Session title",
     "rename": "Rename",
     "turns": "Turns",
