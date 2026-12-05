@@ -145,12 +145,13 @@ import { vi } from 'vitest';
 describe('createHandoffController', () => {
   const RATES = { 'opus-5-5': { input: 5, output: 25, cacheWrite5m: 6.25, cacheWrite1h: 10, cacheRead: 0.5 } };
   const STATE = '- [-] code-generation\n- **Current Stage**: code-generation\n';
-  let store, pages, logs, inputs, written, t, ctl, closedFn, size;
+  let store, pages, logs, inputs, written, expected, t, ctl, closedFn, size;
   const make = (over = {}) => {
     size = 160_000;
     pages = [];
     logs = [];
     written = [];
+    expected = [];
     t = 100_000;
     inputs = [{ dirName: '261117-x', stateText: STATE, events: [] }];
     store = {
@@ -175,6 +176,10 @@ describe('createHandoffController', () => {
       settingsOf: async () => ({ ...HANDOFF_DEFAULTS, ...(over.settings ?? {}) }),
       inputsOf: async () => inputs,
       writeInstruction: async (sessionId, text) => written.push([sessionId, text]),
+      expectSession: (sessionId, on) => {
+        if (over.expectFails) throw Object.assign(new Error('nope'), { code: 'cannotWrite' });
+        expected.push([sessionId, on]);
+      },
       log: (l) => logs.push(l),
       now: () => t
     });
@@ -333,5 +338,32 @@ describe('createHandoffController', () => {
     await stop();
     await ctl.waitReady('h1');
     expect(store.waitForSession).toHaveBeenCalledWith('s1', ['clear', 'startup', 'compact'], 30_000);
+    expect(expected).toEqual([]); // Claude Code reports the source itself: no marker
+  });
+
+  // US-0085 FR2.5: in opencode only the session the handoff started counts; the marker goes before the wait, and away after.
+  it('opencode: waitReady marks the next session before it waits, takes only a clear or a compaction, and removes the mark after', async () => {
+    make({ harness: 'opencode' });
+    await stop('opencode');
+    let finish;
+    store.waitForSession.mockImplementation(() => {
+      expect(expected).toEqual([['s1', true]]); // marked before the wait
+      return new Promise((resolve) => (finish = resolve));
+    });
+    const ready = ctl.waitReady('h1');
+    expect(store.waitForSession).toHaveBeenCalledWith('s1', ['clear', 'compact'], 30_000);
+    finish(false);
+    expect(await ready).toBe(false);
+    expect(expected).toEqual([
+      ['s1', true],
+      ['s1', false]
+    ]);
+  });
+
+  it('opencode: a marker that cannot be written is logged and the wait still runs', async () => {
+    make({ harness: 'opencode', expectFails: true });
+    await stop('opencode');
+    expect(await ctl.waitReady('h1')).toBe(true);
+    expect(logs.join('\n')).toMatch(/marker not written/);
   });
 });

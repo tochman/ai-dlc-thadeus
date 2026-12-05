@@ -2304,10 +2304,15 @@
       "gateNote": "AI-DLC shows the gate again in the new session.",
       "waiting": "Waiting until the agent is idle…",
       "parkSent": "AI-DLC was asked to park at its next safe point. Your choice goes once the agent stops…",
+      "starting": "Starting…",
+      "retry": "Try again",
       "failed": {
         "notReady": "The new session did not start. Type /aidlc --resume in the terminal.",
         "notIdle": "The agent never went idle. Nothing was sent.",
-        "noCommands": "This tool has no commands for this."
+        "noCommands": "This tool has no commands for this.",
+        "noTab": "The agent's terminal tab is not open. Nothing was sent.",
+        "writeFailed": "Could not type into the terminal: {cause}",
+        "error": "The choice could not be sent: {cause}"
       }
     },
     "errors": {

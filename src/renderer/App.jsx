@@ -105,7 +105,10 @@ export default function App() {
   const [meta, setMeta] = useState({}); // projectId -> {showFeatures, intentCount, harness}, reported by ProjectView
   const [branch, setBranch] = useState(null);
   const [fullscreen, setFullscreen] = useState(false); // the window's real mode, from main (US-0404 FR1.2)
-  const [terminalCommand, setTerminalCommand] = useState(null); // {seq, action, projectId} from the Terminal menu
+  // US-0085 FR2.4: a queue, not one slot, so a command sent before the previous one ran is not lost.
+  // ponytail: keeps the last 20; more than 20 commands within one render would drop the oldest.
+  const [terminalCommands, setTerminalCommands] = useState([]); // [{seq, action, projectId, ...}]
+  const queueTerminal = (cmd) => setTerminalCommands((list) => [...list.slice(-19), { ...cmd, seq: (list.at(-1)?.seq ?? 0) + 1 }]);
   const [docs, setDocs] = useState(null); // {name, content} of the docs/README.md shown from Hjälp
   const [editRequest, setEditRequest] = useState(null); // {seq, projectId, rel}: "Redigera" in the docs dialog (US-1001)
   const [alertSettings, setAlertSettings] = useState({}); // {questionAlerts, replyAlerts, notificationSound} as saved (US-0505, US-0506 u5)
@@ -345,13 +348,11 @@ export default function App() {
   function answerInAgent(q) {
     closePopup();
     setActiveId(q.projectId);
-    setTerminalCommand((c) => ({ seq: (c?.seq ?? 0) + 1, action: 'agent', projectId: q.projectId }));
+    queueTerminal({ action: 'agent', projectId: q.projectId });
   }
   /** US-0213 FR3.2: a handoff choice goes to the event's own agent tab without switching views. Resolves { ok, reason? }. */
   function sendHandoff(event, choice, { onWaiting } = {}) {
-    return new Promise((reply) =>
-      setTerminalCommand((c) => ({ seq: (c?.seq ?? 0) + 1, action: 'handoff', projectId: event.projectId, event, choice, onWaiting, reply }))
-    );
+    return new Promise((reply) => queueTerminal({ action: 'handoff', projectId: event.projectId, event, choice, onWaiting, reply }));
   }
   function openParkedIntent(_event, intent) {
     const projectId = _event.projectId;
@@ -363,9 +364,7 @@ export default function App() {
   }
   /** The popup's answer: `text` goes to that project's agent tab without switching views. Resolves {ok, error}. */
   function sendAnswer(q, answer) {
-    return new Promise((reply) =>
-      setTerminalCommand((c) => ({ seq: (c?.seq ?? 0) + 1, action: 'answer', projectId: q.projectId, question: q, answer, reply }))
-    );
+    return new Promise((reply) => queueTerminal({ action: 'answer', projectId: q.projectId, question: q, answer, reply }));
   }
   async function saveAlertSettings(partial) {
     setAlertSettings((s) => ({ ...s, ...partial }));
@@ -490,13 +489,13 @@ export default function App() {
     setUiOf(projectId, { view: 'config', configSection: 'docs' });
   }
   function runTerminal(action) {
-    if (active) setTerminalCommand((c) => ({ seq: (c?.seq ?? 0) + 1, action, projectId: active.projectId }));
+    if (active) queueTerminal({ action, projectId: active.projectId });
   }
   /** US-0504 FR1.3, FR2.3: Settings closes so the person sees the command in the active project's shell tab and presses Enter. */
   function typeInActiveShell(text) {
     if (!active || !text) return;
     setSettingsView(false);
-    setTerminalCommand((c) => ({ seq: (c?.seq ?? 0) + 1, action: 'type', text, projectId: active.projectId }));
+    queueTerminal({ action: 'type', text, projectId: active.projectId });
   }
   /** The project's docs/README.md when it has one, else AI-DLC's web page (FR2.1 Hjälp, Q2). */
   async function openDocs() {
@@ -828,7 +827,7 @@ export default function App() {
                 featuresTab={tabUi.featuresTab}
                 onView={(v, extra) => setUiOf(tab.projectId, { view: v, ...extra })}
                 onMeta={reportMeta}
-                terminalCommand={terminalCommand}
+                terminalCommands={terminalCommands}
                 focusIntentRequest={focusIntentRequest}
                 editRequest={editRequest}
                 onOpenReply={openReply}

@@ -294,6 +294,24 @@ export function createAgentChannel({ root, log = (line) => console.warn(line), h
       }
     },
     /**
+     * US-0085 FR2.5: `<session>/handoff-new` tells the opencode plugin that the next main session is the handoff's own
+     * (`on`), or no longer (`!on`). Sync on purpose: it must exist before the pty write that types /new is handled.
+     * Throws with code sessionEnded or cannotWrite.
+     */
+    expectSession(sessionId, on) {
+      const s = live(sessionId);
+      const marker = path.join(s.dir, 'handoff-new');
+      if (!on) return void fs.rmSync(marker, { force: true });
+      const tmp = path.join(s.dir, `handoff-new.${crypto.randomUUID()}.tmp`);
+      try {
+        fs.writeFileSync(tmp, '', { flag: 'wx', mode: 0o600 });
+        fs.renameSync(tmp, marker);
+      } catch (err) {
+        fs.rmSync(tmp, { force: true });
+        throw channelError('cannotWrite', `cannot write the handoff marker: ${err.code ?? err.message}`);
+      }
+    },
+    /**
      * US-0213 FR4.2: the compact instruction dialog.sh's precompact (and the opencode plugin's compaction hook) prints,
      * as `<session>/compact.txt`, written by a `wx` temp file and a rename. Throws with code sessionEnded or cannotWrite.
      */

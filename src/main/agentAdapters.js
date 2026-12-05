@@ -249,7 +249,8 @@ function opencodeSignal(kind, body) {
   const p = parseJson(body);
   if (p === undefined || !isObject(p)) return { ok: false, reason: 'not JSON' };
   const d = isObject(p.data) ? p.data : isObject(p.properties) ? p.properties : {};
-  if (kind === 'session') return { ok: true, kind, source: 'startup' }; // the plugin reports main sessions only
+  // The plugin reports main sessions only. US-0085 FR2.5: the one a handoff started (thadeusHandoff) is a clear.
+  if (kind === 'session') return { ok: true, kind, source: p.thadeusHandoff === true ? 'clear' : 'startup' };
   if (kind === 'status') return { ok: true, kind, busy: isObject(d.status) && d.status.type !== 'idle' };
   if (kind === 'usage') {
     // US-1409 BR1.3, NFR6.1: the session's running token totals and cost, for the Spec Kit token log; absent without tokens.

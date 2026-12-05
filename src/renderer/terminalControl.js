@@ -103,21 +103,44 @@ export async function sendHandoff({ bridge, eventId, choice, write, onWaiting = 
     await bridge.waiting(eventId, true);
     onWaiting(how);
   };
-  if (cmds.mode === 'park') {
-    const park = await bridge.park(eventId);
-    if (park?.line) write(withEnter(park.line, true));
-    if (park?.sent) await tell('park');
+  const put = (text) => {
+    try {
+      write(text);
+    } catch (err) {
+      throw Object.assign(new Error(err?.message ?? String(err)), { writeFailed: true });
+    }
+  };
+  const type = async () => {
+    if (cmds.mode === 'park') {
+      const park = await bridge.park(eventId);
+      if (park?.line) put(withEnter(park.line, true));
+      if (park?.sent) await tell('park');
+    }
+    for (const end = Date.now() + HANDOFF_WAIT_MS; !(await bridge.idle(eventId)); await sleepMs(pollMs)) {
+      if (Date.now() > end) return { ok: false, reason: 'notIdle' };
+      if (!told) await tell('idle');
+    }
+    const [first, ...rest] = cmds.lines;
+    // US-0085 FR2.1: the wait is armed before the first line is typed, so a start signal that comes at once is not missed.
+    const ready = rest.length && cmds.waitReady ? bridge.waitReady(eventId) : null;
+    put(withEnter(first, true));
+    if (rest.length) {
+      if (ready && !(await ready)) return { ok: false, reason: 'notReady' };
+      for (const line of rest) put(withEnter(line, true));
+    }
+    await bridge.sent(eventId, choice);
+    return { ok: true };
+  };
+  // US-0085 FR2.3: a write that throws (the tab is gone, the pty does not run) stops with its cause; after any failure
+  // the page is marked shown again, so the person can pick again. Other errors still reject, after that reset.
+  const reset = () => told && bridge.waiting(eventId, false).catch((err) => console.warn('handoff page not reset:', err?.message));
+  try {
+    const out = await type();
+    if (!out.ok) await reset();
+    return out;
+  } catch (err) {
+    await reset();
+    if (!err?.writeFailed) throw err;
+    return { ok: false, reason: 'writeFailed', detail: err.message };
   }
-  for (const end = Date.now() + HANDOFF_WAIT_MS; !(await bridge.idle(eventId)); await sleepMs(pollMs)) {
-    if (Date.now() > end) return { ok: false, reason: 'notIdle' };
-    if (!told) await tell('idle');
-  }
-  const [first, ...rest] = cmds.lines;
-  write(withEnter(first, true));
-  if (rest.length) {
-    if (cmds.waitReady && !(await bridge.waitReady(eventId))) return { ok: false, reason: 'notReady' };
-    for (const line of rest) write(withEnter(line, true));
-  }
-  await bridge.sent(eventId, choice);
-  return { ok: true };
 }

@@ -117,6 +117,77 @@ describe('sendHandoff', () => {
     expect(bridge.waitReady.mock.invocationCallOrder[0]).toBeGreaterThan(bridge.commands.mock.invocationCallOrder[0]);
   });
 
+  // US-0085 FR2.1, NFR2.1: the start signal may come the moment /clear (or /new) is typed; the wait is armed before.
+  const racingBridge = (lines) => {
+    const b = bridgeOf({ lines, waitReady: true });
+    let armed = null;
+    b.waitReady = vi.fn(() => new Promise((resolve) => (armed = resolve)));
+    const signal = () => armed?.(true); // a signal with no waiter is lost, as in main's readyWaits
+    return { bridge: b, signal };
+  };
+
+  for (const [harness, first] of [
+    ['Claude Code', '/clear'],
+    ['OpenCode', '/new']
+  ])
+    it(`${harness}: a start signal that comes as soon as ${first} is typed is not missed (FR2.1)`, async () => {
+      const { bridge, signal } = racingBridge([first, '/aidlc --resume']);
+      const write = vi.fn((text) => text.startsWith(first) && signal());
+      const out = await sendHandoff({ bridge, eventId: 'h1', choice: 'fresh', write });
+      expect(out).toEqual({ ok: true });
+      expect(write.mock.calls.flat()).toEqual([`${first}\r`, '/aidlc --resume\r']);
+      expect(bridge.waitReady.mock.invocationCallOrder[0]).toBeLessThan(write.mock.invocationCallOrder[0]);
+    });
+
+  it('a start signal that comes later, after a slow start, still resolves the wait (NFR2.1)', async () => {
+    const { bridge, signal } = racingBridge(['/clear', '/aidlc --resume']);
+    const write = vi.fn();
+    const done = sendHandoff({ bridge, eventId: 'h1', choice: 'fresh', write });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(write.mock.calls.flat()).toEqual(['/clear\r']);
+    signal();
+    await expect(done).resolves.toEqual({ ok: true });
+    expect(write.mock.calls.flat()).toEqual(['/clear\r', '/aidlc --resume\r']);
+  });
+
+  // US-0085 FR2.3: a write that fails gives the real reason, never silence, and nothing more is typed.
+  it('a first line that cannot be written gives writeFailed with the cause and reports nothing sent (FR2.3)', async () => {
+    const bridge = bridgeOf({ lines: ['/clear', '/aidlc --resume'], waitReady: true });
+    const write = vi.fn(() => {
+      throw new Error('Agenten körs inte.');
+    });
+    const out = await sendHandoff({ bridge, eventId: 'h1', choice: 'fresh', write });
+    expect(out).toEqual({ ok: false, reason: 'writeFailed', detail: 'Agenten körs inte.' });
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(bridge.sent).not.toHaveBeenCalled();
+  });
+
+  it('a failure after the page was told it waits marks it shown again, so every choice can be tried again (FR2.3)', async () => {
+    const bridge = bridgeOf({ lines: ['/clear', '/aidlc --resume'], waitReady: true, idle: [false, true], ready: false });
+    const done = sendHandoff({ bridge, eventId: 'h1', choice: 'fresh', write: vi.fn(), pollMs: 500 });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await done).toEqual({ ok: false, reason: 'notReady' });
+    expect(bridge.waiting.mock.calls).toEqual([
+      ['h1', true],
+      ['h1', false]
+    ]);
+  });
+
+  it('a later line that cannot be written also gives writeFailed (FR2.3)', async () => {
+    const bridge = bridgeOf({ lines: ['/clear', '/aidlc --resume'], waitReady: true });
+    const write = vi.fn((text) => {
+      if (text.startsWith('/aidlc')) throw new Error('gone');
+    });
+    expect(await sendHandoff({ bridge, eventId: 'h1', choice: 'fresh', write })).toEqual({ ok: false, reason: 'writeFailed', detail: 'gone' });
+    expect(bridge.sent).not.toHaveBeenCalled();
+  });
+
+  it('a single-line choice arms no wait (FR2.1)', async () => {
+    const bridge = bridgeOf();
+    await sendHandoff({ bridge, eventId: 'h1', choice: 'compact', write: vi.fn() });
+    expect(bridge.waitReady).not.toHaveBeenCalled();
+  });
+
   it('a new session that never gets ready types nothing more and says why', async () => {
     const bridge = bridgeOf({ lines: ['/clear', '/aidlc --resume'], waitReady: true, ready: false });
     const write = vi.fn();

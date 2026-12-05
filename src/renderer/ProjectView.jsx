@@ -317,7 +317,7 @@ function ProjectContent({
   featuresTab = 'epics',
   onView,
   onMeta,
-  terminalCommand,
+  terminalCommands = [],
   focusIntentRequest,
   editRequest,
   onOpenReply,
@@ -367,7 +367,7 @@ function ProjectContent({
     if (terminalCommand.action === 'handoff') {
       terminal
         .sendHandoff(terminalCommand.event, terminalCommand.choice, { onWaiting: terminalCommand.onWaiting })
-        .then(terminalCommand.reply, (err) => terminalCommand.reply?.({ ok: false, reason: err.message }));
+        .then(terminalCommand.reply, (err) => terminalCommand.reply?.({ ok: false, reason: 'error', detail: err.message })); // US-0085 FR2.3
       return;
     }
     // An AI-DLC update from Settings › Tools: typed into the shell tab for the person's Enter (US-0504 FR1.3, FR2.3).
@@ -379,7 +379,15 @@ function ProjectContent({
     if (terminalCommand.action === 'restart') terminal.restart(terminal.view.active);
     else terminal.show(terminalCommand.action);
   });
-  useEffect(() => runTerminalCommand(terminalCommand), [terminalCommand]); // once per command, not when the terminal state changes
+  // US-0085 FR2.4: every queued command newer than the last one run, once each; commands from before this view mounted are skipped.
+  const lastSeq = useRef(terminalCommands.at(-1)?.seq ?? 0);
+  useEffect(() => {
+    for (const c of terminalCommands)
+      if (c.seq > lastSeq.current) {
+        lastSeq.current = c.seq;
+        runTerminalCommand(c);
+      }
+  }, [terminalCommands]); // once per command, not when the terminal state changes
   // US-1401 FR1.2: the framework and the shared views table decide what shows (AC1.1.5).
   const { framework, defaultView } = project.detection;
   const onAidlc = framework === 'aidlc';
@@ -669,7 +677,7 @@ export default function ProjectView({
   featuresTab,
   onView,
   onMeta,
-  terminalCommand,
+  terminalCommands = [],
   focusIntentRequest,
   editRequest,
   askingIntents,
@@ -689,7 +697,7 @@ export default function ProjectView({
         featuresTab={featuresTab}
         onView={onView}
         onMeta={onMeta}
-        terminalCommand={terminalCommand}
+        terminalCommands={terminalCommands}
         focusIntentRequest={focusIntentRequest}
         editRequest={editRequest}
         onOpenReply={onOpenReply}
