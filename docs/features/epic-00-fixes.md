@@ -8,7 +8,7 @@
 
 **Stories:** US-0001, US-0002, US-0003, US-0004, US-0005, US-0006, US-0007, US-0008, US-0009, US-0010, US-0011, US-0012, US-0013, US-0014, US-0015, US-0016, US-0017, US-0018, US-0019, US-0020, US-0021, US-0022, US-0023, US-0024, US-0025, US-0026, US-0027, US-0028, US-0029, US-0030, US-0031, US-0032, US-0033, US-0034, US-0035, US-0036, US-0037, US-0038, US-0039, US-0040, US-0041, US-0042, US-0043, US-0044, US-0045, US-0046, US-0047, US-0048, US-0049, US-0050, US-0051, US-0052, US-0053, US-0054, US-0055, US-0056, US-0057, US-0058, US-0059, US-0060, US-0061, US-0062, US-0063, US-0064, US-0065, US-0066, US-0067, US-0068, US-0069, US-0070, US-0071, US-0072, US-0073, US-0074, US-0075, US-0076, US-0077, US-0079, US-0084, US-0085
 
-**Status (2026-12-05):** ✅ US-0001–US-0020 released (v0.2.3–v0.2.6). ✅ US-0021–US-0023 released in v0.2.7. ✅ US-0024 released in v0.2.8. ✅ US-0025 released in v0.2.9. ✅ US-0026 released in v0.2.9. ✅ US-0027 released in v0.2.9. ✅ US-0028 released in v0.2.10. ✅ US-0029 released in v0.2.10. ✅ US-0030 released in v0.2.10. ✅ US-0031 released in v0.2.10. ✅ US-0032 released in v0.2.11. ✅ US-0033 released in v0.2.11. ✅ US-0034 released in v0.2.12. ✅ US-0035 and US-0036 released in v0.2.13. ✅ US-0037, US-0038, US-0039, US-0040, US-0041 and US-0042 released in v0.2.14. ✅ US-0043 released in v0.2.15. ✅ US-0044 released in v0.2.15. ✅ US-0045 released in v0.2.15. ✅ US-0046 released in v0.2.15. ✅ US-0047 released in v0.3.0. ✅ US-0048 released in v0.3.0. ✅ US-0049 released in v0.3.0. ✅ US-0050, US-0051, US-0052, US-0053 and US-0054 released in v0.3.1. ✅ US-0055 released in v0.3.2. ✅ US-0056 released in v0.3.2. ✅ US-0057 released in v0.3.38. ✅ US-0058 released in v0.3.32. ✅ US-0059 released in v0.3.40. ✅ US-0060 released in v0.3.40. ✅ US-0061 released in v0.3.33 (first tagged v0.3.4). ✅ US-0062 released in v0.3.38. ✅ US-0063 released in v0.3.34. ✅ US-0064 released in v0.3.35. ✅ US-0065 released in v0.3.35. ✅ US-0066 released in v0.3.35. ✅ US-0067 released in v0.3.36. ✅ US-0068 released in v0.3.36. ✅ US-0069 released in v0.3.36. ✅ US-0070 released in v0.3.36. ✅ US-0071 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0072 released in v0.3.38. ✅ US-0073 released in v0.3.40. 📋 US-0074 planned. ✅ US-0075 and US-0076 released in v0.4.0. ✅ US-0077 and US-0079 released in v0.4.1. ✅ US-0080–US-0083 done, for v0.4.2. Each story names its release.
+**Status (2026-12-05):** ✅ US-0001–US-0020 released (v0.2.3–v0.2.6). ✅ US-0021–US-0023 released in v0.2.7. ✅ US-0024 released in v0.2.8. ✅ US-0025 released in v0.2.9. ✅ US-0026 released in v0.2.9. ✅ US-0027 released in v0.2.9. ✅ US-0028 released in v0.2.10. ✅ US-0029 released in v0.2.10. ✅ US-0030 released in v0.2.10. ✅ US-0031 released in v0.2.10. ✅ US-0032 released in v0.2.11. ✅ US-0033 released in v0.2.11. ✅ US-0034 released in v0.2.12. ✅ US-0035 and US-0036 released in v0.2.13. ✅ US-0037, US-0038, US-0039, US-0040, US-0041 and US-0042 released in v0.2.14. ✅ US-0043 released in v0.2.15. ✅ US-0044 released in v0.2.15. ✅ US-0045 released in v0.2.15. ✅ US-0046 released in v0.2.15. ✅ US-0047 released in v0.3.0. ✅ US-0048 released in v0.3.0. ✅ US-0049 released in v0.3.0. ✅ US-0050, US-0051, US-0052, US-0053 and US-0054 released in v0.3.1. ✅ US-0055 released in v0.3.2. ✅ US-0056 released in v0.3.2. ✅ US-0057 released in v0.3.38. ✅ US-0058 released in v0.3.32. ✅ US-0059 released in v0.3.40. ✅ US-0060 released in v0.3.40. ✅ US-0061 released in v0.3.33 (first tagged v0.3.4). ✅ US-0062 released in v0.3.38. ✅ US-0063 released in v0.3.34. ✅ US-0064 released in v0.3.35. ✅ US-0065 released in v0.3.35. ✅ US-0066 released in v0.3.35. ✅ US-0067 released in v0.3.36. ✅ US-0068 released in v0.3.36. ✅ US-0069 released in v0.3.36. ✅ US-0070 released in v0.3.36. ✅ US-0071 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0072 released in v0.3.38. ✅ US-0073 released in v0.3.40. 📋 US-0074 planned. ✅ US-0075 and US-0076 released in v0.4.0. ✅ US-0077 and US-0079 released in v0.4.1. ✅ US-0080–US-0083 done, for v0.4.2. 🚧 US-0084–US-0086 in progress, for v0.4.2. Each story names its release.
 
 ---
 
@@ -1233,7 +1233,7 @@
 - **Notes:** Not in this story: narrowing what the Linux polling watcher checks every second (`watchProjectFiles`, US-0077). Take it as its own story if `npm run perf` on Linux shows it matters.
 - **Dependencies:** US-0080, US-0079
 
-**US-0084: Linux update flow handles authentication and upgrade state correctly** 📋 Planned
+**US-0084: Linux update flow handles authentication and upgrade state correctly** 🚧 In progress, for v0.4.2
 - As a **T.H.A.D.E.U.S. user on Linux**, in order to **install and update the application reliably**, I would like **the update flow to handle authentication correctly and explain clearly which update action is available**.
 - **Epic:** EPIC-00
 - **Priority:** High
@@ -1249,7 +1249,7 @@
   - [ ] Behaviour is verified on at least one supported Linux distribution and package format.
 - **Open questions:** Which distribution and package format were used? Does the password prompt originate from T.H.A.D.E.U.S. or the OS/package manager? What operation does “Push” represent in the current UI?
 
-**US-0085: Make starting a new session reliable** 📋 Planned
+**US-0085: Make starting a new session reliable** 🚧 In progress, for v0.4.2
 - As a **developer**, in order to **start a fresh working session when I need one**, I would like **the New session action to work consistently and create exactly one usable session**.
 - **Epic:** EPIC-00
 - **Priority:** High
@@ -1265,3 +1265,14 @@
   - [ ] Automated tests cover successful creation, delayed creation, failure/retry and duplicate-event handling.
   - [ ] The fix is verified with the supported harnesses affected by the investigation.
 - **Open questions:** Does the failure occur with Claude Code, OpenCode or both? Does the action appear to do nothing, create a session without showing it, or fail to launch the harness? Does it occur only when a project is already open?
+
+**US-0086: Two tests that fail under load** 🚧 In progress, for v0.4.2
+- As a **developer**, in order to **trust a red full suite**, I would like **the two tests that fail only when the whole suite runs to pass every time**.
+- **Epic:** EPIC-00
+- **Priority:** Medium
+- **Complexity:** Small
+- **Background:** Found in Build and Test for US-0081 and US-0083 (2026-12-05). `freeSessions.test.js` "NFR2: 200 sessions … under 500 ms" fails about once in three full runs. One `SpeckitRules.test.jsx` constitution test fails under load: it waits on the markdown that loads on demand since US-0082. Both pass when run alone.
+- **Acceptance Criteria:**
+  - [ ] Given the full suite runs three times in a row, then both tests pass every time.
+  - [ ] The 500 ms limit stays and is measured on the work the requirement names, not loosened.
+  - [ ] No other assertion is loosened.
