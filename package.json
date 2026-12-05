@@ -13,6 +13,7 @@
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build && node scripts/third-party-licenses.mjs && electron-builder --mac",
+    "perf": "electron-vite build && node scripts/perf.mjs",
     "test": "vitest run tests/",
     "coverage": "vitest run tests/ --coverage",
     "lint": "eslint . --max-warnings 0",

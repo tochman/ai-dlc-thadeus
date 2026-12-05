@@ -8,28 +8,28 @@ Adds: `scripts/perf-lib.mjs` (pure logic), `scripts/perf.mjs` (runs the built ap
 
 ## Steps
 
-- [ ] **Step 1: Runner ready.** Verify that `npx vitest run tests/main/perfLib.test.js` runs in the `main` project (node). (NFR3)
-- [ ] **Step 2: Fixture, Red.** Tests for `makeFixture(dir, { intents, journals, journalBytes, seed })`. It writes about 120 intents (`aidlc-state.md` plus an audit shard each) and 25 journal `.jsonl` files of about 4 MB. The same seed gives byte-identical files, and every journal line is valid JSON. (FR2.1, FR2.2)
-- [ ] **Step 3: Fixture, Green, then Refactor.** Implement `makeFixture` in `scripts/perf-lib.mjs` with a small seeded random generator. The intent and journal shapes are copied from `tests/fixtures/project` and the journal writer's line format.
-- [ ] **Step 4: Figures, Red.** Tests for the following functions. (FR1.3, FR3.2–FR3.4)
+- [x] **Step 1: Runner ready.** Verify that `npx vitest run tests/main/perfLib.test.js` runs in the `main` project (node). (NFR3)
+- [x] **Step 2: Fixture, Red.** Tests for `makeFixture(dir, { intents, journals, journalBytes, seed })`. It writes about 120 intents (`aidlc-state.md` plus an audit shard each) and 25 journal `.jsonl` files of about 4 MB. The same seed gives byte-identical files, and every journal line is valid JSON. (FR2.1, FR2.2)
+- [x] **Step 3: Fixture, Green, then Refactor.** Implement `makeFixture` in `scripts/perf-lib.mjs` with a small seeded random generator. The intent and journal shapes are copied from `tests/fixtures/project` and the journal writer's line format.
+- [x] **Step 4: Figures, Red.** Tests for the following functions. (FR1.3, FR3.2–FR3.4)
   - `median([...])`: odd and even lengths; an empty list throws.
   - `memoryOf(metrics)`: main and renderer working set in MB from `app.getAppMetrics()` rows.
   - `cpuOf(samples)`: the average `percentCPUUsage` summed over all processes.
   - `combineRuns(runs)`: the median per figure over three runs.
-- [ ] **Step 5: Figures, Green, then Refactor.**
-- [ ] **Step 6: Baseline file, Red.** Tests for these functions. (FR4.1–FR4.3)
+- [x] **Step 5: Figures, Green, then Refactor.**
+- [x] **Step 6: Baseline file, Red.** Tests for these functions. (FR4.1–FR4.3)
   - `renderSection(result, meta)`: date, commit, platform, machine and the figures table.
   - `readBaseline(md, platform)`: finds the `## darwin` or `## linux` section; returns null when it is missing.
   - `writeBaseline(md, platform, section)`: replaces only that platform's section and keeps the other.
   - A malformed section is reported as a clear error, not as NaN.
-- [ ] **Step 7: Baseline file, Green, then Refactor.**
-- [ ] **Step 8: Regression check, Red.** Tests for `compare(result, baseline)`. (FR5.1–FR5.3)
+- [x] **Step 7: Baseline file, Green, then Refactor.**
+- [x] **Step 8: Regression check, Red.** Tests for `compare(result, baseline)`. (FR5.1–FR5.3)
   - Startup time or peak memory more than 25% over is listed with the old value, the new value and the percentage.
   - Exactly 25% over passes.
   - Idle CPU and the per-view figures never fail.
   - With no baseline, there are no failures and the result is marked `noBaseline`.
-- [ ] **Step 9: Regression check, Green, then Refactor.**
-- [ ] **Step 10: The runner script.** `scripts/perf.mjs` (FR1.1, FR1.2, FR3.1, FR3.2, NFR4):
+- [x] **Step 9: Regression check, Green, then Refactor.**
+- [x] **Step 10: The runner script.** `scripts/perf.mjs` (FR1.1, FR1.2, FR3.1, FR3.2, NFR4):
   - It makes a temporary folder with the fixture, stand-in tools (`tests/e2e/standInTools.js`) and a `settings.json` that opens the fixture.
   - It launches `out/main/index.js` with `_electron` and `THADEUS_E2E_USER_DATA`, as `tests/e2e` does.
   - Startup is measured from launch to the first visible project view element.
@@ -39,7 +39,7 @@ Adds: `scripts/perf-lib.mjs` (pure logic), `scripts/perf.mjs` (runs the built ap
   - `--write-baseline` writes the platform's section.
   - The script itself is not unit-tested, since it needs Electron (NFR3). It is checked by the real run in Step 12.
 - [ ] **Step 11: npm script.** Add `"perf": "electron-vite build && node scripts/perf.mjs"` to `package.json`. (FR1.1, NFR1, NFR2: not added to any CI workflow)
-- [ ] **Step 12: First baseline.** Run `npm run perf -- --write-baseline` on this Mac. Commit `docs/perf/baseline.md`. Note the run time in `code-summary.md` (NFR5). (FR4.2)
+- [x] **Step 12: First baseline.** Run `npm run perf -- --write-baseline` on this Mac. Commit `docs/perf/baseline.md`. Note the run time in `code-summary.md` (NFR5). (FR4.2)
 - [ ] **Step 13: Docs and traceability.** Write the header comments naming `US-0080` with the FR IDs. Write `code-summary.md` and `traceability.json`. Run ESLint and Prettier on the new files.
 
 ## Traceability
