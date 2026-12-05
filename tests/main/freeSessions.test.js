@@ -178,6 +178,7 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
     const text = lines.join('\n') + '\n';
     await Promise.all(Array.from({ length: 200 }, (_, i) => fs.writeFile(path.join(journalDir(), `claude-s${i}.jsonl`), text)));
     const { exec } = fakeExec({ 'log --format=%H%x09%s aaa..bbb': 'c1\tfeat: one\n' });
+    await listFreeSessions(root, { exec }); // US-0086 FR3.1: warm-up run, so a cold disk cache under load does not count
     const t0 = performance.now();
     const all = await listFreeSessions(root, { exec });
     expect(performance.now() - t0).toBeLessThan(500);

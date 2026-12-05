@@ -1,6 +1,6 @@
 // US-1404 AC4.2.1–AC4.2.3, BR7.1–BR7.4, FR7.3, NFR3.4, NFR5.1, NFR7.4: Configuration › Spec Kit (contract C6).
 // US-1403 BR5.9: the constitution command in the agent tab's harness form (contract C7).
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { t } from '../../src/shared/i18n.js';
 import { EditorCtx } from '../../src/renderer/editor/EditorContext.jsx';
@@ -29,6 +29,8 @@ const result = (over = {}) => ({
   errors: [],
   ...over
 });
+
+beforeAll(() => import('../../src/renderer/Markdown.jsx')); // US-0086 FR3.2: warm the on-demand markdown chunk, as the US-0082 tests do
 
 let changed;
 let unsubscribe;

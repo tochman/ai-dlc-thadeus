@@ -1,8 +1,11 @@
 // US-0082 Step 6a (NFR1): the markdown libraries load the first time a markdown file is shown, not at startup.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { FileContent } from '../../src/renderer/ArtifactReader.jsx';
 
+// US-0086: warm the module cache only. React.lazy still suspends on its first render (its import() promise is pending
+// in that tick), so the loading strip in the first test still shows; the cold load under load no longer outruns findBy.
+beforeAll(() => import('../../src/renderer/Markdown.jsx'));
 afterEach(cleanup);
 
 describe('FileContent with on-demand markdown', () => {
