@@ -125,5 +125,8 @@
   - [ ] **Given** a row, **then** its title and details use the row's width from the left, with no large empty space before them.
   - [ ] **Given** two sessions that start in the same minute on the same branch, **then** each row shows something that tells them apart (its saved title, or its first changed file and its turn count), and the sessions stay sorted newest first.
   - [ ] **Given** a session with no cost, **then** the row shows no bare "-" tag: it shows "–" with the same tooltip as the intents list (decided 2026-12-05).
+  - [ ] **Given** the Free flight view, **then** the list is an LCARS list built like the intents list: session rows in the left drawer with the same row shape, colours and elbow, and the chosen session's details beside it.
+  - [ ] **Given** a session with any AI-DLC or Spec Kit turn, **then** it is not listed in Free flight at all; only sessions with no framework work show, and the project total counts only those.
   - [ ] Every text through `t()` in Swedish and English, in the LCARS look.
+- **Added 2026-12-05:** the person asked that the list follow the design of the intents list, and that AI-DLC sessions never show in Free flight (a session with one turn not marked as AI-DLC was listed whole).
 - **Dependencies:** US-1503
