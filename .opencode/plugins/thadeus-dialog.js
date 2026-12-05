@@ -198,16 +198,10 @@ async function addCompactInstruction(env, event) {
 
 function subscribeHandoff(ctx, env, on) {
   let statusSeen = false;
-  on(OC.created, async (event) => {
+  on(OC.created, (event) => {
     const d = dataOf(event);
     // US-0214 FR2.2: a child session is a dispatched agent (activity); the main chat is the US-0213 session event.
-    if (d?.info?.parentID ?? d?.parentID) return report(ctx, env, 'activity', event);
-    // US-0085 FR2.5: the app's handoff-new marker makes this main session the handoff's own; one rm takes it, so only one session can.
-    const ours = await fs.rm(path.join(env.dir, 'handoff-new')).then(
-      () => true,
-      () => false
-    );
-    return report(ctx, env, 'session', ours ? { ...event, thadeusHandoff: true } : event);
+    report(ctx, env, (d?.info?.parentID ?? d?.parentID) ? 'activity' : 'session', event);
   });
   on(OC.usage, (event) => report(ctx, env, 'usage', event));
   on(OC.compacted, (event) => report(ctx, env, 'postcompact', event));
