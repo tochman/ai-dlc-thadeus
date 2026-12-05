@@ -132,3 +132,17 @@
   - [x] Every text through `t()` in Swedish and English, in the LCARS look.
 - **Added 2026-12-05:** the person asked that the list follow the design of the intents list, and that AI-DLC sessions never show in Free flight (a session with one turn not marked as AI-DLC was listed whole).
 - **Dependencies:** US-1503
+
+**US-1508: Label every AI-DLC turn as AI-DLC, so no framework work counts as free** 📋 Planned, for v0.4.3
+- As a **developer**, in order to **trust that Free flight and the free share show only work done outside the framework**, I would like **every turn of an AI-DLC or Spec Kit run to be labelled as framework work, including my plain replies and the turns before the work is created or after it finishes**.
+- **Epic:** EPIC-15
+- **Priority:** High
+- **Complexity:** Small
+- **Source:** found in US-1507 (2026-12-05). US-1507 hides every session with a framework turn, but the labels inside a session are still loose: `src/shared/turnKind.js` marks a turn as AI-DLC only when it starts with `/aidlc`, grows the active work's audit file, or answers a question asked just before. The audit rule never fires, because `turnContext` in `src/main/ipc.js` (~746) passes no `auditTurns`; a plain reply ("go", "approve") counts as free; and turns before the work exists or after it finishes have no audit file to check.
+- **Acceptance Criteria:**
+  - [ ] **Given** a turn in whose time window the audit file records a human turn, **then** it is labelled AI-DLC: `turnContext` passes the audit's human turns to the classifier.
+  - [ ] **Given** a plain reply in a session where `/aidlc` or a Spec Kit command ran, **then** it is labelled with that framework, not free.
+  - [ ] **Given** a turn after the work finished in a session that ran `/aidlc`, **then** it is labelled AI-DLC.
+  - [ ] **Given** a session with no framework command and no audit turns, **then** its turns stay free.
+  - [ ] Tests in `tests/main/turnKind.test.js` and `tests/main/freeSessions.test.js` for each case.
+- **Dependencies:** US-1502, US-1507
