@@ -560,3 +560,11 @@
   - [ ] The implementation uses the existing Canvas 2D architecture and introduces no new rendering dependency.
 - **Implementation notes:** Preserve the existing perspective projection, zoom/pan model, interaction handling and activity data model. Reuse existing event sources and file activity semantics. Coordinate performance work with US-0083; do not duplicate its idle-rendering scope.
 - **Dependencies:** US-0418, US-0420, US-0422, US-0424, US-0425; related to US-0083
+
+- **Additional requirement – harness-neutral agent identity:** Astrometrics must display available agent names/types from both Claude Code and OpenCode. OpenCode's child-session identity/name metadata must be explicitly normalised at the harness/activity boundary; do not assume Claude's event shape. Preserve the association between display name, agent/session identity, harness, activity and file touches. If no human-readable name is provided, use a stable distinguishable fallback rather than a generic unknown. Do not use prompt or task text as a substitute.
+- **Additional acceptance criteria:**
+  - [ ] Given agents are reported by Claude Code or OpenCode, Astrometrics displays the available agent name/type and keeps it associated with the correct agent identity, harness, activity and file touches.
+  - [ ] Given OpenCode supplies agent identity/name metadata in a different event shape from Claude Code, the adapter normalises it and the same agent is shown consistently in Astrometrics.
+  - [ ] Given a harness does not provide a human-readable agent name, Astrometrics uses a stable, distinguishable fallback based on available identity metadata.
+  - [ ] Tests include representative Claude Code and OpenCode activity fixtures, including child-agent start, activity and end events, and verify displayed identity and attribution.
+- **Spike:** Inspect representative Claude Code and OpenCode event payloads and record the actual identity/name fields each provides before implementation.
