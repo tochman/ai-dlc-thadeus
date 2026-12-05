@@ -148,10 +148,13 @@ const firstLine = (err) =>
  */
 function reasonOf(err) {
   if (err?.killed) return t('errors.timeout');
-  const lines = String(err?.message ?? err)
+  const all = String(err?.message ?? err)
     .split('\n')
     .map((l) => l.trim())
     .filter(Boolean);
+  // US-0084 FR1.4: dpkg ends a failure with "Errors were encountered while processing:" and the file; the reason is above it.
+  const trailer = all.findIndex((l) => /^Errors were encountered while processing/.test(l));
+  const lines = trailer > 0 ? all.slice(0, trailer) : all;
   if (lines.length > 1) return lines.at(-1);
   if (/^Command failed/.test(lines[0] ?? '') && typeof err?.code === 'number') return t('update.exitCode', { code: err.code });
   return lines[0] ?? '';
@@ -160,7 +163,12 @@ function reasonOf(err) {
 // pkexec cannot show a password dialog (US-0034 FR3): not setuid root, no polkit agent, not installed, or exit 127
 // ("authorization could not be obtained"). Exit 126 is the person closing the dialog: that is not asked again.
 const pkexecCannotAsk = (err) => err?.code === 'ENOENT' || err?.code === 127 || /must be setuid root|No authentication agent/i.test(String(err?.message ?? ''));
-const WRONG_PASSWORD = /incorrect password|Sorry, try again|no password was provided/i;
+// sudo 1.9 and sudo-rs (Ubuntu 25.10 and later) wording for a wrong password.
+const WRONG_PASSWORD = /incorrect password|Sorry, try again|no password was provided|Authentication failed|incorrect authentication/i;
+// US-0084 root cause: setuid does not work for this process (no_new_privs, or a nosuid mount). pkexec then says "must be
+// setuid root" and sudo stops before it reads the password, so no password can help.
+const NO_PRIVILEGES = /no new privileges|effective uid is not 0|setuid bit set/i;
+const CANCELLED = 126; // pkexec: the person closed the system's password window
 
 /**
  * The updater with its dependencies injected (tests pass fakes; index/ipc use the default instance below).
@@ -340,13 +348,24 @@ export function createUpdater({
    * authentication agent, not installed), returns `needs-password` so the notice asks itself, and the next call installs
    * with `sudo -S`, the password on stdin only. Returns null once installed; throws on any other failure.
    */
+  /** US-0084: true when the kernel says this process may not gain privileges (NoNewPrivs: 1); unknown counts as false. */
+  async function noNewPrivs() {
+    const status = await fs.readFile('/proc/self/status', 'utf8').catch(() => '');
+    return /^NoNewPrivs:\s*1\s*$/m.test(status);
+  }
+
   async function installLinux(file, password) {
+    const manual = `sudo apt install ${file}`;
     if (password == null) {
       try {
         await step('pkexec dpkg', '/usr/bin/pkexec', ['/usr/bin/dpkg', '-i', file]);
         return null;
       } catch (err) {
-        if (pkexecCannotAsk(err.cause)) return { status: 'needs-password', file };
+        if (err.cause?.code === CANCELLED) return { status: 'cancelled', file, manual };
+        if (pkexecCannotAsk(err.cause)) {
+          if (/must be setuid root/i.test(String(err.cause?.message ?? '')) && (await noNewPrivs())) throw new Error(t('update.noPrivileges'));
+          return { status: 'needs-password', file };
+        }
         throw err;
       }
     }
@@ -354,8 +373,11 @@ export function createUpdater({
       await step('sudo dpkg', '/usr/bin/sudo', ['-S', '-k', '-p', '', '/usr/bin/dpkg', '-i', file], { input: `${password}\n` });
       return null;
     } catch (err) {
-      if (WRONG_PASSWORD.test(String(err.cause?.message ?? ''))) return { status: 'needs-password', wrong: true, file };
-      throw err;
+      const said = String(err.cause?.message ?? '');
+      if (NO_PRIVILEGES.test(said)) throw new Error(t('update.noPrivileges'));
+      if (WRONG_PASSWORD.test(said)) return { status: 'needs-password', wrong: true, file };
+      // NFR1.1: a command that echoes its input must not carry the password into the message, the log or the notice.
+      throw password ? new Error(err.message.split(password).join('•••')) : err;
     }
   }
 
