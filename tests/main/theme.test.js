@@ -225,10 +225,13 @@ describe('the US-0417 LCARS language', () => {
       expect(root).toContain(token);
   });
 
-  it('keeps amber for the mark and the focus ring only', () => {
+  // US-0426 glow pass: the person kept Astrometrics writes amber (the key swatch and the write bars), so the rule allows
+  // exactly those two selectors by name; every other amber use is still the mark or a focus ring.
+  const ASTROMETRICS_WRITE = ['.pulse-key--write', '.pulse-bars rect.is-write'];
+  it('keeps amber for the mark, the focus ring and the Astrometrics writes only', () => {
     const uses = [...css.matchAll(/([^{}]+)\{[^}]*var\(--amber\)[^}]*\}/g)].map((m) => m[1].trim());
     expect(uses.length).toBeGreaterThan(0);
-    expect(uses.filter((selector) => !/focus|mark/.test(selector))).toEqual([]);
+    expect(uses.filter((selector) => !/focus|mark/.test(selector) && !ASTROMETRICS_WRITE.includes(selector))).toEqual([]);
     expect(rule('.app-brand')).toMatch(/background: var\(--slate-4\);/); // the brand corner is slate, its mark amber
     expect(css).toMatch(/\.app-brand \.app-mark\s*\{[^}]*color: var\(--amber\);/);
   });

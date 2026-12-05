@@ -2227,7 +2227,7 @@ button.tool-row-path:hover { color: var(--steel-text); }
 .pulse-empty-hint { margin: 0; font-size: 13px; color: var(--muted); }
 .pulse-key { display: inline-block; width: 8px; height: 8px; margin-right: 5px; vertical-align: middle; border: 1px solid; box-sizing: border-box; }
 .pulse-key--read { border-color: var(--steel-text); }
-.pulse-key--write { border-color: var(--text); }
+.pulse-key--write { border-color: var(--amber); } /* US-0426 glow pass: writes glow amber, like the tendrils */
 .pulse-key--delete { border-color: var(--coral); }
 .pulse-view .lcars-df-in { --df-top: 104px; min-height: 420px; }
 /* US-0063 FR10: a short window gets the narrow frame's layout (the arm as a row above the stage), so the frame never
@@ -2240,7 +2240,7 @@ button.tool-row-path:hover { color: var(--steel-text); }
 .pulse-view--short .lcars-df-arm-close { display: none; }
 @media (max-width: 1400px) { .pulse-view .lcars-df-top .lcars-seg-lab, .pulse-view .lcars-df-top .lcars-seg-lab + .lcars-sseg { display: none; } }
 .pulse-stage { height: 62vh; min-height: 160px; } /* PulseView sets the height to fit the view */
-.pulse-canvas { display: block; width: 100%; height: 100%; background: var(--bg); cursor: crosshair; }
+.pulse-canvas { display: block; width: 100%; height: 100%; cursor: crosshair; } /* US-0426: no background, so the LCARS elbow it overlaps stays whole */
 .pulse-canvas.is-pannable { cursor: grab; } /* US-0421 FR1.3 */
 .pulse-canvas.is-pannable:active { cursor: grabbing; }
 .pulse-zoom { display: flex; gap: 4px; align-items: center; } /* US-0421 FR1.2, US-0425 FR8: placed by .pulse-controls */
@@ -2248,7 +2248,7 @@ button.tool-row-path:hover { color: var(--steel-text); }
 .pulse-zoom-level { min-width: 64px; padding: 4px 8px; background: var(--bg); color: var(--steel-text); font-variant-numeric: tabular-nums; text-align: right; }
 .pulse-bars { display: block; }
 .pulse-bars rect.is-read { fill: var(--steel-text); }
-.pulse-bars rect.is-write { fill: var(--text); }
+.pulse-bars rect.is-write { fill: var(--amber); }
 .pulse-bars rect.is-delete { fill: var(--coral); }
 .velocity-chart-average { fill: none; stroke: var(--white); stroke-width: 1.5; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; } /* US-0417: coral is alert only */
 .velocity-legend { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }

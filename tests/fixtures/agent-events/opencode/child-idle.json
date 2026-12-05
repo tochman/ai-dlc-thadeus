@@ -1,0 +1,4 @@
+{
+  "type": "session.status",
+  "data": { "sessionID": "ses_b71e4a90Child", "status": { "type": "idle" } }
+}

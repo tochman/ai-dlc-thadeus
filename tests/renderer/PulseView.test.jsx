@@ -10,7 +10,7 @@ vi.mock('../../src/renderer/pulse/vendor/components/ring.js', async (orig) => {
 });
 const { createRing } = await import('../../src/renderer/pulse/vendor/components/ring.js');
 const { default: PulseView } = await import('../../src/renderer/PulseView.jsx');
-const { buildScene, cloudWords, DEFAULT_TILT, fitRing, placeCloud, projectTilt } = await import('../../src/renderer/pulse/scene.js');
+const { buildScene, DEFAULT_TILT, fitRing, projectTilt } = await import('../../src/renderer/pulse/scene.js');
 
 const MIN = 60000;
 const NOW = Date.UTC(2026, 10, 27, 12);
@@ -19,7 +19,11 @@ let ctx;
 function stubCtx() {
   const calls = [];
   return new Proxy(
-    { calls, measureText: (s) => ({ width: String(s).length * 5 }) },
+    {
+      calls,
+      measureText: (s) => ({ width: String(s).length * 5 }),
+      createRadialGradient: () => ({ addColorStop() {} }) // US-0426 FR2 glow pass: the spheres' halo and core
+    },
     {
       get: (target, key) => (key in target ? target[key] : (...args) => calls.push([key, ...args])),
       set: (target, key, value) => ((target[key] = value), true)
@@ -412,15 +416,17 @@ describe('PulseView', () => {
     expect(screen.getByTestId('pulse-tooltip').textContent).toBe('');
   });
 
-  it('names the harness in an agent hover callout', async () => {
-    mount();
+  it('names the agent and its harness in a sphere hover callout (US-0426 FR2.6, FR4.2)', async () => {
+    mount({ ...SNAP, agents: SNAP.agents.map((a) => (a.id === 'a1' ? { ...a, name: 'Explore · a3f9' } : a)) });
     await settle();
-    const scene = buildScene(SNAP, { name: (a) => `${a.label ?? t('pulse.unattributed')} · Claude Code [CLD]` });
+    act(() => vi.advanceTimersByTime(100));
     const geo = fitRing(1080, 720);
-    const word = placeCloud(cloudWords(scene.bundles, NOW), geo.ri, (text) => String(text).length * 5).find((x) => x.ids.includes('a1'));
-    const [x, y] = projectTilt(word.x, word.y, DEFAULT_TILT, 3 * geo.ri);
-    fireEvent.pointerMove(screen.getByTestId('pulse-canvas'), { clientX: geo.cx + x, clientY: geo.cy + y });
-    expect(screen.getByTestId('pulse-tooltip').textContent).toContain('Claude Code [CLD]');
+    // the only sphere (the active agent; the others have no touch in the last 4 s) takes the centre of the cloud
+    fireEvent.pointerMove(screen.getByTestId('pulse-canvas'), { clientX: geo.cx + 3, clientY: geo.cy + 3 });
+    const tip = screen.getByTestId('pulse-tooltip').textContent;
+    expect(tip).toContain('Explore · a3f9');
+    expect(tip).toContain('Claude Code [CLD]');
+    expect(tip).toContain('src/a.js');
   });
 
   it('shows tags only and a short key in a narrow stage, names kept in the tooltip and the accessible text (US-0423 FR7)', async () => {
@@ -640,7 +646,7 @@ describe('PulseView zoom (US-0421)', () => {
   const level = () => screen.getByTestId('pulse-zoom-level').textContent;
   // The frame's centre translate is the first one after the last full-stage fill (file labels translate later).
   const lastTranslate = () => {
-    const start = ctx.calls.findLastIndex((c) => c[0] === 'fillRect' && c[1] === 0 && c[2] === 0);
+    const start = ctx.calls.findLastIndex((c) => c[0] === 'clearRect' && c[1] === 0 && c[2] === 0);
     return ctx.calls
       .slice(start)
       .find((c) => c[0] === 'translate')
@@ -912,5 +918,73 @@ describe('PulseView frame rate (US-0083)', () => {
     const shown = draws();
     act(() => vi.advanceTimersByTime(100));
     expect(draws()).toBeGreaterThan(shown);
+  });
+
+  // US-0426 FR5: a quiet ring (no active agent, the last touch two minutes old) settles and stops drawing.
+  const QUIET = {
+    agents: [{ id: 'b1', label: 'Explore', group: 'g', harness: 'opencode', intentId: null, active: false, count: 0 }],
+    files: [{ path: 'src/a.js', kind: 'read', weight: 1, deleted: false, lastAt: NOW - 2 * MIN, agents: ['b1'] }],
+    touches: [{ agent: 'b1', harness: 'opencode', intentId: null, path: 'src/a.js', kind: 'read', at: NOW - 2 * MIN }]
+  };
+
+  it('requests no frame and draws nothing once settled (FR5.2, NFR3)', async () => {
+    mount(QUIET);
+    await settle();
+    act(() => vi.advanceTimersByTime(100));
+    const raf = vi.spyOn(window, 'requestAnimationFrame');
+    const n = draws();
+    act(() => vi.advanceTimersByTime(2000));
+    expect(draws()).toBe(n);
+    expect(raf).not.toHaveBeenCalled();
+    raf.mockRestore();
+  });
+
+  it('starts again on a new snapshot and stops when it has settled again (FR5.2)', async () => {
+    mount(QUIET);
+    await settle();
+    const n = draws();
+    const touch = { agent: 'b1', harness: 'opencode', intentId: null, path: 'docs/b.md', kind: 'write', at: NOW };
+    const file = { path: 'docs/b.md', kind: 'write', weight: 1, deleted: false, lastAt: NOW, agents: ['b1'] };
+    await act(async () => changed({ projectId: 'p1', snapshot: { ...QUIET, files: [...QUIET.files, file], touches: [...QUIET.touches, touch] } }));
+    act(() => vi.advanceTimersByTime(500));
+    const moving = draws();
+    expect(moving).toBeGreaterThan(n + 2); // a new folder: the layout eases, the ring cross-fades, a bolt flies
+    act(() => vi.advanceTimersByTime(8000)); // the bolt, the sphere fade-out and the dot's afterglow (HIT_LINGER_MS) are over
+    const settled = draws();
+    act(() => vi.advanceTimersByTime(1000));
+    expect(draws()).toBe(settled);
+  });
+
+  it('draws again on a hover and on a drag while settled, and ring hover and drag still work (FR5.2)', async () => {
+    mount(QUIET);
+    await settle();
+    act(() => vi.advanceTimersByTime(100));
+    const canvas = screen.getByTestId('pulse-canvas');
+    let n = draws();
+    fireEvent.pointerMove(
+      canvas,
+      pointAt(QUIET, (f) => f.path === 'src/a.js')
+    );
+    expect(screen.getByTestId('pulse-tooltip').textContent).toContain('src/a.js');
+    expect(draws()).toBeGreaterThan(n);
+    n = draws();
+    const start = pointOnRing();
+    fireEvent.pointerDown(canvas, { ...start, pointerId: 3, button: 0 });
+    fireEvent.pointerMove(canvas, { ...start, clientX: start.clientX + 40, pointerId: 3 });
+    expect(draws()).toBeGreaterThan(n);
+    expect(Number(canvas.dataset.yaw)).not.toBe(DEFAULT_TILT.yaw);
+  });
+
+  it('under reduced motion draws one still frame for a layout change, with no ease (FR5.1)', async () => {
+    document.documentElement.dataset.motion = 'reduced';
+    mount(QUIET);
+    await settle();
+    const frames = () => ctx.calls.filter((c) => c[0] === 'clearRect' && c[1] === 0 && c[2] === 0).length; // one clear per frame
+    const n = frames();
+    const file = { path: 'docs/b.md', kind: 'write', weight: 1, deleted: false, lastAt: NOW - MIN, agents: ['b1'] };
+    await act(async () => changed({ projectId: 'p1', snapshot: { ...QUIET, files: [...QUIET.files, file] } }));
+    expect(frames()).toBe(n + 1);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(frames()).toBe(n + 1);
   });
 });

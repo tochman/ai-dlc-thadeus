@@ -324,7 +324,12 @@ export function createAgentEventStore({
     feedFields(raw.sessionId, session, fields, atMs);
     if (fields.name !== 'toolStart' && fields.name !== 'toolEnd') return;
     // US-0418 FR3.1: the Pulse view's touches, at once and unbatched (Pulse batches its own push).
-    const { agentId = null, agentType = null, name, tool = null, toolId = null, paths = null } = fields;
+    const { name, tool = null, toolId = null, paths = null } = fields;
+    // US-0426 FR4.2: an OpenCode child's tool events name only its session (`ref`); the activity state knows it as an agent.
+    const s = activityState.sessions[raw.sessionId];
+    const childId = !fields.agentId && fields.ref && s?.children.includes(fields.ref) ? fields.ref : null;
+    const agentId = fields.agentId ?? childId;
+    const agentType = fields.agentType ?? (childId ? (s.agents[childId]?.agentType ?? null) : null);
     const touch = { projectId: session.projectId, sessionId: raw.sessionId, agentId, agentType, name, tool, toolId, paths, atMs };
     touch.harness = session.harness ?? null;
     touch.intentId = session.intentId ?? null;
