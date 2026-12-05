@@ -124,6 +124,6 @@
   - [ ] **Given** a session on a branch, **then** the branch shows once in the row, not in both the title and a tag.
   - [ ] **Given** a row, **then** its title and details use the row's width from the left, with no large empty space before them.
   - [ ] **Given** two sessions that start in the same minute on the same branch, **then** each row shows something that tells them apart (its saved title, or its first changed file and its turn count), and the sessions stay sorted newest first.
-  - [ ] **Given** a session with no cost, **then** the row shows no bare "-" tag: it shows nothing, or "no cost yet" through `t()`.
+  - [ ] **Given** a session with no cost, **then** the row shows no bare "-" tag: it shows "–" with the same tooltip as the intents list (decided 2026-12-05).
   - [ ] Every text through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-1503
