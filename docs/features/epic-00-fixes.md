@@ -1265,3 +1265,14 @@
   - [ ] Automated tests cover successful creation, delayed creation, failure/retry and duplicate-event handling.
   - [ ] The fix is verified with the supported harnesses affected by the investigation.
 - **Open questions:** Does the failure occur with Claude Code, OpenCode or both? Does the action appear to do nothing, create a session without showing it, or fail to launch the harness? Does it occur only when a project is already open?
+
+**US-0086: Two tests that fail under load** 📋 Planned
+- As a **developer**, in order to **trust a red full suite**, I would like **the two tests that fail only when the whole suite runs to pass every time**.
+- **Epic:** EPIC-00
+- **Priority:** Medium
+- **Complexity:** Small
+- **Background:** Found in Build and Test for US-0081 and US-0083 (2026-12-05). `freeSessions.test.js` "NFR2: 200 sessions … under 500 ms" fails about once in three full runs. One `SpeckitRules.test.jsx` constitution test fails under load: it waits on the markdown that loads on demand since US-0082. Both pass when run alone.
+- **Acceptance Criteria:**
+  - [ ] Given the full suite runs three times in a row, then both tests pass every time.
+  - [ ] The 500 ms limit stays and is measured on the work the requirement names, not loosened.
+  - [ ] No other assertion is loosened.
