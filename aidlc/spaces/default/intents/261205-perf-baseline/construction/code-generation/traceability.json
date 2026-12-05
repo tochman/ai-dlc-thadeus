@@ -21,6 +21,6 @@
     { "id": "NFR2", "status": "OK", "target": "scripts/perf.mjs" },
     { "id": "NFR3", "status": "OK", "target": "tests/main/perfLib.test.js" },
     { "id": "NFR4", "status": "OK", "target": "scripts/perf.mjs" },
-    { "id": "NFR5", "status": "OK", "target": "code-summary.md" }
+    { "id": "NFR5", "status": "OK", "target": "scripts/perf.mjs" }
   ]
 }
