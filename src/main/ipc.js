@@ -611,7 +611,8 @@ function agentWiring() {
       const p = projects.get(projectId);
       return p?.space ? loadHandoffInputs(p.root, p.space) : [];
     },
-    writeInstruction: (sessionId, text) => channel.writeInstruction(sessionId, text)
+    writeInstruction: (sessionId, text) => channel.writeInstruction(sessionId, text),
+    expectSession: (sessionId, on) => channel.expectSession(sessionId, on) // US-0085 FR2.5
   });
   store.onSignal((note) => handoff.onSignal(note));
   // US-1409 BR1.1: a turn end of a Spec Kit project credits its feature's token log (cursor in user data, NFR3.5);

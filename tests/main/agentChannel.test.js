@@ -339,3 +339,18 @@ describe('permission events (US-0506 u2 K15, K16, RD11)', () => {
     expect(raws).toEqual([]);
   });
 });
+
+// US-0085 FR2.5: the marker for the opencode plugin, written at once (sync), so it is there before the next pty write.
+describe('expectSession', () => {
+  it('writes handoff-new in the session folder at once, removes it again, and refuses an ended session', async () => {
+    const { sessionId, env } = await open('opencode');
+    const marker = path.join(env.THADEUS_SESSION_DIR, 'handoff-new');
+    expect(channel.expectSession(sessionId, true)).toBeUndefined(); // no promise: done when it returns
+    expect(existsSync(marker)).toBe(true);
+    expect(statSync(marker).mode & 0o777).toBe(0o600);
+    channel.expectSession(sessionId, false);
+    expect(existsSync(marker)).toBe(false);
+    channel.expectSession(sessionId, false); // already gone: no error
+    expect(() => channel.expectSession('nope', true)).toThrow(expect.objectContaining({ code: 'sessionEnded' }));
+  });
+});

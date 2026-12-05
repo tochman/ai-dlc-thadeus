@@ -126,9 +126,20 @@ const currentStage = (stateText) => /\*\*Current Stage\*\*:\s*(\S+)/.exec(String
  * Every dependency is passed in (no Node, no Electron), so the whole flow runs in plain tests.
  * @param {{store, readContext: (path) => Promise<{tokens, model}|null>, ratesOf: (projectId) => Promise<object>,
  *   settingsOf: (projectId) => Promise<object>, inputsOf: (projectId) => Promise<{dirName, stateText, events}[]>,
- *   writeInstruction: (sessionId, text) => Promise<void>, log?: Function, now?: () => number}} deps
+ *   writeInstruction: (sessionId, text) => Promise<void>, expectSession?: (sessionId, on: boolean) => void,
+ *   log?: Function, now?: () => number}} deps
  */
-export function createHandoffController({ store, readContext, ratesOf, settingsOf, inputsOf, writeInstruction, log = console.warn, now = Date.now }) {
+export function createHandoffController({
+  store,
+  readContext,
+  ratesOf,
+  settingsOf,
+  inputsOf,
+  writeInstruction,
+  expectSession = () => {},
+  log = console.warn,
+  now = Date.now
+}) {
   const projects = new Map(); // projectId -> { threshold, boundary, context: Map<sessionId, {tokens, model}>, after }
   const of = (projectId) => {
     if (!projects.has(projectId)) projects.set(projectId, { threshold: null, boundary: null, context: new Map(), after: null });
@@ -251,7 +262,19 @@ export function createHandoffController({ store, readContext, ratesOf, settingsO
     /** FR3.2: resolves once the session after /clear (or /new, or US-0039 FR2.3 a compaction) is ready, false after `ms`. */
     waitReady(eventId, ms = 30_000) {
       const h = store.handoffOf(eventId);
-      return h ? store.waitForSession(h.sessionId, ['clear', 'startup', 'compact'], ms) : Promise.resolve(false);
+      if (!h) return Promise.resolve(false);
+      if (h.harness !== 'opencode') return store.waitForSession(h.sessionId, ['clear', 'startup', 'compact'], ms);
+      // US-0085 FR2.5: opencode reports every main session alike, so the next one is marked as the handoff's own
+      // (a clear) before /new is typed; any other session start no longer ends the wait. The mark goes once it ends.
+      const mark = (on) => {
+        try {
+          expectSession(h.sessionId, on);
+        } catch (err) {
+          say(`marker not written: ${err.code ?? err.message}`);
+        }
+      };
+      mark(true);
+      return store.waitForSession(h.sessionId, ['clear', 'compact'], ms).finally(() => mark(false));
     },
     /** FR8.1: the choice was typed; the size before is logged now, the size after with the next reading. */
     sent(eventId, choice) {

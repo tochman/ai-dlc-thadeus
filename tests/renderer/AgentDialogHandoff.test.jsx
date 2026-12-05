@@ -121,6 +121,77 @@ describe('AgentDialog: handoff page (US-0213)', () => {
     expect(screen.getByTestId('agent-dialog-title').textContent).toBe(t('agentDialog.handoff.title.threshold'));
   });
 
+  // US-0085 FR2.2: one handoff per click or key press, guarded without waiting for a re-render.
+  it('a double click in the same tick starts exactly one handoff (FR2.2)', () => {
+    onHandoff.mockImplementation(() => new Promise(() => {}));
+    show(handoffEvent());
+    const fresh = screen.getByTestId('agent-dialog-handoff-choice-fresh');
+    act(() => {
+      fireEvent.click(fresh); // both in one batch: no re-render between them
+      fireEvent.click(fresh);
+    });
+    expect(onHandoff).toHaveBeenCalledTimes(1);
+  });
+
+  it('two key presses in the same tick start exactly one handoff (FR2.2)', () => {
+    onHandoff.mockImplementation(() => new Promise(() => {}));
+    show(handoffEvent());
+    const dialog = screen.getByTestId('agent-dialog');
+    act(() => {
+      fireEvent.keyDown(dialog, { key: '2' });
+      fireEvent.keyDown(dialog, { key: '1' });
+    });
+    expect(onHandoff).toHaveBeenCalledTimes(1);
+  });
+
+  // US-0085 FR2.3: the page says it is starting, and a failure gives the real reason and Try again.
+  it('while the handoff starts the page says so (FR2.3)', () => {
+    onHandoff.mockImplementation(() => new Promise(() => {}));
+    show(handoffEvent());
+    fireEvent.click(screen.getByTestId('agent-dialog-handoff-choice-fresh'));
+    expect(screen.getByTestId('agent-dialog-handoff-status').textContent).toBe(t('agentDialog.handoff.starting'));
+    expect(screen.queryByTestId('agent-dialog-handoff-retry')).toBeNull();
+  });
+
+  it('a missing tab says so and Try again runs the same choice once more (FR2.3, NFR2.1)', async () => {
+    onHandoff.mockResolvedValueOnce({ ok: false, reason: 'noTab' }).mockReturnValueOnce(new Promise(() => {}));
+    show(handoffEvent());
+    fireEvent.click(screen.getByTestId('agent-dialog-handoff-choice-fresh'));
+    expect(await screen.findByText(t('agentDialog.handoff.failed.noTab'))).toBeTruthy();
+    const retry = screen.getByTestId('agent-dialog-handoff-retry');
+    expect(retry.textContent).toBe(t('agentDialog.handoff.retry'));
+    fireEvent.click(retry);
+    fireEvent.click(retry);
+    expect(onHandoff).toHaveBeenCalledTimes(2);
+    expect(onHandoff.mock.calls[1][1]).toBe('fresh');
+    expect(screen.queryByText(t('agentDialog.handoff.failed.noTab'))).toBeNull();
+  });
+
+  it('Try again works while main still marks the page as waiting (FR2.3)', async () => {
+    onHandoff.mockResolvedValueOnce({ ok: false, reason: 'notReady' });
+    const { rerender } = show(handoffEvent());
+    fireEvent.click(screen.getByTestId('agent-dialog-handoff-choice-fresh'));
+    // the page went to waiting during the first try; the choice buttons are disabled, Try again is not
+    rerender(<AgentDialog open events={[handoffEvent({ state: 'waiting' })]} onOpenTerminal={vi.fn()} onClose={onClose} onHandoff={onHandoff} />);
+    expect(await screen.findByText(t('agentDialog.handoff.failed.notReady'))).toBeTruthy();
+    fireEvent.click(screen.getByTestId('agent-dialog-handoff-retry'));
+    expect(onHandoff).toHaveBeenCalledTimes(2);
+  });
+
+  it('a failed write shows its cause; a thrown error shows its message; both offer Try again (FR2.3)', async () => {
+    onHandoff.mockResolvedValueOnce({ ok: false, reason: 'writeFailed', detail: 'Agenten körs inte.' });
+    const { unmount } = show(handoffEvent());
+    fireEvent.click(screen.getByTestId('agent-dialog-handoff-choice-compact'));
+    expect(await screen.findByText(t('agentDialog.handoff.failed.writeFailed', { cause: 'Agenten körs inte.' }))).toBeTruthy();
+    expect(screen.getByTestId('agent-dialog-handoff-retry')).toBeTruthy();
+    unmount();
+    onHandoff.mockRejectedValueOnce(new Error('boom'));
+    show(handoffEvent());
+    fireEvent.click(screen.getByTestId('agent-dialog-handoff-choice-compact'));
+    expect(await screen.findByText('boom')).toBeTruthy();
+    expect(screen.getByTestId('agent-dialog-handoff-retry')).toBeTruthy();
+  });
+
   it('a failed send says why on the page', async () => {
     onHandoff.mockResolvedValue({ ok: false, reason: 'notReady' });
     show(handoffEvent());
