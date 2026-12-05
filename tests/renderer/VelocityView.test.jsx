@@ -1,5 +1,5 @@
 // US-0303 FR1.5, FR3.3, FR3.5, FR4.1–FR4.3, NFR2: the Velocity project view and the Velocity tab in the intent detail.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { t } from '../../src/shared/i18n.js';
 import { formatDuration } from '../../src/renderer/format.js';
@@ -96,6 +96,7 @@ async function renderView(result = VELOCITY, aiShare = null, props = {}) {
   await screen.findByTestId('velocity-chart');
 }
 
+beforeAll(() => import('../../src/renderer/VelocityView.jsx')); // US-0082: warm the on-demand Velocity chunk
 afterEach(() => {
   cleanup();
   delete window.bridge;
@@ -183,11 +184,11 @@ describe('the Velocity tab in the intent detail (US-0303 FR1.5)', () => {
     ]
   };
 
-  it("shows the intent's phases, stages, waiting and review numbers", () => {
+  it("shows the intent's phases, stages, waiting and review numbers", async () => {
     window.bridge = {};
     render(<IntentDetail projectId="p1" detail={detail} intent={{ dirName: '261110-a', slug: 'a', status: 'complete' }} cost={null} models={null} />);
     fireEvent.click(screen.getByTestId('intent-detail-tab-velocity'));
-    const view = screen.getByTestId('velocity-intent');
+    const view = await screen.findByTestId('velocity-intent'); // US-0082: Velocity loads on first open
     expect(within(view).getByTestId('velocity-readout-active').textContent).toContain('3 h 0 min');
     expect(within(view).queryByTestId('velocity-intent-unfinished')).toBeNull();
     expect(within(view).getAllByTestId('velocity-phase-row')[0].textContent).toContain('3 h 0 min');

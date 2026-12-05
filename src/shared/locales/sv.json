@@ -1630,6 +1630,11 @@
     "missing": "AI-DLC:s kommandoradsverktyg aidlc hittades inte: {error}",
     "failed": "AI-DLC:s konfiguration kunde inte läsas: {error}"
   },
+  "lazyView": {
+    "loading": "Laddar vyn…",
+    "failed": "Vyn kunde inte laddas.",
+    "retry": "Försök igen"
+  },
   "editor": {
     "empty": "Ingen fil är öppen. Välj en fil i trädet, eller Redigera i läsaren eller Features-vyn.",
     "loading": "Laddar editorn…",

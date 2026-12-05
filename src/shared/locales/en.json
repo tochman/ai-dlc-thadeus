@@ -1630,6 +1630,11 @@
     "missing": "AI-DLC's command-line tool aidlc was not found: {error}",
     "failed": "The AI-DLC configuration could not be read: {error}"
   },
+  "lazyView": {
+    "loading": "Loading the view…",
+    "failed": "The view could not be loaded.",
+    "retry": "Try again"
+  },
   "editor": {
     "empty": "No file is open. Pick a file in the tree, or Edit in the reader or the Features view.",
     "loading": "Loading the editor…",

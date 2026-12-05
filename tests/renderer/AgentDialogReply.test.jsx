@@ -1,7 +1,7 @@
 // US-0506 u3 LC10: the reply (MESSAGE) page of AgentDialog in the Swedish locale with window.bridge.agentEvents
 // stubbed (BR6.9–BR6.14, BR6.17, PD8, PD11, PD13, SD11, K7, K9; NFR6.4–NFR6.6; AC3.1.1, AC3.1.2, AC3.1.5).
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import AgentDialog, { GUARD_MS, OVERDUE_MS } from '../../src/renderer/AgentDialog.jsx';
 import { HARNESSES } from '../../src/shared/harnesses.js';
 import { readFileSync } from 'node:fs';
@@ -47,6 +47,7 @@ beforeEach(() => {
   window.bridge = { agentEvents };
   vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true }); // the click guard reads Date.now()
 });
+beforeAll(() => import('../../src/renderer/Markdown.jsx')); // US-0082: warm the on-demand markdown chunk
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -71,8 +72,9 @@ const sendButton = () => screen.getByTestId('agent-dialog-reply-send');
 const type = (value) => fireEvent.change(field(), { target: { value } });
 
 describe('the M4 page (BR6.9)', () => {
-  it('shows the title (no separate kind label, US-0018), the where line, the body and an empty focused field', () => {
+  it('shows the title (no separate kind label, US-0018), the where line, the body and an empty focused field', async () => {
     show([replyEvent()]);
+    await waitFor(() => expect(screen.queryByTestId('view-loading')).toBeNull()); // US-0082: markdown loads on first use
     expect(screen.queryByTestId('agent-dialog-kind')).toBeNull();
     expect(screen.getByTestId('agent-dialog-title').textContent).toBe('Meddelande från Claude Code');
     const where = screen.getByTestId('agent-dialog-where').textContent;
@@ -91,10 +93,11 @@ describe('the M4 page (BR6.9)', () => {
     expect(page).toContain('Förkortat vid 64 KB');
   });
 
-  it('renders an unsafe payload inert: no script, style, iframe, on* attribute, odd link or U+202E (SD11, K7)', () => {
+  it('renders an unsafe payload inert: no script, style, iframe, on* attribute, odd link or U+202E (SD11, K7)', async () => {
     const bad = `<script>alert(1)</script><style>*{}</style><iframe src="x"></iframe><img src=x onerror="alert(1)">\n\n[js](javascript:alert(1)) [f](file:///etc/passwd) [w](https://example.com) a${RLO}b`;
     window.bridge.openExternal = vi.fn();
     show([replyEvent({ message: { text: bad, truncated: false, empty: false } })]);
+    await waitFor(() => expect(screen.queryByTestId('view-loading')).toBeNull()); // US-0082: markdown loads on first use
     const page = screen.getByTestId('agent-dialog-reply');
     expect(page.querySelectorAll('script, style, iframe, img').length).toBe(0);
     expect([...page.querySelectorAll('*')].some((el) => [...el.attributes].some((a) => a.name.startsWith('on')))).toBe(false);
@@ -283,8 +286,9 @@ describe('a leaner message dialog (US-0020)', () => {
     expect(screen.getByTestId('agent-dialog-reply-send')).toBeTruthy();
   });
 
-  it('shows only the last paragraph; Show all reveals the rest', () => {
+  it('shows only the last paragraph; Show all reveals the rest', async () => {
     show([withText('Första stycket med detaljer.\n\nAndra stycket.\n\nSka jag tagga nu?')]);
+    await waitFor(() => expect(screen.queryByTestId('view-loading')).toBeNull()); // US-0082: markdown loads on first use
     expect(body()).toContain('Ska jag tagga nu?');
     expect(body()).not.toContain('Första stycket');
     fireEvent.click(screen.getByTestId('agent-dialog-reply-more'));

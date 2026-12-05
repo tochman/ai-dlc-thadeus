@@ -4,23 +4,24 @@ import { useTranslation } from 'react-i18next';
 import Pipeline, { pipelineSteps } from './Pipeline.jsx';
 import Timeline from './Timeline.jsx';
 import BoltDag from './BoltDag.jsx';
-import Waterfall from './Waterfall.jsx';
-import Replay from './Replay.jsx'; // US-0308
-import ArtifactReader from './ArtifactReader.jsx';
 import CostTab from './CostTab.jsx';
 import ResumeButton from './ResumeButton.jsx';
 import ArchiveControls from './ArchiveControls.jsx'; // US-0513
 import PlanChange from './PlanChange.jsx'; // US-0509
 import { ArchivedMark, ParkedMark } from './IntentList.jsx';
-import TokenView from './TokenView.jsx';
-import TokenDetail from './TokenDetail.jsx';
 import StoryComments from './StoryComments.jsx';
-import { IntentVelocity } from './VelocityView.jsx';
 import { Block, DiagonalFrame, Dots, Pill, TabIn, useEntrance } from './Lcars.jsx';
 import Tooltip from './Tooltip.jsx';
 import { formatCostPair, isInFlight, shortModel, stagePosition, stageStatusLabel, stageTitle } from './format.js';
 import { isArchived, isFinished } from '../shared/intentArchive.js';
 import { selectableHarness } from '../shared/harnesses.js';
+import { lazyView } from './LazyView.jsx'; // US-0082
+const Waterfall = lazyView(() => import('./Waterfall.jsx')); // US-0082 FR1.1
+const Replay = lazyView(() => import('./Replay.jsx')); // US-0308, US-0082 FR1.1
+const ArtifactReader = lazyView(() => import('./ArtifactReader.jsx')); // US-0082 FR1.1
+const TokenView = lazyView(() => import('./TokenView.jsx')); // US-0082 FR1.1
+const TokenDetail = lazyView(() => import('./TokenDetail.jsx')); // US-0082 FR1.1
+const IntentVelocity = lazyView(() => import('./VelocityView.jsx'), 'IntentVelocity'); // US-0082 FR1.1
 
 // US-0417: the tiles' tones vary as in the mockup (Block tones; none is the plain slate block).
 const TABS = [

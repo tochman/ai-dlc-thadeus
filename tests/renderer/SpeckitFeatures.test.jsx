@@ -1,6 +1,6 @@
 // US-1402 AC4.1.1–AC4.1.6, BR6.8–BR6.10, NFR3.2, NFR5.2, NFR7.4: the Spec Kit features list and detail (contract C5).
 // US-1403 AC3.1.1, AC3.1.3, BR5.3, BR5.4, BR5.9, NFR3.1, NFR7.1: the next command, the quick bar in the empty state.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { t } from '../../src/shared/i18n.js';
 import { EditorCtx } from '../../src/renderer/editor/EditorContext.jsx';
@@ -53,6 +53,7 @@ beforeEach(() => {
     readFile: vi.fn(async () => '# Spec\n\n<script>alert(1)</script>\n')
   });
 });
+beforeAll(() => import('../../src/renderer/Markdown.jsx')); // US-0082: warm the on-demand markdown chunk
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();

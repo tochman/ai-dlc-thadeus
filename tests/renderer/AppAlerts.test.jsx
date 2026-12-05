@@ -1,5 +1,5 @@
 // US-0506 u5 D2, D6, SD53 (LC53): the app shell opens the dialog per alertPlan and acts on a clicked notification.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { viewFields } from '../../src/shared/frameworkViews.js';
 
@@ -77,6 +77,7 @@ const push = (projectId, events) => act(() => changed.forEach((cb) => cb({ proje
 const dialogOpen = () => screen.getByTestId('agent-dialog').hasAttribute('open');
 const activeTab = () => screen.getAllByTestId('project-tabs-tab').find((b) => b.getAttribute('aria-current') === 'true')?.textContent;
 
+beforeAll(() => import('../../src/renderer/Markdown.jsx')); // US-0082: warm the on-demand markdown chunk
 afterEach(() => {
   cleanup();
   for (const k of Object.keys(window.bridge)) delete window.bridge[k]; // App keeps this object from import
@@ -90,7 +91,7 @@ describe('App shell alerts (US-0506 u5)', () => {
     act(() => focus({ eventId: 'h1-q' }));
     await waitFor(() => expect(activeTab()).toBe('proj-b'));
     expect(dialogOpen()).toBe(true);
-    expect(screen.getByText('Vilken fil?')).toBeTruthy();
+    expect(await screen.findByText('Vilken fil?')).toBeTruthy(); // US-0082: markdown loads on first use
   });
 
   it('with a dismissed reply it calls agentEvents.reopen and opens the dialog on it', async () => {
@@ -140,7 +141,7 @@ describe('App shell: the newest page (US-0031)', () => {
     await waitFor(() => expect(dialogOpen()).toBe(true));
     expect(screen.queryByTestId('agent-dialog-handoff-size')).toBeTruthy();
     fireEvent.click(screen.getByTestId('agent-dialog-prev'));
-    expect(screen.getByText('Vilken fil?')).toBeTruthy();
+    expect(await screen.findByText('Vilken fil?')).toBeTruthy(); // US-0082: markdown loads on first use
   });
 
   it('two new pages in one push open the dialog on the first in pager order (AC1.1.2, FR1.1)', async () => {
@@ -163,7 +164,7 @@ describe('App shell: the newest page (US-0031)', () => {
     push('p1', [question(), handoff()]);
     await waitFor(() => expect(screen.queryByTestId('agent-dialog-handoff-size')).toBeTruthy());
     fireEvent.click(screen.getByTestId('agent-dialog-prev'));
-    expect(screen.getByText('Vilken fil?')).toBeTruthy();
+    expect(await screen.findByText('Vilken fil?')).toBeTruthy(); // US-0082: markdown loads on first use
   });
 
   it('closed with pages queued, the newest of several new pages opens the dialog (US-0045 AC2)', async () => {

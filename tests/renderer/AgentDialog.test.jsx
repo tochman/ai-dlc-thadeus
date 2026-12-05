@@ -1,7 +1,7 @@
 // US-0506 u1 LC10: AgentDialog in the Swedish locale with window.bridge.agentEvents stubbed (AC1.1.1–AC1.1.4,
 // AC1.1.6–AC1.1.8, AC1.1.10, AC1.1.11; BR4.1–BR4.6; NFR3.5, NFR3.6, NFR6.1–NFR6.3, NFR7.1). The audit cases at the
 // end are the 15 QuestionPopup cases (US-0505, EPIC-00 US-0004, US-0006), moved here with the agent-dialog-* ids.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -65,6 +65,7 @@ function show(ui) {
   };
   return { ...result, rerender };
 }
+beforeAll(() => import('../../src/renderer/Markdown.jsx')); // US-0082: warm the on-demand markdown chunk
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -155,10 +156,11 @@ describe('AgentDialog: hook questions', () => {
     expect(agentEvents.answer).toHaveBeenCalledWith('h-own-answer', { question: { picks: [[]], own: ['Bryggan'] } });
   });
 
-  it('renders the Markdown body; raw HTML shows as text, no element and no on* attribute (AC1.1.3, NFR3.5, K7)', () => {
+  it('renders the Markdown body; raw HTML shows as text, no element and no on* attribute (AC1.1.3, NFR3.5, K7)', async () => {
     const text =
       '# Rubrik\n\n- punkt\n\n`kod` och\n\n```\nblock\n```\n\n[docs](https://example.com) <script>alert(1)</script><style>p{}</style><iframe src="x"></iframe><img src=x onerror="alert(1)">';
     show(<AgentDialog {...base()} events={[textQuestion(text)]} />);
+    await waitFor(() => expect(screen.queryByTestId('view-loading')).toBeNull()); // US-0082: markdown loads on first use
     const dialog = screen.getByTestId('agent-dialog');
     expect(dialog.querySelector('h1').textContent).toBe('Rubrik');
     expect(dialog.querySelector('li').textContent).toBe('punkt');
@@ -169,11 +171,12 @@ describe('AgentDialog: hook questions', () => {
     expect(dialog.textContent).toContain('<script>alert(1)</script>');
   });
 
-  it('gives no anchor for javascript:, file: or data: links, and opens a link only on click (NFR3.6)', () => {
+  it('gives no anchor for javascript:, file: or data: links, and opens a link only on click (NFR3.6)', async () => {
     const open = vi.spyOn(window, 'open').mockImplementation(() => null);
     render(
       <AgentDialog {...base()} events={[textQuestion('[a](javascript:alert(1)) [b](file:///etc/passwd) [c](data:text/html,x) [d](https://ok.example)')]} />
     );
+    await waitFor(() => expect(screen.queryByTestId('view-loading')).toBeNull()); // US-0082: markdown loads on first use
     const anchors = [...screen.getByTestId('agent-dialog').querySelectorAll('a')];
     expect(anchors.map((a) => a.getAttribute('href'))).toEqual(['https://ok.example']);
     expect(open).not.toHaveBeenCalled();
@@ -192,8 +195,9 @@ describe('AgentDialog: hook questions', () => {
     expect(agentEvents.answer).toHaveBeenCalledWith(ev.eventId, { question: { picks: [[0]], own: [null] } });
   });
 
-  it('removes invisible and bidi characters from the Markdown body, keeping line breaks (review fix 4)', () => {
+  it('removes invisible and bidi characters from the Markdown body, keeping line breaks (review fix 4)', async () => {
     show(<AgentDialog {...base()} events={[textQuestion(`Ja${cp(0x202e)}nej\n\nrad${cp(0x200b)}två`)]} />);
+    await waitFor(() => expect(screen.queryByTestId('view-loading')).toBeNull()); // US-0082: markdown loads on first use
     const body = screen.getByTestId('agent-dialog').querySelector('.markdown');
     expect(body.textContent).toContain('Janej');
     expect(body.textContent).toContain('radtvå');

@@ -1,5 +1,5 @@
 // US-0420 FR1: intent details no longer offer the project-wide Astrometrics view.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 vi.mock('../../src/renderer/TerminalContext.jsx', () => ({ useTerminal: () => ({ state: () => 'idle', type: () => {}, sequence: () => {} }) }));
@@ -15,6 +15,7 @@ function fakeHeights(full) {
 }
 
 let restore = () => {};
+beforeAll(() => import('../../src/renderer/Replay.jsx')); // US-0082: warm the on-demand Replay chunk
 afterEach(() => {
   cleanup();
   restore();
@@ -212,10 +213,10 @@ describe('IntentDetail head, one control per state (US-0037)', () => {
       expect(screen.queryByTestId('velocity-intent-unfinished')).toBeNull();
     });
 
-    it('has a Replay tab that opens the replay, also without spans (US-0308 FR1)', () => {
+    it('has a Replay tab that opens the replay, also without spans (US-0308 FR1)', async () => {
       render(<IntentDetail projectId="p1" detail={detailOf()} intent={base} activeDirName={DIR} cost={null} models={null} />);
       fireEvent.click(screen.getByTestId('intent-detail-tab-replay'));
-      expect(screen.getByTestId('replay')).toBeTruthy();
+      expect(await screen.findByTestId('replay')).toBeTruthy(); // US-0082: Replay loads on first open
       expect(screen.getByTestId('replay-empty')).toBeTruthy();
     });
 
