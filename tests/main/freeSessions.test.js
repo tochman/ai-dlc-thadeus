@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { listFreeSessions, readJournals, readTitles, writeTitle } from '../../src/main/freeSessions.js';
+import { compactLine, lastTurnFree, listFreeSessions, readJournals, readTitles, writeTitle } from '../../src/main/freeSessions.js';
+import { classifyTurns } from '../../src/shared/turnKind.js';
 import { loadCost } from '../../src/main/projectService.js';
 import { createSpeckitTokens } from '../../src/main/speckitTokens.js';
 import { tokenTotals, writeReadings } from '../../src/main/tokenReadings.js';
@@ -182,5 +183,388 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
     expect(performance.now() - t0).toBeLessThan(500);
     expect(all).toHaveLength(200);
     expect(text.length * 200).toBeGreaterThan(5_000_000);
+  });
+});
+
+/** US-0081 NFR1: counts reads of journal content, through fs.open (bytes via its handle's read) and fs.readFile (bytes it returns). */
+function countReads() {
+  const n = { opens: 0, bytes: 0, readFiles: 0 };
+  const isJournal = (p) => String(p).includes(`${path.sep}.thadeus${path.sep}journal${path.sep}`);
+  const open = fs.open.bind(fs);
+  vi.spyOn(fs, 'open').mockImplementation(async (...args) => {
+    const fh = await open(...args);
+    if (isJournal(args[0])) {
+      n.opens++;
+      const read = fh.read.bind(fh);
+      fh.read = async (...r) => {
+        const res = await read(...r);
+        n.bytes += res.bytesRead;
+        return res;
+      };
+    }
+    return fh;
+  });
+  const readFile = fs.readFile.bind(fs);
+  vi.spyOn(fs, 'readFile').mockImplementation(async (...args) => {
+    const res = await readFile(...args);
+    if (isJournal(args[0])) {
+      n.readFiles++;
+      n.bytes += Buffer.byteLength(res);
+    }
+    return res;
+  });
+  return n;
+}
+
+const jsonLine = (o) => JSON.stringify(o) + '\n';
+const journalFile = (name) => path.join(journalDir(), name);
+
+describe('incremental read (US-0081 FR1.1–FR1.3, FR2.3, NFR1)', () => {
+  it('FR1.1: a second load with no change reads no file content', async () => {
+    await journal('claude-s1.jsonl', turn(1));
+    await readJournals(root);
+    const n = countReads();
+    const [s] = await readJournals(root);
+    expect(s.lines).toHaveLength(2);
+    expect(n).toEqual({ opens: 0, bytes: 0, readFiles: 0 });
+  });
+
+  it('FR1.2: after an append only the new bytes are read, and the session gets the new lines', async () => {
+    await journal('claude-s1.jsonl', turn(1));
+    await readJournals(root);
+    const added = turn(2).map(jsonLine).join('');
+    await fs.appendFile(journalFile('claude-s1.jsonl'), added);
+    const n = countReads();
+    const [s] = await readJournals(root);
+    expect(s.lines.map((l) => l.turn)).toEqual([1, 1, 2, 2]);
+    expect(n).toEqual({ opens: 1, bytes: Buffer.byteLength(added), readFiles: 0 });
+  });
+
+  it('FR1.2: holds back a last line with no newline until it is complete', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await journal('claude-s1.jsonl', turn(1));
+    const stop = jsonLine({ name: 'stop', turn: 2, atMs: 9 });
+    await fs.appendFile(journalFile('claude-s1.jsonl'), stop.slice(0, 10));
+    expect((await readJournals(root))[0].lines).toHaveLength(2);
+    await fs.appendFile(journalFile('claude-s1.jsonl'), stop.slice(10));
+    expect((await readJournals(root))[0].lines.map((l) => l.name)).toEqual(['prompt', 'stop', 'stop']);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('FR1.3: reads a shorter file, and a file replaced by a new one, whole again', async () => {
+    await journal('claude-s1.jsonl', turn(1));
+    await readJournals(root);
+    await fs.writeFile(journalFile('claude-s1.jsonl'), jsonLine({ name: 'prompt', turn: 7 }));
+    expect((await readJournals(root))[0].lines.map((l) => l.turn)).toEqual([7]);
+    const replacement = [...turn(8), ...turn(9)].map(jsonLine).join('');
+    await fs.writeFile(path.join(root, 'new.jsonl'), replacement);
+    await fs.rename(path.join(root, 'new.jsonl'), journalFile('claude-s1.jsonl'));
+    const n = countReads();
+    expect((await readJournals(root))[0].lines.map((l) => l.turn)).toEqual([8, 8, 9, 9]);
+    expect(n.bytes).toBe(Buffer.byteLength(replacement));
+  });
+
+  it('FR1.3: a deleted file drops its session', async () => {
+    await journal('claude-s1.jsonl', turn(1));
+    await journal('claude-s2.jsonl', turn(1));
+    await readJournals(root);
+    await fs.rm(journalFile('claude-s1.jsonl'));
+    expect((await readJournals(root)).map((s) => s.key)).toEqual(['claude-s2']);
+  });
+
+  it('FR2.3: an appended broken line is skipped with a log line', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await journal('claude-s1.jsonl', turn(1));
+    await readJournals(root);
+    await fs.appendFile(journalFile('claude-s1.jsonl'), '{broken\n' + jsonLine({ name: 'prompt', turn: 2 }));
+    expect((await readJournals(root))[0].lines.map((l) => l.turn)).toEqual([1, 1, 2]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('broken line in claude-s1.jsonl'));
+  });
+
+  it('two roots keep separate caches', async () => {
+    const other = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'free-sessions-')));
+    try {
+      await journal('claude-s1.jsonl', turn(1));
+      await fs.mkdir(path.join(other, '.thadeus/journal'), { recursive: true });
+      await fs.writeFile(path.join(other, '.thadeus/journal/claude-s1.jsonl'), jsonLine({ name: 'prompt', turn: 5 }));
+      expect((await readJournals(root))[0].lines.map((l) => l.turn)).toEqual([1, 1]);
+      expect((await readJournals(other))[0].lines.map((l) => l.turn)).toEqual([5]);
+      expect((await readJournals(root))[0].lines.map((l) => l.turn)).toEqual([1, 1]);
+    } finally {
+      await fs.rm(other, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('saved index (US-0081 FR3.1–FR3.4)', () => {
+  let base;
+  let indexDir;
+  beforeEach(async () => {
+    base = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'free-index-')));
+    indexDir = path.join(base, 'free-flight');
+  });
+  afterEach(async () => {
+    await fs.rm(base, { recursive: true, force: true });
+  });
+  const indexFiles = () => fs.readdir(indexDir).catch(() => []);
+  const indexPath = async () => path.join(indexDir, (await indexFiles())[0]);
+  /** A restart: an empty module cache, the same index on disk. */
+  const restarted = async () => {
+    vi.resetModules();
+    return import('../../src/main/freeSessions.js');
+  };
+
+  it('FR3.1: after a load the index is one file in indexDir, nothing under the root', async () => {
+    await journal('claude-s1.jsonl', turn(1));
+    await readJournals(root, { indexDir });
+    expect(await indexFiles()).toEqual([expect.stringMatching(/^[0-9a-f]{40}\.json$/)]);
+    expect(await fs.readdir(path.join(root, '.thadeus'))).toEqual(['journal']);
+  });
+
+  it('FR3.2: after a restart only the bytes added since are read', async () => {
+    await journal('claude-s1.jsonl', turn(1));
+    await readJournals(root, { indexDir });
+    const added = turn(2).map(jsonLine).join('');
+    await fs.appendFile(journalFile('claude-s1.jsonl'), added);
+    const m = await restarted();
+    const n = countReads();
+    expect((await m.readJournals(root, { indexDir }))[0].lines.map((l) => l.turn)).toEqual([1, 1, 2, 2]);
+    expect(n).toEqual({ opens: 1, bytes: Buffer.byteLength(added), readFiles: 0 });
+  });
+
+  it('FR3.3: a broken, missing or wrong-version index leads to a whole read and a rewrite', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await journal('claude-s1.jsonl', turn(1));
+    const whole = (await fs.stat(journalFile('claude-s1.jsonl'))).size;
+    await readJournals(root, { indexDir });
+    const file = await indexPath();
+    for (const spoil of [() => fs.writeFile(file, '{oops'), () => fs.rm(file), () => fs.writeFile(file, JSON.stringify({ version: 1, files: {} }))]) {
+      await spoil();
+      const m = await restarted();
+      const n = countReads();
+      expect((await m.readJournals(root, { indexDir }))[0].lines).toHaveLength(2);
+      expect(n.bytes).toBe(whole);
+      expect(JSON.parse(await fs.readFile(file, 'utf8'))).toMatchObject({ version: 2, files: { 'claude-s1.jsonl': { size: whole } } });
+      vi.mocked(fs.open).mockRestore();
+      vi.mocked(fs.readFile).mockRestore();
+    }
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('index'));
+  });
+
+  it('FR3.4: a load with no change does not write the index', async () => {
+    await journal('claude-s1.jsonl', turn(1));
+    await readJournals(root, { indexDir });
+    await fs.rm(await indexPath());
+    await readJournals(root, { indexDir });
+    expect(await indexFiles()).toEqual([]);
+  });
+
+  it('without indexDir nothing is saved', async () => {
+    await journal('claude-s1.jsonl', turn(1));
+    await readJournals(root);
+    expect(await fs.readdir(base)).toEqual([]);
+  });
+
+  it('FR5: lastTurnFree after a restart reads only the bytes added since', async () => {
+    await journal('claude-s1.jsonl', turn(1));
+    await readJournals(root, { indexDir }); // the list saves the index; a turn end only reads it (loop-back 1)
+    expect(await lastTurnFree(root, 'claude', 's1', { indexDir })).toBe(true);
+    const added = turn(2, { command: '/aidlc go' }).map(jsonLine).join('');
+    await fs.appendFile(journalFile('claude-s1.jsonl'), added);
+    const m = await restarted();
+    const n = countReads();
+    expect(await m.lastTurnFree(root, 'claude', 's1', { indexDir })).toBe(false);
+    expect(n).toEqual({ opens: 1, bytes: Buffer.byteLength(added), readFiles: 0 });
+  });
+
+  it('a failed index write is logged and the list still returns', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await fs.writeFile(path.join(base, 'blocker'), 'a file where a folder should be');
+    await journal('claude-s1.jsonl', turn(1));
+    expect(await readJournals(root, { indexDir: path.join(base, 'blocker', 'free-flight') })).toHaveLength(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('index not saved'));
+  });
+});
+
+describe('last turn (US-1503 FR4.1, US-0081 FR5)', () => {
+  it('is true for a free last turn and false for an /aidlc one, as before', async () => {
+    await journal('claude-s1.jsonl', turn(1));
+    await journal('claude-s2.jsonl', [...turn(1), ...turn(2, { command: '/aidlc go' })]);
+    expect(await lastTurnFree(root, 'claude', 's1')).toBe(true);
+    expect(await lastTurnFree(root, 'claude', 's2')).toBe(false);
+    expect(await lastTurnFree(root, 'claude', 's2', { activeIntent: 'i' })).toBe(false);
+  });
+
+  it('is false with no journal for the session, and for a bad key, without reading', async () => {
+    await journal('claude-s1.jsonl', turn(1));
+    const n = countReads();
+    expect(await lastTurnFree(root, 'claude', 'nope')).toBe(false);
+    expect(await lastTurnFree(root, '..', 's1')).toBe(false);
+    expect(n.opens + n.readFiles).toBe(0);
+  });
+
+  it('a second call after an append reads only the new bytes', async () => {
+    await journal('claude-s1.jsonl', turn(1, { command: '/aidlc go' }));
+    expect(await lastTurnFree(root, 'claude', 's1')).toBe(false);
+    const added = turn(2).map(jsonLine).join('');
+    await fs.appendFile(journalFile('claude-s1.jsonl'), added);
+    const n = countReads();
+    expect(await lastTurnFree(root, 'claude', 's1')).toBe(true);
+    expect(n).toEqual({ opens: 1, bytes: Buffer.byteLength(added), readFiles: 0 });
+  });
+
+  it('shares the cache with the list, so a load after it reads nothing new', async () => {
+    await journal('claude-s1.jsonl', turn(1));
+    await lastTurnFree(root, 'claude', 's1');
+    const n = countReads();
+    expect(await readJournals(root)).toHaveLength(1);
+    expect(n.opens + n.readFiles).toBe(0);
+  });
+});
+
+describe('compact lines (US-0081 FR2.1, FR2.2)', () => {
+  it('keeps the fields classifyTurns and the list read, and drops the rest', () => {
+    const full = { name: 'tool', turn: 2, atMs: 5, command: '/aidlc', shard: 3, reason: 'question', path: 'a.js', output: 'x'.repeat(50), git: git('h') };
+    expect(compactLine(full)).toEqual({
+      name: 'tool',
+      turn: 2,
+      atMs: 5,
+      command: '/aidlc',
+      shard: 3,
+      reason: 'question',
+      path: 'a.js',
+      git: { head: 'h', branch: 'feat/x' }
+    });
+  });
+
+  it('leaves out fields the line does not have, and a git that is not an object', () => {
+    expect(compactLine({ name: 'stop', turn: 1, git: 'nope' })).toEqual({ name: 'stop', turn: 1 });
+  });
+
+  it('classifyTurns gives the same result over compact lines, also with a 1 MB tool output', () => {
+    const ask = { name: 'waiting', reason: 'question' };
+    const lines = [
+      ...turn(1, { command: '/aidlc go', extra: [ask] }),
+      ...turn(2, { extra: [{ name: 'tool', output: 'y'.repeat(1_000_000), path: 'big.js' }] }),
+      ...turn(3, {
+        extra: [
+          { name: 'tool', shard: 1 },
+          { name: 'tool', shard: 4 }
+        ]
+      }),
+      ...turn(4, { command: '/speckit-plan' })
+    ];
+    const ctx = { sessionId: 's1', activeIntent: 'i', activeFeature: 'f', auditTurns: [{ session: 's1', atMs: at(9, 3), intent: 'j' }] };
+    const compact = lines.map(compactLine);
+    expect(classifyTurns(compact, ctx)).toEqual(classifyTurns(lines, ctx));
+    expect(JSON.stringify(compact).length).toBeLessThan(5_000);
+  });
+});
+
+describe('session summary (US-0081 loop-back 1, FR2.1, NFR2)', () => {
+  const ask = { name: 'waiting', reason: 'question' };
+  const ctx = { sessionId: 's1', activeIntent: 'i', activeFeature: 'f', auditTurns: [{ session: 's1', atMs: at(9, 3), intent: 'j' }] };
+  const fixtures = {
+    rules: [
+      ...turn(1, { command: '/aidlc go', extra: [ask, { name: 'tool' }] }),
+      ...turn(2, { extra: [{ name: 'tool', output: 'y'.repeat(1000), path: 'big.js' }] }),
+      ...turn(3, { extra: [{ name: 'tool', shard: 1 }, { name: 'tool' }, { name: 'tool', shard: 4 }] }),
+      ...turn(4, { command: '/speckit-plan' }),
+      ...turn(5, { extra: [{ name: 'tool' }, { name: 'waiting', reason: 'elicitation' }, { name: 'tool' }] }),
+      ...turn(6)
+    ],
+    mixed: [1, 2, 3].flatMap((n) => turn(n, { command: '/aidlc go' })).concat(turn(4), turn(5)),
+    files: turn(1, { extra: [{ name: 'tool', path: 'src/a.js' }, { name: 'tool', path: 'src/b.js' }, { name: 'tool', path: 'src/a.js' }, { name: 'tool' }] }),
+    heads: [...turn(1, { head: 'aaa' }), ...turn(2, { head: 'bbb' })],
+    asksFirst: [{ ...ask, turn: 1, atMs: 1, command: '/aidlc go' }, { name: 'stop', turn: 1, atMs: 2 }, ...turn(2)],
+    interleaved: [
+      { name: 'prompt', turn: 1, atMs: 1, command: '/aidlc go' },
+      { name: 'prompt', turn: 2, atMs: 2 },
+      { ...ask, turn: 1, atMs: 3 },
+      { name: 'stop', turn: 2, atMs: 4 }
+    ]
+  };
+
+  it('classifyTurns over the summary gives the same kinds as over the full lines, for every fixture', async () => {
+    for (const [name, lines] of Object.entries(fixtures)) {
+      await journal(`claude-${name}.jsonl`, lines);
+    }
+    for (const s of await readJournals(root)) {
+      expect(classifyTurns(s.lines, ctx), s.key).toEqual(classifyTurns(fixtures[s.sessionId], ctx));
+    }
+  });
+
+  it('a 2,000-line session with 3 turns keeps at most three lines per turn and counts the rest', async () => {
+    const tools = () => Array.from({ length: 664 }, (_, i) => ({ name: 'tool', path: `src/f${i % 5}.js` }));
+    const lines = [...turn(1, { extra: tools() }), ...turn(2, { extra: [ask, ...tools()] }), ...turn(3, { extra: tools() })];
+    expect(lines).toHaveLength(1999);
+    await journal('claude-s1.jsonl', [...lines, { name: 'note' }]);
+    const [s] = await readJournals(root);
+    expect(s.lineCount).toBe(2000);
+    expect(s.lines.length).toBeLessThanOrEqual(9);
+    expect(s.lines.map((l) => l.turn)).toEqual([1, 1, 2, 2, 2, 3, 3]);
+  });
+
+  it('keeps the list fields as running values: files, first and last head, branch and start', async () => {
+    await journal('claude-s1.jsonl', [
+      { name: 'note', atMs: 5, path: 'x.js' },
+      ...turn(1, { head: 'aaa', extra: [{ name: 'tool', path: 'a.js' }] }),
+      { name: 'note', git: { head: 'mid', branch: 'other' } },
+      ...turn(2, { head: 'bbb', extra: [{ name: 'tool', path: 'x.js' }] })
+    ]);
+    const [s] = await readJournals(root);
+    expect(s).toMatchObject({ files: ['x.js', 'a.js'], firstHead: 'aaa', lastHead: 'bbb', branch: 'feat/x', startMs: 5 });
+  });
+
+  it('the last turn stays open, so lines appended later join it', async () => {
+    const first = [
+      { name: 'prompt', turn: 1, atMs: 1, command: '/aidlc go' },
+      { name: 'stop', turn: 1, atMs: 2 },
+      { name: 'prompt', turn: 2, atMs: 3, shard: 1 }
+    ];
+    const later = [
+      { name: 'tool', turn: 2, atMs: 4, shard: 1 },
+      { name: 'stop', turn: 2, atMs: 5, shard: 3 }
+    ];
+    await journal('claude-s1.jsonl', first);
+    await readJournals(root);
+    await fs.appendFile(journalFile('claude-s1.jsonl'), later.map(jsonLine).join(''));
+    const [s] = await readJournals(root);
+    expect(classifyTurns(s.lines, ctx)).toEqual(classifyTurns([...first, ...later], ctx));
+    expect(s.lines.at(-1)).toMatchObject({ name: 'stop', turn: 2, shard: 3 });
+    expect(s.lineCount).toBe(5);
+  });
+});
+
+describe('less file work (US-0081 loop-back 1, FR1.1, FR5, NFR3)', () => {
+  let base;
+  let indexDir;
+  beforeEach(async () => {
+    base = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'free-index-')));
+    indexDir = path.join(base, 'free-flight');
+  });
+  afterEach(async () => {
+    await fs.rm(base, { recursive: true, force: true });
+  });
+
+  it('a file not yet in the cache is read with one readFile, not open and read', async () => {
+    await journal('claude-s1.jsonl', turn(1));
+    const whole = (await fs.stat(journalFile('claude-s1.jsonl'))).size;
+    const n = countReads();
+    expect((await readJournals(root))[0].lines).toHaveLength(2);
+    expect(n).toEqual({ opens: 0, bytes: whole, readFiles: 1 });
+  });
+
+  it('lastTurnFree never writes the index, with or without one on disk', async () => {
+    await journal('claude-s1.jsonl', turn(1));
+    expect(await lastTurnFree(root, 'claude', 's1', { indexDir })).toBe(true);
+    expect(await fs.readdir(base)).toEqual([]);
+    await fs.appendFile(journalFile('claude-s1.jsonl'), turn(2).map(jsonLine).join(''));
+    await readJournals(root, { indexDir });
+    const [file] = await fs.readdir(indexDir);
+    const saved = await fs.readFile(path.join(indexDir, file), 'utf8');
+    await fs.appendFile(journalFile('claude-s1.jsonl'), turn(3, { command: '/aidlc go' }).map(jsonLine).join(''));
+    expect(await lastTurnFree(root, 'claude', 's1', { indexDir })).toBe(false);
+    expect(await fs.readFile(path.join(indexDir, file), 'utf8')).toBe(saved);
   });
 });
