@@ -1612,6 +1612,9 @@ a.md-link:hover { color: var(--steel-light); }
 .setup-done { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; border-left: var(--gap) solid var(--slate-5); flex-shrink: 0; }
 
 .features-view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: auto; }
+/* US-1507 FR2: Free flight fills only its own area, laid out like the intents view; drawer and detail scroll on their own. */
+.free-flight-view { flex: 1; min-height: 0; display: flex; gap: 16px; overflow: auto; }
+.free-flight-view > .content { overflow-y: auto; }
 .features-view > .project-body { flex: 1; min-height: 0; }
 .features-intro { margin: 0; font-size: 14px; }
 .features-epic { display: flex; flex-direction: column; gap: 12px; }

@@ -1,22 +1,45 @@
-// US-1503 FR1, FR2, FR3, FR5, FR6, FR8: the Free flight view. One LCARS card per session with free turns: its title
-// (default start and branch, renamable), branch, free-turn count and cost, and the project total. The detail shows every
-// turn's kind with the rule that decided it, the files (opened in the app's editor) and the commits with their pull request.
+// US-1503 FR1, FR2, FR3, FR5, FR6, FR8: the Free flight view. US-1507 FR1–FR6: laid out like the intents view, a
+// ListDrawer of LCARS rows (the intents list's row classes) with the chosen session's detail beside it. A row shows the
+// saved title or the start time to the second, the cost ("–" with the intents tooltip when none) and a meta line of date,
+// coding tool, branch, turn count and first file. The detail shows every turn's kind with the rule that decided it, the
+// files (opened in the app's editor) and the commits with their pull request.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { locale } from '../shared/i18n.js';
 import { formatUsd } from './format.js';
-import { stagger } from './Lcars.jsx';
+import { ListDrawer, stagger } from './Lcars.jsx';
 import Tooltip from './Tooltip.jsx';
+import { harnessLabel } from './AgentHooksPreview.jsx';
 import { useEditor } from './editor/EditorContext.jsx';
 
 const errorText = (err) => String(err?.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 const RELOAD_MS = 1000;
 
+/** US-1507 FR4: the saved title, else the start time to the second (local), else the session key. */
+const titleOf = (s) =>
+  s.title ??
+  (s.startMs === null ? s.key : new Date(s.startMs).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }));
+
+/** US-1507 FR3, FR4: date, coding tool, branch (its only place in the row), turn count and first changed file. */
+const metaOf = (t, s) =>
+  [
+    s.startMs !== null && new Date(s.startMs).toLocaleDateString(locale(), { dateStyle: 'short' }),
+    harnessLabel(s.harness),
+    s.branch,
+    t('freeFlight.freeTurns', { n: s.turns.length }),
+    s.files[0]
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+const newestFirst = (sessions) => [...sessions].sort((a, b) => (b.startMs ?? 0) - (a.startMs ?? 0));
+
 function SessionDetail({ session, onRename }) {
   const { t } = useTranslation();
   const editor = useEditor();
-  const [title, setTitle] = useState(session.title);
+  const [title, setTitle] = useState(session.title ?? '');
   return (
-    <div className="free-flight-detail">
+    <div className="free-flight-detail" data-testid="free-flight-detail">
       <div className="setup-actions">
         <input aria-label={t('freeFlight.titleLabel')} value={title} onChange={(e) => setTitle(e.target.value)} data-testid="free-flight-title-input" />
         <button className="btn" disabled={!title.trim()} onClick={() => onRename(session.key, title.trim())} data-testid="free-flight-rename">
@@ -63,27 +86,29 @@ function SessionDetail({ session, onRename }) {
   );
 }
 
-function SessionCard({ session, n, onRename }) {
+/** US-1507 FR1, FR5, FR6: one session as an intents-list row; clicking it opens its detail beside the drawer. */
+function SessionRow({ session, n, selected, onSelect }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const free = session.turns.filter((turn) => turn.kind === 'free').length;
   return (
-    <div className="lcars-card lcars-e-rise" style={stagger(n)} data-testid="free-flight-session">
-      <div className="lcars-card-head">
-        <h3>{session.title}</h3>
-        {session.branch && <span className="lcars-chip">{session.branch}</span>}
-        <span className="lcars-chip">{t('freeFlight.freeTurns', { n: free })}</span>
-        <span className="lcars-chip">{formatUsd(session.cost)}</span>
-        <button type="button" className="btn" aria-expanded={open} onClick={() => setOpen((o) => !o)} data-testid="free-flight-open">
-          {t('freeFlight.open')}
-        </button>
-      </div>
-      {open && (
-        <div className="lcars-card-body">
-          <SessionDetail session={session} onRename={onRename} />
-        </div>
-      )}
-    </div>
+    <li className="lcars-e-rise" style={stagger(n)} data-testid="free-flight-session">
+      <button
+        role="option"
+        aria-selected={selected}
+        className={`intent-row ${selected ? 'is-selected' : ''}`}
+        onClick={onSelect}
+        data-testid="free-flight-open"
+      >
+        <span className="intent-row-top">
+          <span className="intent-slug">{titleOf(session)}</span>
+          <Tooltip text={session.cost === null ? t('cost.noEntry') : t('cost.label')}>
+            <span className="intent-cost">{formatUsd(session.cost)}</span>
+          </Tooltip>
+        </span>
+        <span className="intent-row-meta">
+          <span>{metaOf(t, session)}</span>
+        </span>
+      </button>
+    </li>
   );
 }
 
@@ -92,6 +117,7 @@ export default function FreeFlightView({ projectId }) {
   const { t } = useTranslation();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const [selected, setSelected] = useState(null);
   const timer = useRef(null);
 
   const load = useCallback(
@@ -126,26 +152,43 @@ export default function FreeFlightView({ projectId }) {
   const rename = (key, title) =>
     window.bridge.freeFlight.rename(projectId, key, title).then(load, (err) => setError(t('freeFlight.loadFailed', { reason: errorText(err) })));
 
+  const sessions = newestFirst(data?.sessions ?? []);
+  // US-1507 FR1: the first session is chosen until another is clicked, and again when the chosen one leaves the list.
+  const chosen = sessions.find((s) => s.key === selected) ?? sessions[0] ?? null;
+  const total = sessions.reduce((sum, s) => sum + (s.cost ?? 0), 0); // US-1507 FR8: listed sessions only
+
   return (
     <section className="free-flight-view" data-testid="free-flight-view">
-      <div className="lcars-heading lcars-e-rise">
-        <span className="section-title">{t('freeFlight.title')}</span>
-        <span className="lcars-heading-line" aria-hidden="true" />
-        {data && (
-          <span className="lcars-heading-meta" data-testid="free-flight-total">
-            {t('freeFlight.total', { usd: formatUsd(data.total.usd) })}
-          </span>
-        )}
-      </div>
-      {error && (
-        <p className="refresh-error" role="alert">
-          {error}
-        </p>
-      )}
-      {data?.sessions.length === 0 && <p className="muted">{t('freeFlight.empty')}</p>}
-      {data?.sessions.map((s, n) => (
-        <SessionCard key={s.key} n={n + 1} session={s} onRename={rename} />
-      ))}
+      <aside className="intents-col" aria-label={t('freeFlight.title')}>
+        <ListDrawer
+          viewId="freeflight"
+          title={t('freeFlight.title')}
+          count={sessions.length}
+          className="intent-drawer"
+          controls={
+            data && (
+              <span className="lcars-sect-meta" data-testid="free-flight-total">
+                {t('freeFlight.total', { usd: formatUsd(total) })}
+              </span>
+            )
+          }
+        >
+          <div className="intent-list">
+            {error && (
+              <p className="refresh-error" role="alert">
+                {error}
+              </p>
+            )}
+            {data && sessions.length === 0 && <p className="muted">{t('freeFlight.empty')}</p>}
+            <ul className="intent-rows" role="listbox" aria-label={t('freeFlight.title')} tabIndex={-1}>
+              {sessions.map((s, n) => (
+                <SessionRow key={s.key} n={n} session={s} selected={s.key === chosen?.key} onSelect={() => setSelected(s.key)} />
+              ))}
+            </ul>
+          </div>
+        </ListDrawer>
+      </aside>
+      <section className="content">{chosen && <SessionDetail key={chosen.key} session={chosen} onRename={rename} />}</section>
     </section>
   );
 }

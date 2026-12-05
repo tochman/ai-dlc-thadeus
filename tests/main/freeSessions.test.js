@@ -99,14 +99,19 @@ const turn = (n, { command, head = 'h1', extra = [] } = {}) => [
 ];
 
 describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
-  it('FR1.1: a mixed session shows with its two free turns, and its /aidlc turns link to the intent', async () => {
+  it('US-1507 FR8: a mixed session (AI-DLC turns plus free ones) is left out', async () => {
     const lines = [1, 2, 3].flatMap((n) => turn(n, { command: '/aidlc go' })).concat(turn(4), turn(5));
     await journal('claude-s1.jsonl', lines);
-    const [s, ...rest] = await listFreeSessions(root, { activeIntent: '261204-x', exec: fakeExec().exec });
-    expect(rest).toEqual([]);
-    expect(s.key).toBe('claude-s1');
-    expect(s.turns.filter((x) => x.kind === 'free').map((x) => x.turn)).toEqual([4, 5]);
-    expect(s.turns.filter((x) => x.kind === 'aidlc').map((x) => x.ref)).toEqual(['261204-x', '261204-x', '261204-x']);
+    expect(await listFreeSessions(root, { activeIntent: '261204-x', exec: fakeExec().exec })).toEqual([]);
+  });
+
+  it('US-1507 FR8: one AI-DLC or one Spec Kit turn among free ones leaves the session out; only free turns list it', async () => {
+    await journal('claude-s1.jsonl', [...turn(1, { command: '/aidlc go' }), ...turn(2), ...turn(3)]);
+    await journal('claude-s2.jsonl', [...turn(1), ...turn(2, { command: '/speckit-plan' }), ...turn(3)]);
+    await journal('claude-s3.jsonl', [...turn(1), ...turn(2)]);
+    const sessions = await listFreeSessions(root, { exec: fakeExec().exec });
+    expect(sessions.map((s) => s.key)).toEqual(['claude-s3']);
+    expect(sessions[0].turns.every((x) => x.kind === 'free')).toBe(true);
   });
 
   it('leaves out a session with no free turns', async () => {
@@ -159,12 +164,14 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
     expect((await loadCost(root)).tokens.free.usd).toBe(2);
   });
 
-  it('FR5: the default title is the start date, time and branch; a saved title wins', async () => {
+  it('US-1507 NFR2: without a saved title the title is null (the view builds its own); a saved title wins', async () => {
     await journal('claude-s1.jsonl', turn(5));
-    await journal('claude-s2.jsonl', [{ name: 'prompt', turn: 1, atMs: at(9, 5) }]);
+    await journal('claude-s2.jsonl', [{ name: 'prompt', turn: 1 }]);
     const [s1, s2] = await listFreeSessions(root, { exec: fakeExec().exec });
-    expect(s1.title).toBe('2026-12-04 09:05 · feat/x');
-    expect(s2.title).toBe('2026-12-04 09:05');
+    expect(s1.title).toBeNull();
+    expect(s1.startMs).toBe(at(9, 5));
+    expect(s2.title).toBeNull();
+    expect(s2.startMs).toBeNull();
     const [named] = await listFreeSessions(root, { titles: { 'claude-s1': 'Login fix' }, exec: fakeExec().exec });
     expect(named.title).toBe('Login fix');
   });
