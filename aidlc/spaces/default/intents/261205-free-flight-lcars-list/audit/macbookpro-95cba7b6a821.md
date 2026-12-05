@@ -635,3 +635,306 @@
 **Context**: construction > code-generation > code-generation-plan.md
 
 ---
+
+## Question Answered
+**Timestamp**: 2026-12-05T20:54:35Z
+**Event**: QUESTION_ANSWERED
+**Stage**: code-generation
+**Details**: Request Changes
+**Checkpoint**: plan-approval
+**Plan Target**: stage:code-generation
+**Session**: 3f19c33c-3723-4019-9c5f-1f786526d27f
+**Asked By**: engine
+**User Input**: leave out of Free flight every session with any AI-DLC or Spec Kit turn, built in US-1507 (step S0)
+**Person Reply**: and to be honest, it sees like the free flight list shows ai-dlc sessions. what the fuck?!?\n/var/folders/9h/tpm_h7mn4fjg8qpwp6yb31yw0000gn/T/TemporaryItems/NSIRD_screencaptureui_4Eorw6/Screenshot\ 2026-12-05\ at\ 21.52.31.png Look at this for example
+**Message Id**: 5b27fb1b
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-05T20:54:43Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261205-free-flight-lcars-list/construction/code-generation/unit-test-instructions.md
+**Context**: construction > code-generation > unit-test-instructions.md
+
+---
+
+## Question Asked
+**Timestamp**: 2026-12-05T20:54:48Z
+**Event**: QUESTION_ASKED
+**Question Id**: f135f160
+**Question Type**: plan-approval
+**Question Chat**: 3f19c33c-3723-4019-9c5f-1f786526d27f
+**Question Shows**: sha256:0d62803dd69592124afc383c96e09d693060f6e611533edc742e0766c0961c2b
+**Stage**: code-generation
+**Ask Id**: f2567e7e287a03a26e7e359168afb4ca
+**Options**: ["Approve Plan","Request Changes","I'll edit the files"]
+**Question Text SHA-256**: f9130f37b257072ebbd4554a40a4fdb3e2d4ca6638e48c0ec54eb70feb460884
+**Questions File**: aidlc/spaces/default/intents/261205-free-flight-lcars-list/construction/code-generation/code-generation-questions.md
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-05T20:58:06Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: ad2effcdd22248efc
+**Message**: We're working through the v0.4.2 release, and US-1507 is in progress: an LCARS Free flight list styled like the intents list that no longer shows AI-DLC sessions. Next, I need your approval of its cod
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-05T21:01:37Z
+**Event**: HUMAN_TURN
+**Session**: 3f19c33c-3723-4019-9c5f-1f786526d27f
+**Origin**: person
+**Source**: typed
+**Message Id**: 46c2c760
+**Open Questions**: f135f160
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261205-free-flight-lcars-list/construction/code-generation/code-generation-questions.md","entries":{"Plan Approval":"64d18fdfa58e8462"}}
+
+---
+
+## Plan Approval Recorded
+**Timestamp**: 2026-12-05T21:01:47Z
+**Event**: PLAN_APPROVAL_RECORDED
+**Stage**: code-generation
+**Details**: Approve Plan
+**Checkpoint**: plan-approval
+**Plan Target**: stage:code-generation
+**Intent**: 01a247f4-30f0-7f88-8281-e37f078fe7e9
+**Directive Epoch**: sha256:e16cdc1a5946f545e12320f206e58dab5275f2537a3db335e8f71f6d5a21f692
+**Run floor**: STAGE_STARTED:2026-12-05T20:51:07Z#1
+**Approval Fingerprint**: sha256:v3:94e017660b6b527a3650ea00beb13c7a7fa44ff41ae1dac7356d63415e3455ba
+**Questions File**: aidlc/spaces/default/intents/261205-free-flight-lcars-list/construction/code-generation/code-generation-questions.md
+**Questions SHA-256**: 331866910a6a6186970533373b61b42773dd2239fd7391b93025a84e7aed3e9b
+**Prompt SHA-256**: e8aeebf34b3106050502d7b3dbc7cca1c47411a7dbd816edf6fd8325579ec826
+**Session**: 3f19c33c-3723-4019-9c5f-1f786526d27f
+**Asked By**: engine
+**Person Reply**: 1
+**Message Id**: 46c2c760
+**Git Name**: tochman
+
+---
+
+## Subagent Dispatched
+**Timestamp**: 2026-12-05T21:02:06Z
+**Event**: SUBAGENT_DISPATCHED
+**Agent Type**: aidlc-developer-agent
+
+---
+
+## Change Accepted
+**Timestamp**: 2026-12-05T21:02:14Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: code-generation
+**Checkpoint**: plan-approval
+**Changed**: .thadeus/journal/claude-5c4e8514-2560-41d3-9fc6-99722b21d4a0.jsonl, .thadeus/tokens/261205-free-flight-lcars-list.json, .thadeus/usage/macbookpro-95cba7b6a821.json
+**Recorded**: a08d9b7ce02bf5c436d1ee4c439e5c74d70b71faf2d365f7a9f99a7e6d6c98dd
+**Current**: 7a1d89951b6cf7c9d6c0ecc3748d16db60eff74444ee995d32875f825e43cdce
+**Details**: 3 files changed since this plan was approved: .thadeus/journal/claude-5c4e8514-2560-41d3-9fc6-99722b21d4a0.jsonl, .thadeus/tokens/261205-free-flight-lcars-list.json, .thadeus/usage/macbookpro-95cba7b6a821.json. Building the code now.
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-05T21:10:14Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261205-free-flight-lcars-list/construction/code-generation/code-generation-plan.md
+**Context**: construction > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-05T21:10:16Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261205-free-flight-lcars-list/construction/code-generation/code-generation-plan.md
+**Context**: construction > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-05T21:10:17Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261205-free-flight-lcars-list/construction/code-generation/code-generation-plan.md
+**Context**: construction > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-05T21:10:18Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261205-free-flight-lcars-list/construction/code-generation/code-generation-plan.md
+**Context**: construction > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-05T21:10:19Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261205-free-flight-lcars-list/construction/code-generation/code-generation-plan.md
+**Context**: construction > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-05T21:10:21Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261205-free-flight-lcars-list/construction/code-generation/code-generation-plan.md
+**Context**: construction > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-05T21:10:22Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261205-free-flight-lcars-list/construction/code-generation/code-generation-plan.md
+**Context**: construction > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-05T21:10:34Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261205-free-flight-lcars-list/construction/code-generation/code-generation-plan.md
+**Context**: construction > code-generation > code-generation-plan.md
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-05T21:10:42Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: aidlc-developer-agent
+**Agent ID**: a45b07be4cb929ed5
+
+---
+
+## Host Turn
+**Timestamp**: 2026-12-05T21:10:42Z
+**Event**: HOST_TURN
+**Session**: 3f19c33c-3723-4019-9c5f-1f786526d27f
+**Origin**: host
+**Reason**: claude agent message
+**Source**: template
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-05T21:11:02Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261205-free-flight-lcars-list/construction/code-generation/code-summary.md
+**Context**: construction > code-generation > code-summary.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-05T21:11:08Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261205-free-flight-lcars-list/construction/code-generation/traceability.json
+**Context**: construction > code-generation > traceability.json
+
+---
+
+## Stage Awaiting Approval
+**Timestamp**: 2026-12-05T21:11:14Z
+**Event**: STAGE_AWAITING_APPROVAL
+**Stage**: code-generation
+**Next Stage**: build-and-test
+**Brief Digest**: none
+**Sensor State**: required-sections@aidlc/spaces/default/intents/261205-free-flight-lcars-list/construction/code-generation/code-generation-plan.md=not-run; required-sections@aidlc/spaces/default/intents/261205-free-flight-lcars-list/construction/code-generation/unit-test-instructions.md=not-run; required-sections@aidlc/spaces/default/intents/261205-free-flight-lcars-list/construction/code-generation/code-summary.md=not-run; required-sections@aidlc/spaces/default/intents/261205-free-flight-lcars-list/construction/code-generation/traceability.json=not-run; traceability@aidlc/spaces/default/intents/261205-free-flight-lcars-list/construction/code-generation/traceability.json=not-run
+**Open Decisions**: 0
+**Question Id**: 7aa8095b
+**Question Type**: gate
+**Question Chat**: 3f19c33c-3723-4019-9c5f-1f786526d27f
+**Question Shows**: sha256:a37324d40b05331d8a8e68e7f210cd0652733dc3de5264e627705ff4c1d70344
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-05T21:11:32Z
+**Event**: HUMAN_TURN
+**Session**: 3f19c33c-3723-4019-9c5f-1f786526d27f
+**Origin**: person
+**Source**: picker
+**Picked**: ["Approve"]
+**Message Id**: 0ae67404
+**Open Questions**: 7aa8095b
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261205-free-flight-lcars-list/construction/code-generation/code-generation-questions.md","entries":{"Plan Approval":"4ae828033162a3df"}}
+
+---
+
+## Question Replied
+**Timestamp**: 2026-12-05T21:11:33Z
+**Event**: QUESTION_REPLIED
+**Session**: 3f19c33c-3723-4019-9c5f-1f786526d27f
+**Question**: Code Generation complete for US-1507. How would you like to proceed?
+**Reply**: Approve
+**Options**: ["Approve","Request Changes"]
+
+---
+
+## Gate Approved
+**Timestamp**: 2026-12-05T21:11:39Z
+**Event**: GATE_APPROVED
+**Stage**: code-generation
+**User Input**: Approve
+**Person Reply**: Approve
+**Message Id**: 0ae67404
+**Brief Digest**: none
+**Git Name**: tochman
+
+---
+
+## Stage Completion
+**Timestamp**: 2026-12-05T21:11:39Z
+**Event**: STAGE_COMPLETED
+**Stage**: code-generation
+**Validation Basis**: {"graphContract":"sha256:ac0ef7ae03ae2fcfab9e2a94500d84c4fe00d00384d1f8dcff92c96b2e1f50de","inputs":[{"artifact":"requirements","contentHash":"sha256:cf477f3dc782165a2ca8350763c5042ee5a8f1967efa7ba727f0e37edfc78729","instanceCount":1,"presentCount":1,"producer":"requirements-analysis","required":true,"structureHash":"sha256:d4200c1e5736396cb770d5c239d429352feac90aefc5c71b7c7e1297694ac70a"},{"artifact":"unit-of-work","contentHash":"sha256:50f62a759aa91d5d374fe66024811fb5602626338f191e19bf39c44a858d7b11","instanceCount":1,"presentCount":0,"producer":"units-generation","required":true,"structureHash":"sha256:bf7fcd90a273e1ef4d87f4372bf65686ec6e5d808c094e5efe0c8672d88e22f5"}],"outputs":[{"artifact":"code-generation-plan","contentHash":"sha256:07de41643a99e6896e32a9cef9f6aeefb241be66d05bc0e8d0f9f1d75dd312a7","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:f528f1777053643d1d870c4be5075b83927706bedad83892c4956dcb1fc3c832"},{"artifact":"code-summary","contentHash":"sha256:5c2ecd9910e30823d70e3010cbb9b4f4967376a14f2585f820300f1a09e4cd11","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:274233ac0ed378202ea840a9ed53cec52985a5a9aa159f384e3e0460dd2f7a65"},{"artifact":"traceability","contentHash":"sha256:2cf8e252e66985a230fa9a98521715a66a4a1a959a9107adcb3f50adaca1d50c","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:beae1298027837ecda41b3310177a5a0e3125bca3fe280ac946967f39e5bb134"},{"artifact":"unit-test-instructions","contentHash":"sha256:4dba95f0a47a3f9a7d83ed7e170b2212b0b98bb24225d5222736d9cfe0f73713","instanceCount":1,"presentCount":1,"producer":"code-generation","required":true,"structureHash":"sha256:cf0d870c17bef901d30c519d75c39500b85b6741dc87f1bcd68148f8cd95c583"}],"projectType":"brownfield","schema":3}
+**Details**: Stage Code Generation approved by gate
+**Tokens In**: 166
+**Tokens Out**: 49832
+**Cache Read**: 13193888
+**Cache Write**: 257239
+**Cost USD**: 5.07
+**By Model**: opus-5-5=5.07
+**By Agent**: main=2.09; Explore=0.33; aidlc-developer-agent=2.65
+**Tokens By Model**: opus-5-5=166/49.8k/13.2M/257.2k
+**Tokens By Agent**: main=54/15.8k/6.9M/49.2k; Explore=14/2.8k/224.9k/46.7k; aidlc-developer-agent=98/31.3k/6.1M/161.3k
+
+---
+
+## Stage Start
+**Timestamp**: 2026-12-05T21:11:39Z
+**Event**: STAGE_STARTED
+**Stage**: build-and-test
+**Agent**: aidlc-quality-agent
+**Answer Mode**: guide (reused from requirements-analysis)
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-12-05T21:11:47Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: build-and-test
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-05T21:12:31Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: a85304027520a32c3
+**Message**: <analysis>\nSession covered finishing US-0084/0085/0086 (merged #245/#246/#247), then starting US-1507 with the person's additions (LCARS list like intents; no AI-DLC sessions in Free flight). Currentl
+
+---
