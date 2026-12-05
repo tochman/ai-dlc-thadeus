@@ -8,9 +8,9 @@
 >
 > Planned 2026-11-24 as its own minor release, v0.4.0 (journal, turn kinds and the view), followed by v0.4.5 (transcript backfill, the bridge visuals and promotion; planned as v0.4.1, moved to v0.4.2 on 2026-12-04 when the US-0077 fix took v0.4.1, and to v0.4.5 on 2026-12-05 when the performance fixes took v0.4.2), as the project rule asks for a large addition.
 
-**Stories:** US-1501–US-1506
+**Stories:** US-1501–US-1507
 
-**Status (2026-12-05):** ✅ US-1501, US-1502 and US-1503 released in v0.4.0. 🚧 US-1504 in progress, for v0.4.5. 📋 US-1505–US-1506 planned, for v0.4.5.
+**Status (2026-12-05):** ✅ US-1501, US-1502 and US-1503 released in v0.4.0. 🚧 US-1504 in progress, for v0.4.5. 📋 US-1505–US-1506 planned, for v0.4.5. 📋 US-1507 planned, for v0.4.2.
 
 ---
 
@@ -112,3 +112,18 @@
   - [ ] **Given** a week of journal data, **then** Insights shows the free share of agent time and of cost per week: the free turns' time and cost over all turns' time and cost. It informs and never warns. **Given** less than a week of data, **then** it shows the days it has and says so.
   - [ ] Every text through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-1503, US-0512, US-1303
+
+**US-1507: A Free flight list that stays in its view and tells sessions apart** 📋 Planned, for v0.4.2
+- As a **developer**, in order to **find a free session quickly and keep my terminal usable**, I would like **the Free flight list to stay inside its view, show each session once with what sets it apart, and use the row's width**.
+- **Epic:** EPIC-15
+- **Priority:** High
+- **Complexity:** Small
+- **Source:** the person's screenshot, 2026-12-05 (the `npm run perf` test project)
+- **Acceptance Criteria:**
+  - [ ] **Given** more sessions than fit, **when** the Free flight view is open, **then** the list scrolls inside the view and never draws over the terminal or the Quick commands bar.
+  - [ ] **Given** a session on a branch, **then** the branch shows once in the row, not in both the title and a tag.
+  - [ ] **Given** a row, **then** its title and details use the row's width from the left, with no large empty space before them.
+  - [ ] **Given** two sessions that start in the same minute on the same branch, **then** each row shows something that tells them apart (its saved title, or its first changed file and its turn count), and the sessions stay sorted newest first.
+  - [ ] **Given** a session with no cost, **then** the row shows no bare "-" tag: it shows nothing, or "no cost yet" through `t()`.
+  - [ ] Every text through `t()` in Swedish and English, in the LCARS look.
+- **Dependencies:** US-1503
