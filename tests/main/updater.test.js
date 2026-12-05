@@ -342,7 +342,7 @@ describe('Linux install when pkexec cannot ask (EPIC-00 US-0034)', () => {
   it("closing pkexec's own dialog does not ask again, and shows the command to run", async () => {
     const { updater } = await linux({ '/usr/bin/pkexec': failed(PKEXEC_CMD, 'Error executing command as another user: Not authorized', 126) });
     const res = await updater.install();
-    expect(res.status).toBe('error');
+    expect(res.status).toBe('cancelled'); // US-0084 FR1.3: cancelled, not an error and never installed
     expect(res.manual).toBe(`sudo apt install ${FILE}`);
   });
 
@@ -372,6 +372,106 @@ describe('Linux install when pkexec cannot ask (EPIC-00 US-0034)', () => {
   it('a failed step with no output names its exit code', async () => {
     const { updater } = await linux({ '/usr/bin/pkexec': failed(PKEXEC_CMD, '', 4) });
     expect((await updater.install()).error).toBe(t('update.stepFailed', { step: 'pkexec dpkg', error: t('update.exitCode', { code: 4 }) }));
+  });
+});
+
+describe('Linux install after the password (EPIC-00 US-0084)', () => {
+  const TAG = 'v0.2.4';
+  const DEB = 'thadeus_0.2.4_amd64.deb';
+  const FILE = `/ud/updates/${TAG}/${DEB}`;
+  const PASSWORD = 'Corr3ct-H0rse!';
+  const SUDO_CMD = `/usr/bin/sudo -S -k -p  /usr/bin/dpkg -i ${FILE}`;
+  const PKEXEC_CMD = `/usr/bin/pkexec /usr/bin/dpkg -i ${FILE}`;
+  const failed = (cmd, stderr, code) => Object.assign(new Error(`Command failed: ${cmd}\n${stderr}`), { code });
+  // What sudo 1.9 prints, before it reads any password, when the process may not gain privileges through setuid.
+  const NNP =
+    'sudo: The "no new privileges" flag is set, which prevents sudo from running as root.\nsudo: If sudo is running in a container, you may need to adjust the container configuration to disable the flag.';
+  const PROC_STATUS = (nnp) => `Name:\tthadeus\nUid:\t1000\t1000\t1000\t1000\nNoNewPrivs:\t${nnp}\nSeccomp:\t0\n`;
+
+  async function linux(answers, files = {}) {
+    const s = setup({ answers: { gh: JSON.stringify(release(TAG)), ...answers }, files: { [FILE]: 'deb', ...files }, platform: 'linux', arch: 'x64' });
+    await s.updater.check({ force: true });
+    await s.updater.download();
+    return s;
+  }
+
+  it('A1: drives sudo with the exact argv and the password plus a newline on stdin; exit 0 with stderr chatter is installed', async () => {
+    const { updater, calls, exec } = await linux({ '/usr/bin/sudo': 'Selecting previously unselected package thadeus.\nSetting up thadeus (0.2.4) ...\n' });
+    expect(await updater.install({ password: PASSWORD })).toEqual({ status: 'installed', kept: null });
+    expect(calls.at(-1)).toEqual(['/usr/bin/sudo', '-S', '-k', '-p', '', '/usr/bin/dpkg', '-i', FILE]);
+    expect(exec.mock.calls.at(-1)[2].input).toBe(`${PASSWORD}\n`);
+  });
+
+  it('A1 root cause: a sudo that cannot become root says why in one line, with the command to run, never "wrong password"', async () => {
+    const { updater } = await linux({ '/usr/bin/sudo': failed(SUDO_CMD, NNP, 1) });
+    const res = await updater.install({ password: PASSWORD });
+    expect(res).toMatchObject({ status: 'error', manual: `sudo apt install ${FILE}` });
+    expect(res.error).toBe(t('update.noPrivileges'));
+    expect(res.error).not.toMatch(/container/);
+  });
+
+  it('A1 root cause: pkexec "must be setuid root" while the process has no_new_privs installs nothing and asks for no password', async () => {
+    const { updater, calls } = await linux(
+      { '/usr/bin/pkexec': failed(PKEXEC_CMD, 'pkexec must be setuid root', 127) },
+      { '/proc/self/status': PROC_STATUS(1) }
+    );
+    const res = await updater.install();
+    expect(res).toMatchObject({ status: 'error', error: t('update.noPrivileges'), manual: `sudo apt install ${FILE}` });
+    expect(calls.some((c) => c[0] === '/usr/bin/sudo')).toBe(false);
+  });
+
+  it('pkexec "must be setuid root" without no_new_privs still asks for the password (a pkexec that lost its setuid bit)', async () => {
+    const { updater } = await linux({ '/usr/bin/pkexec': failed(PKEXEC_CMD, 'pkexec must be setuid root', 127) }, { '/proc/self/status': PROC_STATUS(0) });
+    expect(await updater.install()).toEqual({ status: 'needs-password', file: FILE });
+  });
+
+  it("A2: a dpkg failure shows dpkg's reason, not the trailing 'Errors were encountered' list with the file name", async () => {
+    const stderr = [
+      `dpkg: error processing archive ${FILE} (--install):`,
+      ' trying to overwrite /usr/bin/thadeus, which is also in package other 1.0',
+      'Errors were encountered while processing:',
+      ` ${FILE}`
+    ].join('\n');
+    const { updater } = await linux({ '/usr/bin/sudo': failed(SUDO_CMD, stderr, 1) });
+    const res = await updater.install({ password: PASSWORD });
+    expect(res).toMatchObject({ status: 'error', manual: `sudo apt install ${FILE}` });
+    expect(res.error).toMatch(/trying to overwrite \/usr\/bin\/thadeus/);
+    expect(res.error.split('\n')).toHaveLength(1);
+  });
+
+  it("A2: sudo-rs's wrong-password wording also asks again", async () => {
+    const { updater } = await linux({
+      '/usr/bin/sudo': failed(SUDO_CMD, 'sudo-rs: Authentication failed, try again.\nsudo-rs: Maximum 3 incorrect authentication attempts', 1)
+    });
+    expect(await updater.install({ password: 'nope' })).toEqual({ status: 'needs-password', wrong: true, file: FILE });
+  });
+
+  it("A2: closing pkexec's window (exit 126) is cancelled, never installed, with the command to run", async () => {
+    const { updater, app } = await linux({ '/usr/bin/pkexec': failed(PKEXEC_CMD, 'Error executing command as another user: Not authorized', 126) });
+    expect(await updater.install()).toEqual({ status: 'cancelled', file: FILE, manual: `sudo apt install ${FILE}` });
+    expect(app.relaunch).not.toHaveBeenCalled();
+  });
+
+  it('A3 NFR1.1: the password is in no console call, error, argv or returned object, even when a command echoes it', async () => {
+    const spies = ['log', 'info', 'warn', 'error', 'debug'].map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
+    try {
+      const echoing = await linux({ '/usr/bin/sudo': failed(SUDO_CMD, `pam: unexpected input "${PASSWORD}"`, 1) });
+      const res = await echoing.updater.install({ password: PASSWORD });
+      expect(res.status).toBe('error');
+      const wrong = await linux({ '/usr/bin/sudo': failed(SUDO_CMD, 'Sorry, try again.\nsudo: 1 incorrect password attempt', 1) });
+      const resWrong = await wrong.updater.install({ password: PASSWORD });
+      const ok = await linux({});
+      const resOk = await ok.updater.install({ password: PASSWORD });
+      for (const r of [res, resWrong, resOk]) expect(JSON.stringify(r)).not.toContain(PASSWORD);
+      for (const s of [echoing, wrong, ok]) {
+        expect(JSON.stringify(s.calls)).not.toContain(PASSWORD);
+        // Only stdin carries it.
+        expect(s.exec.mock.calls.filter((c) => JSON.stringify(c).includes(PASSWORD)).map((c) => c[2].input)).toEqual([`${PASSWORD}\n`]);
+      }
+      for (const spy of spies) expect(JSON.stringify(spy.mock.calls.map((args) => args.map(String)))).not.toContain(PASSWORD);
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
   });
 });
 
