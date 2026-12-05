@@ -631,7 +631,7 @@ function agentWiring() {
       // ponytail: audit turns are not gathered here and the stop event may still be on its way to the journal, so an
       // AI-DLC turn that only the audit marks can count as free. Pass auditTurns if the free bucket over-counts.
       await journalOf(p.root)?.flushAll();
-      const free = await lastTurnFree(p.root, note.harness, note.sessionId, await turnContext(p));
+      const free = await lastTurnFree(p.root, note.harness, note.sessionId, { ...(await turnContext(p)), indexDir: path.join(userData, 'free-flight') }); // US-0081 FR3.2
       const bucket = free ? `free-${note.harness}-${note.sessionId}` : p.framework === 'speckit' ? undefined : null;
       // A null bucket only moves the transcript cursor, so a later free turn is not credited with this turn's tokens.
       await speckitTokens.onTurn({ root: p.root, harness: note.harness, sessionId: note.sessionId, transcriptPath, usage, bucket });
@@ -736,7 +736,8 @@ const freeFlightHandlers = {
       ...(await turnContext(p)),
       pulls: pulls.ok ? pulls.value : [],
       titles,
-      costs: byKey
+      costs: byKey,
+      indexDir: path.join(app.getPath('userData'), 'free-flight') // US-0081 FR3.2
     });
     return { sessions, total };
   },
