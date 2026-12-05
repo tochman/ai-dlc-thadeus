@@ -856,3 +856,61 @@ describe('PulseView zoom (US-0421)', () => {
     expect(screen.queryByTestId('pulse-zoom-in')).toBeNull();
   });
 });
+
+// US-0083 FR3: at most 30 frames a second, none while the window is hidden, and one at once when it shows again.
+describe('PulseView frame rate (US-0083)', () => {
+  let visibility = 'visible';
+  const draws = () => ctx.calls.filter((c) => c[0] === 'drawImage').length;
+  const setVisibility = (v) => {
+    visibility = v;
+    act(() => document.dispatchEvent(new Event('visibilitychange')));
+  };
+  beforeEach(() => {
+    visibility = 'visible';
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
+  });
+  afterEach(() => {
+    delete document.visibilityState;
+  });
+
+  it('with motion full, frames 16 ms apart draw at most every second frame, never two within 33 ms (FR3.1)', async () => {
+    mount();
+    await settle();
+    const at = [];
+    let n = draws();
+    for (let i = 0; i < 30; i += 1) {
+      act(() => vi.advanceTimersByTime(16));
+      if (draws() > n) at.push(Date.now());
+      n = draws();
+    }
+    expect(at.length).toBeGreaterThanOrEqual(10);
+    expect(at.length).toBeLessThanOrEqual(15);
+    for (let i = 1; i < at.length; i += 1) expect(at[i] - at[i - 1]).toBeGreaterThanOrEqual(33);
+  });
+
+  it('hidden, it draws no frames and requests none (FR3.2)', async () => {
+    mount();
+    await settle();
+    act(() => vi.advanceTimersByTime(100));
+    setVisibility('hidden');
+    const raf = vi.spyOn(window, 'requestAnimationFrame');
+    const n = draws();
+    act(() => vi.advanceTimersByTime(1000));
+    expect(draws()).toBe(n);
+    expect(raf).not.toHaveBeenCalled();
+    raf.mockRestore();
+  });
+
+  it('shown again, it draws at once and keeps animating (FR3.2)', async () => {
+    mount();
+    await settle();
+    setVisibility('hidden');
+    act(() => vi.advanceTimersByTime(1000));
+    const n = draws();
+    setVisibility('visible');
+    expect(draws()).toBeGreaterThan(n);
+    const shown = draws();
+    act(() => vi.advanceTimersByTime(100));
+    expect(draws()).toBeGreaterThan(shown);
+  });
+});

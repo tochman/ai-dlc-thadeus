@@ -7,6 +7,7 @@ import { Block, Pill } from './Lcars.jsx';
 import { formatDuration, formatTime, stageStatusLabel, stageTitle } from './format.js';
 import { stateAt } from '../main/parsers/spans.js';
 import { advance, clipSpans, currentStage, markersOf, questionAt, stepMarker } from './replay.js';
+import { useTicker } from './useTicker.js';
 
 const SPEEDS = [1, 10, 60, 600];
 const ROW_KINDS = ['phase', 'stage', 'unit', 'agent'];
@@ -22,7 +23,6 @@ export default function Replay({ events, spans, pipeline, live = false }) {
   const start = list.length ? Math.min(...list.map((s) => s.startMs ?? 0)) : 0;
   const lastMs = list.length ? Math.max(...list.map((s) => s.endMs ?? s.startMs ?? 0)) : 0;
 
-  const [now, setNow] = useState(() => Date.now());
   const [following, setFollowing] = useState(true);
   const [pos, setPos] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -30,12 +30,9 @@ export default function Replay({ events, spans, pipeline, live = false }) {
   const [skip, setSkip] = useState(true);
   const [skipped, setSkipped] = useState(0);
 
-  // US-0308 FR6: live, the end of the range is now, moved once a second.
-  useEffect(() => {
-    if (!live) return undefined;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [live]);
+  // US-0308 FR6: live, the end of the range is now, moved once a second. US-0083 FR1.2, FR2: only while playing or
+  // following the live edge, and while shown; a paused playhead off the live edge needs no clock.
+  const now = useTicker(live && (playing || following));
 
   const end = live ? Math.max(lastMs, now) : lastMs;
   const t = following ? end : Math.min(Math.max(pos, start), end);

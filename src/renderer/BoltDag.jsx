@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDuration, formatTokens, formatUsd, stageTitle, unitStatusLabel } from './format.js';
+import { useTicker } from './useTicker.js';
 
 const NODE_W = 200;
 const NODE_H = 64;
@@ -33,17 +34,6 @@ const agentName = (a) =>
   String(a)
     .replace(/^aidlc-/, '')
     .replace(/-agent$/, '');
-
-// US-0306 FR1.2, NFR2: one 1 s interval for the whole graph, and only while the intent is live and a unit runs.
-function useNow(ticking) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!ticking) return undefined;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [ticking]);
-  return now;
-}
 
 // US-0306 FR5.1: zoom keeps the centre; pan moves by screen pixels scaled to the viewBox.
 function zoomBy(vb, f) {
@@ -127,7 +117,8 @@ export default function BoltDag({ dag, statuses, info, live = false, onOpenFile 
   const drag = useRef(null);
   const nodes = useRef({});
   const running = has && dag.units.some((u) => statuses?.[u.name] === 'running');
-  const now = useNow(live && running);
+  // US-0306 FR1.2, NFR2: one 1 s clock for the whole graph, only while live and a unit runs. US-0083 FR2: and while shown.
+  const now = useTicker(live && running);
 
   // US-0306 FR5.1: a new layout (units added) starts from the whole graph again.
   useEffect(() => setVb({ x: 0, y: 0, w: width, h: height }), [width, height]);

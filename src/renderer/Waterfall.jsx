@@ -1,8 +1,9 @@
 // US-0305: Waterfall view — phases, stages, units and agents on one time axis.
 // US-0310 FR1-FR7: phase rows, gate-wait hatch at the gate's own time, working/waiting/parked readout,
 // folded pauses on a finished intent, bar-to-event click, live growth with attempt rows and jump markers, accessible bars.
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useTicker } from './useTicker.js';
 import { Group } from '@visx/group';
 import { scaleLinear } from '@visx/scale';
 import { AxisBottom } from '@visx/axis';
@@ -52,17 +53,11 @@ export function foldedScale(minT, maxT, folds, width = PLOT_W) {
 export default function Waterfall({ spans, cost, finished = false, onEventClick }) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
-
   const list = (Array.isArray(spans) ? spans : []).filter(Boolean);
   const anyOpen = list.some((s) => s.open);
 
-  // US-0310 FR6: open bars grow once a second until the intent is finished.
-  useEffect(() => {
-    if (finished || !anyOpen) return undefined;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [finished, anyOpen]);
+  // US-0310 FR6: open bars grow once a second until the intent is finished. US-0083 FR1.1, FR2: and only while shown.
+  const now = useTicker(!finished && anyOpen);
 
   const endOf = (s) => (s.open && !finished ? Math.max(now, s.endMs ?? s.startMs ?? 0) : (s.endMs ?? s.startMs ?? 0));
   const timed = list.map((s) => ({ ...s, startMs: s.startMs ?? 0, endMs: endOf(s) }));
