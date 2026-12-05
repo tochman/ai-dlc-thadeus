@@ -6,7 +6,7 @@
 
 > Small fixes the person reports while using the app: something looks off, behaves wrongly or is missing a detail. Each fix becomes a story here, so nothing reported in passing gets lost. A fix that grows into a feature moves to its topic's epic. A fix for a fault that shipped in a release names that release with a `- **Fault in:** vX.Y.Z` line, so the Velocity view counts it as a failed release (US-1304); a fix story without the line is not counted.
 
-**Stories:** US-0001, US-0002, US-0003, US-0004, US-0005, US-0006, US-0007, US-0008, US-0009, US-0010, US-0011, US-0012, US-0013, US-0014, US-0015, US-0016, US-0017, US-0018, US-0019, US-0020, US-0021, US-0022, US-0023, US-0024, US-0025, US-0026, US-0027, US-0028, US-0029, US-0030, US-0031, US-0032, US-0033, US-0034, US-0035, US-0036, US-0037, US-0038, US-0039, US-0040, US-0041, US-0042, US-0043, US-0044, US-0045, US-0046, US-0047, US-0048, US-0049, US-0050, US-0051, US-0052, US-0053, US-0054, US-0055, US-0056, US-0057, US-0058, US-0059, US-0060, US-0061, US-0062, US-0063, US-0064, US-0065, US-0066, US-0067, US-0068, US-0069, US-0070, US-0071, US-0072, US-0073, US-0074, US-0075, US-0076, US-0077, US-0079
+**Stories:** US-0001, US-0002, US-0003, US-0004, US-0005, US-0006, US-0007, US-0008, US-0009, US-0010, US-0011, US-0012, US-0013, US-0014, US-0015, US-0016, US-0017, US-0018, US-0019, US-0020, US-0021, US-0022, US-0023, US-0024, US-0025, US-0026, US-0027, US-0028, US-0029, US-0030, US-0031, US-0032, US-0033, US-0034, US-0035, US-0036, US-0037, US-0038, US-0039, US-0040, US-0041, US-0042, US-0043, US-0044, US-0045, US-0046, US-0047, US-0048, US-0049, US-0050, US-0051, US-0052, US-0053, US-0054, US-0055, US-0056, US-0057, US-0058, US-0059, US-0060, US-0061, US-0062, US-0063, US-0064, US-0065, US-0066, US-0067, US-0068, US-0069, US-0070, US-0071, US-0072, US-0073, US-0074, US-0075, US-0076, US-0077, US-0079, US-0084, US-0085
 
 **Status (2026-12-05):** ✅ US-0001–US-0020 released (v0.2.3–v0.2.6). ✅ US-0021–US-0023 released in v0.2.7. ✅ US-0024 released in v0.2.8. ✅ US-0025 released in v0.2.9. ✅ US-0026 released in v0.2.9. ✅ US-0027 released in v0.2.9. ✅ US-0028 released in v0.2.10. ✅ US-0029 released in v0.2.10. ✅ US-0030 released in v0.2.10. ✅ US-0031 released in v0.2.10. ✅ US-0032 released in v0.2.11. ✅ US-0033 released in v0.2.11. ✅ US-0034 released in v0.2.12. ✅ US-0035 and US-0036 released in v0.2.13. ✅ US-0037, US-0038, US-0039, US-0040, US-0041 and US-0042 released in v0.2.14. ✅ US-0043 released in v0.2.15. ✅ US-0044 released in v0.2.15. ✅ US-0045 released in v0.2.15. ✅ US-0046 released in v0.2.15. ✅ US-0047 released in v0.3.0. ✅ US-0048 released in v0.3.0. ✅ US-0049 released in v0.3.0. ✅ US-0050, US-0051, US-0052, US-0053 and US-0054 released in v0.3.1. ✅ US-0055 released in v0.3.2. ✅ US-0056 released in v0.3.2. ✅ US-0057 released in v0.3.38. ✅ US-0058 released in v0.3.32. ✅ US-0059 released in v0.3.40. ✅ US-0060 released in v0.3.40. ✅ US-0061 released in v0.3.33 (first tagged v0.3.4). ✅ US-0062 released in v0.3.38. ✅ US-0063 released in v0.3.34. ✅ US-0064 released in v0.3.35. ✅ US-0065 released in v0.3.35. ✅ US-0066 released in v0.3.35. ✅ US-0067 released in v0.3.36. ✅ US-0068 released in v0.3.36. ✅ US-0069 released in v0.3.36. ✅ US-0070 released in v0.3.36. ✅ US-0071 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0072 released in v0.3.38. ✅ US-0073 released in v0.3.40. 📋 US-0074 planned. ✅ US-0075 and US-0076 released in v0.4.0. ✅ US-0077 and US-0079 released in v0.4.1. ✅ US-0080 done, for v0.4.2. 📋 US-0081–US-0083 planned, for v0.4.2. Each story names its release.
 
@@ -1229,3 +1229,36 @@
   - [ ] **Given** a project is open and nothing changes for 60 seconds, **then** the average CPU of all the app's processes is under 2%, measured with `npm run perf` on macOS.
 - **Notes:** Not in this story: narrowing what the Linux polling watcher checks every second (`watchProjectFiles`, US-0077). Take it as its own story if `npm run perf` on Linux shows it matters.
 - **Dependencies:** US-0080, US-0079
+
+**US-0084: Linux update flow handles authentication and upgrade state correctly** 📋 Planned
+- As a **T.H.A.D.E.U.S. user on Linux**, in order to **install and update the application reliably**, I would like **the update flow to handle authentication correctly and explain clearly which update action is available**.
+- **Epic:** EPIC-00
+- **Priority:** High
+- **Complexity:** Medium
+- **Background:** Reported 2026-12-05. A password prompt in the application dialog appears to cause updates to fail consistently. The relationship between “Push” and “Upgrade” is confusing when the action is available. The Linux distribution, package format, password prompt origin and failing update path are not yet established; investigate these before choosing an implementation.
+- **Acceptance Criteria:**
+  - [ ] Given a supported Linux installation requires elevated privileges, when an update needs authentication, then the correct system-supported authentication flow is used and the update can proceed.
+  - [ ] Given authentication succeeds, then the update completes and the application reports the actual result.
+  - [ ] Given authentication fails or is cancelled, then the update stops safely and presents an actionable error; it must not report success.
+  - [ ] Passwords and credentials are never written to application logs, updater logs or persistent application state.
+  - [ ] Push and Upgrade actions clearly communicate what each does and are only shown when valid in the current state.
+  - [ ] Tests cover successful authentication, rejected authentication, cancellation and update-state transitions.
+  - [ ] Behaviour is verified on at least one supported Linux distribution and package format.
+- **Open questions:** Which distribution and package format were used? Does the password prompt originate from T.H.A.D.E.U.S. or the OS/package manager? What operation does “Push” represent in the current UI?
+
+**US-0085: Make starting a new session reliable** 📋 Planned
+- As a **developer**, in order to **start a fresh working session when I need one**, I would like **the New session action to work consistently and create exactly one usable session**.
+- **Epic:** EPIC-00
+- **Priority:** High
+- **Complexity:** Medium
+- **Background:** Reported 2026-12-05 as “New session – works sometime.” The intermittent behaviour is established, but the trigger, failure mode and affected harness are unknown. Reproduce and classify the failure before implementation.
+- **Acceptance Criteria:**
+  - [ ] Given a valid project and supported harness, when the user selects New session, then a new session is created and becomes available in the UI.
+  - [ ] Given the user selects New session once, then exactly one session is created; retries or duplicate events do not create unintended duplicate sessions.
+  - [ ] Given session creation is in progress, then the UI communicates that state and prevents accidental duplicate submissions without blocking unrelated work.
+  - [ ] Given session creation fails, then the user receives a clear error and can retry without restarting the application.
+  - [ ] Given a new session starts after an earlier session ended or became inactive, then it is not incorrectly attached to the previous session.
+  - [ ] Session identity, selected project and harness association remain correct after creation.
+  - [ ] Automated tests cover successful creation, delayed creation, failure/retry and duplicate-event handling.
+  - [ ] The fix is verified with the supported harnesses affected by the investigation.
+- **Open questions:** Does the failure occur with Claude Code, OpenCode or both? Does the action appear to do nothing, create a session without showing it, or fail to launch the harness? Does it occur only when a project is already open?
