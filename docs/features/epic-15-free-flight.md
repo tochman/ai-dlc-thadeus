@@ -110,7 +110,9 @@
   - [ ] **Given** a project with both frameworks installed, **then** both are offered, the one the project uses (its framework choice kept in the repository by US-1408, or the one with the most recent intent or feature) first.
   - [ ] **Given** the first intent or feature created in that agent tab after the request is submitted, **then** the session shows as "Promoted to …", with a link. **Given** none appears, the session stays as it was.
   - [ ] **Given** a week of journal data, **then** Insights shows the free share of agent time and of cost per week: the free turns' time and cost over all turns' time and cost. It informs and never warns. **Given** less than a week of data, **then** it shows the days it has and says so.
+  - [ ] **Given** the Free flight view, **then** the list is an LCARS list built like the intents list: the same row shape, colours, spacing and elbow framing, so free sessions and intents look like one family.
   - [ ] Every text through `t()` in Swedish and English, in the LCARS look.
+- **Added 2026-12-05:** the person asked that the list follow the design of the intents list.
 - **Dependencies:** US-1503, US-0512, US-1303
 
 **US-1507: A Free flight list that stays in its view and tells sessions apart** 📋 Planned, for v0.4.2
