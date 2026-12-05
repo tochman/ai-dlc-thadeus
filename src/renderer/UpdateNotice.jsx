@@ -4,7 +4,8 @@
 // downloading, password, ready to restart and error. A start-up find stays a calm notice, not a modal, and that
 // notice is the way into the dialog; the menu's check, and openUpdateDialog() (Settings › Tools), open the dialog
 // at once. What the updater does is unchanged. No URL, file or version to download ever leaves the renderer: main
-// keeps the offered release itself (NFR3).
+// keeps the offered release itself (NFR3). US-0084 FR1.5: one action at a time, Download update → Install update →
+// Restart into the new version; a cancelled install says so and never shows installed (FR1.3).
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileContent } from './ArtifactReader.jsx';
@@ -17,7 +18,7 @@ const percent = (p) => (p?.total > 0 ? Math.min(100, Math.round((p.received / p.
 const CELLS = 20;
 const cells = (pct) => Array.from({ length: CELLS }, (_, i) => (pct == null ? 'deep' : i < Math.round((pct / 100) * CELLS) ? 'live' : 'off'));
 // Phases that belong to an update under way: the menu's check just shows them again instead of asking GitHub.
-const UNDER_WAY = ['downloading', 'installing', 'password', 'installed'];
+const UNDER_WAY = ['downloading', 'downloaded', 'installing', 'password', 'installed'];
 // Phases the small notice stands for while the dialog is closed.
 const NOTICE = ['offer', ...UNDER_WAY];
 
@@ -38,7 +39,7 @@ export default function UpdateNotice({ busy, checkRequest = 0 }) {
   const { t } = useTranslation();
   const bridge = window.bridge;
   const [offer, setOffer] = useState(null); // the available update {version, tag, notes, asset}
-  const [phase, setPhase] = useState('hidden'); // hidden | checking | uptodate | offer | downloading | installing | password | installed | error
+  const [phase, setPhase] = useState('hidden'); // hidden | checking | uptodate | offer | downloading | downloaded | installing | password | installed | error
   const [open, setOpen] = useState(false);
   const [progress, setProgress] = useState(null);
   const [failed, setFailed] = useState(null); // {error, file, manual}
@@ -128,20 +129,34 @@ export default function UpdateNotice({ busy, checkRequest = 0 }) {
     setPhase('hidden');
   }
 
+  /** US-0084 FR1.5 step 1: download only; installing is the next, separate action. */
   async function update() {
-    // A restart ends the terminal sessions, so a working agent tab is asked about first.
-    if (busy && !window.confirm(t('update.confirmRestart'))) return;
     setFailed(null);
     setPhase('downloading');
     setProgress(null);
     try {
       const got = await bridge.downloadUpdate();
       if (got.status !== 'downloaded') throw Object.assign(new Error(got.error), { file: null });
-      setPhase('installing');
+      setPhase('downloaded');
+    } catch (err) {
+      fail({ error: errorText(err), file: err.file ?? null, manual: err.manual ?? null });
+    }
+  }
+
+  /** Step 2: install the downloaded package (Linux may ask for the password). */
+  async function install() {
+    setPhase('installing');
+    try {
       await finishInstall(await bridge.installUpdate());
     } catch (err) {
       fail({ error: errorText(err), file: err.file ?? null, manual: err.manual ?? null });
     }
+  }
+
+  /** Step 3: a restart ends the terminal sessions, so a working agent tab is asked about first. */
+  function relaunch() {
+    if (busy && !window.confirm(t('update.confirmRestart'))) return;
+    bridge.relaunchApp();
   }
 
   async function finishInstall(done) {
@@ -151,13 +166,10 @@ export default function UpdateNotice({ busy, checkRequest = 0 }) {
       setPhase('password');
       return;
     }
+    if (done.status === 'cancelled') return fail({ error: t('update.cancelled'), file: done.file, manual: done.manual });
     if (done.status !== 'installed') throw Object.assign(new Error(done.error), { file: done.file, manual: done.manual });
-    if (done.kept) {
-      setKept(done.kept); // cleanup is off: the path stays visible until the restart
-      setPhase('installed');
-      return;
-    }
-    await bridge.relaunchApp();
+    setKept(done.kept ?? null); // cleanup off: the path stays visible until the restart
+    setPhase('installed');
   }
 
   async function sendPassword(event) {
@@ -174,7 +186,7 @@ export default function UpdateNotice({ busy, checkRequest = 0 }) {
 
   function cancelPassword() {
     setPassword('');
-    fail({ file: pending, manual: `sudo apt install ${pending}` });
+    fail({ error: t('update.cancelled'), file: pending, manual: `sudo apt install ${pending}` });
   }
 
   async function skip() {
@@ -194,6 +206,7 @@ export default function UpdateNotice({ busy, checkRequest = 0 }) {
     uptodate: t('update.upToDateTitle'),
     offer: t('update.title', { version: offer?.version ?? '' }),
     downloading: progressText,
+    downloaded: t('update.downloadedTitle'),
     installing: t('update.installing'),
     password: t('update.passwordTitle'),
     installed: t('update.readyTitle'),
@@ -271,7 +284,7 @@ export default function UpdateNotice({ busy, checkRequest = 0 }) {
             {busyWarning}
             <div className="lcars-pills">
               <Pill tone="primary" disabled={!offer?.asset} onClick={update} data-testid="update-dialog-update">
-                {t('update.now')}
+                {t('update.download')}
               </Pill>
               <Pill onClick={later} data-testid="update-dialog-later">
                 {t('update.later')}
@@ -287,6 +300,21 @@ export default function UpdateNotice({ busy, checkRequest = 0 }) {
             <SectionHeading as="h3" title={t('update.downloadTitle')} />
             <SegMeter label={progressText} segments={cells(phase === 'installing' ? 100 : pct)} />
             <p className="update-dialog-text">{phase === 'installing' ? t('update.installing') : progressText}</p>
+          </section>
+        )}
+        {phase === 'downloaded' && (
+          <section data-testid="update-dialog-downloaded">
+            <SectionHeading as="h3" title={t('update.downloadedTitle')} />
+            <SegMeter label={t('update.downloadedTitle')} segments={cells(100)} />
+            <p className="update-dialog-text">{t('update.installHint')}</p>
+            <div className="lcars-pills">
+              <Pill tone="primary" onClick={install} data-testid="update-dialog-install-update">
+                {t('update.installUpdate')}
+              </Pill>
+              <Pill onClick={close} data-testid="update-dialog-downloaded-later">
+                {t('update.later')}
+              </Pill>
+            </div>
           </section>
         )}
         {phase === 'password' && (
@@ -327,12 +355,15 @@ export default function UpdateNotice({ busy, checkRequest = 0 }) {
             <p className="update-dialog-big">
               <span className="is-key">{offer ? `v${offer.version}` : ''}</span>
             </p>
-            <p className="update-dialog-text">
-              {t('update.kept')} <code>{kept}</code>
-            </p>
+            <p className="update-dialog-text">{t('update.readyText')}</p>
+            {kept && (
+              <p className="update-dialog-text">
+                {t('update.kept')} <code>{kept}</code>
+              </p>
+            )}
             {busyWarning}
             <div className="lcars-pills">
-              <Pill tone="primary" onClick={() => bridge.relaunchApp()} data-testid="update-dialog-relaunch">
+              <Pill tone="primary" onClick={relaunch} data-testid="update-dialog-relaunch">
                 {t('update.relaunch')}
               </Pill>
               <Pill onClick={close} data-testid="update-dialog-ready-later">
