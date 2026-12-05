@@ -38,7 +38,7 @@ Adds: `scripts/perf-lib.mjs` (pure logic), `scripts/perf.mjs` (runs the built ap
   - Any failure names its step, exits 1 and writes nothing. Temporary folders are removed in `finally`.
   - `--write-baseline` writes the platform's section.
   - The script itself is not unit-tested, since it needs Electron (NFR3). It is checked by the real run in Step 12.
-- [ ] **Step 11: npm script.** Add `"perf": "electron-vite build && node scripts/perf.mjs"` to `package.json`. (FR1.1, NFR1, NFR2: not added to any CI workflow)
+- [x] **Step 11: npm script.** Add `"perf": "electron-vite build && node scripts/perf.mjs"` to `package.json`. (FR1.1, NFR1, NFR2: not added to any CI workflow)
 - [x] **Step 12: First baseline.** Run `npm run perf -- --write-baseline` on this Mac. Commit `docs/perf/baseline.md`. Note the run time in `code-summary.md` (NFR5). (FR4.2)
 - [x] **Step 13: Docs and traceability.** Write the header comments naming `US-0080` with the FR IDs. Write `code-summary.md` and `traceability.json`. Run ESLint and Prettier on the new files.
 
