@@ -101,6 +101,8 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
   const cloudRef = useRef([]); // the last frame's placed spheres (US-0426 FR1.5, FR2.4)
   const displayRef = useRef(null); // US-0426 FR1.1: the eased layout
   const fadeRef = useRef(null); // US-0426 FR1.2: the old ring picture while it fades out
+  const pointerRef = useRef(null); // US-0427 FR3.4: hover, tilt and view, read by the running loop
+  const wakeRef = useRef(null); // US-0427 FR3.4: wakes a settled loop on a pointer change
   const [size, setSize] = useState(START);
   const geo = useMemo(() => fitRing(size.w, size.h), [size]); // US-0424 FR1.2: the HUD lives in the elbow, so the ring fills the stage
   const [view, setView] = useState(NO_VIEW); // US-0421 FR1: { zoom, pan } relative to the stage centre
@@ -195,7 +197,9 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
   }, [hover, focusedSnap, name, kind, harnessName, harnessTag, t]);
 
   // Step 10: follow the frame's content size. A frame with no height yet gets a 3:2 canvas.
-  // ponytail: canvas pixels are CSS pixels, so it is soft on retina screens; scale by devicePixelRatio if that shows.
+  // US-0427: the canvas holds the screen's device pixels (sharp on retina); drawing stays in CSS pixels (setTransform).
+  // ponytail: read on each render; a window moved to a screen of another density sharpens at its next resize.
+  const dpr = window.devicePixelRatio || 1;
   // US-0419: the ring is always drawn, even with nothing on it; the standby panel sits inside it.
   const hasCanvas = Boolean(snap);
   useEffect(() => {
@@ -249,9 +253,24 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
       }
     };
     observeTerminal();
-    const mo = new MutationObserver(observeTerminal);
+    // US-0427: a notice or row that appears above pushes the stage down without resizing anything observed, which left
+    // the canvas running under the terminal and past the window's bottom; refit when the stage's top has moved
+    // ponytail: one layout read per batch of DOM changes; a ResizeObserver on the rows above if that ever shows
+    let lastTop = box.getBoundingClientRect().top;
+    const onMutation = () => {
+      observeTerminal();
+      const top = box.getBoundingClientRect().top;
+      if (top === lastTop) return;
+      lastTop = top;
+      fit();
+    };
+    const mo = new MutationObserver(onMutation);
     mo.observe(document.documentElement, { childList: true, subtree: true });
+    // US-0427: a shorter window moves the foot bar up while nothing observed changes size (the stage holds the view
+    // tall), which left the canvas running under the terminal and past the window's bottom
+    window.addEventListener('resize', fit);
     return () => {
+      window.removeEventListener('resize', fit);
       cancelAnimationFrame(raf);
       ro.disconnect();
       mo.disconnect();
@@ -277,12 +296,17 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     // US-0426 FR5.2: each frame says whether the picture has settled; then the loop stops until something changes.
     const frame = () => {
       const t = Date.now();
+      const { tip, tilt, view } = pointerRef.current;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const opts = { motion, hover: tip, tilt, view, display: displayRef.current, fade: fadeRef.current, prev: cloudRef.current };
       cloudRef.current = drawFrame(ctx, scene, ring, geo, themes, t, opts);
       return isSettled(scene, displayRef.current, t, { spheres: cloudRef.current, fade: fadeRef.current, motion });
     };
     const settled = frame();
-    if (!motion) return undefined; // NFR3: one still frame per change
+    if (!motion) {
+      wakeRef.current = frame; // NFR3: one still frame per change, pointer changes included
+      return () => void (wakeRef.current = null);
+    }
     // US-0083 FR3.1: a frame within 33 ms of the last drawn one is skipped.
     // ponytail: a fixed 30 fps cap; make it adaptive if a slower machine needs it.
     let last = Date.now();
@@ -305,11 +329,21 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     };
     if (document.visibilityState !== 'hidden' && !settled) id = requestAnimationFrame(tick);
     document.addEventListener('visibilitychange', start);
+    // US-0427 FR3.4: a hover, drag-tilt, pan or zoom never restarts this loop; it only wakes it when it has settled, and
+    // the 33 ms cap still holds, so it draws on the next due tick
+    wakeRef.current = () => {
+      if (id === null && document.visibilityState !== 'hidden') id = requestAnimationFrame(tick);
+    };
     return () => {
+      wakeRef.current = null;
       document.removeEventListener('visibilitychange', start);
       cancelAnimationFrame(id);
     };
-  }, [scene, themes, tip, geo, tilt, view]);
+  }, [scene, themes, geo, dpr]);
+
+  // US-0427 FR3.4: the pointer state goes to the loop through a ref; a change only wakes it
+  pointerRef.current = { tip, tilt, view };
+  useEffect(() => wakeRef.current?.(), [tip, tilt, view]);
 
   // US-0421 FR1.1: React's wheel listener is passive, so preventDefault needs a native one.
   useEffect(() => {
@@ -533,8 +567,8 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
                 ref={canvasRef}
                 className="pulse-canvas is-pannable"
                 tabIndex={0}
-                width={geo.w}
-                height={geo.h}
+                width={Math.round(geo.w * dpr)}
+                height={Math.round(geo.h * dpr)}
                 role="img"
                 aria-label={t('pulse.canvas', { agents: focusedSnap.agents.length, files: focusedSnap.files.length })}
                 data-testid="pulse-canvas"
