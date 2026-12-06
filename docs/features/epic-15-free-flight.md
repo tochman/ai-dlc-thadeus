@@ -10,7 +10,7 @@
 
 **Stories:** US-1501–US-1507
 
-**Status (2026-12-05):** ✅ US-1501, US-1502 and US-1503 released in v0.4.0. 🚧 US-1504 in progress, for v0.4.5. 📋 US-1505–US-1506 planned, for v0.4.5. ✅ US-1507 done, for v0.4.2. 📋 US-1508 planned, for v0.4.3.
+**Status (2026-12-06):** ✅ US-1501, US-1502 and US-1503 released in v0.4.0. 🚧 US-1504 in progress, for v0.4.5. 📋 US-1505–US-1506 planned, for v0.4.5. ✅ US-1507 released in v0.4.2. 📋 US-1508 planned, for v0.4.3.
 
 ---
 
@@ -115,7 +115,7 @@
 - **Added 2026-12-05:** the person asked that the list follow the design of the intents list.
 - **Dependencies:** US-1503, US-0512, US-1303
 
-**US-1507: A Free flight list that stays in its view and tells sessions apart** ✅ Done, for v0.4.2
+**US-1507: A Free flight list that stays in its view and tells sessions apart** ✅ Released in v0.4.2
 - As a **developer**, in order to **find a free session quickly and keep my terminal usable**, I would like **the Free flight list to stay inside its view, show each session once with what sets it apart, and use the row's width**.
 - **Epic:** EPIC-15
 - **Priority:** High
