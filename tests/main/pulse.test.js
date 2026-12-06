@@ -1,6 +1,6 @@
 // US-0418 FR2, FR7, FR9; US-0420 FR3–FR4: Pulse store with session attribution.
 import { describe, expect, it } from 'vitest';
-import { createPulseHub, createPulseStore, FADE_MS, GROUP_LIMIT, HISTORY_MS, pulsePaths, UNATTRIBUTED, wirePulse } from '../../src/main/pulse.js';
+import { createPulseHub, createPulseStore, FADE_MS, GROUP_LIMIT, HISTORY_MS, pulsePaths, TOUCH_LIMIT, UNATTRIBUTED, wirePulse } from '../../src/main/pulse.js';
 
 const T0 = 1_000_000;
 const dev = { id: 's1', label: 'Main', group: 'Main' };
@@ -46,6 +46,31 @@ describe('createPulseStore', () => {
     store.add({ agent: dev, path: 'a.js', kind: 'read', at: T0 });
     store.add({ agent: dev, path: 'b.js', kind: 'read', at: T0 + HISTORY_MS + 1 });
     expect(store.snapshot(T0 + HISTORY_MS + 1).touches.map((t) => t.path)).toEqual(['b.js']);
+  });
+
+  it('keeps at most TOUCH_LIMIT touches, the newest, inside the 15 minutes (US-0427 FR3.7)', () => {
+    const store = createPulseStore();
+    for (let i = 0; i < TOUCH_LIMIT + 50; i++) store.add({ agent: dev, path: `f${i}.js`, kind: 'read', at: T0 + i });
+    const { touches } = store.snapshot(T0 + TOUCH_LIMIT + 50);
+    expect(touches).toHaveLength(TOUCH_LIMIT);
+    expect(touches[0].path).toBe('f50.js');
+    expect(touches.at(-1).path).toBe(`f${TOUCH_LIMIT + 49}.js`);
+  });
+
+  it('still drops touches older than 15 minutes when under the count cap (US-0427 FR3.7)', () => {
+    const store = createPulseStore();
+    store.add({ agent: dev, path: 'old.js', kind: 'read', at: T0 });
+    store.add({ agent: dev, path: 'new.js', kind: 'read', at: T0 + 10 });
+    expect(store.snapshot(T0 + HISTORY_MS + 5).touches.map((t) => t.path)).toEqual(['new.js']);
+  });
+
+  it('counts an agent from the capped touches only (US-0427 FR3.7)', () => {
+    const store = createPulseStore();
+    store.add({ agent: { id: 'old' }, path: 'a.js', kind: 'read', at: T0 });
+    for (let i = 1; i <= TOUCH_LIMIT; i++) store.add({ agent: dev, path: 'b.js', kind: 'read', at: T0 + i });
+    const snap = store.snapshot(T0 + TOUCH_LIMIT);
+    expect(snap.agents.find((a) => a.id === 's1').count).toBe(TOUCH_LIMIT);
+    expect(snap.agents.find((a) => a.id === 'old')).toBeUndefined();
   });
 
   it('preserves session intent and harness for each touch and each file attribution', () => {

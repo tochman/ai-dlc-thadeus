@@ -38,7 +38,21 @@ const timing = process.env.THADEUS_TIMING === '1';
 const iconPath = app.isPackaged ? join(process.resourcesPath, 'icon.png') : join(app.getAppPath(), 'build/icon.png');
 
 // Pure, so the fullscreen rules are testable (US-0404 F-01). `timing` adds the renderer flag (US-0506 OD1).
-export function windowOptions(settings, platform, { timing: timed = false } = {}) {
+// US-0427 FR3.1: `hidden` (THADEUS_PERF_HIDDEN=1, set by scripts/perf.mjs) never shows the window or takes focus,
+// yet it paints and draws at full rate, so the perf runner measures the real frames off screen.
+export function windowOptions(settings, platform, { timing: timed = false, hidden = false } = {}) {
+  if (hidden) {
+    const rest = windowOptions({ ...settings, fullscreen: false }, platform, { timing: timed }); // a saved full screen would show it
+    return {
+      ...rest,
+      show: false,
+      paintWhenInitiallyHidden: true,
+      width: 1500,
+      height: 950,
+      useContentSize: true,
+      webPreferences: { ...rest.webPreferences, backgroundThrottling: false }
+    };
+  }
   return {
     ...(platform === 'linux' ? { icon: iconPath } : {}),
     width: 1440,
@@ -64,7 +78,9 @@ export function windowOptions(settings, platform, { timing: timed = false } = {}
 
 async function createWindow() {
   const settings = await getSettings(); // never rejects; falls back to the defaults
-  const win = new BrowserWindow(windowOptions(settings, process.platform, { timing }));
+  const hidden = process.env.THADEUS_PERF_HIDDEN === '1';
+  if (hidden) app.dock?.hide(); // macOS: no Dock icon, and the app never becomes the active one
+  const win = new BrowserWindow(windowOptions(settings, process.platform, { timing, hidden }));
 
   // The renderer never navigates away or opens new windows; external links go to the OS browser.
   win.webContents.setWindowOpenHandler(({ url }) => {

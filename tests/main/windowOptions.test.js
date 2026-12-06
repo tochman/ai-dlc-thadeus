@@ -43,6 +43,16 @@ describe('windowOptions (US-0404 F-01)', () => {
     expect(o.fullscreenable).toBe(true);
   });
 
+  it('opens hidden for the perf runner: never shown, painted, unthrottled, at 1500 x 950 content (US-0427 FR3.1)', () => {
+    const o = windowOptions({ fullscreen: true }, 'darwin', { hidden: true });
+    expect(o.show).toBe(false);
+    expect(o.paintWhenInitiallyHidden).toBe(true);
+    expect(o.webPreferences.backgroundThrottling).toBe(false); // rAF runs at full rate, and the page counts as visible
+    expect([o.width, o.height, o.useContentSize]).toEqual([1500, 950, true]);
+    expect('fullscreen' in o).toBe(false); // a saved full screen would show it
+    expect('show' in windowOptions({}, 'darwin')).toBe(false); // the normal app is unchanged
+  });
+
   it('takes the window title from the name module (US-0406 FR2.3)', () => {
     expect(windowOptions({}, 'darwin').title).toBe(APP_NAME);
   });

@@ -1022,5 +1022,13 @@
     "scope": "quick-fix",
     "status": "complete",
     "request": "0af8efdd"
+  },
+  {
+    "uuid": "01a24c11-232e-74f2-a564-bacab04cd0ff",
+    "slug": "astrometrics-sixth-pass",
+    "dirName": "261206-astrometrics-sixth-pass",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "8053aca2"
   }
 ]

@@ -1,9 +1,11 @@
 // US-0418 FR2, FR7, FR9; US-0420 FR3–FR4: Pulse activity with session context. Which agent read, wrote or deleted which project file, for 15 minutes, in
-// memory only. Paths are project-relative; a path outside the project is one `outside` mark with no path (FR5).
+// memory only (US-0427 FR3.7: and at most TOUCH_LIMIT touches). Paths are project-relative; a path outside the project is one `outside` mark with no path (FR5).
 import path from 'node:path';
 
 export const HISTORY_MS = 15 * 60_000; // FR9.2
 export const FADE_MS = 10 * 60_000; // FR7.1
+/** US-0427 FR3.7: at most this many touches are kept, the newest, as a backstop to the 15-minute window. */
+export const TOUCH_LIMIT = 5000;
 export const GROUP_LIMIT = 200; // FR7.2, sized for NFR1 (500 files must stay smooth; past 200 marks they merge by folder)
 export const UNATTRIBUTED = 'unattributed'; // FR2.3
 const KINDS = new Set(['read', 'write', 'delete']);
@@ -26,6 +28,7 @@ export function createPulseStore() {
       const where = outside ? { outside: true } : { path: rel };
       touches = touches.filter((t) => t.at > at - HISTORY_MS);
       touches.push({ agent: id, harness: agent?.harness ?? null, intentId: agent?.intentId ?? null, ...where, kind, at });
+      if (touches.length > TOUCH_LIMIT) touches = touches.slice(-TOUCH_LIMIT); // US-0427 FR3.7
       const key = outside ? OUTSIDE : rel;
       const prev = files.get(key);
       files.delete(key); // re-added last, so the newest touch is last
@@ -38,7 +41,7 @@ export function createPulseStore() {
       for (const { id, ...a } of working) known.set(id, a);
     },
     snapshot(at) {
-      const recent = touches.filter((t) => t.at > at - HISTORY_MS);
+      const recent = touches.filter((t) => t.at > at - HISTORY_MS).slice(-TOUCH_LIMIT); // US-0427 FR3.7: the newest at most
       const count = (id) => recent.reduce((n, t) => n + (t.agent === id), 0);
       const ids = [...new Set([...working.map((a) => a.id), ...recent.map((t) => t.agent)])].filter((id) => id !== UNATTRIBUTED);
       const agents = ids.map((id) => ({ id, ...known.get(id), active: working.some((a) => a.id === id), count: count(id) }));

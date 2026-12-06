@@ -10,7 +10,7 @@ import { drawCallouts } from './vendor/components/callouts.js';
 import { eventAngle } from './vendor/components/exhaust.js';
 import { layoutSectors } from './vendor/scene/layout.js';
 import { TAU, wrap } from './vendor/core/math.js';
-import { FONT, rgba } from './vendor/components/canvas.js';
+import { FONT, offscreen, rgba } from './vendor/components/canvas.js';
 import { createRandom } from './vendor/core/random.js';
 
 const MIN = 60000;
@@ -190,9 +190,18 @@ export function buildScene(snapshot, { name }) {
       });
   }
   bundles.sort((x, y) => x.at - y.at);
+  // US-0427 FR3.2: built once per scene, so a frame looks touches up instead of scanning them: each file's latest touch
+  // (its strike) and the latest touch of each agent on each file (its live link).
+  const lastByFile = new Map();
+  const lastByLink = new Map();
+  for (const b of bundles) {
+    if (!(lastByFile.get(b.key)?.at >= b.at)) lastByFile.set(b.key, b);
+    const link = `${b.word}:${b.key}`;
+    if (!(lastByLink.get(link)?.at >= b.at)) lastByLink.set(link, b);
+  }
   // US-0422 FR5: one flash candidate per touch, keyed by its file so one place flashes at most twice a second.
   const flashes = [...bundles.map((b) => ({ at: b.at, key: b.key, word: b.word, kind: b.kind, a1: b.a1 })), ...soft].sort((x, y) => x.at - y.at);
-  return { layout, fileLayout, agents, files, bundles, flashes };
+  return { layout, fileLayout, agents, files, bundles, flashes, lastByFile, lastByLink };
 }
 
 /** US-0426 FR1.1: how long a layout change takes to ease in. */
@@ -230,6 +239,8 @@ function withAngles(scene, angles) {
     ...scene,
     files: scene.files.map((f) => ({ ...f, angle: at(f.key, f.angle) })),
     bundles: scene.bundles.map((b) => ({ ...b, a1: at(b.key, b.a1) })),
+    // US-0427: the live links draw at the eased angles too (only while an ease runs)
+    lastByLink: scene.lastByLink && new Map([...scene.lastByLink].map(([k, b]) => [k, { ...b, a1: at(b.key, b.a1) }])),
     flashes: scene.flashes.map((f) => (f.soft ? f : { ...f, a1: at(f.key, f.a1) }))
   };
 }
@@ -259,8 +270,10 @@ const LABEL_GAP = SPHERE_FONT + 6; // a name under a sphere sits this far below 
  */
 export function cloudSpheres(scene, now, prev = [], motion = true) {
   const touches = new Map(); // name -> { n, last, ids }
-  for (const b of scene.bundles) {
-    if (b.at > now || now - b.at >= MIN) continue;
+  // US-0427 FR3.2: only the last minute's bundles are walked
+  for (let i = recentFrom(scene.bundles, now, MIN); i < scene.bundles.length; i++) {
+    const b = scene.bundles[i];
+    if (b.at > now) continue;
     const t = touches.get(b.word) ?? { n: 0, last: -Infinity, ids: [] };
     t.n++;
     t.last = Math.max(t.last, b.at);
@@ -321,21 +334,36 @@ export function cloudSpheres(scene, now, prev = [], motion = true) {
  * height. `measure(text)` gives a width at the sphere font.
  * ponytail: at fs 0.6 a very long name may still run past the sphere's top and bottom; shorten it then.
  */
+/** US-0427 FR3.5: fitted names per measure, by `name|r`, so a frame re-measures only a name or radius that changed. */
+const FITTED = new WeakMap();
+const FIT_CAP = 256;
+
 export function fitSphere(s, measure) {
-  const room = 1.6 * s.r;
-  const widest = Math.max(
-    ...String(s.name)
-      .split(/(?<=[\s/_-])/)
-      .map((p) => measure(p.trimEnd()))
-  );
-  let fs = 1;
-  let lines = wrapName(s.name, room, measure);
-  // smaller type before a word is broken by characters, and until the lines fit the sphere's height
-  while (fs > 0.6 && (widest * fs > room || lines.length * SPHERE_LINE * fs > room)) {
-    fs = Math.round((fs - 0.1) * 10) / 10;
-    lines = wrapName(s.name, room / fs, measure);
+  let cache = FITTED.get(measure);
+  if (!cache) FITTED.set(measure, (cache = new Map()));
+  const key = `${s.name}|${s.r}`;
+  let fit = cache.get(key);
+  if (!fit) {
+    if (cache.size >= FIT_CAP) cache.clear(); // ponytail: dropped whole when full (radii ease); an LRU if it ever thrashes
+    cache.set(key, (fit = fitName(s, measure)));
   }
-  return { ...s, lines, inside: true, fs, w: 2 * s.r, h: 2 * s.r };
+  return { ...s, ...fit };
+}
+
+function fitName(s, measure) {
+  const room = 1.6 * s.r;
+  const shown = sphereName(s.name); // US-0427: the short display name; the callout keeps s.name
+  const widest = Math.max(...shown.split(/(?<=[\s/_-])/).map((p) => measure(p.trimEnd())));
+  let fs = 1;
+  let lines = wrapName(shown, room, measure);
+  // smaller type before a word is broken by characters, and until the lines fit the sphere's height and number at most 2
+  while (fs > 0.6 && (widest * fs > room || lines.length * SPHERE_LINE * fs > room || lines.length > 2)) {
+    fs = Math.round((fs - 0.1) * 10) / 10;
+    lines = wrapName(shown, room / fs, measure);
+  }
+  // US-0427: at most two curved lines; whatever is left joins the second (sphereLabel packs it tighter)
+  if (lines.length > 2) lines = [lines[0], lines.slice(1).join(' ')];
+  return { lines, inside: true, fs, w: 2 * s.r, h: 2 * s.r };
 }
 
 /** US-0426 FR2.2: `name` in lines no wider than `max`, broken at spaces and after `/`, `-`, `_`, else by characters. */
@@ -673,10 +701,35 @@ const EDGE_PIECES = 36; // the plasma edge is laid in this many pieces round the
 const EDGE_DRIFT = 0.6; // how fast its knots drift round (noise units a second)
 const EDGE_FLICKER_HZ = 2; // its flicker (NFR6: at most 3)
 
+const NET_DOTS = 24; // US-0427 FR2.1: the free dots, a second layer that turns against the wireframe
+const DOT_SPIN_HZ = 0.035; // they turn the other way, a little slower, about another axis
+/** US-0427 FR2.3: the farthest a wireframe node wanders from its place on the sphere (rad). */
+export const NET_WANDER = 0.12;
+const NET_BANDS = 4; // US-0427 FR3.3: depth bands the wireframe is stroked in
+const EDGE_BANDS = 3; // US-0427 FR3.3: noise bands the plasma edge is stroked in
+const WANDER_RATE = 0.15; // noise units a second: a slow wander
+const NET_TIP = 0.35; // the view tips the sphere forward a little, so the poles are not face on
+
+const unit = (v) => {
+  const n = Math.hypot(...v) || 1;
+  return v.map((c) => c / n);
+};
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+/** v turned `angle` radians about the unit `axis` (Rodrigues), right-handed. */
+function turn3(v, axis, angle) {
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  const k = cross(axis, v);
+  const d = dot3(axis, v) * (1 - c);
+  return [v[0] * c + k[0] * s + axis[0] * d, v[1] * c + k[1] * s + axis[1] * d, v[2] * c + k[2] * s + axis[2] * d];
+}
+
 const netCache = new Map();
 /**
  * US-0426 glow pass: a sphere's geodesic wireframe: NET_NODES points spread evenly over a unit sphere (a Fibonacci spiral,
  * nudged by its name's `seed`), each joined to its NET_LINKS nearest. The shape is built once per seed and cached.
+ * US-0427 FR2.1, FR2.2: with it a scatter of NET_DOTS free dots, each node's two tangent directions for its wander, and the
+ * seed's own axes and phases for the two layers, so no two spheres turn in step.
  * ponytail: the cache never forgets a seed; fine for a session's few dozen agents.
  */
 function netShape(seed) {
@@ -687,6 +740,21 @@ function netShape(seed) {
     const lon = i * Math.PI * (3 - Math.sqrt(5)) + rnd.range(-0.15, 0.15);
     const w = Math.sqrt(1 - y * y);
     return [Math.cos(lon) * w, y, Math.sin(lon) * w];
+  });
+  // the wireframe turns about a near-vertical axis, the dots about a near-horizontal one: different axes
+  const axes = {
+    net: { axis: unit([rnd.range(-0.4, 0.4), 1, rnd.range(-0.4, 0.4)]), phase: rnd.range(0, TAU) },
+    dots: { axis: unit([1, rnd.range(-0.4, 0.4), rnd.range(-0.4, 0.4)]), phase: rnd.range(0, TAU) }
+  };
+  const dots = Array.from({ length: NET_DOTS }, () => {
+    const y = rnd.range(-1, 1);
+    const lon = rnd.range(0, TAU);
+    const w = Math.sqrt(1 - y * y);
+    return [Math.cos(lon) * w, y, Math.sin(lon) * w];
+  });
+  const tangents = nodes.map((p) => {
+    const t1 = unit(cross(p, Math.abs(p[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]));
+    return [t1, cross(p, t1)];
   });
   const seen = new Set();
   const edges = [];
@@ -703,23 +771,127 @@ function netShape(seed) {
       edges.push([i, j]);
     }
   });
-  const shape = { nodes, edges };
+  const shape = { nodes, edges, dots, tangents, axes };
   netCache.set(seed, shape);
   return shape;
 }
 
+/** US-0427 FR2.1, FR2.2: the axes and phases (radians) the wireframe and the free dots of seed `seed` turn by. */
+export const netAxes = (seed) => netShape(seed).axes;
+
 /**
- * US-0426 glow pass: the wireframe turned `spin` radians about the vertical axis and tipped forward a little, so the poles
- * are not face on. Returns the nodes as [x, y, depth] in units of the radius (depth -1 back to 1 front) and the edges.
+ * US-0427 FR2.1–FR2.3: a sphere's two layers at `t` seconds (hold t at 0 for reduced motion), as unit vectors (x right,
+ * y up, z to the viewer). Each wireframe node first wanders on the sphere by slow noise, at most NET_WANDER from its
+ * place, its edges still joining the same nodes; then the wireframe turns NET_SPIN_HZ one way about its axis and the free
+ * dots DOT_SPIN_HZ the other way about theirs, each from its seed's phase. `turn` false leaves the turning out (the
+ * wander alone).
  */
-function sphereNet(seed, spin) {
-  const { nodes, edges } = netShape(seed);
-  const [cs, ss, ct, st] = [Math.cos(spin), Math.sin(spin), Math.cos(0.35), Math.sin(0.35)];
-  const turned = nodes.map(([x, y, z]) => {
-    const [x1, z1] = [x * cs - z * ss, x * ss + z * cs];
-    return [x1, y * ct - z1 * st, y * st + z1 * ct];
+export function sphereNet(seed, t = 0, turn = true) {
+  const { nodes, edges, dots, tangents, axes } = netShape(seed);
+  const wandered = nodes.map((p, i) => {
+    // measured from t = 0, so a node starts at its place; |fbm| <= 1 keeps each offset <= 0.7 NET_WANDER
+    const off = (k) => 0.35 * NET_WANDER * (fbm(seed * 64 + 2 * i + k, t * WANDER_RATE) - fbm(seed * 64 + 2 * i + k, 0));
+    const [a, b] = [off(0), off(1)];
+    const th = Math.hypot(a, b); // <= 0.99 NET_WANDER
+    if (!th) return p;
+    const [t1, t2] = tangents[i];
+    const dir = [0, 1, 2].map((k) => (a * t1[k] + b * t2[k]) / th);
+    return unit([0, 1, 2].map((k) => p[k] * Math.cos(th) + dir[k] * Math.sin(th)));
   });
-  return { nodes: turned, edges };
+  if (!turn) return { nodes: wandered, edges, dots };
+  const spinNet = axes.net.phase + TAU * NET_SPIN_HZ * t;
+  const spinDots = axes.dots.phase - TAU * DOT_SPIN_HZ * t;
+  return {
+    nodes: wandered.map((p) => turn3(p, axes.net.axis, spinNet)),
+    edges,
+    dots: dots.map((p) => turn3(p, axes.dots.axis, spinDots))
+  };
+}
+
+/**
+ * The view's forward tip: a unit vector to [x, y, depth] on screen in units of the radius (depth -1 back to 1 front).
+ * US-0427 (the person: "the dots and lines in the sphere should follow the tilt as well", and "straight when the ring is
+ * facing the camera"): the ring's tilt from facing the camera turns the sphere with it, the yaw about the vertical, then
+ * the pitch added to the forward tip, as the name card turns (sphereLabel); an eased tilt turns the network smoothly.
+ */
+const tipper = (tilt = {}) => {
+  const { yaw, pitch } = clampTilt(tilt);
+  const q = (yaw * Math.PI) / 180;
+  // as on the ring, a positive pitch brings the lower half near, so the sphere's front turns up
+  const tip = NET_TIP - (pitch * Math.PI) / 180;
+  const [cq, sq, ct, st] = [Math.cos(q), Math.sin(q), Math.cos(tip), Math.sin(tip)];
+  return ([x0, y, z0]) => {
+    const [x, z] = [x0 * cq - z0 * sq, z0 * cq + x0 * sq]; // positive yaw brings x > 0 near, as on the ring
+    return [x, -(y * ct - z * st), y * st + z * ct];
+  };
+};
+
+/** US-0427 FR1.3: a name glyph is never drawn smaller than this (px). */
+export const SPHERE_LABEL_MIN = 4;
+const LABEL_R = 0.92; // a line is at most this share of the sphere's diameter wide, just inside its surface
+const LABEL_SCALE = 0.8; // the person: "a bit smaller font size"
+
+/**
+ * US-0427 (the person: "aidlc-developer-agent ... reads badly"): the name shown on a sphere: a leading `aidlc-` and a
+ * trailing `-agent` of the agent type are dropped ("aidlc-developer-agent · 9c1d" shows "developer · 9c1d"). The hover
+ * callout keeps the full name.
+ */
+export const sphereName = (name) =>
+  String(name ?? '')
+    .replace(/^aidlc-/i, '')
+    .replace(/-agent(?=$|\s)/i, '');
+
+/** US-0427 FR1.1: the name on the sphere's surface is drawn only when this is on; off, straight centred lines. */
+export const NAME_3D = true;
+const NAME_SPAN = 1.1; // rad: a line spans at most this far either side of the front, so it stays on the visible face
+
+/**
+ * US-0427 FR1.1–FR1.4 (the person: "why can't we attach the text to the sphere's surface?"): a sphere's name lies on
+ * its surface, one or two lines on latitudes just above and below the equator, centred on the point that faces the
+ * viewer when the ring faces the camera, each glyph spaced along its line by its measured width (arc length = width /
+ * radius). The points turn with exactly the network's rotation (tipper) and are projected as its nodes are, so the
+ * text moves as one with the net and the ring; each glyph's affine is its projected position plus the projected east
+ * (along the line) and north (up) tangents there, so curvature, foreshortening, slant and roll come from the sphere.
+ * A glyph turning to the back fades out (`alpha`, 0 behind), like the net's back lines. `cx, cy` is the sphere's centre
+ * on screen, `r` its radius, `z` the font scale; `measure(ch)` a glyph's width at SPHERE_FONT; a line longer than
+ * ±NAME_SPAN is packed narrower. Returns { size, glyphs: [{ ch, m, alpha }] }, each `m` as ctx.transform arguments for
+ * drawing the glyph at (0, 0) with textAlign left and textBaseline middle.
+ */
+export function sphereLabel(s, tilt = {}, measure = (ch) => String(ch).length * SPHERE_FONT * 0.6) {
+  const size = Math.max(SPHERE_LABEL_MIN, SPHERE_FONT * LABEL_SCALE * (s.z ?? 1));
+  const g = size / SPHERE_FONT;
+  const lines = (s.lines ?? []).slice(0, 2);
+  const R = s.r * 0.97; // where the net's nodes sit
+  const turn = tipper(tilt);
+  // a point or tangent given as seen with the ring facing the camera (x right, y down, z toward the viewer), back in the
+  // sphere's own frame: the inverse of tipper's fixed forward tip, so tipper at facing gives it back unchanged
+  const [ct, st] = [Math.cos(NET_TIP), Math.sin(NET_TIP)];
+  const own = ([x, y, z]) => [x, -y * ct + z * st, y * st + z * ct];
+  const glyphs = [];
+  lines.forEach((line, li) => {
+    const chars = [...line];
+    const widths = chars.map((ch) => measure(ch) * g);
+    const total = widths.reduce((a, b) => a + b, 0);
+    const pack = Math.min(1, (2 * NAME_SPAN * R) / (total || 1));
+    const phi = (-(li - (lines.length - 1) / 2) * 1.25 * size) / R; // latitude, the first line north
+    const [cp, sp] = [Math.cos(phi), Math.sin(phi)];
+    let along = (-total * pack) / 2;
+    chars.forEach((ch, i) => {
+      const lam = along / R; // longitude of the glyph's left edge, east to the right
+      const [cl, sl] = [Math.cos(lam), Math.sin(lam)];
+      const p = turn(own([sl * cp, -sp, cl * cp]));
+      const east = turn(own([cl, 0, -sl]));
+      const north = turn(own([-sl * sp, -cp, -cl * sp]));
+      const mid = turn(own([Math.sin((along + (widths[i] * pack) / 2) / R) * cp, -sp, Math.cos((along + (widths[i] * pack) / 2) / R) * cp]));
+      glyphs.push({
+        ch,
+        m: [east[0] * pack, east[1] * pack, -north[0], -north[1], (s.cx ?? 0) + p[0] * R, (s.cy ?? 0) + p[1] * R],
+        alpha: Math.max(0, Math.min(1, mid[2] / 0.3)) // fades over the last 0.3 of depth before the rim
+      });
+      along += widths[i] * pack;
+    });
+  });
+  return { size, glyphs };
 }
 
 /** US-0426 FR2.1, glow pass: a sphere's colour: a main agent's harness colour, a child agent's palette colour by its slot. */
@@ -730,14 +902,16 @@ const sphereColour = (s, themes) =>
 
 /**
  * US-0426 FR2.1–FR2.3, NFR6, glow pass: one agent as a plasma ball, drawn additively so overlapping spheres blend: a wide
- * soft halo and a faint starburst of rays past its rim, a see-through body that glows (shadowBlur, stronger while active),
- * a brighter fresnel edge, a turning geodesic wireframe with bright front nodes (the person's sphere picture), a thick
+ * soft halo and a faint starburst of rays past its rim, a see-through body (its glow from the halo, US-0427: no blur), a
+ * brighter fresnel edge, a turning geodesic wireframe with bright front nodes (the person's sphere picture), a thick
  * bright rim, a faint core that keeps the name readable, and a small highlight. While its agent is active and motion is
  * on, the rim pulses SPHERE_PULSE_HZ times a second, the rays twinkle and the wireframe turns slowly; under reduced
- * motion all hold still. The name is wrapped inside (fitSphere).
- * ponytail: four gradients and about 130 short strokes a sphere each frame; cache a sprite per colour if many agents run.
+ * motion all hold still. The name is wrapped inside (fitSphere) and lies on the surface (sphereLabel).
+ * US-0427 FR3.3: four gradients and at most 13 strokes a sphere each frame: the net in NET_BANDS depth bands, the rays in
+ * 3 fading steps, the edge in EDGE_BANDS noise bands of two strokes each.
+ * ponytail: cache a sprite per colour if very many agents run.
  */
-function drawSphere(ctx, s, themes, now, motion, P, zoom = 1) {
+function drawSphere(ctx, s, themes, now, motion, P, zoom = 1, tilt = {}) {
   const rgb = sphereColour(s, themes);
   const [x, y, k] = P(s.x, s.y); // US-0424 FR2.2: a near sphere is larger
   const r = s.r * k;
@@ -754,12 +928,9 @@ function drawSphere(ctx, s, themes, now, motion, P, zoom = 1) {
     [1, rgba(rgb, 0)]
   ]);
   dot(ctx, [x, y], r * SPHERE_HALO);
-  // The body: see-through, with the same glow as the ring (drawRing: shadowBlur 18, colour at 0.45); a touch more while active.
-  ctx.shadowColor = rgba(rgb, 0.45);
-  ctx.shadowBlur = (s.active ? 18 + 4 * pulse : 14) * a;
-  ctx.fillStyle = rgba(rgb, (0.12 + 0.04 * pulse) * a); // breathing with the pulse
+  // The body: see-through, breathing with the pulse. US-0427 FR3.3: no blur; the halo above carries its glow.
+  ctx.fillStyle = rgba(rgb, (0.12 + 0.04 * pulse) * a);
   dot(ctx, [x, y], r);
-  ctx.shadowBlur = 0;
   // The fresnel edge: a glass ball is brightest where you look along its surface.
   ctx.fillStyle = radial(ctx, x, y, r * 0.55, x, y, r, [
     [0, rgba(rgb, 0)],
@@ -769,37 +940,62 @@ function drawSphere(ctx, s, themes, now, motion, P, zoom = 1) {
   dot(ctx, [x, y], r);
   if (a > 0) {
     // The rays: a faint starburst out past the rim, each fading in three steps, twinkling slowly while active.
+    // US-0427 FR3.3: one path per fading step, all rays in it.
+    // ponytail: the rays twinkle together now, not each on its own phase; per-ray paths cost RAYS x 3 strokes.
     const rnd = createRandom(strHash(s.name) ^ 0x5bd1e995);
-    ctx.lineWidth = Math.max(0.5, 0.7 * k);
-    for (let i = 0; i < RAYS; i++) {
+    const rays = Array.from({ length: RAYS }, (_, i) => {
       const ang = (TAU * (i + rnd.range(-0.3, 0.3))) / RAYS;
-      const len = r * rnd.range(0.4, 1.3);
-      const tw = live ? 0.6 + 0.4 * Math.sin((now / 1000) * TAU * SPHERE_PULSE_HZ + rnd.range(0, TAU)) : 0.8;
-      const [cx, cy] = [Math.cos(ang), Math.sin(ang)];
-      for (let j = 0; j < 3; j++) {
-        ctx.strokeStyle = rgba(towardWhite(rgb, 0.4), 0.16 * (1 - j / 3) * tw * glow * a);
-        ctx.beginPath();
+      return [Math.cos(ang), Math.sin(ang), r * rnd.range(0.4, 1.3)];
+    });
+    const tw = live ? 0.6 + 0.4 * Math.sin((now / 1000) * TAU * SPHERE_PULSE_HZ + (strHash(s.name) % 7)) : 0.8;
+    ctx.lineWidth = Math.max(0.5, 0.7 * k);
+    for (let j = 0; j < 3; j++) {
+      ctx.strokeStyle = rgba(towardWhite(rgb, 0.4), 0.16 * (1 - j / 3) * tw * glow * a);
+      ctx.beginPath();
+      for (const [cx, cy, len] of rays) {
         ctx.moveTo(x + cx * (r + (len * j) / 3), y + cy * (r + (len * j) / 3));
         ctx.lineTo(x + cx * (r + (len * (j + 1)) / 3), y + cy * (r + (len * (j + 1)) / 3));
-        ctx.stroke();
       }
+      ctx.stroke();
     }
     // The geodesic wireframe: thin lines between nodes, the front ones bright, the back ones faint, and a bright dot on
     // each front node, like the person's sphere picture. Nothing invisible is stroked.
-    const net = sphereNet(strHash(s.name), live ? (now / 1000) * TAU * NET_SPIN_HZ : 0);
+    // US-0427 FR2: two layers that move against each other, the nodes wandering; still under reduced motion.
+    const layers = sphereNet(strHash(s.name), live ? now / 1000 : 0);
+    const tipped = tipper(tilt); // US-0427: both layers follow the ring's tilt; depth shading follows the turned positions
+    const net = { nodes: layers.nodes.map(tipped), edges: layers.edges };
     const at = (p) => [x + p[0] * r * 0.97, y + p[1] * r * 0.97];
+    // US-0427 FR3.3: the edges in NET_BANDS depth bands, one path each, shaded by the band's middle depth
     ctx.lineWidth = Math.max(0.4, 0.5 * k);
+    const bands = Array.from({ length: NET_BANDS }, () => []);
     for (const [i, j] of net.edges) {
-      const [p, q] = [net.nodes[i], net.nodes[j]];
-      const front = (p[2] + q[2] + 2) / 4;
+      const front = (net.nodes[i][2] + net.nodes[j][2] + 2) / 4;
+      bands[Math.min(NET_BANDS - 1, Math.floor(front * NET_BANDS))].push([i, j]);
+    }
+    bands.forEach((edges, b) => {
+      if (!edges.length) return;
+      const front = (b + 0.5) / NET_BANDS;
       ctx.strokeStyle = rgba(towardWhite(rgb, 0.55), (0.05 + 0.4 * front * front) * a);
       ctx.beginPath();
-      ctx.moveTo(...at(p));
-      ctx.lineTo(...at(q));
+      for (const [i, j] of edges) {
+        ctx.moveTo(...at(net.nodes[i]));
+        ctx.lineTo(...at(net.nodes[j]));
+      }
       ctx.stroke();
-    }
+    });
     ctx.fillStyle = rgba(towardWhite(rgb, 0.8), 0.7 * a);
     for (const p of net.nodes) if (p[2] > 0.2) dot(ctx, at(p), Math.max(0.5, 0.9 * k));
+    // the free dots: smaller and dimmer, front half only, in one path
+    ctx.fillStyle = rgba(towardWhite(rgb, 0.6), 0.45 * a);
+    ctx.beginPath();
+    for (const p of layers.dots.map(tipped)) {
+      if (p[2] <= 0) continue;
+      const [dx, dy] = at(p);
+      const dr = Math.max(0.4, 0.6 * k);
+      ctx.moveTo(dx + dr, dy);
+      ctx.arc(dx, dy, dr, 0, TAU);
+    }
+    ctx.fill();
   }
   // The edge: a thin base line in the sphere's own colour, then a plasma edge laid in EDGE_PIECES pieces whose width,
   // brightness and soft glow follow slow noise round the circle (bright knots, faint gaps) and drift with time, with a
@@ -810,24 +1006,37 @@ function drawSphere(ctx, s, themes, now, motion, P, zoom = 1) {
   const t = motion ? now / 1000 : 0;
   const seed = strHash(s.name);
   ctx.lineCap = 'round';
+  // US-0427 FR3.3: the pieces go into EDGE_BANDS noise bands, each band one glow path and one edge path, so the knots
+  // and gaps stay while the strokes drop from 2 x EDGE_PIECES to 2 x EDGE_BANDS.
+  // ponytail: a band shares one width and flicker; finer bands if the edge looks stepped.
+  const pieces = Array.from({ length: EDGE_BANDS }, () => []);
   for (let i = 0; i < (a > 0 ? EDGE_PIECES : 0); i++) {
-    const [a0, a1] = [(TAU * i) / EDGE_PIECES, (TAU * (i + 1)) / EDGE_PIECES];
     const n = Math.max(0, Math.min(1, 0.5 + 0.6 * fbm(seed, i * 0.45 + t * EDGE_DRIFT)));
-    const flick = 0.85 + 0.15 * Math.sin(TAU * EDGE_FLICKER_HZ * t + i * 1.7);
+    pieces[Math.min(EDGE_BANDS - 1, Math.floor(n * EDGE_BANDS))].push(i);
+  }
+  pieces.forEach((idx, b) => {
+    if (!idx.length) return;
+    const n = (b + 0.5) / EDGE_BANDS;
+    const flick = 0.85 + 0.15 * Math.sin(TAU * EDGE_FLICKER_HZ * t + b * 1.7);
     const w = rim * (0.4 + 3.2 * n * n);
+    const arcs = (rr) => {
+      ctx.beginPath();
+      for (const i of idx) {
+        const [a0, a1] = [(TAU * i) / EDGE_PIECES, (TAU * (i + 1)) / EDGE_PIECES];
+        ctx.moveTo(x + rr * Math.cos(a0), y + rr * Math.sin(a0));
+        ctx.arc(x, y, rr, a0, a1);
+      }
+      ctx.stroke();
+    };
     // the soft, uneven outer glow
     ctx.strokeStyle = rgba(rgb, 0.12 * n * flick * a);
     ctx.lineWidth = w * 3;
-    ctx.beginPath();
-    ctx.arc(x, y, r, a0, a1);
-    ctx.stroke();
+    arcs(r);
     // the edge itself: its own colour, warming towards white only in the brightest knots
     ctx.strokeStyle = rgba(towardWhite(rgb, 0.1 + 0.5 * n * n), Math.min(FLASH_ALPHA, (0.15 + 0.65 * n) * flick * (0.8 + 0.2 * pulse) * a));
     ctx.lineWidth = w;
-    ctx.beginPath();
-    ctx.arc(x, y, r - w / 2, a0, a1);
-    ctx.stroke();
-  }
+    arcs(r - w / 2);
+  });
   // A faint core: the centre stays dark enough for the name to read.
   ctx.fillStyle = radial(ctx, x, y, 0, x, y, r * 0.5, [
     [0, rgba(rgb, (0.12 + 0.06 * pulse) * glow * a)],
@@ -841,16 +1050,39 @@ function drawSphere(ctx, s, themes, now, motion, P, zoom = 1) {
   ]);
   dot(ctx, [hx, hy], r * 0.3);
   ctx.globalCompositeOperation = 'source-over';
-  // The name, crisp and lit by its sphere.
+  // The name, crisp and lit by its sphere. US-0427 FR1: a card in 3D at the sphere's centre, in perspective.
   const z = k * (s.u ?? 1) * (s.fs ?? 1); // glow pass: the name follows the sphere's zoom, in its fitted size
-  ctx.font = `bold ${SPHERE_FONT * z}px ${FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.shadowColor = rgba(rgb, 1);
-  ctx.shadowBlur = 6 * a;
-  ctx.fillStyle = rgba(towardWhite(rgb, 0.8), 0.95 * a);
-  if (!s.inside) ctx.fillText(s.lines[0], x, y + r + LABEL_GAP * z);
-  else s.lines.forEach((line, i) => ctx.fillText(line, x, y + (i - (s.lines.length - 1) / 2) * SPHERE_LINE * z));
+  ctx.shadowBlur = 2 * a; // US-0427 (the person: more see-through): a soft glow and alpha 0.6, so the network shows through
+  ctx.fillStyle = rgba(towardWhite(rgb, 0.8), 0.6 * a);
+  if (!s.inside) {
+    ctx.font = `bold ${SPHERE_FONT * z}px ${FONT}`;
+    ctx.fillText(s.lines[0], x, y + r + LABEL_GAP * z);
+  } else {
+    const size = Math.max(SPHERE_LABEL_MIN, SPHERE_FONT * LABEL_SCALE * z);
+    if (!NAME_3D) {
+      // the approved straight, centred lines, until the 3D card is approved
+      ctx.font = `bold ${size}px ${FONT}`;
+      s.lines.slice(0, 2).forEach((line, i, all) => ctx.fillText(line, x, y + (i - (all.length - 1) / 2) * 1.25 * size, 2 * r * LABEL_R));
+    } else {
+      // widths measured at a large size and scaled, since tiny sizes round them and the glyphs would not join
+      ctx.font = `bold 100px ${FONT}`;
+      const measure = (ch) => (ctx.measureText(ch).width * SPHERE_FONT) / 100;
+      const label = sphereLabel({ cx: x, cy: y, r, z, lines: s.lines }, tilt, measure);
+      ctx.font = `bold ${label.size}px ${FONT}`;
+      ctx.textAlign = 'left';
+      for (const gl of label.glyphs) {
+        if (gl.alpha <= 0) continue; // on the back of the sphere
+        ctx.save();
+        ctx.globalAlpha *= gl.alpha;
+        ctx.transform(...gl.m);
+        ctx.fillText(gl.ch, 0, 0);
+        ctx.restore();
+      }
+    }
+  }
   ctx.shadowBlur = 0;
 }
 
@@ -927,15 +1159,20 @@ export function isSettled(scene, display, now, { spheres = [], fade = null, moti
   if (display && display.from !== display.to && now - display.t0 < LAYOUT_EASE_MS) return false;
   if (fade && now - fade.t0 < LAYOUT_EASE_MS) return false;
   if (spheres.some((s) => s.alpha !== s.target || s.fl > 0 || (s.rt != null && Math.abs(s.r / (s.u ?? 1) - s.rt) > 1e-6))) return false;
-  return !busy(scene, now) && admitFlashes(scene.flashes ?? [], now).length === 0;
+  // US-0427 FR3.2: the frame drawFrame just drew says whether it was busy; it is not worked out a second time
+  const frame = spheres.frame;
+  const isBusy = frame?.scene === scene && frame.at === now ? frame.busy : busy(scene, now);
+  return !isBusy && admitFlashes(scene.flashes ?? [], now).length === 0;
 }
 
 /**
  * US-0426: something is going on: an agent is active, a bolt is live, or a struck dot's energy still lingers (timed by
  * the same strike clock the bolts use). The spheres float only then (floatSpheres), so an idle view still stops its loop.
+ * US-0427 FR3.2: `live` is the frame's live links when the caller has them already.
  */
-function busy(scene, now) {
-  if ([...scene.agents.values()].some((a) => a.active) || liveLinks(scene, now).length > 0) return true;
+function busy(scene, now, live = null) {
+  for (const a of scene.agents.values()) if (a.active) return true;
+  if ((live ?? liveLinks(scene, now)).length > 0) return true;
   const shown = (t) => SHOWN.get(touchId(t)) ?? t.at;
   return (scene.files ?? []).some((f) => hitGlow(f, now, fileStrike(scene, f, shown)) > 0);
 }
@@ -1003,7 +1240,33 @@ const WEDGES = 48;
  * through the affine map that takes it exactly onto its projected corners.
  * ponytail: 192 clipped stamps per tilted frame; fewer WEDGES, or a projected texture cached per tilt, if a frame runs slow.
  */
-function drawRing(ctx, ring, geo, themes, P, flat) {
+/**
+ * US-0427 FR3.6: a tilted ring's picture, kept per ring texture and drawn again until the tilt, zoom, size or colours
+ * change, so a still tilted view stamps its 192 clipped triangles once instead of every frame.
+ */
+const RING_CACHE = new WeakMap();
+
+function drawRing(ctx, ring, geo, themes, P, flat, tiltKey = '') {
+  if (flat) return paintRing(ctx, ring, geo, themes, P, true);
+  // US-0427: built at the canvas's device pixels (the view's devicePixelRatio transform), so it is sharp on retina
+  const m = ctx.getTransform?.();
+  const s = typeof m?.a === 'number' ? Math.hypot(m.a, m.b) || 1 : 1;
+  const key = `${tiltKey}|${geo.ri}|${geo.ro}|${geo.zoom}|${s}|${themes.base.ring}|${themes.base.ink}`;
+  let hit = RING_CACHE.get(ring);
+  if (hit?.key !== key) {
+    // the perspective brings the near side up to ~1.2x closer; the margin holds the shadow's blur and offset
+    const half = Math.ceil((geo.ro + 40 * geo.zoom) * 1.3 + 60);
+    const canvas = offscreen(Math.ceil(2 * half * s), Math.ceil(2 * half * s));
+    const off = canvas.getContext('2d');
+    off.scale(s, s);
+    off.translate(half, half);
+    paintRing(off, ring, geo, themes, P, false);
+    RING_CACHE.set(ring, (hit = { key, canvas, half }));
+  }
+  ctx.drawImage(hit.canvas, -hit.half, -hit.half, 2 * hit.half, 2 * hit.half);
+}
+
+function paintRing(ctx, ring, geo, themes, P, flat) {
   const z = geo.zoom;
   ctx.save();
   ctx.shadowColor = rgba(themes.base.ink, 0.45);
@@ -1415,8 +1678,13 @@ export function strikeClock(ctx, scene, now) {
   if (first) SEEN.set(ctx, (seen = new Map()));
   // The person: "lightnings can not begin at the same time": new strikes queue in a stable order (touch time, then
   // file) and each starts at least STRIKE_GAP_MS after the latest start already on the clock, across all agents.
-  let last = Math.max(-Infinity, ...seen.values());
-  const fresh = scene.bundles.filter((b) => now - b.at < WORD_LIFE && !seen.has(touchId(b)));
+  let last = -Infinity;
+  for (const t of seen.values()) if (t > last) last = t; // US-0427 FR3.2: a loop, not a spread of the whole map
+  const fresh = [];
+  for (let i = recentFrom(scene.bundles, now, WORD_LIFE); i < scene.bundles.length; i++) {
+    const b = scene.bundles[i];
+    if (!seen.has(touchId(b))) fresh.push(b);
+  }
   fresh.sort((x, y) => x.at - y.at || (x.key < y.key ? -1 : x.key > y.key ? 1 : 0));
   for (const b of fresh) {
     if (seen.has(touchId(b))) continue; // the same touch twice in one snapshot
@@ -1432,10 +1700,19 @@ export const STRIKE_GAP_MS = 120; // no two strikes start closer together than t
 const touchId = (t) => `${t.word}:${t.key}:${t.at}`;
 
 /** US-0426 glow pass: when the strike of file `f`'s latest touch started, by the strike clock `start`; its touch time else. */
-function fileStrike(scene, f, start) {
-  let latest = null;
-  for (const b of scene.bundles) if (b.key === f.key && !(latest?.at >= b.at)) latest = b;
+export function fileStrike(scene, f, start) {
+  const latest = scene.lastByFile?.get(f.key); // US-0427 FR3.2: looked up, not scanned
   return latest ? start(latest) : f.lastAt;
+}
+
+/**
+ * US-0427 FR3.2: the index of the first bundle less than `span` ms before `now` (bundles are sorted by time), so a frame
+ * walks only its recent touches, however long the history.
+ */
+function recentFrom(bundles, now, span) {
+  let i = bundles.length;
+  while (i > 0 && now - bundles[i - 1].at < span) i--;
+  return i;
 }
 
 /**
@@ -1518,15 +1795,15 @@ export function boltStyle(kind) {
   return FILE_KINDS.has(kind) ? { width: 3, alpha: FLASH_ALPHA, glow: 16 } : { width: 1.5, alpha: 0.5, glow: 8 };
 }
 
-/** US-0426 FR3.4: the latest touch of each agent on each file in the last 4 s, newest first, at most FLASH_CAP. */
+/**
+ * US-0426 FR3.4: the latest touch of each agent on each file in the last 4 s, newest first, at most FLASH_CAP.
+ * US-0427 FR3.2: read from the scene's per-link latest touches, so it costs the number of links, not of touches.
+ * ponytail: a link whose latest touch is still in the future shows no older one; only a test clock runs behind a snapshot.
+ */
 function liveLinks(scene, now) {
-  const latest = new Map();
-  for (const b of scene.bundles) {
-    if (b.at > now || now - b.at >= WORD_LIFE) continue;
-    const key = `${b.word}:${b.key}`;
-    if (!(latest.get(key)?.at >= b.at)) latest.set(key, b);
-  }
-  return [...latest].sort((x, y) => y[1].at - x[1].at).slice(0, FLASH_CAP);
+  const live = [];
+  for (const b of scene.lastByLink?.values() ?? []) if (b.at <= now && now - b.at < WORD_LIFE) live.push([`${b.word}:${b.key}`, b]);
+  return live.sort((x, y) => y[1].at - x[1].at).slice(0, FLASH_CAP);
 }
 
 /**
@@ -1538,7 +1815,7 @@ function liveLinks(scene, now) {
  * build-ups and launch flashes are returned as draws for after the spheres, so no sphere paints over them.
  * ponytail: one even-odd clip per bolt, at most FLASH_CAP a frame.
  */
-function drawLinks(ctx, scene, placed, geo, themes, now, motion, P, start) {
+function drawLinks(ctx, links, placed, geo, themes, now, motion, P, start) {
   const byName = new Map(placed.map((w) => [w.name, w]));
   const discs = new Map(
     placed.map((w) => {
@@ -1549,7 +1826,7 @@ function drawLinks(ctx, scene, placed, geo, themes, now, motion, P, start) {
   const after = [];
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  for (const [key, b] of liveLinks(scene, now)) {
+  for (const [key, b] of links) {
     const style = boltStyle(b.kind);
     const rgb = themes.trace?.[b.kind] ?? colourOf(b, themes);
     // glow pass: built on screen, from the drawn sphere's rim point nearest the file's dot (the shortest way out) to the
@@ -1700,7 +1977,8 @@ const at = (a, c, b, p) => [0, 1].map((i) => (1 - p) * (1 - p) * a[i] + 2 * (1 -
  * glowing tail streams after it and the small rock tumbles; the file's cell flashes as it lands. US-0424 FR4.1: no trail line.
  */
 function drawAsteroids(ctx, scene, ring, geo, themes, now, P) {
-  for (const b of scene.bundles) {
+  for (let i = recentFrom(scene.bundles, now, LINK + 1); i < scene.bundles.length; i++) {
+    const b = scene.bundles[i]; // US-0427 FR3.2: only the last 1.5 s
     const age = now - b.at;
     if (age < 0 || age > LINK) continue;
     const p = Math.min(1, age / LINK);
@@ -1764,13 +2042,28 @@ export function wrapPath(text, max, measure) {
 
 const TIP_WRAP = 220;
 
+/** US-0427 FR3.5: one name measurer per canvas, kept across frames so fitSphere's cache holds. */
+const MEASURERS = new WeakMap();
+function sphereMeasure(ctx) {
+  if (!MEASURERS.has(ctx))
+    MEASURERS.set(ctx, (text) => {
+      ctx.font = `bold ${SPHERE_FONT}px ${FONT}`;
+      return ctx.measureText(text).width;
+    });
+  return MEASURERS.get(ctx);
+}
+
 /**
  * One frame. `now` is in milliseconds; with motion off (NFR3) nothing flies or pulses and the cloud stands still.
  * Returns the placed words, for hit-testing.
  */
 export function drawFrame(ctx, scene, ring, geo, themes, now, { motion, hover, tilt = {}, view = NO_VIEW, display = null, fade = null, prev = [] } = {}) {
   const t = now / 1000;
+  const given = scene; // isSettled is handed the scene the view knows, not the eased copy
   if (display && now - display.t0 < LAYOUT_EASE_MS) scene = withAngles(scene, layoutAt(display, now)); // US-0426 FR1.1
+  // US-0427 FR3.2: the frame's live links and whether anything is going on, worked out once for the whole frame
+  const links = liveLinks(scene, now);
+  const isBusy = busy(scene, now, links);
   const brackets = geo;
   // US-0421 FR2: zoom moves and spreads the geometry only; text, marks and the callout keep their size on screen.
   geo = { ...geo, ri: geo.ri * view.zoom, ro: geo.ro * view.zoom, zoom: view.zoom };
@@ -1783,10 +2076,7 @@ export function drawFrame(ctx, scene, ring, geo, themes, now, { motion, hover, t
   const [ox, oy] = [geo.cx + view.pan.x, geo.cy + view.pan.y];
   const stage = { x0: MARGIN - ox, y0: MARGIN - oy, x1: geo.w - MARGIN - ox, y1: geo.h - MARGIN - oy };
   // US-0426 FR1.5, FR2: the agents as spheres, carried on from the last frame's `prev` for their fade and their place.
-  const sphereFont = (s) => {
-    ctx.font = `bold ${SPHERE_FONT}px ${FONT}`;
-    return ctx.measureText(s).width;
-  };
+  const sphereFont = sphereMeasure(ctx);
   // US-0426 glow pass: the spheres follow the ring's zoom. They are fitted and placed on a ring of SPHERE_BASE_RI, then
   // scaled by `u` to the zoomed ring, names and all; `u` rides on each placed sphere so the next frame can undo it.
   const u = geo.ri / SPHERE_BASE_RI;
@@ -1796,7 +2086,7 @@ export function drawFrame(ctx, scene, ring, geo, themes, now, { motion, hover, t
   const stageBase = { x0: stage.x0 / u, y0: stage.y0 / u, x1: stage.x1 / u, y1: stage.y1 / u };
   // US-0426 glow pass: one agent alone always sits on the centre; several keep their places in the cluster (FR1.5).
   const rest = placeCloud(spheres, SPHERE_BASE_RI, null, stageBase, spheres.length > 1 ? base : []);
-  const placed = (motion ? floatSpheres(rest, now, prev, busy(scene, now)) : floatSpheres(rest, now)).map((p) => ({
+  const placed = (motion ? floatSpheres(rest, now, prev, isBusy) : floatSpheres(rest, now)).map((p) => ({
     ...p,
     x: p.x * u,
     y: p.y * u,
@@ -1816,26 +2106,26 @@ export function drawFrame(ctx, scene, ring, geo, themes, now, { motion, hover, t
   // US-0424 FR2.1, FR2.2: one perspective projection places everything in the ring plane; its scale sizes text and marks.
   const flat = !tilt.pitch && !tilt.yaw;
   const P = flat ? FLAT : (x, y) => projectTilt(x, y, tilt, 3 * geo.ri);
+  const tiltKey = `${tilt.yaw}|${tilt.pitch}`;
   ctx.save();
   drawScope(ctx, geo, themes, P); // US-0419
   // US-0426 FR1.2: the old ring picture fades out while the new one fades in, over the same time as the layout ease.
   const k = fade ? Math.min(1, Math.max(0, (now - fade.t0) / LAYOUT_EASE_MS)) : 1;
   if (k < 1) {
     ctx.globalAlpha = 1 - k;
-    drawRing(ctx, fade.ring, geo, themes, P, flat);
+    drawRing(ctx, fade.ring, geo, themes, P, flat, tiltKey);
   }
   ctx.globalAlpha = k;
-  drawRing(ctx, ring, geo, themes, P, flat); // US-0419: with a soft instrument shadow for depth
+  drawRing(ctx, ring, geo, themes, P, flat, tiltKey); // US-0419: with a soft instrument shadow for depth
   ctx.globalAlpha = 1;
   // glow pass: one strike clock per frame (from the frame that first shows each strike) for the bolts and their dots
   const start = motion ? strikeClock(ctx, scene, now) : (t) => t.at;
   drawMarks(ctx, scene.files, now, geo, themes, P, motion, (f) => fileStrike(scene, f, start));
-  const live = liveLinks(scene, now).length;
-  if (motion && live) drawPulse(ctx, geo, themes, t, Math.min(1, live / FLASH_CAP), P);
+  if (motion && links.length) drawPulse(ctx, geo, themes, t, Math.min(1, links.length / FLASH_CAP), P);
   drawFileNames(ctx, scene.files, now, geo, themes, P);
-  const buildUps = drawLinks(ctx, scene, placed, geo, themes, now, motion, P, start); // US-0424 FR7.1: still bolts under reduced motion
+  const buildUps = drawLinks(ctx, links, placed, geo, themes, now, motion, P, start); // US-0424 FR7.1: still bolts under reduced motion
   // US-0426 glow pass: the main agent is drawn last, on top of the cluster.
-  for (const s of [...placed].sort((p, q) => Number(Boolean(p.main)) - Number(Boolean(q.main)))) drawSphere(ctx, s, themes, now, motion, P, geo.zoom);
+  for (const s of [...placed].sort((p, q) => Number(Boolean(p.main)) - Number(Boolean(q.main)))) drawSphere(ctx, s, themes, now, motion, P, geo.zoom, tilt);
   // glow pass: the build-ups and launch flashes go over the spheres (under them, the edge washed them out: "I do not see
   // any build up effect")
   for (const draw of buildUps) draw();
@@ -1851,5 +2141,6 @@ export function drawFrame(ctx, scene, ring, geo, themes, now, { motion, hover, t
     drawCallouts(ctx, [callout], t, () => ({ anchor, box, right: !out }), themes.base);
   }
   ctx.restore();
+  placed.frame = { scene: given, at: now, busy: isBusy }; // US-0427 FR3.2: read by isSettled for this same frame
   return placed;
 }

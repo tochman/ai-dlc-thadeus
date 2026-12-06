@@ -53,7 +53,14 @@ import {
   SPHERE_R_MS,
   floatSpheres,
   FLOAT_SPEED,
-  FLOAT_EASE_MS
+  FLOAT_EASE_MS,
+  fileStrike,
+  sphereLabel,
+  sphereName,
+  SPHERE_LABEL_MIN,
+  sphereNet,
+  netAxes,
+  NET_WANDER
 } from '../../src/renderer/pulse/scene.js';
 import { createRing } from '../../src/renderer/pulse/vendor/components/ring.js';
 import { drawCallouts } from '../../src/renderer/pulse/vendor/components/callouts.js';
@@ -336,8 +343,20 @@ describe('drawing a frame with the vendored modules', () => {
   it('stamps the ring through the perspective mesh when tilted, and once when flat (US-0424 FR2.1, FR2.2)', () => {
     const scene = buildScene(SNAP, { name });
     const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
-    const tilted = stubCtx();
-    drawFrame(tilted, scene, ring, geo, theme, NOW, { motion: false, tilt: { yaw: 20, pitch: -10 } });
+    // US-0427 FR3.6: a tilted ring is stamped into a cached canvas, then that canvas is drawn once
+    const made = [];
+    const own = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function () {
+      const c = own.call(this);
+      made.push(c);
+      return c;
+    };
+    const main = stubCtx();
+    drawFrame(main, scene, ring, geo, theme, NOW, { motion: false, tilt: { yaw: 20, pitch: -10 } });
+    HTMLCanvasElement.prototype.getContext = own;
+    expect(made).toHaveLength(1);
+    expect(count(main, 'drawImage')).toBe(1);
+    const tilted = made[0];
     const stamps = count(tilted, 'drawImage');
     expect(stamps).toBeGreaterThan(1);
     // one clipped triangle per stamp (glow pass: the bolts' own clips, out of other spheres, do not count)
@@ -351,9 +370,15 @@ describe('drawing a frame with the vendored modules', () => {
     expect(clippedStamps).toBe(stamps);
     expect(tilted.calls.filter((call) => call[0] === 'transform').every((call) => call[1] !== 1 || call[2] !== 0)).toBe(true);
     const flat = stubCtx();
+    HTMLCanvasElement.prototype.getContext = function () {
+      const c = own.call(this);
+      made.push(c);
+      return c;
+    };
     drawFrame(flat, scene, ring, geo, theme, NOW, { motion: false });
-    expect(count(flat, 'drawImage')).toBe(1);
-    expect(count(flat, 'transform')).toBe(0);
+    HTMLCanvasElement.prototype.getContext = own;
+    expect(count(flat, 'drawImage')).toBe(1); // flat: the ring drawn once, as it is
+    expect(made).toHaveLength(1); // and no cached canvas made for it
   });
 
   it('hit-tests the same file after the view tilt is inverted', () => {
@@ -1068,13 +1093,16 @@ describe('Astrometrics fourth pass (US-0425)', () => {
   const boltStrokes = (ctx) => {
     let style = null;
     let pts = [];
+    let moves = 0;
     const out = [];
     for (const c of ctx.calls) {
       if (c[0] === '=strokeStyle') style = c[1];
-      if (c[0] === 'beginPath') pts = [];
+      if (c[0] === 'beginPath') [pts, moves] = [[], 0];
+      if (c[0] === 'moveTo') moves++;
       if (c[0] === 'moveTo' || c[0] === 'lineTo') pts.push(c.slice(1));
       if (c[0] === 'quadraticCurveTo') pts.push(c.slice(3));
-      if (c[0] === 'stroke' && pts.length >= 30) out.push({ alpha: Number(/,([\d.]+)\)$/.exec(style)?.[1]), pts });
+      // US-0427: a bolt is one connected path; a sphere's batched net and rays (many moveTo) are not
+      if (c[0] === 'stroke' && pts.length >= 30 && moves === 1) out.push({ alpha: Number(/,([\d.]+)\)$/.exec(style)?.[1]), pts });
     }
     return out;
   };
@@ -1145,12 +1173,15 @@ describe('Astrometrics fourth pass (US-0425)', () => {
     const state = {};
     for (const c of ctx.calls) {
       if (c[0].startsWith('=')) state[c[0].slice(1)] = c[1];
+      if (c[0] === 'transform') state.m = c.slice(1); // US-0427: an inside name is drawn in the ring's map at its centre
+      if (c[0] === 'restore') state.m = null;
       const w = c[0] === 'fillText' && placed.find((p) => p.lines.includes(c[1]));
       if (!w) continue;
+      const [tx, ty] = state.m ? [state.m[4] + c[2], state.m[5] + c[3]] : [c[2], c[3]];
       expect([state.textAlign, state.textBaseline]).toEqual(['center', 'middle']);
-      expect(c[2]).toBe(w.x);
-      if (w.inside) expect(Math.abs(c[3] - w.y)).toBeLessThan(w.r);
-      else expect(c[3]).toBeGreaterThan(w.y + w.r);
+      expect(tx).toBeCloseTo(w.x, 9);
+      if (w.inside) expect(Math.abs(ty - w.y)).toBeLessThan(w.r);
+      else expect(ty).toBeGreaterThan(w.y + w.r);
     }
   });
 });
@@ -1292,14 +1323,17 @@ describe('Astrometrics fifth pass (US-0426)', () => {
     const m = (text) => String(text).length * 5;
     const inside = fitSphere({ name: 'Explore · a3f9', r: 30 }, m);
     expect(inside).toMatchObject({ inside: true, lines: ['Explore ·', 'a3f9'], fs: 1, w: 60, h: 60 });
-    expect(fitSphere({ name: 'aidlc-dev-agent', r: 30 }, m).lines).toEqual(['aidlc-', 'dev-agent']); // broken after a hyphen
+    expect(fitSphere({ name: 'general-purpose-runner', r: 30 }, m).lines).toEqual(['general-purpose-', 'runner']); // broken after a hyphen
+    // US-0427: the short display name (no leading aidlc-, no trailing -agent), on at most two lines
+    expect(fitSphere({ name: 'aidlc-dev-agent', r: 30 }, m).lines).toEqual(['dev']);
     for (const name of ['aidlc-developer-agent · 9c1d', 'x'.repeat(40), 'general-purpose/sub_task-runner 7f']) {
       const s = fitSphere({ name, r: 20 }, m);
       expect(s.inside).toBe(true);
-      expect(s.lines.join('').replace(/\s/g, '')).toBe(name.replace(/\s/g, '')); // nothing is lost
+      expect(s.lines.length).toBeLessThanOrEqual(2);
+      expect(s.lines.join('').replace(/\s/g, '')).toBe(sphereName(name).replace(/\s/g, '')); // nothing of the short name is lost
       expect(s.fs).toBeGreaterThanOrEqual(0.6);
       expect(s.fs).toBeLessThanOrEqual(1);
-      for (const l of s.lines) expect(m(l) * s.fs).toBeLessThanOrEqual(1.6 * 20 + 1e-9); // every line fits across
+      expect(m(s.lines[0]) * s.fs).toBeLessThanOrEqual(1.6 * 20 + 1e-9); // the first line fits across (the label packs a long second)
     }
     expect(fitSphere({ name: 'aidlc-developer-agent · 9c1d', r: 20 }, m).fs).toBeLessThan(1); // a long name gets smaller type
   });
@@ -1373,8 +1407,13 @@ describe('Astrometrics fifth pass (US-0426)', () => {
   it('writes the name inside the sphere, or once under it (FR2.2)', () => {
     const warm = sphereFrame(NOW, true, []).placed.map((s) => ({ ...s, alpha: 1, at: NOW }));
     const { ctx, placed } = sphereFrame(NOW, true, warm);
-    const texts = ctx.calls.filter((c) => c[0] === 'fillText');
-    for (const s of placed) for (const line of s.lines) expect(texts.some((c) => c[1] === line)).toBe(true);
+    // US-0427 FR1: written glyph by glyph on the sphere
+    const texts = ctx.calls
+      .filter((c) => c[0] === 'fillText')
+      .map((c) => c[1])
+      .join('')
+      .replace(/\s/g, '');
+    for (const s of placed) for (const line of s.lines) expect(texts).toContain(line.replace(/\s/g, ''));
     expect(placed.every((s) => s.inside)).toBe(true); // every name inside its sphere
   });
 
@@ -1400,14 +1439,17 @@ describe('Astrometrics fifth pass (US-0426)', () => {
     let style = '';
     let width = 0;
     let pts = [];
+    let moves = 0;
     const out = [];
     for (const c of ctx.calls) {
       if (c[0] === '=strokeStyle') style = c[1];
       if (c[0] === '=lineWidth') width = c[1];
-      if (c[0] === 'beginPath') pts = [];
+      if (c[0] === 'beginPath') [pts, moves] = [[], 0];
+      if (c[0] === 'moveTo') moves++;
       if (c[0] === 'moveTo' || c[0] === 'lineTo') pts.push(c.slice(1));
       if (c[0] === 'quadraticCurveTo') pts.push(c.slice(3));
-      if (c[0] === 'stroke') out.push({ style, width, alpha: Number(/,([\d.]+)\)$/.exec(style)?.[1]), pts });
+      // US-0427: a sphere's batched net, rays and edge (many moveTo in one path) are not bolt strokes
+      if (c[0] === 'stroke' && moves <= 1) out.push({ style, width, alpha: Number(/,([\d.]+)\)$/.exec(style)?.[1]), pts });
     }
     return out;
   };
@@ -1652,17 +1694,20 @@ describe('Astrometrics fifth pass (US-0426)', () => {
     let pts = [];
     let segs = []; // the strokes since the clip: the bolt's root segments come before its body
     let bolts = 0;
+    let moves = 0;
     for (const c of ctx.calls) {
       if (c[0] === 'beginPath') {
         arcs = [];
         pts = [];
+        moves = 0;
       }
       if (c[0] === 'arc') arcs.push([c[1], c[2]]);
       if (c[0] === 'clip') [clipArcs, segs] = [arcs, []];
       if (c[0] === 'restore') clipArcs = null;
+      if (c[0] === 'moveTo') moves++;
       if (c[0] === 'moveTo' || c[0] === 'lineTo') pts.push(c.slice(1));
-      if (c[0] === 'stroke') segs.push({ pts });
-      if (c[0] === 'stroke' && pts.length >= 30) {
+      if (c[0] === 'stroke' && moves <= 1) segs.push({ pts });
+      if (c[0] === 'stroke' && pts.length >= 30 && moves === 1) {
         bolts++;
         const [x0, y0] = whole(segs, { pts })[0];
         const own = placed.find((s) => Math.abs(Math.hypot(x0 - s.x, y0 - s.y) - s.r) < 1e-6);
@@ -2165,7 +2210,7 @@ describe('Astrometrics glow pass (US-0426)', () => {
     const others = placed.filter((s) => !s.main);
     expect(others.every((s) => Math.hypot(s.x, s.y) < s.r + main.r)).toBe(true); // touching the main one: a cluster
     const texts = ctx.calls.filter((c) => c[0] === 'fillText').map((c) => c[1]);
-    expect(main.lines).toContain(texts.at(-1)); // the main sphere's name is written last: on top
+    expect(main.lines.join('').endsWith(texts.at(-1))).toBe(true); // the main sphere's name (glyph by glyph) is written last: on top
   });
 
   it('gives the main agent its harness colour and each other agent its own palette colour by a stable slot (FR2, step 27c)', () => {
@@ -2210,15 +2255,16 @@ describe('Astrometrics glow pass (US-0426)', () => {
     const core = gradients.find((g) => g.circles[5] < s.r); // a gradient that ends inside the sphere: its core
     expect(core).toBeDefined();
     expect(Number(/,([\d.]+)\)$/.exec(core.stops[0][1])[1])).toBeLessThan(0.3); // faint, so the name reads
-    // the network: short two-point strokes, faint, all inside the sphere
-    let pts = [];
+    // the network: short two-point segments (US-0427: batched, several to a path), faint, all inside the sphere
+    let segs = [];
     let style = '';
     const net = [];
     for (const c of ctx.calls) {
       if (c[0] === '=strokeStyle') style = c[1];
-      if (c[0] === 'beginPath') pts = [];
-      if (c[0] === 'moveTo' || c[0] === 'lineTo') pts.push(c.slice(1));
-      if (c[0] === 'stroke' && pts.length === 2) net.push({ pts, alpha: Number(/,([\d.]+)\)$/.exec(style)?.[1]) });
+      if (c[0] === 'beginPath') segs = [];
+      if (c[0] === 'moveTo') segs.push([c.slice(1)]);
+      if (c[0] === 'lineTo' && segs.length) segs.at(-1).push(c.slice(1));
+      if (c[0] === 'stroke') for (const pts of segs) if (pts.length === 2) net.push({ pts, alpha: Number(/,([\d.]+)\)$/.exec(style)?.[1]) });
     }
     const inner = net.filter((l) => Math.hypot(l.pts[0][0] - s.x, l.pts[0][1] - s.y) < s.r * 0.99); // the rays start on the rim
     expect(inner.length).toBeGreaterThanOrEqual(4);
@@ -2226,5 +2272,349 @@ describe('Astrometrics glow pass (US-0426)', () => {
       expect(l.alpha).toBeLessThan(0.5);
       for (const p of l.pts) expect(Math.hypot(p[0] - s.x, p[1] - s.y)).toBeLessThanOrEqual(s.r);
     }
+  });
+});
+
+// US-0427: names on the spheres, counter-moving networks and a faster instrument.
+describe('Astrometrics sixth pass (US-0427)', () => {
+  const geo6 = fitRing(800, 600);
+  const theme6 = lcarsTheme(() => '#808080');
+  const still6 = { draw() {}, flash() {} };
+  const nm6 = (a) => a.name ?? a.label ?? 'Main agent';
+  const one = { agents: [{ id: 'main:s1', label: null, name: 'Main agent', harness: 'claude', active: true, count: 1 }], files: [], touches: [] };
+  /** One active sphere, warmed to full alpha, drawn flat with motion on. */
+  const oneFrame = (now = NOW) => {
+    const scene = buildScene(one, { name: nm6 });
+    const first = drawFrame(stubCtx(), scene, still6, geo6, theme6, now, { motion: true });
+    const ctx = stubCtx();
+    const placed = drawFrame(ctx, scene, still6, geo6, theme6, now, { motion: true, prev: first.map((s) => ({ ...s, alpha: 1, at: now })) });
+    return { ctx, s: placed[0] };
+  };
+
+  /** 200 sessions with a long touch history over many files: the frame's work must not grow with it. */
+  const big = (() => {
+    const agents = Array.from({ length: 200 }, (_, i) => ({ id: `main:s${i}`, label: `agent ${i}`, harness: 'claude', active: i < 3, count: 100 }));
+    const files = [];
+    const touches = [];
+    for (let i = 0; i < 300; i++) files.push({ path: `src/d${i % 9}/f${i}.js`, kind: 'read', weight: 1, deleted: false, lastAt: NOW - 2 * MIN, agents: [] });
+    for (let i = 0; i < 20000; i++)
+      touches.push({ agent: `main:s${i % 200}`, path: `src/d${i % 9}/f${i % 300}.js`, kind: ['read', 'write'][i % 2], at: NOW - 14 * MIN + i * 36 });
+    // two fresh touches, so bolts are live
+    touches.push({ agent: 'main:s0', path: 'src/d0/f0.js', kind: 'write', at: NOW - 500 });
+    touches.push({ agent: 'main:s1', path: 'src/d1/f1.js', kind: 'read', at: NOW - 300 });
+    return { agents, files, touches };
+  })();
+
+  describe('speed (FR3.2, FR3.3, FR3.5, FR3.6)', () => {
+    it('builds the per-file latest strike and the per-(agent, file) latest touch once per scene (FR3.2)', () => {
+      const scene = buildScene(big, { name: nm6 });
+      for (const f of scene.files.slice(0, 20)) {
+        const own = scene.bundles.filter((b) => b.key === f.key);
+        const latest = own.reduce((a, b) => (a && a.at >= b.at ? a : b), null);
+        expect(scene.lastByFile.get(f.key)).toBe(latest);
+        expect(fileStrike(scene, f, (t) => t.at + 7)).toBe(latest ? latest.at + 7 : f.lastAt);
+      }
+      const b = scene.bundles.at(-1);
+      expect(scene.lastByLink.get(`${b.word}:${b.key}`)).toBe(b);
+      expect(fileStrike(scene, { key: 'nowhere', lastAt: 5 }, (t) => t.at)).toBe(5);
+    });
+
+    it('keeps strikeClock answers the same: a new touch strikes from its first frame, queued STRIKE_GAP_MS apart (FR3.2)', () => {
+      const scene = buildScene(big, { name: nm6 });
+      const ctx = stubCtx();
+      const start = strikeClock(ctx, scene, NOW);
+      const fresh = scene.bundles.filter((x) => NOW - x.at < 4000);
+      expect(fresh.length).toBeGreaterThan(0);
+      for (const x of fresh) expect(start(x)).toBeGreaterThanOrEqual(x.at);
+      const old = scene.bundles[0];
+      expect(start(old)).toBe(old.at);
+    });
+
+    it('computes busy and the live links once a frame, and never walks the whole touch history (FR3.2)', () => {
+      const scene = buildScene(big, { name: nm6 });
+      drawFrame(stubCtx(), scene, still6, geo6, theme6, NOW, { motion: true }); // the strike clock's first frame
+      let links = 0;
+      const values = scene.lastByLink.values.bind(scene.lastByLink);
+      scene.lastByLink.values = () => (links++, values());
+      let reads = 0;
+      const raw = scene.bundles;
+      scene.bundles = new Proxy(raw, { get: (t, k) => (typeof k === 'string' && /^\d+$/.test(k) && reads++, t[k]) });
+      const ctx = stubCtx();
+      const placed = drawFrame(ctx, scene, still6, geo6, theme6, NOW + 40, { motion: true });
+      isSettled(scene, null, NOW + 40, { spheres: placed, motion: true });
+      expect(links).toBe(1);
+      expect(reads).toBeLessThan(500); // 20,000 touches, a frame reads only the last minute's
+    });
+
+    it('measures a sphere’s name once while its name and radius stay the same (FR3.5)', () => {
+      let n = 0;
+      const m = (s) => (n++, String(s).length * 5);
+      const a = fitSphere({ name: 'Explore · c0de', r: 26 }, m);
+      const used = n;
+      expect(used).toBeGreaterThan(0);
+      expect(fitSphere({ name: 'Explore · c0de', r: 26, x: 4 }, m)).toMatchObject({ lines: a.lines, fs: a.fs, x: 4 });
+      expect(n).toBe(used);
+      fitSphere({ name: 'Explore · c0de', r: 20 }, m);
+      expect(n).toBeGreaterThan(used);
+      const again = n;
+      fitSphere({ name: 'Explore · beef', r: 20 }, m);
+      expect(n).toBeGreaterThan(again);
+    });
+
+    it('strokes an active sphere’s net, rays and edge as a few batched paths, with no body blur (FR3.3)', () => {
+      const { ctx, s } = oneFrame();
+      expect(count(ctx, 'stroke')).toBeLessThanOrEqual(16);
+      // the sphere's body: from its halo gradient to the name's own soft glow (its last shadowColor before the text)
+      const firstText = ctx.calls.findIndex((c) => c[0] === 'fillText');
+      const halo = ctx.calls.findIndex((c) => c[0] === 'createRadialGradient' && Math.abs(c[6] - 2.4 * s.r) < 1);
+      const textGlow = ctx.calls.slice(0, firstText).findLastIndex((c) => c[0] === '=shadowColor');
+      expect(halo).toBeGreaterThan(-1);
+      expect(textGlow).toBeGreaterThan(halo);
+      const blurs = ctx.calls.slice(halo, textGlow).filter((c) => c[0] === '=shadowBlur');
+      expect(blurs.every((c) => c[1] === 0)).toBe(true);
+    });
+
+    it('keeps the sphere’s halo, fresnel edge and rim as approved in US-0426 (FR3.3)', () => {
+      const { ctx, s } = oneFrame();
+      const grads = ctx.calls.filter((c) => c[0] === 'createRadialGradient');
+      expect(grads.some((g) => Math.abs(g[6] - s.r * 2.4) < 1e-6)).toBe(true); // the halo
+      expect(grads.some((g) => Math.abs(g[3] - s.r * 0.55) < 1e-6 && Math.abs(g[6] - s.r) < 1e-6)).toBe(true); // the fresnel edge
+      expect(ctx.calls.some((c) => c[0] === 'arc' && c[6] === true && Math.abs(c[3] - s.r * (1 - 0.8 / s.r)) < 1)).toBe(true); // the rim band
+    });
+
+    const ringStub = () => {
+      const r = { n: 0, draw: () => r.n++, flash() {} };
+      return r;
+    };
+    const tiltedFrame = (ring, tilt, zoom = 1, geo = geo6) =>
+      drawFrame(stubCtx(), buildScene(one, { name: nm6 }), ring, geo, theme6, NOW, { motion: true, tilt, view: { zoom, pan: { x: 0, y: 0 } } });
+
+    it('builds a tilted, still ring’s projection once and reuses it on the next frame (FR3.6)', () => {
+      const ring = ringStub();
+      tiltedFrame(ring, DEFAULT_TILT);
+      expect(ring.n).toBeGreaterThan(0);
+      const built = ring.n;
+      const ctx = stubCtx();
+      drawFrame(ctx, buildScene(one, { name: nm6 }), ring, geo6, theme6, NOW + 40, { motion: true, tilt: DEFAULT_TILT });
+      expect(ring.n).toBe(built);
+      expect(count(ctx, 'drawImage')).toBe(1);
+    });
+
+    it('builds the cached ring at the canvas’s device pixels, so it stays sharp on retina (FR3.6)', () => {
+      const ring = ringStub();
+      const draw = (scale) => {
+        const ctx = stubCtx();
+        ctx.getTransform = () => ({ a: scale, b: 0, c: 0, d: scale, e: 0, f: 0 });
+        drawFrame(ctx, buildScene(one, { name: nm6 }), ring, geo6, theme6, NOW, { motion: false, tilt: { yaw: 20, pitch: -10 } });
+        return ctx.calls.find((c) => c[0] === 'drawImage');
+      };
+      const [, img1, , , w1] = draw(1);
+      const [, img2, x2, , w2, h2] = draw(2);
+      expect(img2.width).toBe(2 * img1.width); // twice the pixels
+      expect([w2, h2]).toEqual([w1, w1]); // drawn at the same size in CSS pixels
+      expect(x2).toBe(-w2 / 2);
+    });
+
+    it('rebuilds the ring’s projection on a new tilt, zoom, size or texture (FR3.6)', () => {
+      const ring = ringStub();
+      tiltedFrame(ring, DEFAULT_TILT);
+      let n = ring.n;
+      tiltedFrame(ring, { yaw: 3, pitch: 15 });
+      expect(ring.n).toBeGreaterThan(n);
+      n = ring.n;
+      tiltedFrame(ring, { yaw: 3, pitch: 15 }, 1.5);
+      expect(ring.n).toBeGreaterThan(n);
+      n = ring.n;
+      tiltedFrame(ring, { yaw: 3, pitch: 15 }, 1.5, fitRing(1000, 800)); // a larger ring (900 x 600 keeps its radii)
+      expect(ring.n).toBeGreaterThan(n);
+      const other = ringStub();
+      tiltedFrame(other, { yaw: 3, pitch: 15 }, 1.5, fitRing(1000, 800));
+      expect(other.n).toBeGreaterThan(0);
+    });
+  });
+
+  describe('names on the sphere (FR1.1–FR1.4)', () => {
+    // The person: "why can't we attach the text to the sphere's surface?": the glyphs lie on the sphere, turned with the
+    // network's rotation from the ring facing the camera, so text, net and ring move as one.
+    const s1 = { cx: 30, cy: -20, r: 40, z: 1, lines: ['Main agent'] };
+    const m6 = (ch) => String(ch).length * 6;
+    const FACING = { yaw: 0, pitch: 0 };
+    const glyphs = (tilt, s = s1) => sphereLabel(s, tilt, m6).glyphs;
+    const width = (m) => Math.hypot(m[0], m[1]); // a glyph's width on screen per unit of its own
+    const angle = (m) => Math.atan2(m[1], m[0]); // its baseline's direction
+    const det = (m) => m[0] * m[3] - m[1] * m[2];
+    const middle = (gs) => [(gs[0].m[4] + gs.at(-1).m[4]) / 2, (gs[0].m[5] + gs.at(-1).m[5]) / 2];
+
+    it('lays the name across the front, centred and level, when the ring faces the camera (FR1.1)', () => {
+      const gs = glyphs(FACING);
+      expect(gs.map((g) => g.ch).join('')).toBe('Main agent');
+      for (const { m, alpha } of gs) {
+        expect(m[5]).toBeCloseTo(s1.cy, 9); // on the equator: one level baseline through the centre
+        expect(m[1]).toBeCloseTo(0, 9);
+        expect(alpha).toBe(1);
+      }
+      // centred: the first glyph's left edge and the last glyph's right edge sit at the same distance from the centre
+      const last = gs.at(-1).m;
+      expect(s1.cx - gs[0].m[4]).toBeCloseTo(last[4] + last[0] * 6 * 0.8 - s1.cx, 0); // to the curve's rounding at the last glyph
+      expect(width(gs[0].m)).toBeLessThan(width(gs[4].m)); // a gentle natural curve: the ends turn away a little
+    });
+
+    it('moves the name with the sphere’s turn, as the ring tilts: its front turns toward the ring’s far side (FR1.1)', () => {
+      const [x0, y0] = middle(glyphs(FACING));
+      const [xr] = middle(glyphs({ yaw: -25, pitch: 0 }));
+      expect(xr).toBeGreaterThan(x0 + 3); // the left comes near, the front turns right
+      const [, yu] = middle(glyphs({ yaw: 0, pitch: 25 }));
+      expect(yu).toBeLessThan(y0 - 3); // the lower half comes near, the front turns up
+      const [xb, yb] = middle(glyphs({ yaw: 25, pitch: 25 }));
+      expect(xb).toBeLessThan(x0 - 3);
+      expect(yb).toBeLessThan(y0 - 3);
+    });
+
+    it('curves, foreshortens and slants the glyphs as the sphere does (FR1.1)', () => {
+      const up = glyphs({ yaw: 0, pitch: 25 });
+      expect(Math.sign(angle(up[0].m))).toBe(-Math.sign(angle(up.at(-1).m))); // an arc over the turned front
+      expect(Math.abs(angle(up[0].m))).toBeGreaterThan(0.05);
+      const side = glyphs({ yaw: -25, pitch: 0 }); // the name moves right: its right end runs round toward the rim
+      expect(width(side.at(-1).m)).toBeLessThan(width(side[0].m));
+      const both = glyphs({ yaw: 25, pitch: 25 });
+      expect(Math.abs(angle(both[4].m))).toBeGreaterThan(0.02); // turned on screen: roll
+    });
+
+    it('fades a glyph as it turns to the back of the sphere, and hides it behind (FR1.1)', () => {
+      const long = { ...s1, lines: ['x'.repeat(60)] }; // packed to the widest span the front holds
+      expect(glyphs(FACING, long).every((g) => g.alpha > 0)).toBe(true);
+      const turned = glyphs({ yaw: 25, pitch: 0 }, long);
+      expect(turned.at(-1).alpha).toBe(1); // the end turned toward the front
+      expect(turned[0].alpha).toBeLessThan(1); // the end turned toward the rim
+      expect(turned.every((g) => g.alpha >= 0 && g.alpha <= 1)).toBe(true);
+    });
+
+    it('keeps one or two lines centred on the sphere, one above and one below, never more than two (FR1.2)', () => {
+      const two = glyphs(FACING, { ...s1, lines: ['developer ·', '9c1d'] });
+      const tops = two.filter((g) => g.m[5] < s1.cy);
+      expect(tops.map((g) => g.ch).join('')).toBe('developer ·'); // the first line is the upper one
+      expect(
+        two
+          .filter((g) => g.m[5] > s1.cy)
+          .map((g) => g.ch)
+          .join('')
+      ).toBe('9c1d');
+      expect(glyphs(FACING, { ...s1, lines: ['a', 'b', 'c'] }).map((g) => g.ch)).toEqual(['a', 'b']);
+      const long = glyphs(FACING, { ...s1, lines: ['x'.repeat(40)] });
+      expect(long.at(-1).m[4] - long[0].m[4]).toBeLessThan(2 * s1.r); // packed to stay on the sphere
+    });
+
+    it('shows a short display name: no leading aidlc-, no trailing -agent, the id kept (FR1.3)', () => {
+      expect(sphereName('aidlc-developer-agent · 9c1d')).toBe('developer · 9c1d');
+      expect(sphereName('Explore · a3f9')).toBe('Explore · a3f9');
+      expect(sphereName('Main agent')).toBe('Main agent');
+    });
+
+    it('keeps the text at least the minimum size and never mirrored or upside down at any tilt (FR1.3)', () => {
+      expect(sphereLabel({ ...s1, r: 8, z: 0.2 }, FACING, m6).size).toBeGreaterThanOrEqual(SPHERE_LABEL_MIN);
+      for (let yaw = -25; yaw <= 25; yaw += 5)
+        for (let pitch = -25; pitch <= 25; pitch += 5) {
+          const gs = glyphs({ yaw, pitch }).filter((g) => g.alpha > 0);
+          for (const { m } of gs) {
+            expect(det(m)).toBeGreaterThan(0); // not mirrored
+            expect(m[0]).toBeGreaterThan(0); // reads left to right
+          }
+          for (let i = 1; i < gs.length; i++) expect(gs[i].m[4]).toBeGreaterThan(gs[i - 1].m[4]); // in order across
+        }
+    });
+
+    it('eases with the ring: a mid-ease tilt places each glyph between the two ends (FR1.4)', () => {
+      const [a, mid, b] = [5, 15, 25].map((yaw) => glyphs({ yaw, pitch: 10 }));
+      mid.forEach(({ m }, i) => {
+        expect(m[4]).toBeGreaterThanOrEqual(Math.min(a[i].m[4], b[i].m[4]) - 1e-9);
+        expect(m[4]).toBeLessThanOrEqual(Math.max(a[i].m[4], b[i].m[4]) + 1e-9);
+      });
+    });
+
+    it('draws every name glyph by glyph on its sphere in a frame, each in its own map (FR1.1)', () => {
+      const { ctx, s } = oneFrame();
+      const text = ctx.calls
+        .filter((c) => c[0] === 'fillText')
+        .map((c) => c[1])
+        .join('');
+      for (const line of s.lines) expect(text).toContain(line);
+      expect(count(ctx, 'transform')).toBeGreaterThanOrEqual(s.lines.join('').length);
+    });
+  });
+
+  describe('two-layer network (FR2.1–FR2.4)', () => {
+    const turnOf = (pts0, pts1, axis) =>
+      pts0.reduce((sum, p, i) => {
+        const q = pts1[i];
+        const c = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+        return sum + c[0] * axis[0] + c[1] * axis[1] + c[2] * axis[2];
+      }, 0);
+
+    it('turns the wireframe and the free dots in opposite directions about different axes (FR2.1)', () => {
+      const seed = 1234;
+      const ax = netAxes(seed);
+      expect(Math.abs(ax.net.axis.reduce((s, v, i) => s + v * ax.dots.axis[i], 0))).toBeLessThan(0.95);
+      const [a, b] = [sphereNet(seed, 10), sphereNet(seed, 10.5)];
+      expect(a.dots.length).toBeGreaterThan(0);
+      expect(turnOf(a.nodes, b.nodes, ax.net.axis)).toBeGreaterThan(0);
+      expect(turnOf(a.dots, b.dots, ax.dots.axis)).toBeLessThan(0);
+    });
+
+    it('gives two spheres with different names their own axes and phase (FR2.2)', () => {
+      const [a, b] = [netAxes(11), netAxes(12)];
+      expect(a.net.axis).not.toEqual(b.net.axis);
+      expect(a.net.phase).not.toBe(b.net.phase);
+    });
+
+    it('lets each node wander a little on the unit sphere, its edges still joining the same nodes (FR2.3)', () => {
+      const seed = 77;
+      const start = sphereNet(seed, 0, false);
+      for (const t of [3, 17, 60, 240]) {
+        const now = sphereNet(seed, t, false);
+        expect(now.edges).toEqual(start.edges);
+        now.nodes.forEach((p, i) => {
+          expect(Math.hypot(...p)).toBeCloseTo(1, 9);
+          const dot = p.reduce((s, v, k) => s + v * start.nodes[i][k], 0);
+          expect(Math.acos(Math.min(1, dot))).toBeLessThanOrEqual(NET_WANDER + 1e-9);
+        });
+      }
+      expect(sphereNet(seed, 30, false).nodes).not.toEqual(start.nodes); // it does move
+    });
+
+    it('holds the networks and the names still under reduced motion (FR2.4)', () => {
+      const scene = buildScene(
+        { agents: [{ id: 'main:s1', label: null, name: 'Main agent', harness: 'claude', active: true, count: 1 }], files: [], touches: [] },
+        { name: nm6 }
+      );
+      const shot = (now) => {
+        const ctx = stubCtx();
+        drawFrame(ctx, scene, still6, geo6, theme6, now, { motion: false, tilt: DEFAULT_TILT });
+        return ctx.calls.filter((c) => ['moveTo', 'lineTo', 'arc', 'fillText', 'translate'].includes(c[0])).map((c) => c.join(','));
+      };
+      expect(shot(NOW + 1234)).toEqual(shot(NOW));
+    });
+
+    // The person: "the dots and lines in the sphere should follow the tilt as well".
+    it('turns the wireframe and the dots with the ring’s tilt away from the default (US-0427)', () => {
+      const scene = buildScene(one, { name: nm6 });
+      const net = (tilt) => {
+        const ctx = stubCtx();
+        const [s] = drawFrame(ctx, scene, still6, geo6, theme6, NOW, { motion: false, tilt });
+        // the sphere's own short segments inside it, in sphere-relative screen units (the projection moves its centre)
+        let from = null;
+        const out = [];
+        for (const c of ctx.calls) {
+          if (c[0] === 'moveTo') from = c.slice(1);
+          if (c[0] === 'lineTo' && from) out.push([from, c.slice(1)]);
+        }
+        return { s, segs: out };
+      };
+      const a = net(DEFAULT_TILT);
+      const b = net(DEFAULT_TILT);
+      const c = net({ yaw: 20, pitch: -10 });
+      expect(b.segs).toEqual(a.segs); // the same tilt draws the same net
+      expect(c.segs.length).toBeGreaterThan(0);
+      expect(c.segs.slice(0, 20)).not.toEqual(a.segs.slice(0, 20));
+    });
   });
 });

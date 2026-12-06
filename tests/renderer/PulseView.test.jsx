@@ -150,6 +150,17 @@ describe('PulseView', () => {
     vi.unstubAllGlobals();
   });
 
+  it('draws at the screen’s device pixels on a retina screen, in CSS-pixel coordinates (US-0427)', async () => {
+    vi.stubGlobal('devicePixelRatio', 2);
+    mount();
+    await settle();
+    const canvas = screen.getByTestId('pulse-canvas');
+    expect([canvas.width, canvas.height]).toEqual([2 * 1080, 2 * 720]);
+    const set = ctx.calls.filter((c) => c[0] === 'setTransform').at(-1);
+    expect(set.slice(1)).toEqual([2, 0, 0, 2, 0, 0]);
+    vi.unstubAllGlobals();
+  });
+
   it('keeps the stage the same size with the terminal open or closed, down to the foot bar (step 16)', async () => {
     vi.stubGlobal(
       'ResizeObserver',
@@ -182,6 +193,16 @@ describe('PulseView', () => {
       // less the legend and the footer strip, 0 px each in jsdom with no stylesheet margins (US-0419, US-0063)
       expect(await stageHeight(true)).toBe('786px');
       expect(await stageHeight(false)).toBe('786px');
+      // US-0427: a window made shorter moves the foot bar up without resizing anything observed; the stage (and so the
+      // canvas, the only place the ring is drawn) still ends above it, never under the terminal or past the window
+      rects['terminal-footbar'] = { top: 700, height: 28 };
+      act(() => window.dispatchEvent(new Event('resize')));
+      expect(screen.getByTestId('pulse-canvas').parentElement.style.height).toBe('586px');
+      // US-0427: a notice that appears above pushes the stage down without resizing anything observed (the person's
+      // screenshot: the ring under the terminal and past the window's bottom); the stage refits to end above the foot bar
+      rects['pulse-stage'] = { top: 200, height: 0 };
+      await act(async () => document.body.append(document.createElement('div'))); // the observer refits after this
+      expect(screen.getByTestId('pulse-canvas').parentElement.style.height).toBe('486px');
     } finally {
       HTMLElement.prototype.getBoundingClientRect = orig;
       shell.remove();
@@ -646,6 +667,7 @@ describe('PulseView zoom (US-0421)', () => {
   const level = () => screen.getByTestId('pulse-zoom-level').textContent;
   // The frame's centre translate is the first one after the last full-stage fill (file labels translate later).
   const lastTranslate = () => {
+    act(() => vi.advanceTimersByTime(50)); // US-0427 FR3.4: a pointer change draws on the loop's next due tick (16 ms ticks, 33 ms cap)
     const start = ctx.calls.findLastIndex((c) => c[0] === 'clearRect' && c[1] === 0 && c[2] === 0);
     return ctx.calls
       .slice(start)
@@ -966,13 +988,68 @@ describe('PulseView frame rate (US-0083)', () => {
       pointAt(QUIET, (f) => f.path === 'src/a.js')
     );
     expect(screen.getByTestId('pulse-tooltip').textContent).toContain('src/a.js');
+    act(() => vi.advanceTimersByTime(40)); // US-0427 FR3.4: the change wakes the loop, which draws on its next tick
     expect(draws()).toBeGreaterThan(n);
     n = draws();
     const start = pointOnRing();
     fireEvent.pointerDown(canvas, { ...start, pointerId: 3, button: 0 });
     fireEvent.pointerMove(canvas, { ...start, clientX: start.clientX + 40, pointerId: 3 });
+    act(() => vi.advanceTimersByTime(40));
     expect(draws()).toBeGreaterThan(n);
     expect(Number(canvas.dataset.yaw)).not.toBe(DEFAULT_TILT.yaw);
+  });
+
+  // US-0427 FR3.4: hover, drag, tilt and zoom feed one long-lived loop; they never tear it down or draw out of turn.
+  it('keeps the loop running through hover, tilt, pan and zoom, never drawing two frames within 33 ms (US-0427 FR3.4)', async () => {
+    mount();
+    await settle();
+    act(() => vi.advanceTimersByTime(100));
+    const cancel = vi.spyOn(window, 'cancelAnimationFrame');
+    const canvas = screen.getByTestId('pulse-canvas');
+    const at = [];
+    let n = draws();
+    const step = (fn) => {
+      act(fn);
+      act(() => vi.advanceTimersByTime(8));
+      if (draws() > n) at.push(Date.now());
+      n = draws();
+    };
+    const ring = pointOnRing();
+    for (let i = 0; i < 6; i++) {
+      step(() => fireEvent.pointerMove(canvas, { clientX: 500 + i, clientY: 300 }));
+      step(() => fireEvent.pointerDown(canvas, { ...ring, pointerId: 7, button: 0 }));
+      step(() => fireEvent.pointerMove(canvas, { ...ring, clientX: ring.clientX + 20 + i * 5, pointerId: 7 }));
+      step(() => fireEvent.pointerUp(canvas, { ...ring, clientX: ring.clientX + 20 + i * 5, pointerId: 7 }));
+      step(() => fireEvent.keyDown(canvas, { key: i % 2 ? '-' : '+' }));
+      step(() => fireEvent.pointerDown(canvas, { clientX: 20, clientY: 20, pointerId: 8, button: 0 }));
+      step(() => fireEvent.pointerMove(canvas, { clientX: 40 + i, clientY: 30, pointerId: 8 }));
+      step(() => fireEvent.pointerUp(canvas, { clientX: 40 + i, clientY: 30, pointerId: 8 }));
+    }
+    expect(cancel).not.toHaveBeenCalled();
+    expect(at.length).toBeGreaterThan(5);
+    for (let i = 1; i < at.length; i++) expect(at[i] - at[i - 1]).toBeGreaterThanOrEqual(33);
+    cancel.mockRestore();
+  });
+
+  it('wakes a settled loop on a pointer change, drawing on its next tick rather than at once (US-0427 FR3.4)', async () => {
+    mount(QUIET);
+    await settle();
+    act(() => vi.advanceTimersByTime(100));
+    const canvas = screen.getByTestId('pulse-canvas');
+    const raf = vi.spyOn(window, 'requestAnimationFrame');
+    const n = draws();
+    fireEvent.pointerMove(
+      canvas,
+      pointAt(QUIET, (f) => f.path === 'src/a.js')
+    );
+    expect(draws()).toBe(n); // not drawn out of turn
+    expect(raf).toHaveBeenCalled(); // but woken
+    act(() => vi.advanceTimersByTime(40));
+    expect(draws()).toBeGreaterThan(n);
+    const settled = draws();
+    act(() => vi.advanceTimersByTime(1000));
+    expect(draws()).toBe(settled); // and settles again
+    raf.mockRestore();
   });
 
   it('under reduced motion draws one still frame for a layout change, with no ease (FR5.1)', async () => {
