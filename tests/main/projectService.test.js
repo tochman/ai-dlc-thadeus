@@ -15,6 +15,7 @@ import {
   readActiveSpace
 } from '../../src/main/projectService.js';
 import { viewsFor } from '../../src/shared/frameworkViews.js';
+import { isFinished } from '../../src/shared/intentArchive.js';
 import { t } from '../../src/shared/i18n.js';
 
 const FIXTURES = path.resolve(__dirname, '../fixtures');
@@ -242,6 +243,18 @@ describe('projectService archived intents (US-0513)', () => {
     await fs.writeFile(path.join(base, 'intents.json'), JSON.stringify([{ uuid: 'u', slug: 'a', dirName: '261120-a', status: 'in-flight' }]));
     await fs.appendFile(path.join(base, '261120-a/audit/host-1.md'), event('2026-11-22T08:00:00Z', 'WORKFLOW_UNARCHIVED'));
     expect((await byName(root))['261120-a']).toMatchObject({ status: 'in-flight', parked: true, parkedStage: 'code-generation' });
+  });
+
+  it('US-0087 AC4: an intent whose state file says Completed is finished and carries no parked mark, even if intents.json still says in-flight', async () => {
+    const audit = event('2026-11-20T08:00:00Z', 'WORKFLOW_PARKED', { Stage: 'build-and-test' });
+    const root = await projectWith({
+      '261120-done': { row: 'in-flight', state: 'Completed', audit },
+      '261120-open': { row: 'in-flight', state: 'Running', audit }
+    });
+    const list = await byName(root);
+    expect(isFinished(list['261120-done'])).toBe(true);
+    expect(list['261120-done'].parked).toBe(false);
+    expect(list['261120-open'].parked).toBe(true);
   });
 
   it('no question and no handoff from an archived intent waits (AC1.2.4)', async () => {

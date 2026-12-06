@@ -81,6 +81,13 @@ describe('parseState', () => {
     expect(parseState('## Project Information\n- **Project Type**:\n')).toMatchObject({ projectType: null, constructionIteration: null });
   });
 
+  it('reads the parked mark and its stage from Runtime State, and not parked without them (US-0087 AC2, AC3)', () => {
+    const s = parseState('## Runtime State\n- **Revision Count**: 0\n\n- **Parked**: 2026-11-28T19:42:33Z\n\n- **Parked At Stage**: code-generation\n');
+    expect(s).toMatchObject({ parked: true, parkedStage: 'code-generation' });
+    expect(parseState('## Runtime State\n- **Parked**: false\n- **Parked At Stage**: code-generation\n')).toMatchObject({ parked: false, parkedStage: null });
+    expect(parseState('## Runtime State\n- **Revision Count**: 0\n')).toMatchObject({ parked: false, parkedStage: null });
+  });
+
   it('reads depth, test strategy and every checkbox status (FR3.1, FR3.2)', () => {
     const s = parseState(read(path.join(epic29, 'aidlc-state.md')));
     expect(s).toMatchObject({ depth: 'Minimal', testStrategy: 'Minimal', scope: 'express', plan: null, currentStage: 'build-and-test' });

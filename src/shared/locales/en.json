@@ -227,6 +227,13 @@
     "active": "Active",
     "parked": "Parked at {stage}",
     "park": "Park",
+    "parkAlready": "The intent is already parked.",
+    "parkFailed": "Park did not go through, and AI-DLC gave no reason.",
+    "unpark": {
+      "notParked": "The intent is not parked.",
+      "agentWorking": "An agent is still working. Wait until it stops, then resume.",
+      "failed": "Unpark did not go through, and AI-DLC gave no reason."
+    },
     "rename": {
       "open": "Rename",
       "label": "Display name",
@@ -340,6 +347,7 @@
     "tabsLabel": "Intent views",
     "mode": {
       "live": "Live",
+      "parked": "Parked",
       "complete": "Done",
       "archived": "Archived"
     },
@@ -377,7 +385,8 @@
       "notParked": "The intent is not parked and cannot be handed off to another harness.",
       "noCommand": "The selected harness has no usable AI-DLC command. The intent remains parked.",
       "sourceWorking": "The source harness is still working. Park and finish work there before switching.",
-      "handoffStatus": "Switched from {source} to {destination}"
+      "handoffStatus": "Switched from {source} to {destination}",
+      "parkRunning": "Park or unpark is running — wait until it is done"
     },
     "files": {
       "label": "Artifacts",

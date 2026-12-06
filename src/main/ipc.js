@@ -28,7 +28,7 @@ import { readTranscriptContext } from './contextSize.js';
 import { loadTokenHistory } from './tokenHistory.js';
 import { loadRework } from './rework.js'; // US-1301
 import { loadSavings, sessionCalls, setDismissed } from './savings.js'; // US-1302
-import { HANDOFF_DEFAULTS, createHandoffController } from './sessionHandoff.js';
+import { HANDOFF_DEFAULTS, createHandoffController, parkRequest } from './sessionHandoff.js';
 import { loadAgentProgress, loadSpeckitProgress } from './agentProgress.js';
 import { notifyEvent, notifyQuestions } from './notify.js';
 import { agentName, summarizeLedger } from './parsers/ledger.js';
@@ -548,6 +548,7 @@ let agent = null;
 let installer = null;
 let handoff = null; // US-0213
 let agentStore = null;
+let agentChannel = null; // US-0087: to find a working agent's tab
 let pulseHub = null; // US-0418
 
 /** BR7.15: the harnesses a project uses: its folder markers, or an agent tab of it opened in this app run. */
@@ -571,6 +572,7 @@ function agentWiring() {
   const userData = app.getPath('userData');
   const timing = createTimingLog({ dir: path.join(userData, 'logs'), on: process.env.THADEUS_TIMING === '1' });
   const channel = createAgentChannel({ root: path.join(userData, 'agent-channel') });
+  agentChannel = channel;
   const questionsOf = (projectId) => projects.get(projectId)?.questions ?? [];
   const store = createAgentEventStore({
     channel,
@@ -994,6 +996,31 @@ async function planningAction(projectId, action, hashes) {
 // Archive and unarchive (US-0513). One run at a time per project folder, whichever window started it (FR4.4).
 const archiving = new Set(); // roots with a run going on
 const WORKING_STATES = new Set(['working', 'tool', 'writing', 'thinking']); // agentActivity.js: a chat at work now
+const agentBusy = (projectId) => (agentStore?.activity(projectId) ?? []).some((r) => WORKING_STATES.has(r.state));
+
+/**
+ * US-0087 AC2: a park marker alone does not stop a working agent; its tab also gets the US-0039 park request, so it
+ * stops at its next step boundary. ponytail: typed into every working agent tab of the project, as one project runs one
+ * AI-DLC workflow at a time; pick the tab by intent if two tabs ever work on different intents.
+ */
+function askWorkingAgentsToPark(projectId) {
+  for (const row of agentStore?.activity(projectId) ?? []) {
+    const text = WORKING_STATES.has(row.state) && parkRequest(row.harness);
+    const ptyId = text && agentChannel?.ptyOf(row.sessionId);
+    if (!ptyId) continue;
+    try {
+      writeSession(ptyId, `${text}\r`);
+    } catch (err) {
+      console.warn('[park] park request not typed:', err.message);
+    }
+  }
+}
+
+/** US-0087 AC3, AC5: every intent re-read with a fresh `aidlc engine status`, for park and unpark to decide on. */
+async function freshIntents(p) {
+  p.parkStatus = await readParkStatus(p.root);
+  return withParkStatus(await loadIntentList(p.root, p.space), p.parkStatus).intents;
+}
 
 /**
  * US-0513 FR1.4, FR1.5: why `dirName` cannot be archived now, from what main itself sees (agent tabs, waiting
@@ -1005,7 +1032,7 @@ async function archiveBlock(projectId, p, space, dirName) {
   if (!intent?.active || intent.status !== 'in-flight') return null;
   const running = hasAgentSession(projectId);
   const code = workBlock({
-    busy: (agentStore?.activity(projectId) ?? []).some((r) => WORKING_STATES.has(r.state)),
+    busy: agentBusy(projectId),
     asking: running && (p.questions ?? []).some((q) => !startedWith.has(q.id)),
     running,
     activeIntent: intent,
@@ -1227,13 +1254,16 @@ const handlers = {
   // US-0510 FR4.2, FR4.3: park the active intent, or unpark one (switching to it first); the list reloads on project:changed.
   'intents:park': async (_event, projectId) => {
     const p = project(projectId);
+    // US-0087 AC5: a fresh read, so a second click on an intent that is already parked writes no second event.
+    if ((await freshIntents(p)).find((i) => i.active)?.parked) return { ok: false, error: t('intents.parkAlready') };
     const res = await park(p.root);
+    if (res.ok) askWorkingAgentsToPark(projectId);
     await refreshParkStatus(projectId);
     return res;
   },
   'intents:unpark': async (_event, projectId, dirName, destinationHarness, reportedSourceHarness) => {
     const p = project(projectId);
-    const { intents } = await loadIntentList(p.root, p.space, []);
+    const intents = await freshIntents(p); // US-0087 AC3: never a cached list without the park status
     const known = intents.filter((i) => !i.missingOnDisk).map((i) => i.dirName);
     const activeIntent = intents.find((i) => i.active) ?? null;
     const destination = selectableHarness(destinationHarness);
@@ -1246,6 +1276,9 @@ const handlers = {
       (activeIntent?.status === 'in-flight' && !activeIntent.parked && Date.now() - (activeIntent.activityAt ?? 0) < ELSEWHERE_MS)
     );
     const target = intents.find((i) => i.dirName === dirName);
+    // US-0087 AC3, AC5: an unknown name still reaches unpark's own check, which throws (NFR4).
+    if (target && target.parked !== true) return { ok: false, error: t('intents.unpark.notParked'), switched: false };
+    if (agentBusy(projectId)) return { ok: false, error: t('intents.unpark.agentWorking'), switched: false };
     const res = await unpark(p.root, dirName, {
       activeDirName: activeIntent?.dirName ?? null,
       known,

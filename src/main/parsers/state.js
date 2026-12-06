@@ -45,6 +45,9 @@ export function parseState(text) {
   const info = sections['Project Information'] || {};
   const scopeCfg = sections['Scope Configuration'] || {};
   const current = sections['Current Status'] || {};
+  const runtime = sections['Runtime State'] || {};
+  // US-0087 AC2, AC3: AI-DLC's park writes `Parked` (a time) and `Parked At Stage`; unpark removes them.
+  const parked = !!runtime.Parked && !/^(false|no|none)$/i.test(runtime.Parked);
   return {
     sections,
     project: info.Project ?? null,
@@ -52,7 +55,9 @@ export function parseState(text) {
     // A custom plan's name; Scope then holds the base plan it was built on.
     plan: info.Plan || null,
     projectType: info['Project Type'] || null, // US-0509 FR2.5
-    constructionIteration: sections['Runtime State']?.['Construction Iteration'] || null, // US-0509 FR4.1
+    constructionIteration: runtime['Construction Iteration'] || null, // US-0509 FR4.1
+    parked,
+    parkedStage: (parked && runtime['Parked At Stage']) || null,
     startDate: info['Start Date'] ?? null,
     depth: scopeCfg.Depth ?? null,
     testStrategy: scopeCfg['Test Strategy'] ?? null,
