@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { priceTokens, repriceMap } from '../../src/main/reprice.js';
+import { priceTokens, priceTokensDetailed, repriceMap, repriceModel } from '../../src/main/reprice.js';
 import { summarizeLedger } from '../../src/main/parsers/ledger.js';
 import { shardCosts } from '../../src/main/parsers/auditCost.js';
 import { mergeAudits } from '../../src/main/parsers/audit.js';
@@ -34,10 +34,41 @@ describe('priceTokens (US-0211 FR2.1, FR2.3)', () => {
     expect(priceTokens('sonnet-5-5', t, RATES)).toBeCloseTo((30 * 2 + 3000 * 10 + 1.2 * M * 0.1 + 6000 * 2.5) / M, 10);
   });
 
-  it('gives null for a model with no rate, and never borrows another row (AC1.3.3)', () => {
+  it('gives null for a model with no rate and no row of its family to estimate from (AC1.3.3, US-0090 AC4)', () => {
     expect(priceTokens('claude-haiku-5-5', { input: M }, RATES)).toBeNull();
-    expect(priceTokens('opus-5', { input: M }, RATES)).toBeNull();
     expect(priceTokens('opus-5-5', { input: M }, null)).toBeNull();
+  });
+});
+
+describe('estimated prices for models without a rate (US-0090 AC1, AC2, AC4)', () => {
+  const FAMILY = {
+    'opus-5-5': { input: 5, output: 25, cacheWrite5m: 6, cacheWrite1h: 10, cacheRead: 0.5, source: 'app' },
+    'opus-4-1': { input: 15, output: 75, cacheWrite5m: 18, cacheWrite1h: 30, cacheRead: 1.5, source: 'app' },
+    'sonnet-5-5': { input: 3, output: 15, cacheWrite5m: 3.75, cacheWrite1h: 6, cacheRead: 0.3, source: 'app' },
+    'haiku-5-5': { input: 1, output: 5, cacheWrite5m: 1.25, cacheWrite1h: 2, cacheRead: 0.1, source: 'app' }
+  };
+
+  it('prices an unknown Claude model from the dearest row of its family, marked estimated (AC1)', () => {
+    expect(priceTokensDetailed('claude-opus-9', { input: M, output: M }, FAMILY)).toEqual({ usd: 15 + 75, estimated: true });
+    expect(priceTokens('claude-opus-9', { input: M }, FAMILY)).toBe(15);
+    expect(repriceModel('claude-opus-9', { tokens: { input: M } }, FAMILY)).toEqual({ currentUsd: 15, source: 'estimate', key: 'opus-9' });
+  });
+
+  it('prices any other model (opencode) at the sonnet rate, marked estimated (AC2)', () => {
+    expect(priceTokensDetailed('gpt-5', { input: M, output: M }, FAMILY)).toEqual({ usd: 18, estimated: true });
+    const r = repriceMap({ 'gpt-5': { tokens: { input: M } }, 'opus-5-5': { tokens: { input: M } } }, FAMILY);
+    expect(r).toEqual({ usd: 3 + 5, missing: 0, estimated: ['gpt-5'] });
+  });
+
+  it('leaves a priced model unchanged and not estimated (AC4)', () => {
+    expect(priceTokensDetailed('claude-opus-5-5', { input: M }, FAMILY)).toEqual({ usd: 5, estimated: false });
+    expect(repriceModel('opus-5-5', { tokens: { input: M } }, FAMILY).source).toBe('app');
+  });
+
+  it('gives null with an empty or missing table (AC4)', () => {
+    expect(priceTokensDetailed('gpt-5', { input: M }, {})).toBeNull();
+    expect(priceTokensDetailed('claude-opus-9', { input: M }, null)).toBeNull();
+    expect(repriceMap({ 'gpt-5': { tokens: { input: M } } }, {})).toEqual({ usd: null, missing: 1, estimated: [] });
   });
 });
 
@@ -51,9 +82,9 @@ describe('repriceMap (US-0211 FR2.3, AC1.5.1)', () => {
     );
   });
   it('is null when no model in it has a rate, and ignores rows without tokens', () => {
-    expect(repriceMap({ 'claude-haiku-5-5': ledger.byModel['claude-haiku-5-5'] }, RATES)).toEqual({ usd: null, missing: 1 });
-    expect(repriceMap({ '<synthetic>': { tokens: {} } }, RATES)).toEqual({ usd: null, missing: 0 });
-    expect(repriceMap(undefined, RATES)).toEqual({ usd: null, missing: 0 });
+    expect(repriceMap({ 'claude-haiku-5-5': ledger.byModel['claude-haiku-5-5'] }, RATES)).toEqual({ usd: null, missing: 1, estimated: [] });
+    expect(repriceMap({ '<synthetic>': { tokens: {} } }, RATES)).toEqual({ usd: null, missing: 0, estimated: [] });
+    expect(repriceMap(undefined, RATES)).toEqual({ usd: null, missing: 0, estimated: [] });
   });
 });
 

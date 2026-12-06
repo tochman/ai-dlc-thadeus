@@ -7,9 +7,12 @@ import { isArchived } from '../shared/intentArchive.js';
 import { t } from '../shared/i18n.js';
 import { writeAtomic } from './fileWrite.js';
 import { readJsonSafe, resolveInRoot } from './projectAccess.js';
-import { modelKey, normalizeModel, priceTokens } from './reprice.js';
+import { modelKey, normalizeModel, priceTokens as anyPrice } from './reprice.js';
 import { stageAttempts } from './rework.js';
 import { readTranscriptCalls } from './tokenHistory.js';
+
+/** US-0090: a saving is never quoted from an estimated rate (US-1302 NFR2), so only a model's own row prices it here. */
+const priceTokens = (model, tokens, rates) => (normalizeModel(model, rates) ? anyPrice(model, tokens, rates) : null);
 
 const MIN_RUNS = 3; // FR2.4 [Q3]
 const MAX_REJECTED_SHARE = 0.1; // FR2.3

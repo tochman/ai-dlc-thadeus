@@ -90,6 +90,35 @@ describe('CostTab current prices (US-0211)', () => {
     expect(screen.getByTestId('cost-tab-total').textContent).toBe('$1.00');
   });
 
+  it('marks an estimated model price and the total built on it (US-0090 AC3, AC4)', () => {
+    const tokens = { input: 1000, output: 0, cacheWrite: 0, cacheRead: 0 };
+    const rows = [
+      { name: 'gpt-5', usd: 0.5, totalTokens: 1000, tokens, missingPrice: false, currentUsd: 0.25, source: 'estimate', key: 'gpt-5' },
+      { name: 'opus-5-5', usd: 1, totalTokens: 1000, tokens, missingPrice: false, currentUsd: 1, source: 'project', key: 'opus-5-5' }
+    ];
+    const { container } = render(<CostTable title="Per modell" rows={rows} totalUsd={1.5} testId="m" />);
+    const gpt = within(container).getByText('gpt-5').closest('tr');
+    expect(within(gpt).getByText('uppskattning')).toBeTruthy();
+    expect(gpt.cells[1].textContent).toBe('registrerat $0.50 · till dagens priser ≈$0.25');
+    expect(focusTip(gpt.cells[1])).toBe(i18n.t('cost.estimate.tip'));
+    const opus = within(container).getByText('opus-5-5').closest('tr');
+    expect(opus.cells[1].textContent).toBe('$1.00');
+    expect(focusTip(opus.cells[1])).toBe('');
+    cleanup();
+    renderTab({ total: { ...intentCost.total, currentEstimated: 1 } });
+    const total = screen.getByTestId('cost-tab-total');
+    expect(total.textContent).toMatch(/· till dagens priser ≈\$\d+\.\d\d$/);
+    expect(focusTip(total)).toBe(i18n.t('cost.estimate.tip'));
+  });
+
+  it('marks a recorded figure that was estimated (opencode without its own cost) (US-0090 AC3)', () => {
+    const plain = summarizeLedger(ledger, [intent]).perIntent[intent.dirName];
+    render(
+      <CostTab cost={{ available: true }} intentCost={{ ...plain, total: { ...plain.total, estimated: true } }} pipeline={{ phases: [] }} models={null} />
+    );
+    expect(screen.getByTestId('cost-tab-total').textContent).toBe('≈$1.00');
+  });
+
   it('reads in English too (AC1.4.4)', async () => {
     await i18n.changeLanguage('en');
     try {

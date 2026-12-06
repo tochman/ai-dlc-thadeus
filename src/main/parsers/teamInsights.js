@@ -20,6 +20,7 @@ export function intentRows({ intents = [], perIntent = {}, stories = {}, prs = [
       machines: (c?.machines ?? []).map((m) => m.host),
       author: prs.find((p) => p.story === own[0])?.author ?? null,
       usd: c?.total?.usd ?? 0,
+      estimated: c?.total?.estimated === true, // US-0090 AC3: part of the cost is estimated
       reworkUsd: c?.rework?.total?.usd ?? 0,
       models: (c?.byModel ?? []).map((m) => m.name),
       hints: hints.filter((h) => h.intent === i.dirName).length,
@@ -39,6 +40,7 @@ function figures(key, label, rows) {
     label,
     intents: rows.length,
     usd,
+    estimated: rows.some((r) => r.estimated),
     reworkUsd,
     reworkShare: usd > 0 ? reworkUsd / usd : null,
     stories,

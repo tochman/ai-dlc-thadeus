@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { opencodeNodes } from '../../src/main/parsers/opencodeUsage.js';
+import { costOf } from '../../src/main/parsers/ledger.js';
 import { readOpencodeActivityRecords, readOpencodeMessages } from '../../src/main/opencodeDb.js';
 
 const msg = (at, extra = {}) => ({
@@ -40,6 +41,17 @@ describe('opencodeNodes (US-0058 FR1)', () => {
     expect(opencodeNodes([msg(150)], [a], rates)['intent:a'].totals.usd).toBeCloseTo(0.0001, 10);
     expect(opencodeNodes([msg(150, { model: 'free-model' })], [a], rates)['intent:a'].totals.usd).toBe(0);
     expect(opencodeNodes([msg(150)], [a])['intent:a'].totals.usd).toBe(0);
+  });
+
+  it('estimates a cost for a model opencode gave 0 USD and the table has no rate for, marked estimated (US-0090 AC1, AC3)', () => {
+    const rates = { 'sonnet-5-5': { input: 3, output: 15, cacheWrite5m: 3.75, cacheWrite1h: 6, cacheRead: 0.3 } };
+    const node = opencodeNodes([msg(150, { model: 'gpt-5', cost: 0 })], [a], rates)['intent:a'];
+    expect(node.totals.usd).toBeGreaterThan(0);
+    expect(node.totals.estimatedUsd).toBe(node.totals.usd);
+    expect(costOf(node.byModel['gpt-5']).estimated).toBe(true);
+    const recorded = opencodeNodes([msg(150, { model: 'gpt-5', cost: 0.5 })], [a], rates)['intent:a'];
+    expect(recorded.totals.estimatedUsd).toBeUndefined();
+    expect(costOf(recorded.totals).estimated).toBe(false);
   });
 
   it('a message before any stage event has no stage entry, only totals', () => {

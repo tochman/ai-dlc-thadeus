@@ -42,6 +42,19 @@ describe('intentRows (US-1307 FR1.1, FR1.2)', () => {
   });
 });
 
+describe('estimated cost in the team rows (US-0090 AC3)', () => {
+  const input = { ...INPUT, perIntent: { ...INPUT.perIntent, b: { ...cost(4, 2, ['linux']), total: { usd: 4, estimated: true } } } };
+
+  it('marks an intent and every group holding it as estimated, and leaves confirmed costs unmarked', () => {
+    const rows = intentRows(input);
+    expect(rows.map((r) => r.estimated)).toEqual([false, true, false]);
+    expect(groupRows(rows, 'team')[0].estimated).toBe(true);
+    const byMachine = Object.fromEntries(groupRows(rows, 'machine').map((g) => [g.key, g.estimated]));
+    expect(byMachine).toEqual({ mac: false, linux: true, null: false });
+    expect(groupRows(intentRows(INPUT), 'team')[0].estimated).toBe(false);
+  });
+});
+
 describe('groupRows (US-1307 FR1, FR1.3, FR2.1, FR2.2)', () => {
   const rows = intentRows(INPUT);
 

@@ -13,7 +13,7 @@ import { locale } from '../shared/i18n.js';
 import { selectableHarness } from '../shared/harnesses.js';
 import Tooltip from './Tooltip.jsx';
 import { Block, DiagonalFrame, TabIn, useEntrance } from './Lcars.jsx';
-import { formatDuration, formatUsd, shortModel, stageTitle } from './format.js';
+import { estimateTip, formatDuration, formatUsd, shortModel, stageTitle } from './format.js';
 import { rollUp as rollUpAiShare } from '../main/parsers/aiShare.js';
 import { AiShareOff, sharePercent, useAiShare } from './StoryCost.jsx';
 import { goodPatterns, groupRows } from '../main/parsers/teamInsights.js';
@@ -462,9 +462,14 @@ function TeamInsights({ insights }) {
               <tr key={g.key ?? '–'} data-testid="velocity-group-row">
                 <td>{label(g)}</td>
                 <td>{g.intents}</td>
-                <td>{formatUsd(g.usd)}</td>
+                {/* US-0090 AC3: "≈" and the estimate tip when part of the group's cost is estimated */}
+                <Tooltip text={estimateTip(g)} focusable>
+                  <td>{formatUsd(g.usd, { estimated: g.estimated })}</td>
+                </Tooltip>
                 <td>{pct(g.reworkShare)}</td>
-                <td>{formatUsd(g.costPerStory)}</td>
+                <Tooltip text={g.costPerStory == null ? undefined : estimateTip(g)} focusable>
+                  <td>{formatUsd(g.costPerStory, { estimated: g.estimated })}</td>
+                </Tooltip>
                 <td>{g.hints}</td>
                 <td>{pct(g.aiShare)}</td>
               </tr>

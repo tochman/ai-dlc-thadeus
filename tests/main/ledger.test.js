@@ -24,7 +24,8 @@ describe('summarizeLedger', () => {
       usd: 4,
       tokens: { input: 3000, output: 1500, cacheWrite: 300, cacheRead: 5000 },
       totalTokens: 9800,
-      missingPrice: false
+      missingPrice: false,
+      estimated: false
     });
     expect(epic02.byStage.map((r) => [r.name, r.usd])).toEqual([
       ['functional-design', 2.5],

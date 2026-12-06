@@ -18,7 +18,10 @@ export const agentName = (name) =>
     .replace(/^aidlc-/, '')
     .replace(/-agent$/, '');
 
-/** One ledger node -> display cost. `missingPrice`: tokens were used but the ledger has no price (FR6.2). */
+/**
+ * One ledger node -> display cost. `missingPrice`: tokens were used but the ledger has no price (FR6.2). `estimated`:
+ * part of the USD comes from an estimated rate (US-0090 AC3, opencode's `estimatedUsd`).
+ */
 export function costOf(node) {
   const t = node?.tokens ?? {};
   const tokens = {
@@ -29,20 +32,20 @@ export function costOf(node) {
   };
   const usd = num(node?.usd);
   const total = tokens.input + tokens.output + tokens.cacheWrite + tokens.cacheRead;
-  return { usd, tokens, totalTokens: total, missingPrice: total > 0 && usd === 0 };
+  return { usd, tokens, totalTokens: total, missingPrice: total > 0 && usd === 0, estimated: num(node?.estimatedUsd) > 0 };
 }
 
 function addCost(a, b) {
   const tokens = {};
   for (const k of Object.keys(a.tokens)) tokens[k] = a.tokens[k] + b.tokens[k];
   const totalTokens = a.totalTokens + b.totalTokens;
-  return { usd: a.usd + b.usd, tokens, totalTokens, missingPrice: a.missingPrice || b.missingPrice };
+  return { usd: a.usd + b.usd, tokens, totalTokens, missingPrice: a.missingPrice || b.missingPrice, estimated: a.estimated || b.estimated };
 }
 
-/** US-0211 AC1.5.1: a `byModel` map's current-price total and how many of its models have no rate. */
+/** US-0211 AC1.5.1, US-0090 AC3: a `byModel` map's current-price total, how many models have no rate, how many are estimated. */
 function current(byModel, rates) {
   const r = repriceMap(byModel, rates);
-  return { currentUsd: r.usd, currentMissing: r.missing };
+  return { currentUsd: r.usd, currentMissing: r.missing, currentEstimated: r.estimated.length };
 }
 
 /** A `byX` map as rows, most expensive first; empty rows (no tokens, no usd) are dropped. `rates`: model rows (US-0211). */
