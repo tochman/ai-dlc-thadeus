@@ -197,7 +197,29 @@ describe('pulse scene adapter', () => {
     const easing = cloudSpheres(scene, NOW + SPHERE_R_MS / 2, prev, true).map((s) => ({ ...s, u: 1 }));
     const calm = { agents: new Map(), bundles: [], files: [] }; // nothing else moving
     expect(isSettled(calm, null, NOW + SPHERE_R_MS / 2, { spheres: easing })).toBe(false); // still easing: not settled
-    expect(isSettled(calm, null, NOW, { spheres: easing.map((x) => ({ ...x, r: x.rt })) })).toBe(true);
+    expect(easing.some((x) => x.alpha !== x.target)).toBe(true); // the new sphere is still fading in at its first frame ...
+    expect(isSettled(calm, null, NOW, { spheres: easing.map((x) => ({ ...x, r: x.rt })) })).toBe(false); // ... so not settled yet
+    expect(isSettled(calm, null, NOW, { spheres: easing.map((x) => ({ ...x, r: x.rt, alpha: x.target })) })).toBe(true); // faded in and sized
+  });
+
+  it('grows a sphere with its activity, always between 85% and 100% of the largest (US-0426 FR2.4)', () => {
+    const counts = { a0: 0, a1: 1, a2: 2, a4: 4, a8: 8 };
+    const snap = {
+      agents: Object.keys(counts).map((id) => ({ id, label: id, group: 'g', active: true, count: counts[id] })),
+      files: [{ path: 'x.js', kind: 'write', weight: 1, deleted: false, lastAt: NOW - 1000, agents: Object.keys(counts) }],
+      touches: Object.entries(counts).flatMap(([agent, n]) =>
+        Array.from({ length: n }, (_, i) => ({ agent, path: 'x.js', kind: 'write', at: NOW - 1000 - i * 10 }))
+      )
+    };
+    const r = Object.fromEntries(cloudSpheres(buildScene(snap, { name }), NOW, [], false).map((s) => [s.name, s.r]));
+    const sizes = ['a0', 'a1', 'a2', 'a4', 'a8'].map((k) => r[k]);
+    const largest = Math.max(...sizes);
+    for (let i = 1; i < sizes.length; i++) expect(sizes[i]).toBeGreaterThan(sizes[i - 1]); // more touches, bigger
+    for (const x of sizes) {
+      expect(x / largest).toBeGreaterThanOrEqual(0.85 - 1e-9);
+      expect(x / largest).toBeLessThanOrEqual(1);
+    }
+    expect(sizes[0] / largest).toBeCloseTo(0.85);
   });
 
   it('places the words without overlap inside the ring, biggest first, and skips a word that does not fit (step 14)', () => {
@@ -1389,6 +1411,17 @@ describe('Astrometrics fifth pass (US-0426)', () => {
     }
     return out;
   };
+  // A bolt's whole path: its root is stroked segment by segment (wider), then the body as one path from where the root
+  // ends, so walk back from the body's first point through the 2-point root segments to the bolt's start.
+  const whole = (sts, body) => {
+    const pts = [...body.pts];
+    for (let k = 0; k < sts.length; k++) {
+      const seg = sts.find((st) => st.pts.length === 2 && st.pts[1][0] === pts[0][0] && st.pts[1][1] === pts[0][1]);
+      if (!seg) break;
+      pts.unshift(seg.pts[0]);
+    }
+    return pts;
+  };
   const still = { draw() {}, flash() {} };
 
   // US-0426 FR2 glow pass (step 27c): a tendril leaves from the rim of its own agent's sphere, which sits in the centre cluster.
@@ -1565,7 +1598,20 @@ describe('Astrometrics fifth pass (US-0426)', () => {
     );
     expect(spotAt).toBeGreaterThan(-1); // large: at least a quarter of the sphere's radius
     const spot = ctx.calls[spotAt][1];
-    expect(Number(/,([\d.]+)\)$/.exec(spot.stops[0][1])[1])).toBeGreaterThanOrEqual(0.6); // bright
+    const centre = (g) => Number(/,([\d.]+)\)$/.exec(g.stops[0][1])[1]);
+    expect(centre(spot)).toBeGreaterThanOrEqual(0.5); // bright from the start ...
+    // ... and brighter still towards the crescendo, the instant before the bolt leaves
+    const peakCtx = stubCtx();
+    drawFrame(peakCtx, empty, still, geo5, theme5, shown - 16, { motion: true });
+    drawFrame(peakCtx, scene, still, geo5, theme5, shown, { motion: true });
+    peakCtx.calls.length = 0;
+    drawFrame(peakCtx, scene, still, geo5, theme5, shown + CHARGE_MS * 0.95, { motion: true });
+    const peak = peakCtx.calls.find(
+      (c) =>
+        c[0] === '=fillStyle' && typeof c[1] === 'object' && Math.hypot(c[1].circles[0] - p[0], c[1].circles[1] - p[1]) < 1e-6 && c[1].circles[5] >= 0.25 * s.r
+    )[1];
+    expect(centre(peak)).toBeGreaterThanOrEqual(0.65);
+    expect(centre(peak)).toBeGreaterThan(centre(spot));
     const nameAt = ctx.calls.findLastIndex((c) => c[0] === 'fillText' && s.lines.includes(c[1]));
     expect(spotAt).toBeGreaterThan(nameAt); // drawn after the sphere, so nothing paints over it
   });
@@ -1604,6 +1650,7 @@ describe('Astrometrics fifth pass (US-0426)', () => {
     let arcs = [];
     let clipArcs = null;
     let pts = [];
+    let segs = []; // the strokes since the clip: the bolt's root segments come before its body
     let bolts = 0;
     for (const c of ctx.calls) {
       if (c[0] === 'beginPath') {
@@ -1611,12 +1658,15 @@ describe('Astrometrics fifth pass (US-0426)', () => {
         pts = [];
       }
       if (c[0] === 'arc') arcs.push([c[1], c[2]]);
-      if (c[0] === 'clip') clipArcs = arcs;
+      if (c[0] === 'clip') [clipArcs, segs] = [arcs, []];
       if (c[0] === 'restore') clipArcs = null;
       if (c[0] === 'moveTo' || c[0] === 'lineTo') pts.push(c.slice(1));
+      if (c[0] === 'stroke') segs.push({ pts });
       if (c[0] === 'stroke' && pts.length >= 30) {
         bolts++;
-        const own = placed.find((s) => Math.abs(Math.hypot(pts[0][0] - s.x, pts[0][1] - s.y) - s.r) < 1e-6);
+        const [x0, y0] = whole(segs, { pts })[0];
+        const own = placed.find((s) => Math.abs(Math.hypot(x0 - s.x, y0 - s.y) - s.r) < 1e-6);
+        expect(own).toBeDefined(); // the bolt starts on its own sphere's rim ...
         expect(clipArcs).not.toBeNull();
         for (const s of placed) expect(clipArcs.some(([x, y]) => x === s.x && y === s.y)).toBe(s !== own);
       }
@@ -1871,8 +1921,18 @@ describe('Astrometrics fifth pass (US-0426)', () => {
       expect(widest(at(sts, Math.floor(n * 0.1)))).toBeLessThan(widest(at(sts, 0)));
       expect(widest(at(sts, m - 1))).toBeLessThanOrEqual((3 + 1) * 1.05); // tapers smoothly into the plain channel
       expect(at(sts, Math.ceil(n * 0.3))).toHaveLength(0);
-      // no round blob along the root: nothing filled or arced on its points
-      expect(ctx.calls.some((c) => c[0] === 'arc' && bolt.core.slice(1, m + 1).some((p) => Math.hypot(c[1] - p[0], c[2] - p[1]) < 1e-6))).toBe(false);
+      // no round blob along the root: only the soft glow cloud sits on its points, each a gradient fading to nothing
+      let fill = null;
+      const onRoot = [];
+      for (const c of ctx.calls) {
+        if (c[0] === '=fillStyle') fill = c[1];
+        if (c[0] === 'arc' && bolt.core.slice(1, m + 1).some((p) => Math.hypot(c[1] - p[0], c[2] - p[1]) < 1e-6)) onRoot.push(fill);
+      }
+      for (const g of onRoot) {
+        expect(typeof g).toBe('object'); // never a solid fill
+        expect(alphaOf(g.stops.at(-1)[1])).toBe(0);
+        expect(alphaOf(g.stops[0][1])).toBeLessThanOrEqual(0.8 * 0.28 + 1e-9); // faint: well under the channel's own core
+      }
       const rgbOf = (st) => /rgba\((\d+),(\d+),(\d+),/.exec(st.style).slice(1).map(Number);
       const whitest = (list) => Math.max(...list.map((st) => Math.min(...rgbOf(st))));
       // after the pop: a pale tint of the colour, never white, and no brighter than 0.75
@@ -1906,6 +1966,35 @@ describe('Astrometrics fifth pass (US-0426)', () => {
       expect(STRIKE_GAP_MS).toBeGreaterThan(0);
       expect(strikeClock(ctx, scene, touch + 400)(scene.bundles[0])).toBe(start(scene.bundles[0])); // stable once queued
     });
+
+    it('keeps STRIKE_GAP_MS between strikes whose touches arrive in snapshots only 30 ms apart, and draws nothing of the queued one', () => {
+      const snap = (paths) => ({
+        agents: [{ id: 'a1', label: 'busy', group: 'g', active: true, count: paths.length }],
+        files: ['a.js', 'b.js'].map((path) => ({ path, kind: 'write', weight: 1, deleted: false, lastAt: touch, agents: ['a1'] })),
+        touches: paths.map((path, i) => ({ agent: 'a1', path, kind: 'write', at: touch + 30 * i }))
+      });
+      const first = buildScene(snap(['a.js']), { name });
+      const both = buildScene(snap(['a.js', 'b.js']), { name });
+      const ctx = stubCtx();
+      drawFrame(ctx, buildScene(snap([]), { name }), still, geo5, theme5, touch - 16, { motion: true }); // the view is open
+      drawFrame(ctx, first, still, geo5, theme5, touch + 10, { motion: true });
+      drawFrame(ctx, both, still, geo5, theme5, touch + 40, { motion: true }); // the second touch, 30 ms later
+      const start = strikeClock(ctx, both, touch + 50);
+      const [a, b] = both.bundles.map(start).sort((x, y) => x - y);
+      expect(a).toBe(touch + 10);
+      expect(b - a).toBeGreaterThanOrEqual(STRIKE_GAP_MS); // never two strikes within the gap
+      // while the second is queued only one build-up shows: the frame matches one drawn with the first touch alone
+      const charges = (scene) => {
+        const c = stubCtx();
+        drawFrame(c, buildScene(snap([]), { name }), still, geo5, theme5, touch - 16, { motion: true });
+        drawFrame(c, scene, still, geo5, theme5, touch + 10, { motion: true });
+        if (scene === both) drawFrame(c, both, still, geo5, theme5, touch + 40, { motion: true });
+        c.calls.length = 0;
+        drawFrame(c, scene, still, geo5, theme5, b - 1, { motion: true });
+        return c.calls.filter((x) => x[0] === 'createRadialGradient').length;
+      };
+      expect(charges(both)).toBe(charges(first));
+    });
   });
 
   it('charges up on the sphere for CHARGE_MS before the bolt shoots, with no build-up under reduced motion (FR3, glow pass)', () => {
@@ -1927,7 +2016,10 @@ describe('Astrometrics fifth pass (US-0426)', () => {
     expect(strokes5(charging).filter((s) => s.pts.length >= 30)).toHaveLength(0); // not shot yet ...
     const grow = (now) => ctx2charge(frame(now, true));
     expect(grow(touch + CHARGE_MS * 0.8)).toBeGreaterThan(grow(touch + CHARGE_MS * 0.2)); // ... the charge grows
-    expect(strokes5(frame(touch + CHARGE_MS + 200, true)).filter((s) => s.pts.length >= 30).length).toBeGreaterThan(0); // then it shoots
+    expect(strokes5(frame(touch + CHARGE_MS + 200, true)).filter((s) => s.pts.length >= 2).length).toBeGreaterThan(
+      strokes5(frame(touch + CHARGE_MS - 1, true)).filter((s) => s.pts.length >= 2).length
+    ); // then it shoots
+    expect(strokes5(frame(touch + CHARGE_MS + STRIKE_MS, true)).filter((s) => s.pts.length >= 30).length).toBeGreaterThan(0); // out to the ring
     expect(strokes5(frame(touch + 10, false)).filter((s) => s.pts.length >= 30).length).toBeGreaterThan(0); // still, whole, no charge
   });
   // the sum of a frame's gradient radii: the spheres' stay the same, so it grows only with the charge bloom
@@ -1956,7 +2048,8 @@ describe('Astrometrics fifth pass (US-0426)', () => {
         const [x, y, k] = projectTilt(s.x, s.y, tilt, 3 * ri);
         return { x, y, r: s.r * k };
       });
-      for (const b of bolts) {
+      for (const body of bolts) {
+        const b = { pts: whole(strokes5(ctx), body) };
         const [x0, y0] = b.pts[0];
         const own = discs.find((d) => Math.abs(Math.hypot(x0 - d.x, y0 - d.y) - d.r) < 1e-6); // starts on a sphere's rim ...
         expect(own).toBeDefined();
