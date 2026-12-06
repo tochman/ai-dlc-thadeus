@@ -8,7 +8,7 @@
 
 **Stories:** US-0401, US-0402, US-0403, US-0404, US-0405, US-0406, US-0407, US-0408, US-0409, US-0410, US-0411, US-0412, US-0413, US-0414, US-0415, US-0416, US-0417, US-0418, US-0419, US-0420, US-0421, US-0422, US-0423, US-0424, US-0425, US-0426
 
-**Status (2026-12-03):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. ✅ US-0421 and US-0422 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0423 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0424 released in v0.3.40. ✅ US-0425 released in v0.3.41. Each story names its release. 🚧 US-0426 in progress, for v0.4.2.
+**Status (2026-12-06):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. ✅ US-0421 and US-0422 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0423 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0424 released in v0.3.40. ✅ US-0425 released in v0.3.41. Each story names its release. ✅ US-0426 done, for v0.4.2.
 
 ---
 
@@ -532,7 +532,7 @@
 - **Dependencies:** US-0424
 
  
-**US-0426: Astrometrics, fifth pass: smooth ring transitions, live agent nodes and directional lightning** 🚧 In progress, for v0.4.2
+**US-0426: Astrometrics, fifth pass: smooth ring transitions, live agent nodes and directional lightning** ✅ Done, for v0.4.2
 - As a **developer watching Astrometrics**, in order to **understand agent activity and follow how agents interact with project files without visual disruption**, I would like **the ring, agents and activity connections to move and animate smoothly, with clear visual representations of active agents and the direction of their file operations**.
 - **Epic:** EPIC-04
 - **Release:** v0.4.2
@@ -540,31 +540,31 @@
 - **Complexity:** Medium
 - **Background:** Asked for 2026-12-05, following a sketch and review of the current Astrometrics experience. The ring may need to change orientation or position as its contents and layout change, but it currently can appear to jump suddenly to a new position. The desired behaviour is a continuous, fluid transition in which the ring and all spatially attached elements move together. Active agents should be represented as luminous spheres that fade in and out with their activity. File-related lightning should clearly travel from the centre of the instrument outwards to the affected file. This builds on the perspective and lightning work in US-0424 and US-0425.
 - **Acceptance Criteria:**
-  - [ ] **Given** the ring needs to change orientation or position, **when** the change occurs, **then** the transition is smooth and continuous, without sudden jumps or snapping.
-  - [ ] **Given** an automatic repositioning animation is in progress, **when** another layout change occurs, **then** the animation adapts smoothly from its current visual state to the new target.
-  - [ ] **Given** the ring changes orientation, **then** agents, file markers, labels and associated elements follow the same spatial transformation and remain correctly positioned.
-  - [ ] **Given** no layout or orientation change is required, **then** the ring remains stationary and does not rotate unnecessarily.
-  - [ ] **Given** an agent becomes active, **then** its luminous sphere fades in smoothly at the correct position; while active it has a subtle, continuous glow or pulse.
-  - [ ] **Given** an agent becomes inactive or its session ends, **then** its sphere fades out smoothly.
-  - [ ] **Given** multiple agents are active, **then** their spheres remain distinguishable and correctly associated with their agents and harnesses.
-  - [ ] **Given** a file read, write or delete event occurs, **then** a lightning effect travels from the centre of the instrument towards the corresponding file marker.
-  - [ ] **Given** the ring is tilted, rotated, zoomed or panned, **then** lightning endpoints remain correctly attached to the centre and the affected file.
-  - [ ] **Given** several file operations occur simultaneously, **then** their lightning effects remain distinguishable and do not obscure the ring or its labels.
-  - [ ] **Given** token usage or other activity that does not affect a file occurs, **then** its softer visual representation remains clearly less prominent than file-related lightning.
-  - [ ] **Given** the user manually rotates, zooms or pans the ring, **then** all visual elements remain correctly positioned and interactive.
-  - [ ] **Given** reduced motion is enabled, **then** the instrument presents a stable visual representation without continuous rotation, pulsing, fading or moving lightning.
-  - [ ] **Given** the application is idle or hidden, **then** the new animation behaviour does not introduce unnecessary rendering or background CPU consumption.
-  - [ ] Existing hit-testing, hover callouts, labels, tool identification and file-click interactions continue to work at all supported orientations, zoom levels and pan positions.
-  - [ ] Tests cover continuous position transitions, interrupted/re-targeted transitions, agent appearance/disappearance and lightning direction.
-  - [ ] All user-facing text uses `t()` and has Swedish and English translations.
-  - [ ] The implementation uses the existing Canvas 2D architecture and introduces no new rendering dependency.
+  - [x] **Given** the ring needs to change orientation or position, **when** the change occurs, **then** the transition is smooth and continuous, without sudden jumps or snapping.
+  - [x] **Given** an automatic repositioning animation is in progress, **when** another layout change occurs, **then** the animation adapts smoothly from its current visual state to the new target.
+  - [x] **Given** the ring changes orientation, **then** agents, file markers, labels and associated elements follow the same spatial transformation and remain correctly positioned.
+  - [x] **Given** no layout or orientation change is required, **then** the ring remains stationary and does not rotate unnecessarily.
+  - [x] **Given** an agent becomes active, **then** its luminous sphere fades in smoothly at the correct position; while active it has a subtle, continuous glow or pulse.
+  - [x] **Given** an agent becomes inactive or its session ends, **then** its sphere fades out smoothly.
+  - [x] **Given** multiple agents are active, **then** their spheres remain distinguishable and correctly associated with their agents and harnesses.
+  - [x] **Given** a file read, write or delete event occurs, **then** a lightning effect travels from the centre of the instrument towards the corresponding file marker.
+  - [x] **Given** the ring is tilted, rotated, zoomed or panned, **then** lightning endpoints remain correctly attached to the centre and the affected file.
+  - [x] **Given** several file operations occur simultaneously, **then** their lightning effects remain distinguishable and do not obscure the ring or its labels.
+  - [x] **Given** token usage or other activity that does not affect a file occurs, **then** its softer visual representation remains clearly less prominent than file-related lightning.
+  - [x] **Given** the user manually rotates, zooms or pans the ring, **then** all visual elements remain correctly positioned and interactive.
+  - [x] **Given** reduced motion is enabled, **then** the instrument presents a stable visual representation without continuous rotation, pulsing, fading or moving lightning.
+  - [x] **Given** the application is idle or hidden, **then** the new animation behaviour does not introduce unnecessary rendering or background CPU consumption.
+  - [x] Existing hit-testing, hover callouts, labels, tool identification and file-click interactions continue to work at all supported orientations, zoom levels and pan positions.
+  - [x] Tests cover continuous position transitions, interrupted/re-targeted transitions, agent appearance/disappearance and lightning direction.
+  - [x] All user-facing text uses `t()` and has Swedish and English translations.
+  - [x] The implementation uses the existing Canvas 2D architecture and introduces no new rendering dependency.
 - **Implementation notes:** Preserve the existing perspective projection, zoom/pan model, interaction handling and activity data model. Reuse existing event sources and file activity semantics. Coordinate performance work with US-0083; do not duplicate its idle-rendering scope.
 - **Dependencies:** US-0418, US-0420, US-0422, US-0424, US-0425; related to US-0083
 
 - **Additional requirement – harness-neutral agent identity:** Astrometrics must display available agent names/types from both Claude Code and OpenCode. OpenCode's child-session identity/name metadata must be explicitly normalised at the harness/activity boundary; do not assume Claude's event shape. Preserve the association between display name, agent/session identity, harness, activity and file touches. If no human-readable name is provided, use a stable distinguishable fallback rather than a generic unknown. Do not use prompt or task text as a substitute.
 - **Additional acceptance criteria:**
-  - [ ] Given agents are reported by Claude Code or OpenCode, Astrometrics displays the available agent name/type and keeps it associated with the correct agent identity, harness, activity and file touches.
-  - [ ] Given OpenCode supplies agent identity/name metadata in a different event shape from Claude Code, the adapter normalises it and the same agent is shown consistently in Astrometrics.
-  - [ ] Given a harness does not provide a human-readable agent name, Astrometrics uses a stable, distinguishable fallback based on available identity metadata.
-  - [ ] Tests include representative Claude Code and OpenCode activity fixtures, including child-agent start, activity and end events, and verify displayed identity and attribution.
+  - [x] Given agents are reported by Claude Code or OpenCode, Astrometrics displays the available agent name/type and keeps it associated with the correct agent identity, harness, activity and file touches.
+  - [x] Given OpenCode supplies agent identity/name metadata in a different event shape from Claude Code, the adapter normalises it and the same agent is shown consistently in Astrometrics.
+  - [x] Given a harness does not provide a human-readable agent name, Astrometrics uses a stable, distinguishable fallback based on available identity metadata.
+  - [x] Tests include representative Claude Code and OpenCode activity fixtures, including child-agent start, activity and end events, and verify displayed identity and attribution.
 - **Spike:** Inspect representative Claude Code and OpenCode event payloads and record the actual identity/name fields each provides before implementation.
