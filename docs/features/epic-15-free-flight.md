@@ -10,7 +10,7 @@
 
 **Stories:** US-1501–US-1507
 
-**Status (2026-12-06):** ✅ US-1501, US-1502 and US-1503 released in v0.4.0. 🚧 US-1504 in progress, for v0.4.5. 📋 US-1505–US-1506 planned, for v0.4.5. ✅ US-1507 released in v0.4.2. ✅ US-1508 done, for v0.4.3.
+**Status (2026-12-06):** ✅ US-1501, US-1502 and US-1503 released in v0.4.0. 🚧 US-1504 in progress, for v0.4.5. 📋 US-1505–US-1506 planned, for v0.4.5. ✅ US-1507 released in v0.4.2. ✅ US-1508 released in v0.4.3.
 
 ---
 
@@ -133,7 +133,7 @@
 - **Added 2026-12-05:** the person asked that the list follow the design of the intents list, and that AI-DLC sessions never show in Free flight (a session with one turn not marked as AI-DLC was listed whole).
 - **Dependencies:** US-1503
 
-**US-1508: Label every AI-DLC turn as AI-DLC, so no framework work counts as free** ✅ Done, for v0.4.3
+**US-1508: Label every AI-DLC turn as AI-DLC, so no framework work counts as free** ✅ Released in v0.4.3
 - As a **developer**, in order to **trust that Free flight and the free share show only work done outside the framework**, I would like **every turn of an AI-DLC or Spec Kit run to be labelled as framework work, including my plain replies and the turns before the work is created or after it finishes**.
 - **Epic:** EPIC-15
 - **Priority:** High
