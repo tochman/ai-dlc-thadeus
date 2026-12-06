@@ -1,0 +1,6 @@
+{
+  "type": "session.created",
+  "properties": {
+    "info": { "id": "ses_b71e4a90Child", "parentID": "ses_main01", "agent": "general", "title": "PROMPT TEXT NEVER SHOWN" }
+  }
+}

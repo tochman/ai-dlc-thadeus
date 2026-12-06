@@ -990,5 +990,13 @@
     "scope": "ultra-express",
     "status": "complete",
     "request": "ea32d53f"
+  },
+  {
+    "uuid": "01a24820-ce34-7543-9528-a2d66dbeab16",
+    "slug": "astrometrics-fifth-pass",
+    "dirName": "261205-astrometrics-fifth-pass",
+    "scope": "ultra-express",
+    "status": "in-flight",
+    "request": "a4a26213"
   }
 ]

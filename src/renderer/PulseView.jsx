@@ -7,6 +7,8 @@
 // US-0421 FR1, FR4: zoom (pills, wheel, keys) and pan (empty-space drag when zoomed); zoom scales geometry only.
 // US-0424 FR1.1, FR1.2, FR3.1, FR3.2: the legend, the key and the bars ride the LCARS elbow, so the ring fills the stage; the
 // drag tilts the ring from flat (pitch 0) to ±25°, and a double-click returns it to the default tilt.
+// US-0426 FR1, FR5: the view keeps the eased layout and the fading ring picture, and its loop stops once the picture has
+// settled; a new snapshot, a hover or a drag starts it again.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DiagonalFrame, Pill, useEntrance } from './Lcars.jsx';
@@ -22,12 +24,15 @@ import {
   clampTilt,
   clampZoom,
   drawFrame,
+  easeLayout,
   fitRing,
   hitTest,
   isOnRing,
+  isSettled,
   lcarsTheme,
   readouts,
   ringKey,
+  sceneAngles,
   zoomAt
 } from './pulse/scene.js';
 import { createRing } from './pulse/vendor/components/ring.js';
@@ -93,7 +98,9 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
   const canvasRef = useRef(null);
   const ringRef = useRef(null);
   const stageRef = useRef(null);
-  const cloudRef = useRef([]);
+  const cloudRef = useRef([]); // the last frame's placed spheres (US-0426 FR1.5, FR2.4)
+  const displayRef = useRef(null); // US-0426 FR1.1: the eased layout
+  const fadeRef = useRef(null); // US-0426 FR1.2: the old ring picture while it fades out
   const [size, setSize] = useState(START);
   const geo = useMemo(() => fitRing(size.w, size.h), [size]); // US-0424 FR1.2: the HUD lives in the elbow, so the ring fills the stage
   const [view, setView] = useState(NO_VIEW); // US-0421 FR1: { zoom, pan } relative to the stage centre
@@ -115,10 +122,8 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
   // US-0418 step 15: the main session has no agent type; name it, so "other" stays for changes no one can be tied to.
   const harnessName = useCallback((id) => HARNESSES.find((h) => h.id === id)?.label ?? t('pulse.unknownHarness'), [t]);
   const harnessTag = useCallback((id) => ({ claude: 'CLD', opencode: 'OPN', codex: 'CDX', kiro: 'KRO', cursor: 'CUR', copilot: 'CPL' })[id] ?? 'UNK', []);
-  const name = useCallback(
-    (a) => `${a.label ?? t(a.id.startsWith('main:') ? 'pulse.main' : 'pulse.unattributed')} · ${harnessName(a.harness)} [${harnessTag(a.harness)}]`,
-    [t, harnessName, harnessTag]
-  );
+  // US-0426 FR4.2: the harness-neutral name from the activity boundary; the sphere's colour and its callout name the harness.
+  const name = useCallback((a) => a.name ?? a.label ?? t(a.id.startsWith('main:') ? 'pulse.main' : 'pulse.unattributed'), [t]);
   const kind = useCallback((k) => t(`pulse.kind.${k}`), [t]);
 
   useEffect(() => {
@@ -186,7 +191,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
       .slice(-TIP_LINES)
       .reverse()
       .map((x) => `${kind(x.kind)} · ${x.outside ? t('pulse.outside') : x.path}`);
-    return { at: [word.x, word.y], title: word.name, lines };
+    return { at: [word.x, word.y], title: `${word.name} · ${harnessName(word.harness)} [${harnessTag(word.harness)}]`, lines };
   }, [hover, focusedSnap, name, kind, harnessName, harnessTag, t]);
 
   // Step 10: follow the frame's content size. A frame with no height yet gets a 3:2 canvas.
@@ -256,13 +261,27 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
   useEffect(() => {
     const ctx = scene && canvasRef.current?.getContext('2d');
     if (!ctx) return undefined;
-    const key = `${geo.w}x${geo.h}:${ringKey(scene)}`;
-    // FR1: the ring texture is rebuilt only when the size or the sectors change, never for new touches.
-    if (ringRef.current?.key !== key) ringRef.current = { key, ring: createRing(geo, scene.layout, themes.base, createRandom(7)) };
-    const { ring } = ringRef.current;
     const motion = document.documentElement.dataset.motion === 'full';
-    const frame = () => (cloudRef.current = drawFrame(ctx, scene, ring, geo, themes, Date.now(), { motion, hover: tip, tilt, view }));
-    frame();
+    const now = Date.now();
+    const key = `${geo.w}x${geo.h}:${ringKey(scene)}`;
+    const size = `${geo.w}x${geo.h}`;
+    // FR1: the ring texture is rebuilt only when the size or the sectors change, never for new touches.
+    if (ringRef.current?.key !== key) {
+      // US-0426 FR1.2: new sectors at the same size cross-fade from the old picture; a resize or reduced motion swaps it.
+      const old = ringRef.current;
+      fadeRef.current = motion && old?.size === size ? { ring: old.ring, t0: now } : null;
+      ringRef.current = { key, size, ring: createRing(geo, scene.layout, themes.base, createRandom(7)) };
+    }
+    const { ring } = ringRef.current;
+    displayRef.current = easeLayout(displayRef.current, sceneAngles(scene), now, motion); // US-0426 FR1.1, FR1.3
+    // US-0426 FR5.2: each frame says whether the picture has settled; then the loop stops until something changes.
+    const frame = () => {
+      const t = Date.now();
+      const opts = { motion, hover: tip, tilt, view, display: displayRef.current, fade: fadeRef.current, prev: cloudRef.current };
+      cloudRef.current = drawFrame(ctx, scene, ring, geo, themes, t, opts);
+      return isSettled(scene, displayRef.current, t, { spheres: cloudRef.current, fade: fadeRef.current, motion });
+    };
+    const settled = frame();
     if (!motion) return undefined; // NFR3: one still frame per change
     // US-0083 FR3.1: a frame within 33 ms of the last drawn one is skipped.
     // ponytail: a fixed 30 fps cap; make it adaptive if a slower machine needs it.
@@ -272,20 +291,19 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
       const t = Date.now();
       if (t - last >= FRAME_MS) {
         last = t;
-        frame();
+        if (frame()) return void (id = null); // settled: no frame is requested (NFR3)
       }
       id = requestAnimationFrame(tick);
     };
-    // US-0083 FR3.2: no frames while hidden; shown again, draw at once and go on.
+    // US-0083 FR3.2: no frames while hidden; shown again, draw at once and go on until settled.
     const start = () => {
       cancelAnimationFrame(id);
       id = null;
       if (document.visibilityState === 'hidden') return;
       last = Date.now();
-      frame();
-      id = requestAnimationFrame(tick);
+      if (!frame()) id = requestAnimationFrame(tick);
     };
-    if (document.visibilityState !== 'hidden') id = requestAnimationFrame(tick);
+    if (document.visibilityState !== 'hidden' && !settled) id = requestAnimationFrame(tick);
     document.addEventListener('visibilitychange', start);
     return () => {
       document.removeEventListener('visibilitychange', start);
@@ -380,7 +398,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     zoomBy(factor);
   };
 
-  const r = focusedSnap && readouts(focusedSnap, Date.now(), name);
+  const r = focusedSnap && readouts(focusedSnap, Date.now(), (a) => `${name(a)} · ${harnessName(a.harness)} [${harnessTag(a.harness)}]`);
   const working = Boolean(focusedSnap?.agents.some((a) => a.active));
   const frameReadouts = r
     ? [

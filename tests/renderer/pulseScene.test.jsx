@@ -5,7 +5,6 @@ import {
   DEFAULT_TILT,
   LABEL_SPACE,
   buildScene,
-  cloudWords,
   drawFrame,
   drawMarks,
   fitRing,
@@ -34,7 +33,27 @@ import {
   cleanWord,
   MIN_ZOOM,
   strokeBolt,
-  hubStart
+  easeLayout,
+  layoutAt,
+  LAYOUT_EASE_MS,
+  sceneAngles,
+  cloudSpheres,
+  fitSphere,
+  SPHERE_FADE_MS,
+  SPHERE_PULSE_HZ,
+  SPHERE_FONT,
+  STRIKE_MS,
+  HIT_LINGER_MS,
+  CHARGE_MS,
+  SPARK_HZ,
+  RESTRIKE_HZ,
+  isSettled,
+  strikeClock,
+  STRIKE_GAP_MS,
+  SPHERE_R_MS,
+  floatSpheres,
+  FLOAT_SPEED,
+  FLOAT_EASE_MS
 } from '../../src/renderer/pulse/scene.js';
 import { createRing } from '../../src/renderer/pulse/vendor/components/ring.js';
 import { drawCallouts } from '../../src/renderer/pulse/vendor/components/callouts.js';
@@ -49,7 +68,16 @@ import { context, offscreen, text } from '../../src/renderer/pulse/vendor/compon
 export function stubCtx() {
   const calls = [];
   return new Proxy(
-    { calls, measureText: (s) => ({ width: String(s).length * 5 }) },
+    {
+      calls,
+      measureText: (s) => ({ width: String(s).length * 5 }),
+      // US-0426 FR2 glow pass: a gradient records its circles and colour stops.
+      createRadialGradient: (...circles) => {
+        const g = { circles, stops: [], addColorStop: (o, c) => g.stops.push([o, c]) };
+        calls.push(['createRadialGradient', ...circles]);
+        return g;
+      }
+    },
     {
       get(target, key) {
         if (key in target) return target[key];
@@ -132,15 +160,66 @@ describe('pulse scene adapter', () => {
     expect(hitTest(scene, 0, 0, r)).toBeNull();
   });
 
-  it('sizes each agent word by its touches in the last minute and fades it out four seconds after its last touch (step 14)', () => {
+  it('sizes each sphere by its touches in the last minute; an idle agent’s sphere goes 4 s after its last touch (step 14, US-0426 FR2.4)', () => {
     const scene = buildScene(SNAP, { name });
-    const words = cloudWords(scene.bundles, NOW);
-    expect(words.map((w) => w.name)).toEqual(['main', 'Unattributed']);
-    expect(words[0]).toMatchObject({ n: 3, kind: 'write', ids: ['a1'] });
-    expect(words[0].alpha).toBeCloseTo(0.75);
-    expect(words[0].size).toBeGreaterThan(words[1].size);
-    expect(words.map((w) => w.size)).toEqual([16, 12]); // step 18: smaller centre labels, 10 px + 2 per touch, at most 18
-    expect(cloudWords(scene.bundles, NOW + 4000)).toEqual([]);
+    const spheres = cloudSpheres(scene, NOW, [], false);
+    expect(spheres.map((s) => s.name)).toEqual(['main', 'Unattributed']);
+    expect(spheres[0]).toMatchObject({ n: 3, ids: ['a1'] });
+    expect(spheres[0].r).toBeGreaterThan(spheres[1].r);
+    expect(cloudSpheres(scene, NOW + 4000, [], false).map((s) => s.name)).toEqual(['main']); // the active agent stays
+  });
+
+  // The person: "the spheres should not be equally big. we need a range of sizes. the ones we have now is the biggest and
+  // the smallest should be -15% of this. size based on activity perhaps?"
+  it('sizes the most active sphere full, an idle one at 0.85 of it, one alone full, easing between sizes (US-0426 FR2.4)', () => {
+    const snap = (counts) => ({
+      agents: Object.keys(counts).map((id) => ({ id, label: id, group: 'g', active: true, count: counts[id] })),
+      files: [{ path: 'x.js', kind: 'write', weight: 1, deleted: false, lastAt: NOW - 1000, agents: Object.keys(counts) }],
+      touches: Object.entries(counts).flatMap(([agent, n]) =>
+        Array.from({ length: n }, (_, i) => ({ agent, path: 'x.js', kind: 'write', at: NOW - 1000 - i * 10 }))
+      )
+    });
+    const size = (spheres) => Object.fromEntries(spheres.map((s) => [s.name, s.r]));
+    const full = 26;
+    const three = size(cloudSpheres(buildScene(snap({ busy: 6, some: 3, idle: 0 }), { name }), NOW, [], false));
+    expect(three.busy).toBeCloseTo(full);
+    expect(three.idle).toBeCloseTo(full * 0.85);
+    expect(three.some).toBeCloseTo(full * (0.85 + 0.15 * 0.5));
+    expect(size(cloudSpheres(buildScene(snap({ alone: 0 }), { name }), NOW, [], false)).alone).toBeCloseTo(full); // alone: full
+    // easing: a sphere that was full and is now the idle one shrinks over SPHERE_R_MS, not at once
+    const scene = buildScene(snap({ busy: 6, idle: 0 }), { name });
+    const prev = [{ name: 'idle', r: full, alpha: 1, target: 1, at: NOW, u: 1 }];
+    const mid = size(cloudSpheres(scene, NOW + SPHERE_R_MS / 2, prev, true)).idle;
+    expect(mid).toBeLessThan(full);
+    expect(mid).toBeGreaterThan(full * 0.85);
+    expect(size(cloudSpheres(scene, NOW + SPHERE_R_MS, prev, true)).idle).toBeCloseTo(full * 0.85);
+    expect(size(cloudSpheres(scene, NOW + 16, prev, false)).idle).toBeCloseTo(full * 0.85); // reduced motion: at once
+    const easing = cloudSpheres(scene, NOW + SPHERE_R_MS / 2, prev, true).map((s) => ({ ...s, u: 1 }));
+    const calm = { agents: new Map(), bundles: [], files: [] }; // nothing else moving
+    expect(isSettled(calm, null, NOW + SPHERE_R_MS / 2, { spheres: easing })).toBe(false); // still easing: not settled
+    expect(easing.some((x) => x.alpha !== x.target)).toBe(true); // the new sphere is still fading in at its first frame ...
+    expect(isSettled(calm, null, NOW, { spheres: easing.map((x) => ({ ...x, r: x.rt })) })).toBe(false); // ... so not settled yet
+    expect(isSettled(calm, null, NOW, { spheres: easing.map((x) => ({ ...x, r: x.rt, alpha: x.target })) })).toBe(true); // faded in and sized
+  });
+
+  it('grows a sphere with its activity, always between 85% and 100% of the largest (US-0426 FR2.4)', () => {
+    const counts = { a0: 0, a1: 1, a2: 2, a4: 4, a8: 8 };
+    const snap = {
+      agents: Object.keys(counts).map((id) => ({ id, label: id, group: 'g', active: true, count: counts[id] })),
+      files: [{ path: 'x.js', kind: 'write', weight: 1, deleted: false, lastAt: NOW - 1000, agents: Object.keys(counts) }],
+      touches: Object.entries(counts).flatMap(([agent, n]) =>
+        Array.from({ length: n }, (_, i) => ({ agent, path: 'x.js', kind: 'write', at: NOW - 1000 - i * 10 }))
+      )
+    };
+    const r = Object.fromEntries(cloudSpheres(buildScene(snap, { name }), NOW, [], false).map((s) => [s.name, s.r]));
+    const sizes = ['a0', 'a1', 'a2', 'a4', 'a8'].map((k) => r[k]);
+    const largest = Math.max(...sizes);
+    for (let i = 1; i < sizes.length; i++) expect(sizes[i]).toBeGreaterThan(sizes[i - 1]); // more touches, bigger
+    for (const x of sizes) {
+      expect(x / largest).toBeGreaterThanOrEqual(0.85 - 1e-9);
+      expect(x / largest).toBeLessThanOrEqual(1);
+    }
+    expect(sizes[0] / largest).toBeCloseTo(0.85);
   });
 
   it('places the words without overlap inside the ring, biggest first, and skips a word that does not fit (step 14)', () => {
@@ -261,7 +340,15 @@ describe('drawing a frame with the vendored modules', () => {
     drawFrame(tilted, scene, ring, geo, theme, NOW, { motion: false, tilt: { yaw: 20, pitch: -10 } });
     const stamps = count(tilted, 'drawImage');
     expect(stamps).toBeGreaterThan(1);
-    expect(count(tilted, 'clip')).toBe(stamps); // one clipped triangle per stamp
+    // one clipped triangle per stamp (glow pass: the bolts' own clips, out of other spheres, do not count)
+    let open = false;
+    let clippedStamps = 0;
+    for (const c of tilted.calls) {
+      if (c[0] === 'clip') open = true;
+      if (c[0] === 'restore') open = false;
+      if (c[0] === 'drawImage' && open) clippedStamps++;
+    }
+    expect(clippedStamps).toBe(stamps);
     expect(tilted.calls.filter((call) => call[0] === 'transform').every((call) => call[1] !== 1 || call[2] !== 0)).toBe(true);
     const flat = stubCtx();
     drawFrame(flat, scene, ring, geo, theme, NOW, { motion: false });
@@ -330,16 +417,17 @@ describe('drawing a frame with the vendored modules', () => {
     const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
     const ctx = stubCtx();
     drawFrame(ctx, scene, ring, geo, theme, NOW - 500, { motion: true });
-    const bolts = strokes(ctx).filter((s) => s.pts.length >= 8); // a bolt core has 28 points; a fork 2 or 3
+    const bolts = strokes(ctx).filter((s) => s.pts.length >= 30); // a bolt core has 64 points; a fork 11
     expect(bolts.length).toBeGreaterThan(0);
     expect(Math.max(...bolts.map((s) => s.alpha))).toBeGreaterThanOrEqual(0.35);
     expect(Math.max(...bolts.map((s) => s.alpha))).toBeLessThanOrEqual(0.8);
   });
 
-  it('flickers the bolt shape from slot to slot, and holds it still under reduced motion (US-0424 FR4.3, FR7.1)', () => {
+  // US-0426 FR3 glow pass replaces US-0424 FR4.3's flicker: a tendril holds its seeded shape once it has struck.
+  it('writhes the tendril with motion and holds it still under reduced motion (US-0426 FR3, US-0424 FR7.1)', () => {
     const scene = buildScene(SNAP, { name });
     const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
-    const core = (now, motion) => JSON.stringify(strokes(stillCtx(scene, ring, now, motion)).filter((s) => s.pts.length >= 8)[0].pts);
+    const core = (now, motion) => JSON.stringify(strokes(stillCtx(scene, ring, now, motion)).filter((s) => s.pts.length >= 30)[0].pts);
     expect(core(NOW - 600, true)).not.toBe(core(NOW - 200, true));
     expect(core(NOW - 600, false)).toBe(core(NOW - 200, false));
   });
@@ -362,7 +450,7 @@ describe('drawing a frame with the vendored modules', () => {
     const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
     const ctx = stubCtx();
     drawFrame(ctx, scene, ring, geo, theme, NOW - 500, { motion: false });
-    expect(strokes(ctx).filter((s) => s.pts.length >= 8).length).toBeGreaterThan(0);
+    expect(strokes(ctx).filter((s) => s.pts.length >= 30).length).toBeGreaterThan(0);
     expect(filledCurves(ctx)).toBe(0); // no asteroid rock (a filled curved path); bolts are stroked curves
     expect(count(ctx, 'drawImage')).toBe(1);
   });
@@ -522,7 +610,7 @@ describe('the rework: fit, names, colours and marks (steps 10-12)', () => {
       agents: [...SNAP.agents, { id: 'u2', label: null, count: 0 }],
       touches: [...SNAP.touches, { agent: 'u2', outside: true, kind: 'read', at: NOW - 100 }]
     };
-    const words = cloudWords(buildScene(snap, { name }).bundles, NOW);
+    const words = cloudSpheres(buildScene(snap, { name }), NOW, [], false);
     expect(words.filter((w) => w.name.startsWith('Unattributed'))).toHaveLength(1);
     expect(words.find((w) => w.name === 'Unattributed').ids).toEqual(['unattributed', 'u2']);
   });
@@ -639,12 +727,12 @@ describe('link bolts (US-0424)', () => {
   const link = { key: 'main:src/a.js', from: [0, 0], to: [120, 40] };
   const SLOT = 333;
 
-  // US-0425 FR1.2 replaces the 1/3 s slots: the shape drifts every frame and never jumps.
-  it('drifts a little from frame to frame and always ends at the file (US-0425 FR1.2, NFR1)', () => {
+  // US-0426 FR3 glow pass replaces US-0425 FR1.2's drift: the tendril is seeded from its link and keeps its shape.
+  it('writhes smoothly from frame to frame, wavers only a little, and always ends at the file (US-0426 FR3)', () => {
     const a = linkBolt(link, 10 * SLOT, true);
     const b = linkBolt(link, 10 * SLOT + 16, true);
-    expect(b.core).not.toEqual(a.core);
-    a.core.forEach((p, i) => expect(Math.hypot(p[0] - b.core[i][0], p[1] - b.core[i][1])).toBeLessThan(1));
+    a.core.forEach((p, i) => expect(Math.hypot(p[0] - b.core[i][0], p[1] - b.core[i][1])).toBeLessThan(1)); // no jump
+    expect(linkBolt(link, 10 * SLOT + 1200, true).core).not.toEqual(a.core); // but it lives
     expect(Math.abs(b.waver - a.waver)).toBeLessThan(0.05);
     expect(a.core[0]).toEqual(link.from);
     expect(a.core.at(-1)).toEqual(link.to);
@@ -684,9 +772,9 @@ describe('link bolts (US-0424)', () => {
   });
 
   it('reads the bolt colours from the same tokens as the legend (FR5.1)', () => {
-    const tokens = { '--steel-text': '#7cc0ea', '--text': '#e6e9f2', '--coral': '#ee6c56' };
+    const tokens = { '--steel-text': '#7cc0ea', '--amber': '#ff9e40', '--coral': '#ee6c56' }; // US-0426 glow pass: writes amber
     const theme = lcarsTheme((k) => tokens[k] ?? '');
-    expect(theme.trace).toEqual({ read: '124,192,234', write: '230,233,242', delete: '238,108,86' });
+    expect(theme.trace).toEqual({ read: '124,192,234', write: '255,158,64', delete: '238,108,86' });
   });
 });
 
@@ -694,15 +782,15 @@ describe('lightning flashes (US-0422)', () => {
   const from = [0, 0];
   const to = [100, 40];
 
-  it('builds the same branching bolt for one seed, ending at the file', () => {
+  // US-0426 FR3 glow pass: the branching forks are gone; a tendril carries a few faint sparks instead.
+  it('builds the same tendril with its sparks for one seed, ending at the file', () => {
     const bolt = boltPath(42, from, to);
     expect(boltPath(42, from, to)).toEqual(bolt);
     expect(boltPath(43, from, to)).not.toEqual(bolt);
     expect(bolt.core[0]).toEqual(from);
     expect(bolt.core.at(-1)).toEqual(to);
-    expect(bolt.forks.length).toBeGreaterThanOrEqual(3);
-    expect(bolt.forks.length).toBeLessThanOrEqual(4);
-    for (const fork of bolt.forks) expect(fork.length).toBeGreaterThanOrEqual(2);
+    expect(bolt.sparks.length).toBeGreaterThanOrEqual(3);
+    expect(bolt.sparks.length).toBeLessThanOrEqual(6);
   });
 
   it('admits at most 8 flashes in any second and drops the rest', () => {
@@ -761,9 +849,9 @@ describe('Astrometrics fourth pass (US-0425)', () => {
     expect(cleanWord(null)).toBe('');
   });
 
-  it('gives the cloud no word with an emoji or markdown, and drops words left empty (FR5)', () => {
-    const bundles = DIRTY.map((word, i) => ({ word, at: NOW - 100 - i, kind: 'read', agent: `a${i}` }));
-    const words = cloudWords(bundles, NOW);
+  it('gives the cloud no name with an emoji or markdown, and drops names left empty (FR5)', () => {
+    const agents = DIRTY.map((label, i) => ({ id: `a${i}`, label, active: true }));
+    const words = cloudSpheres(buildScene({ agents, files: [], touches: [] }, { name: (a) => a.label }), NOW, [], false);
     expect(words.length).toBe(DIRTY.length - 2);
     for (const w of words) {
       expect(w.name).not.toMatch(FORBIDDEN);
@@ -807,13 +895,13 @@ describe('Astrometrics fourth pass (US-0425)', () => {
     return pts.map(([x, y]) => ((x - from[0]) * -dy + (y - from[1]) * dx) / len);
   };
 
-  it('samples a bolt at 24 to 32 points that start and end exactly on the anchors (FR1.1)', () => {
+  it('samples a bolt at 48 to 72 points (glow pass: a fine crackle) that start and end exactly on the anchors (FR1.1)', () => {
     const from = [10, -20];
     const to = [180, 90];
     for (const seed of [1, 42, 999]) {
-      const { core } = boltPath(seed, from, to, 3.2);
-      expect(core.length).toBeGreaterThanOrEqual(24);
-      expect(core.length).toBeLessThanOrEqual(32);
+      const { core } = boltPath(seed, from, to);
+      expect(core.length).toBeGreaterThanOrEqual(48);
+      expect(core.length).toBeLessThanOrEqual(72);
       expect(core[0]).toEqual(from);
       expect(core.at(-1)).toEqual(to);
       const off = sideways(core, from, to);
@@ -822,15 +910,55 @@ describe('Astrometrics fourth pass (US-0425)', () => {
     }
   });
 
-  it('drifts continuously: two frames 16 ms apart differ only a little, and the shape changes over time (FR1.2, NFR1)', () => {
+  // US-0426 glow pass replaces the smooth S-curve (the person: "less snake like line and more of a lightning effect").
+  // The person: "see if the lightning animation can be improved further".
+  it('grows in quick steps like a stepped leader, flashes at each re-strike and then dims (US-0426 FR3, glow pass)', () => {
+    const link = { key: 'a:b', from: [0, 0], to: [200, 0], at: 0 };
+    const reach = Array.from({ length: 71 }, (_, i) => linkBolt(link, (i * STRIKE_MS) / 70, true).reach);
+    for (let i = 1; i < reach.length; i++) expect(reach[i]).toBeGreaterThanOrEqual(reach[i - 1]); // only ever outwards
+    expect(reach.at(-1)).toBe(1);
+    expect(new Set(reach).size).toBeLessThanOrEqual(14); // steps, not a glide
+    expect(new Set(reach).size).toBeGreaterThanOrEqual(6);
+    const period = 1000 / RESTRIKE_HZ;
+    const t0 = Math.ceil((STRIKE_MS + 500) / period) * period; // a re-strike well after landing
+    expect(linkBolt(link, t0 + 10, true).waver).toBeGreaterThan(linkBolt(link, t0 + period - 20, true).waver);
+    expect(linkBolt(link, t0 + 10, false).waver).toBe(1); // reduced motion: steady
+  });
+
+  it('keeps its white-hot leader and energy packets thinner than the bolt’s body (US-0426 FR3, glow pass)', () => {
+    const bolt = boltPath(5, [0, 0], [200, 50], 0.6);
+    const ctx = stubCtx();
+    strokeBolt(ctx, bolt, '200,100,50', { core: 0.8, width: 3, glow: 16, head: true, pulse: 0.4 });
+    const body = 3 + 1;
+    const hotRuns = strokeStates(ctx).filter((s) => {
+      const [r, g, b] = /rgba\((\d+),(\d+),(\d+),/.exec(s.strokeStyle).slice(1).map(Number);
+      return Math.min(r, g, b) >= 200;
+    });
+    expect(hotRuns.length).toBeGreaterThan(1);
+    for (const s of hotRuns) expect(s.lineWidth).toBeLessThan(body);
+  });
+
+  it('zig-zags like lightning with sharp turns and forks off the channel; one shape per seed and strike frame (US-0426 FR3)', () => {
     const from = [0, 0];
     const to = [200, 0];
-    for (let t = 0; t < 5; t += 0.37) {
-      const a = boltPath(7, from, to, t).core;
-      const b = boltPath(7, from, to, t + 0.016).core;
-      for (let i = 0; i < a.length; i++) expect(Math.hypot(a[i][0] - b[i][0], a[i][1] - b[i][1])).toBeLessThan(2);
+    for (const seed of [1, 7, 42, 999]) {
+      const bolt = boltPath(seed, from, to);
+      const { core } = bolt;
+      let sharp = 0;
+      for (let i = 1; i < core.length - 1; i++) {
+        const a1 = Math.atan2(core[i][1] - core[i - 1][1], core[i][0] - core[i - 1][0]);
+        const a2 = Math.atan2(core[i + 1][1] - core[i][1], core[i + 1][0] - core[i][0]);
+        if (Math.abs(a2 - a1) > 0.4) sharp++;
+      }
+      expect(sharp).toBeGreaterThan(2); // jagged, not a smooth curve
+      expect(bolt.forks.length).toBeGreaterThanOrEqual(2);
+      for (const f of bolt.forks) expect(core.some((p) => p[0] === f[0][0] && p[1] === f[0][1])).toBe(true); // forks branch off the channel
+      expect(boltPath(seed, from, to)).toEqual(boltPath(seed, from, to));
+      const next = boltPath(seed, from, to, 1, 1); // a re-strike: a new bolt along the same way
+      expect(next.core).not.toEqual(core);
+      expect([next.core[0], next.core.at(-1)]).toEqual([from, to]);
     }
-    expect(boltPath(7, from, to, 0).core).not.toEqual(boltPath(7, from, to, 1).core);
+    expect(RESTRIKE_HZ).toBeLessThanOrEqual(3); // NFR6
   });
 
   // FR2: what each stroke() was drawn with, read from the recorded property sets.
@@ -844,39 +972,96 @@ describe('Astrometrics fourth pass (US-0425)', () => {
     return out;
   };
 
-  it('glows with three additive strokes, halo, mid and core, never shadowBlur and never above 0.8 alpha (FR2, NFR1)', () => {
-    const bolt = boltPath(5, [0, 0], [200, 50], 1);
+  // US-0426 FR3: each filled dot (an arc then fill) with its centre, alpha and blur.
+  const fillStates = (ctx) => {
+    const state = {};
+    let arc = null;
+    const out = [];
+    for (const c of ctx.calls) {
+      if (c[0].startsWith('=')) state[c[0].slice(1)] = c[1];
+      if (c[0] === 'beginPath') arc = null;
+      if (c[0] === 'arc') arc = c;
+      if (c[0] === 'fill' && arc) out.push({ ...state, x: arc[1], y: arc[2], alpha: Number(/,([\d.]+)\)$/.exec(state.fillStyle)?.[1]) });
+    }
+    return out;
+  };
+
+  // US-0426 FR3 glow pass replaces "never shadowBlur"; the person: the glow "is too regular, it needs to be more distorted".
+  it('glows with a mottled cloud of uneven blobs, then a glowing body and a thin near-white core, never above 0.8 alpha (FR2, US-0426 FR3)', () => {
+    const bolt = boltPath(5, [0, 0], [200, 50]);
+    const full = (ctx) => strokeStates(ctx).slice(-2);
     for (const kind of ['write', 'tokens']) {
       const ctx = stubCtx();
       const style = boltStyle(kind);
       strokeBolt(ctx, bolt, '200,100,50', { core: style.alpha, width: style.width, glow: style.glow });
-      const core = strokeStates(ctx);
-      expect(core).toHaveLength(3);
-      expect(core.every((s) => s.globalCompositeOperation === 'lighter')).toBe(true);
-      expect(ctx.calls.some((c) => c[0] === '=shadowBlur')).toBe(false);
-      for (const s of core) expect(s.alpha).toBeLessThanOrEqual(0.8);
-      expect(core[0].lineWidth).toBeGreaterThan(core[1].lineWidth); // halo widest
-      expect(core[1].lineWidth).toBeGreaterThan(core[2].lineWidth); // core thinnest
-      expect(core[0].alpha).toBeLessThan(core[2].alpha); // core brightest
-      expect(count(ctx, 'quadraticCurveTo')).toBeGreaterThan(0); // smooth, not straight segments
+      const all = strokeStates(ctx);
+      expect(all.every((s) => s.globalCompositeOperation === 'lighter')).toBe(true);
+      for (const s of all) expect(s.alpha).toBeLessThanOrEqual(0.8);
+      const blobs = ctx.calls.filter((c) => c[0] === 'createRadialGradient').map((c) => c[6]);
+      expect(blobs.length).toBeGreaterThan(20); // a cloud of blobs along the channel ...
+      expect(Math.max(...blobs)).toBeGreaterThan(2 * Math.min(...blobs)); // ... of uneven size
+      expect(full(ctx)[0].shadowBlur).toBeGreaterThan(0); // a tight glow hugs the body
+      const [body, core] = full(ctx);
+      expect(body.strokeStyle.startsWith('rgba(200,100,50,')).toBe(true);
+      expect(body.lineWidth).toBeGreaterThan(core.lineWidth);
+      const [r, g, b] = /rgba\((\d+),(\d+),(\d+),/.exec(core.strokeStyle).slice(1).map(Number);
+      expect(Math.min(r, g, b)).toBeGreaterThanOrEqual(200); // a near-white core
+      expect(count(ctx, 'quadraticCurveTo')).toBe(0); // straight segments, sharp corners
       expect(ctx.calls.at(-1)).toEqual(['=globalCompositeOperation', 'source-over']);
+      expect(ctx.calls.filter((c) => c[0] === '=shadowBlur').at(-1)[1]).toBe(0);
     }
-    const halo = (kind) => {
+    const haloMax = (kind) => {
       const ctx = stubCtx();
       const st = boltStyle(kind);
       strokeBolt(ctx, bolt, '200,100,50', { core: st.alpha, width: st.width, glow: st.glow });
-      return strokeStates(ctx)[0];
+      return Math.max(...ctx.calls.filter((c) => c[0] === 'createRadialGradient').map((c) => c[6]));
     };
-    expect(halo('write').lineWidth).toBeGreaterThan(halo('tokens').lineWidth);
-    expect(halo('write').alpha).toBeGreaterThan(halo('tokens').alpha);
+    expect(haloMax('write')).toBeGreaterThan(haloMax('tokens'));
+    const at = (time) => {
+      const ctx = stubCtx();
+      strokeBolt(ctx, bolt, '200,100,50', { core: 0.8, width: 3, glow: 16, time });
+      return ctx.calls.filter((c) => c[0] === 'createRadialGradient').map((c) => c[6]);
+    };
+    expect(at(0)).not.toEqual(at(0.15)); // the cloud flickers
   });
 
-  it('strokes the forks too, no wider than the core (FR2)', () => {
+  // US-0426 FR3 glow pass replaces the stroked forks: a glowing dot at the tip and faint sparks along the curve.
+  it('ends in a glowing dot at its tip and scatters faint sparks along the curve, near it (US-0426 FR3)', () => {
+    const bolt = boltPath(5, [0, 0], [200, 50]);
     const ctx = stubCtx();
-    strokeBolt(ctx, boltPath(5, [0, 0], [200, 50], 1), '200,100,50', { core: 0.8, forks: 0.4, width: 2.5, glow: 10 });
-    const s = strokeStates(ctx);
-    expect(s.length).toBeGreaterThan(3);
-    expect(s.at(-1).lineWidth).toBeLessThan(s[2].lineWidth + 0.01);
+    strokeBolt(ctx, bolt, '200,100,50', { core: 0.8, sparks: 0.4, width: 2.5, glow: 14 });
+    const dots = fillStates(ctx).filter((d) => typeof d.fillStyle === 'string'); // the tip's soft bloom is a gradient
+    expect(dots).toHaveLength(1 + bolt.sparks.length);
+    const [tip, ...sparks] = dots;
+    expect([tip.x, tip.y]).toEqual(bolt.core.at(-1));
+    expect(tip.shadowBlur).toBeGreaterThan(0);
+    for (const s of sparks) {
+      expect(s.alpha).toBeLessThan(tip.alpha);
+      expect(Math.min(...bolt.core.map((p) => Math.hypot(p[0] - s.x, p[1] - s.y)))).toBeLessThan(12);
+      expect(Math.hypot(s.x - 200, s.y - 50)).toBeGreaterThan(10); // not on the end dot
+    }
+  });
+
+  it('shimmers its sparks at most 3 times a second, and holds them still when time stands still (US-0426 FR3, NFR6)', () => {
+    expect(SPARK_HZ).toBeLessThanOrEqual(3);
+    const bolt = boltPath(5, [0, 0], [200, 50]);
+    const at = (time) => {
+      const ctx = stubCtx();
+      strokeBolt(ctx, bolt, '200,100,50', { core: 0.8, sparks: 0.4, width: 2.5, glow: 14, time });
+      return fillStates(ctx)
+        .slice(1)
+        .map((s) => s.alpha);
+    };
+    expect(at(0)).toEqual(at(0));
+    expect(at(0)).not.toEqual(at(0.2));
+    const scene = buildScene(SNAP, { name });
+    const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
+    const arcs = (now) => {
+      const ctx = stubCtx();
+      drawFrame(ctx, scene, ring, geo, theme, now, { motion: false });
+      return ctx.calls.filter((c) => c[0] === 'arc').map((c) => c.slice(1, 3));
+    };
+    expect(arcs(NOW - 600)).toEqual(arcs(NOW - 450)); // reduced motion: the sparks and dots stay where they are (a mark's size fades)
   });
 
   // FR3: the stroked bolt paths of a frame (curve end points), with their alpha.
@@ -889,7 +1074,7 @@ describe('Astrometrics fourth pass (US-0425)', () => {
       if (c[0] === 'beginPath') pts = [];
       if (c[0] === 'moveTo' || c[0] === 'lineTo') pts.push(c.slice(1));
       if (c[0] === 'quadraticCurveTo') pts.push(c.slice(3));
-      if (c[0] === 'stroke' && pts.length >= 8) out.push({ alpha: Number(/,([\d.]+)\)$/.exec(style)?.[1]), pts });
+      if (c[0] === 'stroke' && pts.length >= 30) out.push({ alpha: Number(/,([\d.]+)\)$/.exec(style)?.[1]), pts });
     }
     return out;
   };
@@ -911,36 +1096,14 @@ describe('Astrometrics fourth pass (US-0425)', () => {
     a.forEach((s, i) => expect(Math.abs(s.alpha - b[i].alpha)).toBeLessThan(0.01)); // no flicker frame to frame
   });
 
-  it('starts bolts from one hub at distinct points on its edge, even towards one target (FR4)', () => {
-    const word = { x: 10, y: -5, w: 40, h: 12 };
-    const to = [200, 80];
-    const starts = [0, 1, 2, 3].map((i) => hubStart(word, to, i, 4));
-    expect(new Set(starts.map(String)).size).toBe(4);
-    for (const [x, y] of starts) expect(((x - word.x) / 24) ** 2 + ((y - word.y) / 10) ** 2).toBeCloseTo(1); // half-axes w/2+4, h/2+4
-    const one = hubStart(word, to, 0, 1);
-    expect(Math.atan2(one[1] - word.y, (one[0] - word.x) * (10 / 24))).toBeCloseTo(Math.atan2(to[1] - word.y, to[0] - word.x), 0); // faces its target
-  });
-
-  it('draws one bolt per word and file from distinct edge points, never the word centre, at most FLASH_CAP of them (FR4, NFR1)', () => {
+  it('draws one bolt (glow cloud, body, core) per agent and file; a read then a write of one file is one bolt (FR4, US-0426 FR3.4)', () => {
     const scene = buildScene(SNAP, { name });
     const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
     const ctx = stubCtx();
-    const placed = drawFrame(ctx, scene, ring, geo, theme, NOW - 500, { motion: false });
-    const starts = boltStrokes(ctx).map((s) => String(s.pts[0]));
-    const byStart = Object.groupBy(starts, (x) => x);
-    expect(Object.values(byStart).every((g) => g.length === 3)).toBe(true); // halo, mid, core of one bolt; no two bolts share a start
-    expect(Object.keys(byStart)).toHaveLength(3); // main: src/a.js (read then write: one bolt) and src/gone.js; Unattributed: outside
-    for (const w of placed) expect(starts).not.toContain(String([w.x, w.y]));
-
-    const many = {
-      agents: [{ id: 'a1', label: 'busy', group: 'g', active: true, count: 20 }],
-      files: Array.from({ length: 20 }, (_, i) => ({ path: `f${i}.js`, kind: 'write', weight: 1, deleted: false, lastAt: NOW - 100, agents: ['a1'] })),
-      touches: Array.from({ length: 20 }, (_, i) => ({ agent: 'a1', path: `f${i}.js`, kind: 'write', at: NOW - 100 - i }))
-    };
-    const busy = buildScene(many, { name });
-    const crowd = stubCtx();
-    drawFrame(crowd, busy, createRing(geo, busy.layout, theme.base, createRandom(7)), geo, theme, NOW, { motion: false });
-    expect(boltStrokes(crowd).length).toBe(3 * FLASH_CAP);
+    drawFrame(ctx, scene, ring, geo, theme, NOW - 500, { motion: false });
+    const ends = Object.groupBy(boltStrokes(ctx), (s) => String(s.pts.at(-1)));
+    expect(Object.values(ends).every((g) => g.length === 2)).toBe(true); // glow pass: the full-length body and core; the glow is filled blobs
+    expect(Object.keys(ends)).toHaveLength(3); // main: src/a.js and src/gone.js; Unattributed: outside
   });
 
   // FR6: a crowd of words of mixed sizes, measured like the stub (5 px a character).
@@ -971,7 +1134,7 @@ describe('Astrometrics fourth pass (US-0425)', () => {
     }
   });
 
-  it('places words inside the visible stage when the view is panned, and draws each label centred on its anchor (FR6, FR7)', () => {
+  it('places spheres inside the visible stage when the view is panned, each name centred on its sphere, inside or under it (FR6, FR7, US-0426 FR2.2)', () => {
     const scene = buildScene(SNAP, { name });
     const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
     const ctx = stubCtx();
@@ -982,10 +1145,1086 @@ describe('Astrometrics fourth pass (US-0425)', () => {
     const state = {};
     for (const c of ctx.calls) {
       if (c[0].startsWith('=')) state[c[0].slice(1)] = c[1];
-      const w = c[0] === 'fillText' && placed.find((p) => p.name === c[1]);
+      const w = c[0] === 'fillText' && placed.find((p) => p.lines.includes(c[1]));
       if (!w) continue;
       expect([state.textAlign, state.textBaseline]).toEqual(['center', 'middle']);
-      expect(c.slice(2)).toEqual([w.x, w.y]);
+      expect(c[2]).toBe(w.x);
+      if (w.inside) expect(Math.abs(c[3] - w.y)).toBeLessThan(w.r);
+      else expect(c[3]).toBeGreaterThan(w.y + w.r);
+    }
+  });
+});
+
+// US-0426: the fifth pass. Eased layout, cross-faded ring, agent spheres, lightning from the centre, settling.
+describe('Astrometrics fifth pass (US-0426)', () => {
+  const target = (o) => new Map(Object.entries(o));
+
+  it('eases file angles from the shown ones to the target over LAYOUT_EASE_MS, ease-out (FR1.1)', () => {
+    const d0 = easeLayout(null, target({ a: 0, b: 1 }), 0);
+    expect([...layoutAt(d0, 0)]).toEqual([
+      ['a', 0],
+      ['b', 1]
+    ]); // the first layout applies at once
+    const d1 = easeLayout(d0, target({ a: 1, b: 2 }), 1000);
+    const mid = layoutAt(d1, 1000 + LAYOUT_EASE_MS / 2);
+    expect(mid.get('a')).toBeGreaterThan(0.5); // ease-out: past half way at half the time
+    expect(mid.get('a')).toBeLessThan(1);
+    expect(layoutAt(d1, 1000 + LAYOUT_EASE_MS).get('a')).toBe(1);
+    expect(layoutAt(d1, 99_999).get('b')).toBe(2);
+    expect(LAYOUT_EASE_MS).toBe(600);
+  });
+
+  it('re-targets mid-ease from the shown angles, with no step between two frames (FR1.3)', () => {
+    let d = easeLayout(easeLayout(null, target({ a: 0 }), 0), target({ a: 1 }), 0);
+    const t = LAYOUT_EASE_MS / 3;
+    const shown = layoutAt(d, t).get('a');
+    d = easeLayout(d, target({ a: -1 }), t);
+    expect(layoutAt(d, t).get('a')).toBeCloseTo(shown, 9);
+    // one 16 ms frame moves at most ease-out's top speed (3 x the mean) times the way left, never a jump to the target
+    expect(Math.abs(layoutAt(d, t + 16).get('a') - shown)).toBeLessThanOrEqual(3 * (16 / LAYOUT_EASE_MS) * Math.abs(-1 - shown));
+    expect(layoutAt(d, t + LAYOUT_EASE_MS).get('a')).toBe(-1);
+  });
+
+  it('moves nothing for an unchanged target, applies a target at once under reduced motion, and takes the short way round (FR1.4, FR5.1)', () => {
+    const d = easeLayout(null, target({ a: 0.5 }), 0);
+    expect(easeLayout(d, target({ a: 0.5 }), 5000)).toBe(d);
+    expect(layoutAt(easeLayout(d, target({ a: 2 }), 5000, false), 5000).get('a')).toBe(2);
+    expect([...layoutAt(easeLayout(d, target({ b: 1 }), 6000), 6000)]).toEqual([['b', 1]]); // a new file starts at its place
+    const round = easeLayout(easeLayout(null, target({ a: 6.2 }), 0), target({ a: 0.1 }), 0);
+    const half = layoutAt(round, LAYOUT_EASE_MS / 2).get('a');
+    expect(half > 6.2 || half < 0.1).toBe(true); // across 0, not back round the ring
+  });
+
+  const geo5 = fitRing(800, 600);
+  const theme5 = lcarsTheme(() => '#808080');
+
+  it('draws the marks at the eased angles during an ease (FR1.1)', () => {
+    const scene = buildScene(SNAP, { name });
+    const f = scene.files.find((x) => x.path === 'src/a.js');
+    const display = easeLayout(easeLayout(null, new Map([[f.key, f.angle + 1]]), NOW), sceneAngles(scene), NOW);
+    const ctx = stubCtx();
+    drawFrame(ctx, scene, { draw() {}, flash() {} }, geo5, theme5, NOW + LAYOUT_EASE_MS / 2, { motion: true, display });
+    const r = (geo5.ri + geo5.ro) / 2;
+    const shown = layoutAt(display, NOW + LAYOUT_EASE_MS / 2).get(f.key);
+    expect(ctx.calls.some((c) => c[0] === 'arc' && Math.abs(c[1] - Math.cos(shown) * r) < 1e-6 && Math.abs(c[2] - Math.sin(shown) * r) < 1e-6)).toBe(true);
+  });
+
+  it('cross-fades the old ring picture into the new one, alphas adding to 1, then draws only the new one (FR1.2)', () => {
+    const scene = buildScene(SNAP, { name });
+    const seen = [];
+    const ringOf = (id) => ({ draw: (c) => seen.push([id, c.globalAlpha ?? 1]), flash() {} });
+    const fade = { ring: ringOf('old'), t0: NOW };
+    drawFrame(stubCtx(), scene, ringOf('new'), geo5, theme5, NOW + LAYOUT_EASE_MS / 4, { motion: true, fade });
+    const alpha = Object.fromEntries(seen);
+    expect(alpha.old + alpha.new).toBeCloseTo(1);
+    expect(alpha.old).toBeGreaterThan(alpha.new);
+    seen.length = 0;
+    drawFrame(stubCtx(), scene, ringOf('new'), geo5, theme5, NOW + LAYOUT_EASE_MS, { motion: true, fade });
+    expect(seen).toEqual([['new', 1]]);
+  });
+
+  it('keeps each placed agent where it was when another is added or removed (FR1.5)', () => {
+    const words = ['alpha', 'beta', 'gamma', 'delta'].map((n, i) => ({ name: n, size: 12 + i }));
+    const m = (s, size) => s.length * size * 0.6;
+    const pos = (list) => Object.fromEntries(list.map((p) => [p.name, [p.x, p.y]]));
+    const first = placeCloud(words, 200, m);
+    const added = placeCloud([{ name: 'epsilon', size: 30 }, ...words], 200, m, undefined, first);
+    for (const w of words) expect(pos(added)[w.name]).toEqual(pos(first)[w.name]);
+    expect(pos(added).epsilon).toBeDefined();
+    const removed = placeCloud(words.slice(1), 200, m, undefined, added);
+    for (const w of words.slice(1)) expect(pos(removed)[w.name]).toEqual(pos(first)[w.name]);
+  });
+
+  // FR2: agent spheres. Two harnesses, one active agent of each, and one idle agent with an old touch.
+  const SPH = {
+    agents: [
+      // US-0426 FR2 glow pass: two main agents (one per harness) keep their harness colours.
+      { id: 'main:c1', label: 'Explore', name: 'Explore · a3f9', harness: 'claude', active: true, count: 2 },
+      { id: 'main:o1', label: 'general', name: 'general · b71e', harness: 'opencode', active: true, count: 1 },
+      { id: 'x1', label: 'idle', harness: 'kiro', active: false, count: 1 }
+    ],
+    files: [{ path: 'src/a.js', kind: 'read', weight: 1, deleted: false, lastAt: NOW - 1000, agents: ['main:c1'] }],
+    touches: [
+      { agent: 'x1', path: 'src/a.js', kind: 'read', at: NOW - 30_000 },
+      { agent: 'main:c1', path: 'src/a.js', kind: 'read', at: NOW - 1000 }
+    ]
+  };
+  const sname = (a) => a.name ?? a.label;
+  const tokens = { '--slate-5': '#9aa2bb', '--steel': '#4fa3d9', '--coral': '#ee6c56', '--coral-soft': '#f2a389', '--slate-4': '#6b7390' };
+  const htheme = lcarsTheme((k) => tokens[k] ?? '#808080');
+
+  it('reads the harness colours of the legend, with a slate for an unknown harness (FR2.1)', () => {
+    expect(htheme.harness).toMatchObject({ claude: '154,162,187', opencode: '79,163,217', codex: '238,108,86', cursor: '242,163,137', unknown: '107,115,144' });
+  });
+
+  it('gives each active or freshly touching agent a sphere that fades in and out with its activity (FR2.4, FR5.1)', () => {
+    const scene = buildScene(SPH, { name: sname });
+    const first = cloudSpheres(scene, NOW, []);
+    expect(first.map((s) => [s.name, s.harness, s.target])).toEqual([
+      ['Explore · a3f9', 'claude', 1],
+      ['general · b71e', 'opencode', 1]
+    ]); // the idle agent's touch is 30 s old
+    expect(first.every((s) => s.alpha === 0)).toBe(true);
+    const half = cloudSpheres(scene, NOW + SPHERE_FADE_MS / 2, first);
+    expect(half[0].alpha).toBeCloseTo(0.5);
+    const full = cloudSpheres(scene, NOW + SPHERE_FADE_MS, half);
+    expect(full[0].alpha).toBe(1);
+    const quiet = buildScene({ ...SPH, agents: SPH.agents.map((a) => ({ ...a, active: false })) }, { name: sname });
+    const T = NOW + 3000; // the last touch is 4 s old: it no longer holds the sphere up
+    const out = cloudSpheres(
+      quiet,
+      T + SPHERE_FADE_MS / 2,
+      full.map((s) => ({ ...s, at: T }))
+    );
+    expect(out.map((s) => [s.target, s.alpha])).toEqual([
+      [0, 0.5],
+      [0, 0.5]
+    ]);
+    expect(cloudSpheres(quiet, T + SPHERE_FADE_MS, out)).toEqual([]);
+    expect(cloudSpheres(scene, NOW, [], false).every((s) => s.alpha === 1)).toBe(true); // reduced motion: no fade
+    expect(first[0].ids).toEqual(['main:c1']);
+  });
+
+  // The person: "even smaller font and word wrap for the agent, as we do in the popups over the ring".
+  // ... and "try to place all agent names inside the sphere".
+  it('wraps every name inside its sphere in a small font, like the ring popups, shrinking it a little when needed (FR2.2)', () => {
+    expect(SPHERE_FONT).toBeLessThanOrEqual(5);
+    const m = (text) => String(text).length * 5;
+    const inside = fitSphere({ name: 'Explore · a3f9', r: 30 }, m);
+    expect(inside).toMatchObject({ inside: true, lines: ['Explore ·', 'a3f9'], fs: 1, w: 60, h: 60 });
+    expect(fitSphere({ name: 'aidlc-dev-agent', r: 30 }, m).lines).toEqual(['aidlc-', 'dev-agent']); // broken after a hyphen
+    for (const name of ['aidlc-developer-agent · 9c1d', 'x'.repeat(40), 'general-purpose/sub_task-runner 7f']) {
+      const s = fitSphere({ name, r: 20 }, m);
+      expect(s.inside).toBe(true);
+      expect(s.lines.join('').replace(/\s/g, '')).toBe(name.replace(/\s/g, '')); // nothing is lost
+      expect(s.fs).toBeGreaterThanOrEqual(0.6);
+      expect(s.fs).toBeLessThanOrEqual(1);
+      for (const l of s.lines) expect(m(l) * s.fs).toBeLessThanOrEqual(1.6 * 20 + 1e-9); // every line fits across
+    }
+    expect(fitSphere({ name: 'aidlc-developer-agent · 9c1d', r: 20 }, m).fs).toBeLessThan(1); // a long name gets smaller type
+  });
+
+  /** The fill colours of one frame, in order. */
+  const fills = (ctx) => ctx.calls.filter((c) => c[0] === '=fillStyle' && typeof c[1] === 'string').map((c) => c[1]); // gradients aside
+  const sphereFrame = (now, motion, prev) => {
+    const ctx = stubCtx();
+    const scene = buildScene(SPH, { name: sname });
+    const placed = drawFrame(ctx, scene, { draw() {}, flash() {} }, geo5, htheme, now, { motion, prev });
+    return { ctx, placed };
+  };
+
+  // US-0426 FR2 glow pass replaces "no two overlap": the spheres cluster at the centre and overlap by at most 70%.
+  it('draws each main agent holographic in its harness colour: see-through core, rim rings, glow; clustered, overlapping at most 70% (FR2.1, FR2.3, FR2.5)', () => {
+    const warm = sphereFrame(NOW, true, []).placed.map((s) => ({ ...s, alpha: 1, at: NOW }));
+    const { ctx, placed } = sphereFrame(NOW, true, warm);
+    expect(placed).toHaveLength(2);
+    const f = fills(ctx);
+    expect(f.some((c) => c.startsWith('rgba(154,162,187,'))).toBe(true); // claude
+    expect(f.some((c) => c.startsWith('rgba(79,163,217,'))).toBe(true); // opencode
+    const core = f.filter((c) => c.startsWith('rgba(79,163,217,')).map((c) => Number(/,([\d.]+)\)$/.exec(c)[1]));
+    expect(Math.min(...core)).toBeLessThan(0.3); // a see-through core
+    expect(ctx.calls.some((c) => c[0] === '=shadowBlur' && c[1] > 0)).toBe(true);
+    expect(ctx.calls.some((c) => c[0] === 'arc' && c[6] === true)).toBe(true); // a rim ring: a filled band between two arcs
+    const [a, b] = placed;
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    expect(d).toBeLessThan(a.r + b.r); // they overlap ...
+    expect(a.r + b.r - d).toBeLessThanOrEqual(0.7 * 2 * Math.min(a.r, b.r) + 1e-9); // ... by at most 70% of the smaller one
+  });
+
+  // The person's sphere picture: a geodesic wireframe with bright nodes, and a starburst of faint rays (less than the picture).
+  it('draws each sphere as a geodesic wireframe with node dots, and faint rays out past its rim (FR2.3, glow pass)', () => {
+    const warm = sphereFrame(NOW, false, []).placed.map((s) => ({ ...s, alpha: 1, at: NOW }));
+    const { ctx, placed } = sphereFrame(NOW, false, warm);
+    const segs = [];
+    let from = null;
+    for (const c of ctx.calls) {
+      if (c[0] === 'moveTo') from = c.slice(1);
+      if (c[0] === 'lineTo' && from) segs.push([from, c.slice(1)]);
+    }
+    for (const s of placed) {
+      const d = ([px, py]) => Math.hypot(px - s.x, py - s.y) / s.r;
+      const net = segs.filter(([p, q]) => d(p) < 1 && d(q) < 1);
+      expect(net.length).toBeGreaterThanOrEqual(60); // a dense geodesic net
+      const rays = segs.filter(([p, q]) => d(p) >= 0.99 && d(q) > 1.3);
+      expect(rays.length).toBeGreaterThanOrEqual(8);
+      const ray = (c) => Number(/,([\d.]+)\)$/.exec(c)?.[1]);
+      expect(ray(ctx.calls.find((c) => c[0] === '=strokeStyle')?.[1]) ?? 0).toBeLessThanOrEqual(0.8);
+    }
+  });
+
+  it('pulses the rim of an active sphere slowly, at most 3 times a second, and holds it still under reduced motion (FR2.3, FR5.1, NFR6)', () => {
+    const warm = sphereFrame(NOW, true, []).placed.map((s) => ({ ...s, alpha: 1, at: NOW }));
+    expect(SPHERE_PULSE_HZ).toBeLessThanOrEqual(3);
+    // the claude sphere's own fills (its colour is no file kind's), so the file marks' slow fade does not count
+    const at = (dt, motion) =>
+      fills(
+        sphereFrame(
+          NOW + dt,
+          motion,
+          warm.map((s) => ({ ...s, at: NOW + dt }))
+        ).ctx
+      )
+        .filter((c) => c.startsWith('rgba(154,162,187,'))
+        .join('|');
+    expect(at(0, true)).not.toBe(at(500, true));
+    expect(at(0, false)).toBe(at(500, false));
+  });
+
+  it('writes the name inside the sphere, or once under it (FR2.2)', () => {
+    const warm = sphereFrame(NOW, true, []).placed.map((s) => ({ ...s, alpha: 1, at: NOW }));
+    const { ctx, placed } = sphereFrame(NOW, true, warm);
+    const texts = ctx.calls.filter((c) => c[0] === 'fillText');
+    for (const s of placed) for (const line of s.lines) expect(texts.some((c) => c[1] === line)).toBe(true);
+    expect(placed.every((s) => s.inside)).toBe(true); // every name inside its sphere
+  });
+
+  it('finds an agent by its sphere at any tilt, zoom and pan, and not by the empty corners of its box (FR2.6)', () => {
+    const scene = buildScene(SPH, { name: sname });
+    const ri = 200;
+    const s = { name: 'x', x: 30, y: -20, r: 20, w: 40, h: 40, inside: true, lines: ['x'], ids: ['c1'] };
+    const under = { ...s, name: 'y', x: -60, inside: false, w: 80, h: 79 };
+    for (const tilt of [{}, DEFAULT_TILT, { yaw: 20, pitch: -15 }])
+      for (const view of [NO_VIEW_T, { zoom: 2, pan: { x: 40, y: -10 } }]) {
+        const hit = (px, py) => {
+          const [u, v] = projectTilt(px, py, tilt, 3 * ri * view.zoom);
+          return hitTest(scene, u + view.pan.x, v + view.pan.y, ri, [s, under], tilt, view)?.word;
+        };
+        expect(hit(s.x + 5, s.y + 5)).toBe(s);
+        expect(hit(s.x + 0.9 * s.r, s.y + 0.9 * s.r)).toBeUndefined(); // inside the box, outside the sphere
+        expect(hit(under.x + 30, under.y + under.r + 15)).toBe(under); // its name under it
+      }
+  });
+
+  /** The points of every stroked path with its colour and alpha. */
+  const strokes5 = (ctx) => {
+    let style = '';
+    let width = 0;
+    let pts = [];
+    const out = [];
+    for (const c of ctx.calls) {
+      if (c[0] === '=strokeStyle') style = c[1];
+      if (c[0] === '=lineWidth') width = c[1];
+      if (c[0] === 'beginPath') pts = [];
+      if (c[0] === 'moveTo' || c[0] === 'lineTo') pts.push(c.slice(1));
+      if (c[0] === 'quadraticCurveTo') pts.push(c.slice(3));
+      if (c[0] === 'stroke') out.push({ style, width, alpha: Number(/,([\d.]+)\)$/.exec(style)?.[1]), pts });
+    }
+    return out;
+  };
+  // A bolt's whole path: its root is stroked segment by segment (wider), then the body as one path from where the root
+  // ends, so walk back from the body's first point through the 2-point root segments to the bolt's start.
+  const whole = (sts, body) => {
+    const pts = [...body.pts];
+    for (let k = 0; k < sts.length; k++) {
+      const seg = sts.find((st) => st.pts.length === 2 && st.pts[1][0] === pts[0][0] && st.pts[1][1] === pts[0][1]);
+      if (!seg) break;
+      pts.unshift(seg.pts[0]);
+    }
+    return pts;
+  };
+  const still = { draw() {}, flash() {} };
+
+  // US-0426 FR2 glow pass (step 27c): a tendril leaves from the rim of its own agent's sphere, which sits in the centre cluster.
+  // The person: "it should glow extra after being hit by lightning".
+  // The person: "the file name font should also follow the zoom when we go below 100%, so should the sphere border".
+  it('shrinks the file names and the sphere rims with the zoom below 100%, and keeps them as they are above it (FR2.2, glow pass)', () => {
+    const scene = buildScene(SNAP, { name });
+    const at = (zoom) => {
+      const ctx = stubCtx();
+      const placed = drawFrame(ctx, scene, still, geo5, theme5, NOW, { motion: false, view: { zoom, pan: { x: 0, y: 0 } } });
+      const fonts = ctx.calls.filter((c) => c[0] === '=font' && /^[\d.]+px /.test(c[1])).map((c) => parseFloat(c[1]));
+      let rim = 0;
+      ctx.calls.forEach((c, i) => {
+        const prev = ctx.calls[i - 1];
+        const s = placed[0];
+        if (c[0] === 'arc' && c[6] === true && prev?.[0] === 'arc' && Math.abs(prev[3] - s.r) < 1e-6 && Math.hypot(c[1] - s.x, c[2] - s.y) < 1e-6)
+          rim = Math.max(rim, prev[3] - c[3]);
+      });
+      return { label: Math.max(...fonts), rim };
+    };
+    const [half, one, big] = [at(0.5), at(1), at(1.5)];
+    expect(half.label).toBeCloseTo(one.label / 2, 5);
+    expect(big.label).toBe(one.label);
+    expect(one.rim).toBeGreaterThan(0);
+    expect(half.rim).toBeCloseTo(one.rim / 2, 5);
+    expect(at(1.2).rim).toBeCloseTo(one.rim, 5); // above 125% the rim thickens again (see the next test)
+  });
+
+  // The person: "the ring dot should also be smaller when we go below 100%" (and its afterglow with it).
+  it('shrinks a ring dot and its afterglow with the zoom below 100%, and keeps them as they are above it (FR7.1, glow pass)', () => {
+    const f = { path: 'a.js', kind: 'write', angle: 0, lastAt: 0 };
+    const sizes = (zoom, now) => {
+      const ctx = stubCtx();
+      drawMarks(ctx, [f], now, { ...geo5, zoom }, theme5);
+      const arcs = ctx.calls.filter((c) => c[0] === 'arc' && c[6] !== true).map((c) => c[3]);
+      return { dot: arcs.at(-1), halo: Math.max(0, ...ctx.calls.filter((c) => c[0] === 'createRadialGradient').map((c) => c[6])) };
+    };
+    const still = CHARGE_MS + STRIKE_MS / 2; // in flight: just the dot
+    expect(sizes(0.5, still).dot).toBeCloseTo(sizes(1, still).dot / 2, 5);
+    expect(sizes(1.5, still).dot).toBeCloseTo(sizes(1, still).dot, 5);
+    const lit = CHARGE_MS + STRIKE_MS + 50; // landed: the afterglow
+    expect(sizes(0.5, lit).halo).toBeCloseTo(sizes(1, lit).halo / 2, 5);
+    expect(sizes(1.5, lit).halo).toBeCloseTo(sizes(1, lit).halo, 5);
+  });
+
+  // Bug from the person: "the ring dots start to glow BEFORE the lightning hits them". The dot keeps the bolt's own clock.
+  it('flares a dot only when its bolt lands, timed from the frame that first showed the strike, not the raw touch (FR3.3, glow pass)', () => {
+    const touch = NOW - 2000;
+    const shown = touch + 500; // the snapshot reached the view half a second late
+    const file = { path: 'x.js', kind: 'write', weight: 1, deleted: false, lastAt: touch, agents: ['a1'] };
+    const agents = [{ id: 'a1', label: 'busy', group: 'g', active: true, count: 1 }];
+    const scene = buildScene({ agents, files: [file], touches: [{ agent: 'a1', path: 'x.js', kind: 'write', at: touch }] }, { name });
+    const empty = buildScene({ agents, files: [], touches: [] }, { name });
+    const ctx = stubCtx();
+    drawFrame(ctx, empty, still, geo5, theme5, shown - 16, { motion: true }); // the canvas was open before the touch
+    drawFrame(ctx, scene, still, geo5, theme5, shown, { motion: true }); // its strike starts here
+    const f = scene.files[0];
+    const mr = (geo5.ri + geo5.ro) / 2;
+    const [mx, my] = [Math.cos(f.angle) * mr, Math.sin(f.angle) * mr];
+    const corona = (now) => {
+      ctx.calls.length = 0;
+      drawFrame(ctx, scene, still, geo5, theme5, now, { motion: true });
+      return ctx.calls.some((c) => c[0] === 'arc' && c[6] === true && Math.hypot(c[1] - mx, c[2] - my) < 1e-6);
+    };
+    const landing = shown + CHARGE_MS + STRIKE_MS;
+    expect(corona(shown + 300)).toBe(false); // the strike has started, not landed
+    expect(corona(touch + CHARGE_MS + STRIKE_MS + 50)).toBe(false); // the raw touch's landing: still in flight
+    expect(corona(landing + 50)).toBe(true); // it has landed
+    // isSettled keeps the same clock: the afterglow outlives the raw touch's timing
+    expect(isSettled(scene, null, touch + 4000 + HIT_LINGER_MS + 100, { motion: true })).toBe(false);
+  });
+
+  it('keeps the view running while a struck dot’s energy lingers, then settles (FR5.2, glow pass)', () => {
+    const touch = NOW - 1000;
+    const calm = {
+      agents: [{ id: 'a1', label: 'main', active: false, count: 1 }],
+      files: [{ path: 'x.js', kind: 'write', weight: 1, deleted: false, lastAt: touch, agents: ['a1'] }],
+      touches: [{ agent: 'a1', path: 'x.js', kind: 'write', at: touch }]
+    };
+    const scene = buildScene(calm, { name });
+    expect(isSettled(scene, null, touch + 4000 + HIT_LINGER_MS / 2)).toBe(false); // the bolt is gone, the energy is not
+    expect(isSettled(scene, null, touch + 4000 + HIT_LINGER_MS + 10)).toBe(true);
+  });
+
+  it('makes a file’s dot flare when the strike lands and keep glowing HIT_LINGER_MS after the bolt fades (FR3.3, glow pass)', () => {
+    const f = { path: 'a.js', kind: 'write', angle: 0, lastAt: 0 };
+    const glow = (now) => {
+      const ctx = stubCtx();
+      drawMarks(ctx, [f], now, geo5, theme5);
+      const blur = Math.max(...ctx.calls.filter((c) => c[0] === '=shadowBlur').map((c) => c[1]));
+      const halo = Math.max(0, ...ctx.calls.filter((c) => c[0] === 'createRadialGradient').map((c) => c[6]));
+      return { blur, halo };
+    };
+    const before = glow(CHARGE_MS + STRIKE_MS / 2); // the strike is still on its way
+    const hit = glow(CHARGE_MS + STRIKE_MS + 50); // it has just landed
+    const lingering = glow(4000 + 300); // the bolt has faded (WORD_LIFE 4 s), the energy stays a while ("a lasting energy effect")
+    const later = glow(4000 + HIT_LINGER_MS + 50);
+    expect(before.halo).toBe(0);
+    expect(hit.halo).toBeGreaterThan(0);
+    expect(hit.blur).toBeGreaterThan(before.blur);
+    expect(lingering.halo).toBeGreaterThan(0);
+    expect(lingering.halo).toBeLessThan(hit.halo);
+    expect(later.halo).toBe(0);
+    expect(HIT_LINGER_MS).toBeGreaterThanOrEqual(1000);
+  });
+
+  // The person: "a bit of build up effect on the sphere" the moment before it shoots.
+  // The person: "the lightning should be thicker when we are over 125% zoom and try to follow the zoom".
+  it('thickens the bolts and the sphere rims with the zoom above 125%, and keeps them as they are from 100% to 125% (FR3, glow pass)', () => {
+    const scene = buildScene(SNAP, { name });
+    const at = (zoom) => {
+      const ctx = stubCtx();
+      const placed = drawFrame(ctx, scene, still, geo5, theme5, NOW - 500, { motion: false, view: { zoom, pan: { x: 0, y: 0 } } });
+      const core = Math.min(
+        ...strokes5(ctx)
+          .filter((s) => s.pts.length >= 30)
+          .map((s) => s.width)
+      );
+      let rim = 0;
+      ctx.calls.forEach((c, i) => {
+        const prev = ctx.calls[i - 1];
+        const s = placed[0];
+        if (c[0] === 'arc' && c[6] === true && prev?.[0] === 'arc' && Math.abs(prev[3] - s.r) < 1e-6 && Math.hypot(c[1] - s.x, c[2] - s.y) < 1e-6)
+          rim = Math.max(rim, prev[3] - c[3]);
+      });
+      return { core, rim };
+    };
+    expect(at(2.5).core).toBeCloseTo(2 * at(1.25).core, 5);
+    expect(at(1.1).core).toBeCloseTo(at(1).core, 5);
+    expect(at(2.5).rim).toBeCloseTo(2 * at(1.25).rim, 5);
+    expect(at(1.1).rim).toBeCloseTo(at(1).rim, 5);
+  });
+
+  // The person, zoomed in: "I do not see any build up effect" and "the edge glow is too regular".
+  const two = (touch) => ({
+    agents: [
+      { id: 'a1', label: 'main', group: 'g', active: true, count: 1 },
+      { id: 'a2', label: 'helper', group: 'g', active: true, count: 1 }
+    ],
+    files: [
+      { path: 'x.js', kind: 'write', weight: 1, deleted: false, lastAt: touch, agents: ['a1'] },
+      { path: 'y.js', kind: 'read', weight: 1, deleted: false, lastAt: touch, agents: ['a2'] }
+    ],
+    touches: [
+      { agent: 'a1', path: 'x.js', kind: 'write', at: touch },
+      { agent: 'a2', path: 'y.js', kind: 'read', at: touch }
+    ]
+  });
+
+  it('draws the build-up over its sphere, large and bright, even for a touch first seen late (FR3, glow pass)', () => {
+    const touch = NOW - 5000;
+    const shown = touch + 700; // the snapshot came after the raw touch's build-up window
+    const one = {
+      agents: [{ id: 'a1', label: 'busy', group: 'g', active: true, count: 1 }],
+      files: [{ path: 'x.js', kind: 'write', weight: 1, deleted: false, lastAt: touch, agents: ['a1'] }],
+      touches: [{ agent: 'a1', path: 'x.js', kind: 'write', at: touch }]
+    };
+    const scene = buildScene(one, { name });
+    const empty = buildScene({ agents: one.agents, files: [], touches: [] }, { name });
+    const ctx = stubCtx();
+    drawFrame(ctx, empty, still, geo5, theme5, shown - 16, { motion: true });
+    drawFrame(ctx, scene, still, geo5, theme5, shown, { motion: true });
+    ctx.calls.length = 0;
+    const placed = drawFrame(ctx, scene, still, geo5, theme5, shown + CHARGE_MS * 0.6, { motion: true });
+    const s = placed[0];
+    const f = scene.files[0];
+    const mr = (geo5.ri + geo5.ro) / 2;
+    const to = [Math.cos(f.angle) * mr, Math.sin(f.angle) * mr];
+    const d = Math.hypot(to[0] - s.x, to[1] - s.y);
+    const p = [s.x + ((to[0] - s.x) * s.r) / d, s.y + ((to[1] - s.y) * s.r) / d];
+    const spotAt = ctx.calls.findIndex(
+      (c) =>
+        c[0] === '=fillStyle' && typeof c[1] === 'object' && Math.hypot(c[1].circles[0] - p[0], c[1].circles[1] - p[1]) < 1e-6 && c[1].circles[5] >= 0.25 * s.r
+    );
+    expect(spotAt).toBeGreaterThan(-1); // large: at least a quarter of the sphere's radius
+    const spot = ctx.calls[spotAt][1];
+    const centre = (g) => Number(/,([\d.]+)\)$/.exec(g.stops[0][1])[1]);
+    expect(centre(spot)).toBeGreaterThanOrEqual(0.5); // bright from the start ...
+    // ... and brighter still towards the crescendo, the instant before the bolt leaves
+    const peakCtx = stubCtx();
+    drawFrame(peakCtx, empty, still, geo5, theme5, shown - 16, { motion: true });
+    drawFrame(peakCtx, scene, still, geo5, theme5, shown, { motion: true });
+    peakCtx.calls.length = 0;
+    drawFrame(peakCtx, scene, still, geo5, theme5, shown + CHARGE_MS * 0.95, { motion: true });
+    const peak = peakCtx.calls.find(
+      (c) =>
+        c[0] === '=fillStyle' && typeof c[1] === 'object' && Math.hypot(c[1].circles[0] - p[0], c[1].circles[1] - p[1]) < 1e-6 && c[1].circles[5] >= 0.25 * s.r
+    )[1];
+    expect(centre(peak)).toBeGreaterThanOrEqual(0.65);
+    expect(centre(peak)).toBeGreaterThan(centre(spot));
+    const nameAt = ctx.calls.findLastIndex((c) => c[0] === 'fillText' && s.lines.includes(c[1]));
+    expect(spotAt).toBeGreaterThan(nameAt); // drawn after the sphere, so nothing paints over it
+  });
+
+  it('gives each sphere an irregular plasma edge in its own colour that moves, and holds still under reduced motion (FR2.3, glow pass)', () => {
+    const scene = buildScene(two(NOW - 5000), { name });
+    const edge = (now, motion) => {
+      const warm = drawFrame(stubCtx(), scene, still, geo5, theme5, now, { motion }).map((s) => ({ ...s, alpha: 1, at: now }));
+      const ctx = stubCtx();
+      const placed = drawFrame(ctx, scene, still, geo5, theme5, now, { motion, prev: warm });
+      const s = placed[0];
+      const out = [];
+      let width = 0;
+      let style = '';
+      for (const c of ctx.calls) {
+        if (c[0] === '=lineWidth') width = c[1];
+        if (c[0] === '=strokeStyle') style = c[1];
+        if (c[0] === 'arc' && Math.hypot(c[1] - s.x, c[2] - s.y) < 1e-6 && Math.abs(c[3] - s.r) < 0.25 * s.r && c[5] - c[4] < 1) out.push({ width, style });
+      }
+      return out;
+    };
+    const a = edge(NOW, true);
+    expect(a.length).toBeGreaterThanOrEqual(24); // laid in pieces round the circle
+    const widths = a.map((e) => e.width);
+    expect(Math.max(...widths)).toBeGreaterThan(2 * Math.min(...widths)); // knots and gaps, not an even ring
+    expect(new Set(a.map((e) => e.style)).size).toBeGreaterThan(4); // its brightness varies too
+    expect(edge(NOW + 700, true).map((e) => e.width)).not.toEqual(widths); // it moves
+    expect(edge(NOW + 700, false)).toEqual(edge(NOW, false)); // reduced motion: still
+  });
+
+  it('keeps a bolt out of the other agents’ spheres, so it never reads as crossing them (FR3.1, glow pass)', () => {
+    const scene = buildScene(two(NOW - 2000), { name });
+    const ctx = stubCtx();
+    const placed = drawFrame(ctx, scene, still, geo5, theme5, NOW, { motion: false });
+    expect(placed).toHaveLength(2);
+    let arcs = [];
+    let clipArcs = null;
+    let pts = [];
+    let segs = []; // the strokes since the clip: the bolt's root segments come before its body
+    let bolts = 0;
+    for (const c of ctx.calls) {
+      if (c[0] === 'beginPath') {
+        arcs = [];
+        pts = [];
+      }
+      if (c[0] === 'arc') arcs.push([c[1], c[2]]);
+      if (c[0] === 'clip') [clipArcs, segs] = [arcs, []];
+      if (c[0] === 'restore') clipArcs = null;
+      if (c[0] === 'moveTo' || c[0] === 'lineTo') pts.push(c.slice(1));
+      if (c[0] === 'stroke') segs.push({ pts });
+      if (c[0] === 'stroke' && pts.length >= 30) {
+        bolts++;
+        const [x0, y0] = whole(segs, { pts })[0];
+        const own = placed.find((s) => Math.abs(Math.hypot(x0 - s.x, y0 - s.y) - s.r) < 1e-6);
+        expect(own).toBeDefined(); // the bolt starts on its own sphere's rim ...
+        expect(clipArcs).not.toBeNull();
+        for (const s of placed) expect(clipArcs.some(([x, y]) => x === s.x && y === s.y)).toBe(s !== own);
+      }
+    }
+    expect(bolts).toBeGreaterThan(0);
+  });
+
+  // The person: "when we talk about build up I mean the sphere edge".
+  it('gathers the build-up on the sphere’s edge: a rim arc centred on the launch angle and crackle along the rim (FR3, glow pass)', () => {
+    const touch = NOW - 3000;
+    const one = {
+      agents: [{ id: 'a1', label: 'busy', group: 'g', active: true, count: 1 }],
+      files: [{ path: 'x.js', kind: 'write', weight: 1, deleted: false, lastAt: touch, agents: ['a1'] }],
+      touches: [{ agent: 'a1', path: 'x.js', kind: 'write', at: touch }]
+    };
+    const scene = buildScene(one, { name });
+    const ctx = stubCtx();
+    const placed = drawFrame(ctx, scene, still, geo5, theme5, touch + CHARGE_MS * 0.7, { motion: true });
+    const s = placed[0];
+    const f = scene.files[0];
+    const mr = (geo5.ri + geo5.ro) / 2;
+    const launch = Math.atan2(Math.sin(f.angle) * mr - s.y, Math.cos(f.angle) * mr - s.x);
+    // the rim arc: an open arc on the sphere's circle, centred on the launch angle (the last one: the build-up is drawn
+    // over the sphere, whose plasma edge is laid in open arcs too)
+    const rimArc = ctx.calls.findLast(
+      (c) => c[0] === 'arc' && Math.hypot(c[1] - s.x, c[2] - s.y) < 1e-6 && Math.abs(c[3] - s.r) < 1e-6 && c[5] - c[4] < 2 * Math.PI - 1e-6
+    );
+    expect(rimArc).toBeDefined();
+    expect(Math.cos((rimArc[4] + rimArc[5]) / 2 - launch)).toBeGreaterThan(0.999);
+    // the crackle: every point of the build-up's polylines lies on the rim line (within a few px)
+    let pts = [];
+    const crackle = [];
+    for (const c of ctx.calls) {
+      if (c[0] === 'beginPath') pts = [];
+      if (c[0] === 'moveTo' || c[0] === 'lineTo') pts.push(c.slice(1));
+      if (c[0] === 'stroke' && pts.length === 7) crackle.push(pts);
+    }
+    expect(crackle.length).toBe(3);
+    for (const line of crackle) for (const p of line) expect(Math.abs(Math.hypot(p[0] - s.x, p[1] - s.y) - s.r)).toBeLessThanOrEqual(3);
+  });
+
+  // The person: "we really want to see an energy build up on the sphere in the proximity from where the lightning starts".
+  it('grows a hot spot at the exact launch point during the build-up, pops at launch, and is gone soon after (FR3, glow pass)', () => {
+    const touch = NOW - 3000;
+    const one = {
+      agents: [{ id: 'a1', label: 'busy', group: 'g', active: true, count: 1 }],
+      files: [{ path: 'x.js', kind: 'write', weight: 1, deleted: false, lastAt: touch, agents: ['a1'] }],
+      touches: [{ agent: 'a1', path: 'x.js', kind: 'write', at: touch }]
+    };
+    const scene = buildScene(one, { name });
+    const spot = (now) => {
+      const ctx = stubCtx();
+      const placed = drawFrame(ctx, scene, still, geo5, theme5, now, { motion: true });
+      const f = scene.files[0];
+      const mr = (geo5.ri + geo5.ro) / 2;
+      const to = [Math.cos(f.angle) * mr, Math.sin(f.angle) * mr];
+      const s = placed[0];
+      const d = Math.hypot(to[0] - s.x, to[1] - s.y);
+      const p = [s.x + ((to[0] - s.x) * s.r) / d, s.y + ((to[1] - s.y) * s.r) / d]; // the rim point nearest the dot
+      const at = ctx.calls.filter((c) => c[0] === 'createRadialGradient' && Math.hypot(c[1] - p[0], c[2] - p[1]) < 1e-6);
+      return Math.max(0, ...at.map((c) => c[6]));
+    };
+    expect(spot(touch - 50)).toBe(0); // before the strike starts
+    const early = spot(touch + CHARGE_MS * 0.3);
+    const late = spot(touch + CHARGE_MS * 0.9);
+    expect(early).toBeGreaterThan(0);
+    expect(late).toBeGreaterThan(early * 1.5); // it grows towards the launch
+    expect(spot(touch + CHARGE_MS + 40)).toBeGreaterThan(0); // the pop as it launches
+    expect(spot(touch + CHARGE_MS + 400)).toBe(0); // gone soon after
+  });
+
+  // The person: "the build up is better now... but the edges of the build up should glow less than the centre. and we
+  // really need to tie the start of the lightning to the crescendo of the build up. the beginning of the lightning should
+  // probably be a bit thicker in the beginning".
+  // The person: "see if we can add another effect: the spheres can float within the centre perimeter independent of each other"
+  describe('the spheres’ float (US-0426)', () => {
+    const rest = (t) => [
+      { name: 'main', x: 0, y: 0, r: 26, at: t },
+      { name: 'helper', x: 30, y: 4, r: 24, at: t }
+    ];
+    const live = (t) =>
+      floatSpheres(
+        rest(t),
+        t,
+        rest(t - 16).map((s) => ({ ...s, fl: 1 })),
+        true
+      );
+    const times = Array.from({ length: 80 }, (_, i) => NOW + i * 500);
+
+    it('drifts each sphere on its own path, not in step, while something is going on', () => {
+      const a = times.map((t) => live(t)[0]);
+      const b = times.map((t) => live(t)[1]);
+      expect(new Set(a.map((s) => s.x.toFixed(2))).size).toBeGreaterThan(10); // it moves
+      expect(a.every((s) => s.rx === 0 && s.ry === 0)).toBe(true); // its resting place is kept
+      const da = a.map((s) => s.x - s.rx);
+      const db = b.map((s) => s.x - s.rx);
+      expect(da.some((v, i) => Math.abs(v - db[i]) > 0.5)).toBe(true); // not in step
+      for (const s of a) expect(Math.hypot(s.x - s.rx, s.y - s.ry)).toBeLessThanOrEqual(0.16 * 26 * Math.SQRT2 + 1e-6);
+    });
+
+    // The person: "do not move them too fast..."
+    it('moves no more than FLOAT_SPEED (0.05) radii a second', () => {
+      expect(FLOAT_SPEED).toBeLessThanOrEqual(0.05);
+      for (let t = NOW; t < NOW + 60_000; t += 250) {
+        const [a0, b0] = live(t);
+        const [a1, b1] = live(t + 1000);
+        expect(Math.hypot(a1.x - a0.x, a1.y - a0.y)).toBeLessThanOrEqual(FLOAT_SPEED * a0.r + 1e-6);
+        expect(Math.hypot(b1.x - b0.x, b1.y - b0.y)).toBeLessThanOrEqual(FLOAT_SPEED * b0.r + 1e-6);
+      }
+    });
+
+    it('stays inside the centre area and never overlaps another sphere by more than 70%', () => {
+      for (const t of times) {
+        const [a, b] = live(t);
+        for (const s of [a, b]) expect(Math.hypot(s.x, s.y) + s.r).toBeLessThanOrEqual(0.7 * 170 + 1e-6);
+        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(a.r + b.r - 2 * 0.7 * Math.min(a.r, b.r) - 1e-6);
+      }
+    });
+
+    it('eases back to rest over FLOAT_EASE_MS when all is idle, and then the view settles', () => {
+      const t = NOW + 5000;
+      const half = floatSpheres(
+        rest(t),
+        t,
+        rest(t - FLOAT_EASE_MS / 2).map((s) => ({ ...s, fl: 1 })),
+        false
+      );
+      expect(half[0].fl).toBeCloseTo(0.5);
+      const done = floatSpheres(
+        rest(t),
+        t,
+        rest(t - FLOAT_EASE_MS).map((s) => ({ ...s, fl: 1 })),
+        false
+      );
+      for (const s of done) expect([s.fl, s.x, s.y]).toEqual([0, s.rx, s.ry]);
+      const calm = { agents: new Map(), bundles: [], files: [] };
+      expect(isSettled(calm, null, t, { spheres: half.map((s) => ({ ...s, alpha: 1, target: 1 })) })).toBe(false);
+      expect(isSettled(calm, null, t, { spheres: done.map((s) => ({ ...s, alpha: 1, target: 1 })) })).toBe(true);
+    });
+
+    it('does not float under reduced motion', () => {
+      const ctx = stubCtx();
+      const placed = drawFrame(ctx, buildScene(SNAP, { name }), still, geo5, theme5, NOW, { motion: false });
+      for (const s of placed) expect([s.x, s.y, s.fl]).toEqual([s.rx, s.ry, 0]);
+    });
+  });
+
+  // The person: "fix this edge in the LCARS elbow. what is that?" (a black square and a bracket cut into its inner curve)
+  it('clears the canvas instead of filling it and draws no bracket in the top-left corner, under the LCARS elbow (US-0426)', () => {
+    const ctx = stubCtx();
+    drawFrame(ctx, buildScene(SNAP, { name }), still, geo5, theme5, NOW, { motion: false });
+    expect(ctx.calls.some((c) => c[0] === 'clearRect' && c[1] === 0 && c[2] === 0)).toBe(true);
+    expect(ctx.calls.some((c) => c[0] === 'fillRect' && c[1] === 0 && c[2] === 0 && c[3] === geo5.w)).toBe(false); // no opaque background
+    expect(ctx.calls.some((c) => c[0] === 'fillRect' && c[1] < 40 && c[2] < 40)).toBe(false); // no top-left bracket
+    expect(ctx.calls.some((c) => c[0] === 'fillRect' && c[1] > geo5.w - 40 && c[2] < 40)).toBe(true); // the other corners keep theirs
+  });
+
+  describe('the build-up’s crescendo and the bolt’s root (FR3, glow pass)', () => {
+    const touch = NOW - 3000;
+    const one = {
+      agents: [{ id: 'a1', label: 'busy', group: 'g', active: true, count: 1 }],
+      files: [{ path: 'x.js', kind: 'write', weight: 1, deleted: false, lastAt: touch, agents: ['a1'] }],
+      touches: [{ agent: 'a1', path: 'x.js', kind: 'write', at: touch }]
+    };
+    const alphaOf = (c) => Number(/,([\d.]+)\)$/.exec(c)?.[1] ?? 0);
+    // one frame on a fresh canvas: its calls, the sphere and the launch point (the rim point nearest the file's dot)
+    const shot = (now) => {
+      const scene = buildScene(one, { name });
+      const ctx = stubCtx();
+      const placed = drawFrame(ctx, scene, still, geo5, theme5, now, { motion: true });
+      const f = scene.files[0];
+      const mr = (geo5.ri + geo5.ro) / 2;
+      const to = [Math.cos(f.angle) * mr, Math.sin(f.angle) * mr];
+      const s = placed[0];
+      const d = Math.hypot(to[0] - s.x, to[1] - s.y);
+      const p = [s.x + ((to[0] - s.x) * s.r) / d, s.y + ((to[1] - s.y) * s.r) / d];
+      const launch = Math.atan2(to[1] - s.y, to[0] - s.x);
+      return { ctx, s, p, launch };
+    };
+    // the gradients centred on the launch point, largest first
+    const spots = ({ ctx, p }) =>
+      ctx.calls
+        .filter((c) => c[0] === '=fillStyle' && typeof c[1] === 'object' && Math.hypot(c[1].circles[0] - p[0], c[1].circles[1] - p[1]) < 1e-6)
+        .map((c) => c[1])
+        .sort((a, b) => b.circles[5] - a.circles[5]);
+
+    it('glows strongest at the launch point and falls off steeply to nothing at its edge', () => {
+      const [spot] = spots(shot(touch + CHARGE_MS * 0.8));
+      const stops = spot.stops.map(([o, c]) => [o, alphaOf(c)]);
+      for (let i = 1; i < stops.length; i++) expect(stops[i][1]).toBeLessThanOrEqual(stops[i - 1][1]); // never brighter outwards
+      expect(stops.at(-1)[1]).toBe(0);
+      const mid = stops.find(([o]) => o >= 0.4);
+      expect(mid[1]).toBeLessThan(stops[0][1] * 0.35); // steep: well under a third of the centre by 40% out
+    });
+
+    it('lays the lit edge brightest and widest at the launch angle, tapering to its ends', () => {
+      const { ctx, s, launch } = shot(touch + CHARGE_MS * 0.8);
+      let style = '';
+      let width = 0;
+      let arc = null;
+      const rim = [];
+      for (const c of ctx.calls) {
+        if (c[0] === '=strokeStyle') style = c[1];
+        if (c[0] === '=lineWidth') width = c[1];
+        if (c[0] === 'beginPath') arc = null;
+        if (c[0] === 'arc' && Math.hypot(c[1] - s.x, c[2] - s.y) < 1e-6 && Math.abs(c[3] - s.r) < 1e-6) arc = c;
+        if (c[0] === 'stroke' && arc && arc[5] - arc[4] < 2 * Math.PI - 1e-6)
+          rim.push({ off: Math.abs(Math.cos((arc[4] + arc[5]) / 2 - launch)), width, alpha: alphaOf(style) });
+      }
+      const lit = rim.slice(-11); // the build-up's pieces are drawn last, over the sphere's own plasma edge
+      const centre = lit.reduce((a, b) => (b.off > a.off ? b : a));
+      const end = lit.reduce((a, b) => (b.off < a.off ? b : a));
+      expect(centre.off).toBeGreaterThan(0.999);
+      expect(centre.width).toBeGreaterThan(end.width * 2);
+      expect(centre.alpha).toBeGreaterThan(end.alpha * 2);
+    });
+
+    it('fires the bolt at the build-up’s peak, in the same frame as the pop, which starts as large as the peak', () => {
+      const fire = touch + CHARGE_MS;
+      const r = (now) => spots(shot(now))[0]?.circles[5] ?? 0;
+      // a crescendo: it swells faster in its second half than in its first
+      expect(r(fire - 1) - r(touch + CHARGE_MS / 2)).toBeGreaterThan(r(touch + CHARGE_MS / 2) - r(touch + 1));
+      const before = shot(fire - 1);
+      expect(strokes5(before.ctx).some((st) => st.pts.length >= 2 && Math.hypot(st.pts[0][0] - before.p[0], st.pts[0][1] - before.p[1]) < 1)).toBe(false);
+      const at = shot(fire);
+      expect(strokes5(at.ctx).some((st) => st.pts.length >= 2 && Math.hypot(st.pts[0][0] - at.p[0], st.pts[0][1] - at.p[1]) < 1)).toBe(true); // the bolt leaves ...
+      expect(r(fire)).toBeGreaterThanOrEqual(r(fire - 1) * 0.98); // ... as the pop flashes, no smaller than the peak
+    });
+
+    // Round 2, the person: "it is a bit too bright"; the screenshot showed a straight white cone ending in a round blob.
+    it('thickens the bolt’s own jagged path at its root, about 2x at the edge, with no seam, no end blob and no white after the pop', () => {
+      const bolt = boltPath(5, [0, 0], [200, 50]);
+      const draw = (opts) => {
+        const ctx = stubCtx();
+        strokeBolt(ctx, bolt, '200,100,50', { core: 0.8, width: 3, glow: 16, ...opts });
+        return { ctx, sts: strokes5(ctx) };
+      };
+      const n = bolt.core.length - 1;
+      const same = (p, q) => p[0] === q[0] && p[1] === q[1];
+      const at = (sts, i) => sts.filter((st) => st.pts.length === 2 && same(st.pts[0], bolt.core[i]));
+      const widest = (sts) => Math.max(0, ...sts.map((st) => st.width));
+      const { ctx, sts } = draw({ root: 0 });
+      const m = Math.ceil(0.18 * n);
+      // the root is the lightning itself: segment by segment along the bolt's own points, then the rest from where it ends
+      for (let i = 0; i < m; i++) {
+        expect(at(sts, i).length).toBeGreaterThan(0);
+        for (const st of at(sts, i)) expect(same(st.pts[1], bolt.core[i + 1])).toBe(true);
+      }
+      expect(sts.some((st) => st.pts.length === n - m + 1 && same(st.pts[0], bolt.core[m]))).toBe(true); // no seam
+      expect(widest(at(sts, 0))).toBeGreaterThanOrEqual((3 + 1) * 1.8); // about 2x the body at the sphere's edge
+      expect(widest(at(sts, 0))).toBeLessThanOrEqual((3 + 1) * 2.1);
+      expect(widest(at(sts, Math.floor(n * 0.1)))).toBeLessThan(widest(at(sts, 0)));
+      expect(widest(at(sts, m - 1))).toBeLessThanOrEqual((3 + 1) * 1.05); // tapers smoothly into the plain channel
+      expect(at(sts, Math.ceil(n * 0.3))).toHaveLength(0);
+      // no round blob along the root: only the soft glow cloud sits on its points, each a gradient fading to nothing
+      let fill = null;
+      const onRoot = [];
+      for (const c of ctx.calls) {
+        if (c[0] === '=fillStyle') fill = c[1];
+        if (c[0] === 'arc' && bolt.core.slice(1, m + 1).some((p) => Math.hypot(c[1] - p[0], c[2] - p[1]) < 1e-6)) onRoot.push(fill);
+      }
+      for (const g of onRoot) {
+        expect(typeof g).toBe('object'); // never a solid fill
+        expect(alphaOf(g.stops.at(-1)[1])).toBe(0);
+        expect(alphaOf(g.stops[0][1])).toBeLessThanOrEqual(0.8 * 0.28 + 1e-9); // faint: well under the channel's own core
+      }
+      const rgbOf = (st) => /rgba\((\d+),(\d+),(\d+),/.exec(st.style).slice(1).map(Number);
+      const whitest = (list) => Math.max(...list.map((st) => Math.min(...rgbOf(st))));
+      // after the pop: a pale tint of the colour, never white, and no brighter than 0.75
+      for (const st of at(sts, 0)) expect(rgbOf(st)).not.toEqual([255, 255, 255]);
+      expect(Math.max(...at(sts, 0).map((st) => st.alpha))).toBeLessThanOrEqual(0.75);
+      expect(whitest(at(draw({ root: 1 }).sts, 0))).toBeGreaterThan(whitest(at(sts, 0)) + 40); // nearer white at the pop
+      expect(widest(at(draw({ root: 0, width: 6 }).sts, 0))).toBeGreaterThan(widest(at(sts, 0)) * 1.5); // zoom widens it
+    });
+
+    it('never starts two strikes together: touches in one snapshot queue STRIKE_GAP_MS apart, by touch time then file', () => {
+      const three = {
+        agents: [
+          { id: 'a1', label: 'one', group: 'g', active: true, count: 2 },
+          { id: 'a2', label: 'two', group: 'g', active: true, count: 1 }
+        ],
+        files: ['c.js', 'a.js', 'b.js'].map((path) => ({ path, kind: 'write', weight: 1, deleted: false, lastAt: touch, agents: ['a1', 'a2'] })),
+        touches: [
+          { agent: 'a1', path: 'c.js', kind: 'write', at: touch },
+          { agent: 'a2', path: 'a.js', kind: 'write', at: touch },
+          { agent: 'a1', path: 'b.js', kind: 'write', at: touch }
+        ]
+      };
+      const scene = buildScene(three, { name });
+      expect(scene.bundles).toHaveLength(3);
+      const ctx = stubCtx();
+      strikeClock(ctx, { bundles: [] }, touch - 100); // the view is already open ...
+      const start = strikeClock(ctx, scene, touch + 50); // ... when the three arrive in one snapshot
+      const order = [...scene.bundles].sort((x, y) => (x.key < y.key ? -1 : 1)).map(start);
+      expect(order[0]).toBe(touch + 50);
+      for (let i = 1; i < order.length; i++) expect(order[i] - order[i - 1]).toBeGreaterThanOrEqual(STRIKE_GAP_MS);
+      expect(STRIKE_GAP_MS).toBeGreaterThan(0);
+      expect(strikeClock(ctx, scene, touch + 400)(scene.bundles[0])).toBe(start(scene.bundles[0])); // stable once queued
+    });
+
+    it('keeps STRIKE_GAP_MS between strikes whose touches arrive in snapshots only 30 ms apart, and draws nothing of the queued one', () => {
+      const snap = (paths) => ({
+        agents: [{ id: 'a1', label: 'busy', group: 'g', active: true, count: paths.length }],
+        files: ['a.js', 'b.js'].map((path) => ({ path, kind: 'write', weight: 1, deleted: false, lastAt: touch, agents: ['a1'] })),
+        touches: paths.map((path, i) => ({ agent: 'a1', path, kind: 'write', at: touch + 30 * i }))
+      });
+      const first = buildScene(snap(['a.js']), { name });
+      const both = buildScene(snap(['a.js', 'b.js']), { name });
+      const ctx = stubCtx();
+      drawFrame(ctx, buildScene(snap([]), { name }), still, geo5, theme5, touch - 16, { motion: true }); // the view is open
+      drawFrame(ctx, first, still, geo5, theme5, touch + 10, { motion: true });
+      drawFrame(ctx, both, still, geo5, theme5, touch + 40, { motion: true }); // the second touch, 30 ms later
+      const start = strikeClock(ctx, both, touch + 50);
+      const [a, b] = both.bundles.map(start).sort((x, y) => x - y);
+      expect(a).toBe(touch + 10);
+      expect(b - a).toBeGreaterThanOrEqual(STRIKE_GAP_MS); // never two strikes within the gap
+      // while the second is queued only one build-up shows: the frame matches one drawn with the first touch alone
+      const charges = (scene) => {
+        const c = stubCtx();
+        drawFrame(c, buildScene(snap([]), { name }), still, geo5, theme5, touch - 16, { motion: true });
+        drawFrame(c, scene, still, geo5, theme5, touch + 10, { motion: true });
+        if (scene === both) drawFrame(c, both, still, geo5, theme5, touch + 40, { motion: true });
+        c.calls.length = 0;
+        drawFrame(c, scene, still, geo5, theme5, b - 1, { motion: true });
+        return c.calls.filter((x) => x[0] === 'createRadialGradient').length;
+      };
+      expect(charges(both)).toBe(charges(first));
+    });
+  });
+
+  it('charges up on the sphere for CHARGE_MS before the bolt shoots, with no build-up under reduced motion (FR3, glow pass)', () => {
+    const touch = NOW - 1000; // one touch, so no older strike is on screen
+    const one = {
+      agents: [{ id: 'a1', label: 'busy', group: 'g', active: true, count: 1 }],
+      files: [{ path: 'x.js', kind: 'write', weight: 1, deleted: false, lastAt: touch, agents: ['a1'] }],
+      touches: [{ agent: 'a1', path: 'x.js', kind: 'write', at: touch }]
+    };
+    const scene = buildScene(one, { name });
+    const frame = (now, motion) => {
+      const ctx = stubCtx();
+      drawFrame(ctx, scene, still, geo5, theme5, now, { motion });
+      return ctx;
+    };
+    expect(CHARGE_MS).toBeGreaterThanOrEqual(400); // the person: the build-up must be unmistakable
+    expect(CHARGE_MS).toBeLessThanOrEqual(600);
+    const charging = frame(touch + CHARGE_MS / 2, true);
+    expect(strokes5(charging).filter((s) => s.pts.length >= 30)).toHaveLength(0); // not shot yet ...
+    const grow = (now) => ctx2charge(frame(now, true));
+    expect(grow(touch + CHARGE_MS * 0.8)).toBeGreaterThan(grow(touch + CHARGE_MS * 0.2)); // ... the charge grows
+    expect(strokes5(frame(touch + CHARGE_MS + 200, true)).filter((s) => s.pts.length >= 2).length).toBeGreaterThan(
+      strokes5(frame(touch + CHARGE_MS - 1, true)).filter((s) => s.pts.length >= 2).length
+    ); // then it shoots
+    expect(strokes5(frame(touch + CHARGE_MS + STRIKE_MS, true)).filter((s) => s.pts.length >= 30).length).toBeGreaterThan(0); // out to the ring
+    expect(strokes5(frame(touch + 10, false)).filter((s) => s.pts.length >= 30).length).toBeGreaterThan(0); // still, whole, no charge
+  });
+  // the sum of a frame's gradient radii: the spheres' stay the same, so it grows only with the charge bloom
+  const ctx2charge = (ctx) => ctx.calls.filter((c) => c[0] === 'createRadialGradient').reduce((sum, c) => sum + c[6], 0);
+
+  it('sends every bolt from the rim of its agent’s sphere to its file mark, never across that sphere, under tilt, zoom, pan and mid-ease (FR3.1, FR3.3)', () => {
+    const scene = buildScene(SNAP, { name });
+    const f = scene.files.find((x) => x.path === 'src/a.js');
+    const display = easeLayout(easeLayout(null, new Map([[f.key, f.angle + 0.8]]), NOW - 200), sceneAngles(scene), NOW - 200);
+    const now = NOW - 1000 + CHARGE_MS + STRIKE_MS + 30; // the build-up and the strike of the touch at NOW - 1000 are done; mid-ease
+    for (const [tilt, view, disp] of [
+      [{}, NO_VIEW_T, null],
+      [DEFAULT_TILT, { zoom: 2, pan: { x: 30, y: -20 } }, null],
+      [{ yaw: 20, pitch: -15 }, NO_VIEW_T, display]
+    ]) {
+      const ctx = stubCtx();
+      const placed = drawFrame(ctx, scene, still, geo5, theme5, now, { motion: true, tilt, view, display: disp });
+      const ri = geo5.ri * view.zoom;
+      const mr = ((geo5.ri + geo5.ro) / 2) * view.zoom; // the person: "always aim the lightning at the dot in the ring edge"
+      const angles = disp ? layoutAt(disp, now) : sceneAngles(scene);
+      const ends = [...angles.values()].map((a) => projectTilt(Math.cos(a) * mr, Math.sin(a) * mr, tilt, 3 * ri));
+      const bolts = strokes5(ctx).filter((s) => s.pts.length >= 30);
+      expect(bolts.length).toBeGreaterThan(0);
+      // each sphere as drawn on screen: its projected centre and radius
+      const discs = placed.map((s) => {
+        const [x, y, k] = projectTilt(s.x, s.y, tilt, 3 * ri);
+        return { x, y, r: s.r * k };
+      });
+      for (const body of bolts) {
+        const b = { pts: whole(strokes5(ctx), body) };
+        const [x0, y0] = b.pts[0];
+        const own = discs.find((d) => Math.abs(Math.hypot(x0 - d.x, y0 - d.y) - d.r) < 1e-6); // starts on a sphere's rim ...
+        expect(own).toBeDefined();
+        for (const p of b.pts) expect(Math.hypot(p[0] - own.x, p[1] - own.y)).toBeGreaterThanOrEqual(own.r - 1e-6); // ... never across it
+        const end = b.pts.at(-1);
+        const near = (e) => Math.hypot(e[0] - end[0], e[1] - end[1]);
+        expect(ends.some((e) => near(e) < 1e-6)).toBe(true);
+        // the start is the rim point closest to the end: the shortest way out
+        expect(Math.hypot(end[0] - x0, end[1] - y0)).toBeCloseTo(Math.hypot(end[0] - own.x, end[1] - own.y) - own.r, 6);
+      }
+    }
+  });
+
+  it('colours each bolt by its kind, keeps the cap and alpha, fades it out with its touch, and keeps activity with no file softer (FR3.2, FR3.4, FR3.5)', () => {
+    const kinds = lcarsTheme((k) => ({ '--steel-text': '#0000ff', '--amber': '#00ff00', '--coral': '#ff0000' })[k] ?? '#808080');
+    const scene = buildScene(SNAP, { name });
+    const ctx = stubCtx();
+    drawFrame(ctx, scene, still, geo5, kinds, NOW, { motion: false });
+    const styles = strokes5(ctx).map((s) => s.style);
+    for (const rgb of ['0,0,255', '0,255,0', '255,0,0']) expect(styles.some((s) => s.startsWith(`rgba(${rgb},`))).toBe(true); // read, write, delete
+    expect(Math.max(...strokes5(ctx).map((s) => s.alpha))).toBeLessThanOrEqual(0.8);
+    const late = stubCtx();
+    drawFrame(late, scene, still, geo5, kinds, NOW + 4000, { motion: true });
+    expect(strokes5(late)).toHaveLength(0);
+    const many = {
+      agents: [{ id: 'a1', label: 'busy', group: 'g', active: true, count: 20 }],
+      files: Array.from({ length: 20 }, (_, i) => ({ path: `f${i}.js`, kind: 'write', weight: 1, deleted: false, lastAt: NOW - 100, agents: ['a1'] })),
+      touches: Array.from({ length: 20 }, (_, i) => ({ agent: 'a1', path: `f${i}.js`, kind: 'write', at: NOW - 100 - i }))
+    };
+    const crowd = stubCtx();
+    drawFrame(crowd, buildScene(many, { name }), still, geo5, kinds, NOW, { motion: false });
+    expect(strokes5(crowd).filter((s) => s.pts.length >= 30)).toHaveLength(2 * FLASH_CAP); // body and core per bolt
+    expect(flashAlpha({ at: 0, soft: true }, 0).core).toBeLessThan(flashAlpha({ at: 0 }, 0).core);
+    expect(boltStyle('token').alpha).toBeLessThan(boltStyle('write').alpha);
+  });
+
+  const quiet = { agents: [{ id: 'a1', label: 'main', active: false, count: 0 }], files: SNAP.files, touches: SNAP.touches };
+
+  it('is settled only when no ease, fade, pulse, flash or recent bolt is live (FR5.2)', () => {
+    const scene = buildScene(quiet, { name });
+    const display = easeLayout(null, sceneAngles(scene), NOW);
+    const later = NOW + 10_000;
+    expect(isSettled(scene, display, later)).toBe(true);
+    expect(isSettled(scene, display, NOW - 500)).toBe(false); // a bolt from the touch at NOW - 1000
+    const moving = easeLayout(display, new Map([...sceneAngles(scene)].map(([k, a]) => [k, a + 1])), later);
+    expect(isSettled(scene, moving, later + 100)).toBe(false);
+    expect(isSettled(scene, moving, later + LAYOUT_EASE_MS)).toBe(true);
+    expect(isSettled(scene, display, later, { fade: { ring: still, t0: later - 100 } })).toBe(false);
+    expect(isSettled(scene, display, later, { spheres: [{ name: 'main', alpha: 0.4, target: 1 }] })).toBe(false);
+    const busy = buildScene({ ...quiet, agents: [{ ...quiet.agents[0], active: true }] }, { name });
+    expect(isSettled(busy, display, later)).toBe(false); // an active agent's rim pulses
+    expect(isSettled(busy, display, later, { motion: false })).toBe(true);
+    const soft = buildScene({ ...quiet, files: [], touches: [{ agent: 'a1', path: 'x.js', kind: 'read', at: later - 200 }] }, { name });
+    expect(isSettled(soft, null, later)).toBe(false); // a soft flash
+  });
+
+  it('draws the same picture at any time once settled: no sweep and no turning tick (FR1.4)', () => {
+    const scene = buildScene({ ...quiet, files: [], touches: [] }, { name });
+    const frame = (now) => {
+      const ctx = stubCtx();
+      drawFrame(ctx, scene, still, geo5, theme5, now, { motion: true });
+      return JSON.stringify(ctx.calls);
+    };
+    expect(frame(NOW)).toBe(frame(NOW + 1234));
+  });
+});
+
+// US-0426 glow pass (2026-12-05): plasma spheres clustered at the centre, glowing tendrils that grow outwards.
+describe('Astrometrics glow pass (US-0426)', () => {
+  const geo = fitRing(800, 600);
+  const PAL = {
+    '--amber': '#ff9e40',
+    '--steel-light': '#a9d6f2',
+    '--coral-soft': '#f2a389',
+    '--go': '#6fd08c',
+    '--steel-text': '#7cc0ea',
+    '--slate-5': '#9aa2bb'
+  };
+  const theme = lcarsTheme((k) => PAL[k] ?? '#808080');
+  const still = { draw() {}, flash() {} };
+  const MAIN = { id: 'main:s1', label: null, name: null, harness: 'claude', active: true, count: 1 };
+  const sub = (id, nm) => ({ id: `agent:s1:${id}`, label: nm, name: `${nm} · ${id}`, harness: 'claude', active: true, count: 1 });
+  const nm = (a) => a.name ?? a.label ?? 'Main agent';
+  const warm = (snap, now = NOW) => {
+    const scene = buildScene(snap, { name: nm });
+    const first = drawFrame(stubCtx(), scene, still, geo, theme, now, { motion: true });
+    const prev = first.map((s) => ({ ...s, alpha: 1, at: now }));
+    const ctx = stubCtx();
+    return { ctx, scene, prev, placed: drawFrame(ctx, scene, still, geo, theme, now, { motion: true, prev }) };
+  };
+  const snapOf = (agents, touches = [], files = []) => ({ agents, files, touches });
+
+  it('puts one agent alone on the centre, even where it stood before (FR2, step 27c)', () => {
+    const { placed } = warm(snapOf([MAIN]));
+    expect(placed).toHaveLength(1);
+    expect([placed[0].x, placed[0].y]).toEqual([0, 0]);
+    const moved = drawFrame(stubCtx(), buildScene(snapOf([MAIN]), { name: nm }), still, geo, theme, NOW, {
+      motion: true,
+      prev: [{ ...placed[0], x: 40, y: 10, alpha: 1, at: NOW }]
+    });
+    expect([moved[0].x, moved[0].y]).toEqual([0, 0]);
+  });
+
+  it('clusters several agents round the main one, overlapping at most 70%, inside the inner ring, the main one drawn on top (FR2, step 27c)', () => {
+    const { ctx, placed } = warm(snapOf([sub('x1', 'Explore'), MAIN, sub('y2', 'developer')]));
+    expect(placed).toHaveLength(3);
+    const main = placed.find((s) => s.main);
+    expect([main.x, main.y]).toEqual([0, 0]);
+    for (const [i, a] of placed.entries()) {
+      expect(Math.hypot(a.x, a.y) + a.r).toBeLessThanOrEqual(geo.ri);
+      for (const b of placed.slice(i + 1)) expect(a.r + b.r - Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThanOrEqual(0.7 * 2 * Math.min(a.r, b.r) + 1e-9);
+    }
+    const others = placed.filter((s) => !s.main);
+    expect(others.every((s) => Math.hypot(s.x, s.y) < s.r + main.r)).toBe(true); // touching the main one: a cluster
+    const texts = ctx.calls.filter((c) => c[0] === 'fillText').map((c) => c[1]);
+    expect(main.lines).toContain(texts.at(-1)); // the main sphere's name is written last: on top
+  });
+
+  it('gives the main agent its harness colour and each other agent its own palette colour by a stable slot (FR2, step 27c)', () => {
+    const scene = buildScene(snapOf([MAIN, sub('x1', 'Explore'), sub('y2', 'developer')]), { name: nm });
+    const first = cloudSpheres(scene, NOW, [], false);
+    const slots = Object.fromEntries(first.map((s) => [s.name, s.slot]));
+    expect(slots['Main agent']).toBeUndefined();
+    expect(new Set([slots['Explore · x1'], slots['developer · y2']]).size).toBe(2);
+    // Explore leaves; developer keeps its slot, and a newcomer takes the free one
+    const later = buildScene(snapOf([MAIN, sub('y2', 'developer'), sub('z3', 'reviewer')]), { name: nm });
+    const next = cloudSpheres(later, NOW, first, false);
+    expect(next.find((s) => s.name === 'developer · y2').slot).toBe(slots['developer · y2']);
+    expect(next.find((s) => s.name === 'reviewer · z3').slot).toBe(slots['Explore · x1']);
+    const { ctx } = warm(snapOf([MAIN, sub('x1', 'Explore'), sub('y2', 'developer')]));
+    const f = ctx.calls.filter((c) => c[0] === '=fillStyle' && typeof c[1] === 'string').map((c) => c[1]);
+    expect(f.some((c) => c.startsWith('rgba(154,162,187,'))).toBe(true); // claude: the main agent
+    // slots 0 and 1: amber and coral-soft (the scope's steel ink would blur a check over the whole palette)
+    for (const rgb of ['255,158,64', '242,163,137']) expect(f.some((c) => c.startsWith(`rgba(${rgb},`))).toBe(true);
+    expect(f.some((c) => c.startsWith('rgba(111,208,140,'))).toBe(false); // slot 2 (green) is free
+  });
+
+  it('draws the spheres additively, so overlapping colours blend (FR2, step 27c)', () => {
+    const { ctx } = warm(snapOf([MAIN, sub('x1', 'Explore')]));
+    const state = {};
+    const sphereFills = [];
+    for (const c of ctx.calls) {
+      if (c[0].startsWith('=')) state[c[0].slice(1)] = c[1];
+      if (c[0] === 'fill' && String(state.fillStyle).startsWith('rgba(154,162,187,')) sphereFills.push(state.globalCompositeOperation);
+    }
+    expect(sphereFills.length).toBeGreaterThan(0);
+    expect(sphereFills.every((g) => g === 'lighter')).toBe(true);
+    expect(ctx.calls.filter((c) => c[0] === '=globalCompositeOperation').at(-1)[1]).toBe('source-over');
+  });
+
+  // The person's sphere picture replaces the white-hot core: the centre stays dark enough for the name; the rim is bright.
+  it('gives each sphere a plasma look: a faint core that keeps the name readable and faint network lines inside it (FR2, step 27c)', () => {
+    const { ctx, placed } = warm(snapOf([MAIN]));
+    const s = placed[0];
+    const grads = ctx.calls.filter((c) => c[0] === 'createRadialGradient');
+    expect(grads.some((g) => g[3] === 0 || g[1] === s.x)).toBe(true);
+    const gradients = ctx.calls.filter((c) => c[0] === '=fillStyle' && typeof c[1] === 'object').map((c) => c[1]);
+    const core = gradients.find((g) => g.circles[5] < s.r); // a gradient that ends inside the sphere: its core
+    expect(core).toBeDefined();
+    expect(Number(/,([\d.]+)\)$/.exec(core.stops[0][1])[1])).toBeLessThan(0.3); // faint, so the name reads
+    // the network: short two-point strokes, faint, all inside the sphere
+    let pts = [];
+    let style = '';
+    const net = [];
+    for (const c of ctx.calls) {
+      if (c[0] === '=strokeStyle') style = c[1];
+      if (c[0] === 'beginPath') pts = [];
+      if (c[0] === 'moveTo' || c[0] === 'lineTo') pts.push(c.slice(1));
+      if (c[0] === 'stroke' && pts.length === 2) net.push({ pts, alpha: Number(/,([\d.]+)\)$/.exec(style)?.[1]) });
+    }
+    const inner = net.filter((l) => Math.hypot(l.pts[0][0] - s.x, l.pts[0][1] - s.y) < s.r * 0.99); // the rays start on the rim
+    expect(inner.length).toBeGreaterThanOrEqual(4);
+    for (const l of inner) {
+      expect(l.alpha).toBeLessThan(0.5);
+      for (const p of l.pts) expect(Math.hypot(p[0] - s.x, p[1] - s.y)).toBeLessThanOrEqual(s.r);
     }
   });
 });

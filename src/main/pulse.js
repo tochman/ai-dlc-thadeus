@@ -13,14 +13,16 @@ const OUTSIDE = '\0outside';
 export function createPulseStore() {
   let touches = []; // { agent, path?, outside?, kind, at }, oldest first
   const files = new Map(); // key -> { path?, outside?, kind, lastAt, deleted, agents: Set }
-  const known = new Map(); // agent id -> { label, group }
+  const known = new Map(); // agent id -> { label, name, group, harness, intentId }
   let working = [];
+  // US-0426 FR4.2: one agent record, whichever harness sent it.
+  const record = (a) => ({ label: a.label ?? null, name: a.name ?? null, group: a.group ?? null, harness: a.harness ?? null, intentId: a.intentId ?? null });
 
   return {
     add({ agent, path: rel, outside, kind, at }) {
       if (!KINDS.has(kind)) throw new Error(`pulse: unknown kind ${kind}`);
       const id = agent?.id ?? UNATTRIBUTED;
-      if (agent) known.set(id, { label: agent.label ?? null, group: agent.group ?? null, harness: agent.harness ?? null, intentId: agent.intentId ?? null });
+      if (agent) known.set(id, record(agent));
       const where = outside ? { outside: true } : { path: rel };
       touches = touches.filter((t) => t.at > at - HISTORY_MS);
       touches.push({ agent: id, harness: agent?.harness ?? null, intentId: agent?.intentId ?? null, ...where, kind, at });
@@ -32,15 +34,15 @@ export function createPulseStore() {
     },
     /** FR2.2: the agents working now; they hold a segment even before their first touch. */
     setAgents(list) {
-      working = list.map((a) => ({ id: a.id, label: a.label ?? null, group: a.group ?? null, harness: a.harness ?? null, intentId: a.intentId ?? null }));
-      for (const a of working) known.set(a.id, { label: a.label, group: a.group, harness: a.harness, intentId: a.intentId });
+      working = list.map((a) => ({ id: a.id, ...record(a) }));
+      for (const { id, ...a } of working) known.set(id, a);
     },
     snapshot(at) {
       const recent = touches.filter((t) => t.at > at - HISTORY_MS);
       const count = (id) => recent.reduce((n, t) => n + (t.agent === id), 0);
       const ids = [...new Set([...working.map((a) => a.id), ...recent.map((t) => t.agent)])].filter((id) => id !== UNATTRIBUTED);
       const agents = ids.map((id) => ({ id, ...known.get(id), active: working.some((a) => a.id === id), count: count(id) }));
-      agents.push({ id: UNATTRIBUTED, label: null, group: null, harness: null, intentId: null, active: false, count: count(UNATTRIBUTED) });
+      agents.push({ id: UNATTRIBUTED, ...record({}), active: false, count: count(UNATTRIBUTED) });
       const marks = [];
       for (const f of files.values()) {
         const weight = 1 - (at - f.lastAt) / FADE_MS;
@@ -138,9 +140,17 @@ export function createPulseHub({ watch, push, intervalMs = PUSH_MS, now = Date.n
   return hub;
 }
 
+/**
+ * US-0426 FR4.3: a child agent's shown name. Neither harness sends a human-readable one (spike, code-summary.md), so it
+ * is the agent type, else the harness, plus the first 4 characters of the agent's id. OpenCode ids start with a time-ordered
+ * `ses_`, which is dropped first. Never prompt or task text.
+ */
+const agentName = (agentId, agentType, harness) => `${agentType ?? harness ?? 'agent'} · ${String(agentId).replace(/^ses_/, '').slice(0, 4)}`;
+
 const agentOf = ({ sessionId, agentId, agentType, harness, intentId }) => ({
   id: agentId ? `agent:${sessionId}:${agentId}` : `main:${sessionId}`,
   label: agentType ?? null,
+  name: agentId ? agentName(agentId, agentType, harness) : null,
   group: sessionId,
   harness: harness ?? null,
   intentId: intentId ?? null

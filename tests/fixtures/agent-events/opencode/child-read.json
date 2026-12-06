@@ -1,0 +1,4 @@
+{
+  "type": "session.tool.input.started",
+  "data": { "sessionID": "ses_b71e4a90Child", "callID": "call_child_1", "tool": "read", "input": { "filePath": "src/b.js" } }
+}
