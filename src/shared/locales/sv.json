@@ -227,6 +227,13 @@
     "active": "Aktiv",
     "parked": "Parkerad vid {stage}",
     "park": "Parkera",
+    "parkAlready": "Intenten är redan parkerad.",
+    "parkFailed": "Parkeringen gick inte igenom, och AI-DLC angav ingen orsak.",
+    "unpark": {
+      "notParked": "Intenten är inte parkerad.",
+      "agentWorking": "En agent arbetar fortfarande. Vänta tills den stannar och fortsätt sedan.",
+      "failed": "Avparkeringen gick inte igenom, och AI-DLC angav ingen orsak."
+    },
     "rename": {
       "open": "Byt namn",
       "label": "Visningsnamn",
@@ -340,6 +347,7 @@
     "tabsLabel": "Intent-vyer",
     "mode": {
       "live": "Live",
+      "parked": "Parkerad",
       "complete": "Klar",
       "archived": "Arkiverad"
     },
@@ -377,7 +385,8 @@
       "notParked": "Intenten är inte parkerad och kan inte flyttas till en annan harness.",
       "noCommand": "Den valda harnessen saknar ett användbart AI-DLC-kommando. Intenten förblev parkerad.",
       "sourceWorking": "Källharnessen arbetar fortfarande. Parkera och avsluta arbetet där innan du byter.",
-      "handoffStatus": "Bytte från {source} till {destination}"
+      "handoffStatus": "Bytte från {source} till {destination}",
+      "parkRunning": "Parkering eller avparkering pågår — vänta tills den är klar"
     },
     "files": {
       "label": "Artefakter",

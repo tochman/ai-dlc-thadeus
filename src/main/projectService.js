@@ -124,7 +124,7 @@ async function summarizeIntent(root, space, dirName) {
   const parked = parkedFromAudit(events);
   return {
     parked: parked.parked,
-    parkedStage: parked.stage,
+    parkedStage: state?.parkedStage ?? parked.stage, // US-0087 AC3: the state file's own field first
     parkedAt: parked.at,
     latestHarnessSwitch: latestHarnessSwitch(events), // US-0807 FR5: latest audit record is also the one-line status.
     stateScope: state?.scope ?? null,
@@ -179,7 +179,9 @@ export async function loadIntentList(root, space, onlyDirs) {
       const row = { ...intent, ...extra, scope: extra?.stateScope ?? intent.scope ?? null };
       // US-0513 FR1.6, FR3.1: the one place that says archived, so every reader of `status` and `active` follows. An
       // archived intent is never active (also when active-intent still names it) and not parked while it is archived.
-      return isArchived(row) ? { ...row, status: 'archived', active: false, parked: false } : row;
+      // US-0087 AC4: a finished intent (also by its state file alone) is never parked; a leftover mark is dropped.
+      if (isArchived(row)) return { ...row, status: 'archived', active: false, parked: false };
+      return isFinished(row) ? { ...row, parked: false } : row;
     })
   );
   listCache.set(key, { index, summaries });

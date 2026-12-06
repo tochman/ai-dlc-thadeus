@@ -59,10 +59,19 @@ describe('readParkStatus and withParkStatus', () => {
 
   it('a newer parked status marks the active intent; an older one, or a not-parked one, changes nothing', () => {
     const list = { intents: [{ dirName: 'a', active: true, parked: false, parkedAt: 1000, currentStage: 'code-generation' }, { dirName: 'b' }], warning: null };
-    expect(withParkStatus(list, { parked: true, at: 2000 }).intents[0]).toMatchObject({ parked: true, parkedStage: 'code-generation' });
+    expect(withParkStatus(list, { parked: true, at: 2000 }).intents[0]).toMatchObject({ parked: true });
     expect(withParkStatus(list, { parked: true, at: 500 }).intents[0].parked).toBe(false);
     expect(withParkStatus(list, { parked: false, at: 2000 })).toBe(list);
     expect(withParkStatus(list, null)).toBe(list);
+  });
+
+  it("a status-only parked mark names the state file's Parked At Stage, never the current stage (US-0087 AC3)", () => {
+    const fromState = { intents: [{ dirName: 'a', active: true, parked: false, parkedStage: 'functional-design', currentStage: 'code-generation' }] };
+    expect(withParkStatus(fromState, { parked: true, at: 2000 }).intents[0]).toMatchObject({ parked: true, parkedStage: 'functional-design' });
+    const unknown = { intents: [{ dirName: 'a', active: true, parked: false, parkedStage: null, currentStage: 'code-generation' }] };
+    expect(withParkStatus(unknown, { parked: true, at: 2000 }).intents[0].parkedStage).toBeNull();
+    const done = { intents: [{ dirName: 'a', active: true, parked: false, status: 'in-flight', stateStatus: 'Completed' }] };
+    expect(withParkStatus(done, { parked: true, at: 2000 }).intents[0].parked).toBe(false); // AC4: never on a finished one
   });
 });
 

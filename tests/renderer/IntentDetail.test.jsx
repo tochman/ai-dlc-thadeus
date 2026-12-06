@@ -1,6 +1,6 @@
 // US-0420 FR1: intent details no longer offer the project-wide Astrometrics view.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 vi.mock('../../src/renderer/TerminalContext.jsx', () => ({ useTerminal: () => ({ state: () => 'idle', type: () => {}, sequence: () => {} }) }));
 const { default: IntentDetail, ParkControls, RequestText } = await import('../../src/renderer/IntentDetail.jsx');
@@ -58,6 +58,16 @@ describe('IntentDetail description (F-01)', () => {
 
 describe('IntentDetail park and unpark (US-0510)', () => {
   const intent = { dirName: '261120-a', slug: 'a', status: 'in-flight', active: true, parked: false, parkedStage: null };
+  const headDetail = () => ({
+    dirName: '261120-a',
+    state: { currentStage: 'code-generation' },
+    pipeline: { phases: [], done: 0, executed: 0 },
+    files: [],
+    warnings: [],
+    events: [],
+    graph: null,
+    units: {}
+  });
   afterEach(() => delete window.bridge);
 
   it('offers Park only on the active in-flight intent that is not parked, and parks through the bridge (AC4.1.2)', async () => {
@@ -73,6 +83,37 @@ describe('IntentDetail park and unpark (US-0510)', () => {
     expect(screen.queryByTestId('intent-park')).toBeNull();
     rerender(<ParkControls projectId="p1" intent={{ ...intent, parked: true }} activeDirName="261120-a" />);
     expect(screen.queryByTestId('intent-park')).toBeNull();
+  });
+
+  it('US-0087 AC5: Park waits (busy) until the intent shows parked or the call fails, and reports through onBusy', async () => {
+    window.bridge = { parkIntent: vi.fn(async () => ({ ok: true })) };
+    const onBusy = vi.fn();
+    const { rerender } = render(<ParkControls projectId="p1" intent={intent} activeDirName="261120-a" parkBusy={false} onBusy={onBusy} />);
+    fireEvent.click(screen.getByTestId('intent-park'));
+    expect(onBusy).toHaveBeenLastCalledWith(true);
+    await waitFor(() => expect(window.bridge.parkIntent).toHaveBeenCalledTimes(1));
+    expect(onBusy).not.toHaveBeenLastCalledWith(false); // still busy: the list does not show parked yet
+    rerender(<ParkControls projectId="p1" intent={intent} activeDirName="261120-a" parkBusy onBusy={onBusy} />);
+    expect(screen.getByTestId('intent-park').disabled).toBe(true);
+    expect(screen.getByTestId('intent-park').getAttribute('aria-busy')).toBe('true');
+    window.bridge.parkIntent.mockResolvedValueOnce({ ok: false, error: 'no' });
+    rerender(<ParkControls projectId="p1" intent={intent} activeDirName="261120-a" parkBusy={false} onBusy={onBusy} />);
+    fireEvent.click(screen.getByTestId('intent-park'));
+    await waitFor(() => expect(onBusy).toHaveBeenLastCalledWith(false)); // a failure frees it
+  });
+
+  it('US-0087 AC5: in the head, a running Park makes Resume wait, and the busy flag clears once the intent shows parked', async () => {
+    let finish;
+    window.bridge = { parkIntent: vi.fn(() => new Promise((r) => (finish = r))) };
+    const props = { projectId: 'p1', detail: headDetail(), activeDirName: '261120-a', cost: null, models: null };
+    const { rerender } = render(<IntentDetail {...props} intent={intent} />);
+    fireEvent.click(screen.getByTestId('intent-park'));
+    await waitFor(() => expect(screen.getByTestId('intent-resume').getAttribute('aria-disabled')).toBe('true'));
+    await act(async () => finish({ ok: true }));
+    expect(screen.getByTestId('intent-park').disabled).toBe(true); // not parked in the list yet
+    rerender(<IntentDetail {...props} intent={{ ...intent, parked: true, parkedStage: 'code-generation' }} />);
+    rerender(<IntentDetail {...props} intent={intent} />); // unparked again: the flag was cleared when it showed parked
+    expect(screen.getByTestId('intent-park').disabled).toBe(false);
   });
 
   it('a refused Park shows its reason (AC4.1.5)', async () => {
@@ -125,6 +166,20 @@ describe('IntentDetail head, one control per state (US-0037)', () => {
     expect(screen.getByTestId('intent-parked').textContent).toBe('Parkerad vid Functional Design');
   });
 
+  it('US-0087 AC2, AC6: a parked intent reads "Parkerad" as its mode, in text, never live', () => {
+    const { container } = show(parkedIntent);
+    expect(screen.getByTestId('intent-mode-parked').textContent).toBe('Parkerad');
+    expect(container.querySelector('.readout-live')).toBeNull();
+    expect(screen.getByTestId('token-view-open')).toBeTruthy(); // the arm opens Activity, no live token view (#12)
+  });
+
+  it('US-0087 AC6: a refusal with no reason shows the fallback text, never an empty alert', async () => {
+    window.bridge = { parkIntent: vi.fn(async () => ({ ok: false })) };
+    show(base);
+    fireEvent.click(screen.getByTestId('intent-park'));
+    expect((await screen.findByRole('alert')).textContent).toBe('Parkeringen gick inte igenom, och AI-DLC angav ingen orsak.');
+  });
+
   it('shows the most recent audited source-to-destination handoff as text, independent of color (US-0807 FR5, NFR3)', () => {
     show({ ...base, latestHarnessSwitch: { source: 'claude', destination: 'opencode', at: 1234 } });
     expect(screen.getByTestId('intent-harness-switch').textContent).toBe('Bytte från Claude Code till opencode');
@@ -153,6 +208,15 @@ describe('IntentDetail head, one control per state (US-0037)', () => {
     expect(screen.getByTestId('intent-resume').textContent).toBe('Fortsätt vid Functional Design');
     expect(screen.getByTestId('intent-detail').textContent.match(/steg 2 av 3/gi)).toHaveLength(1);
     expect(screen.getByTestId('intent-detail-stages').textContent).toBe('Klara stages 1/3'); // US-0417: on the frame's foot bar
+  });
+
+  it('US-0087 AC4: an intent whose state file says Completed offers neither Park nor Resume, even while intents.json says in-flight', () => {
+    show({ ...base, stateStatus: 'Completed' });
+    expect(screen.queryByTestId('intent-park')).toBeNull();
+    expect(screen.queryByTestId('intent-resume')).toBeNull();
+    cleanup();
+    show({ ...parkedIntent, stateStatus: 'Completed' });
+    expect(screen.queryByTestId('intent-resume')).toBeNull();
   });
 
   it('puts Park and Resume side by side in one actions group on the active intent in flight (FR3.1, FR3.6)', () => {

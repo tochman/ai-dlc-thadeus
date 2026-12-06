@@ -745,6 +745,85 @@ describe('US-0807 resume IPC boundary', () => {
   });
 });
 
+describe('US-0087 park and unpark guards', () => {
+  const markActive = (list, status) => (status?.parked ? { ...list, intents: list.intents.map((i) => (i.active ? { ...i, parked: true } : i)) } : list);
+  const setup = async (dir, intents) => {
+    svc.detectHarnesses.mockResolvedValue([{ id: 'claude', installed: true }]);
+    svc.loadIntentList.mockResolvedValue({ intents });
+    const opened = await openProject(dir);
+    svc.parkIntent.mockClear();
+    svc.unparkIntent.mockClear();
+    svc.writeSession.mockClear();
+    return opened;
+  };
+  const restore = () => {
+    svc.readParkStatus.mockResolvedValue(null);
+    svc.withParkStatus.mockImplementation((list) => list);
+    vi.restoreAllMocks();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  };
+
+  it('unpark reads a fresh list and park status, so a just-parked intent unparks (AC3, #5)', async () => {
+    const { projectId } = await setup('/work/u87-fresh', [{ dirName: '261206-a', active: true, parked: false, status: 'in-flight' }]);
+    svc.readParkStatus.mockResolvedValue({ parked: true, at: 5 });
+    svc.withParkStatus.mockImplementation(markActive);
+    await call('intents:unpark', {}, projectId, '261206-a', 'claude', 'claude');
+    expect(svc.loadIntentList.mock.calls.at(-1)[2]).toBeUndefined(); // every intent re-read, no cache
+    expect(svc.unparkIntent).toHaveBeenCalledWith('/work/u87-fresh', '261206-a', expect.objectContaining({ parked: true }));
+    restore();
+  });
+
+  it('unpark of an intent that is not parked is refused with its own text, before AI-DLC runs (AC3, AC6, #5)', async () => {
+    const { projectId } = await setup('/work/u87-notparked', [{ dirName: '261206-a', active: true, parked: false, status: 'in-flight' }]);
+    expect(await call('intents:unpark', {}, projectId, '261206-a', 'claude', 'claude')).toEqual({
+      ok: false,
+      error: t('intents.unpark.notParked'),
+      switched: false
+    });
+    expect(svc.unparkIntent).not.toHaveBeenCalled();
+    restore();
+  });
+
+  it('park of an intent that is already parked is refused, so no second WORKFLOW_PARKED is written (AC5, #9)', async () => {
+    const { projectId } = await setup('/work/u87-twice', [{ dirName: '261206-a', active: true, parked: true, status: 'in-flight' }]);
+    expect(await call('intents:park', {}, projectId)).toEqual({ ok: false, error: t('intents.parkAlready') });
+    expect(svc.parkIntent).not.toHaveBeenCalled();
+    restore();
+  });
+
+  it('unpark is refused while an agent session is still working (AC5, #11)', async () => {
+    const { projectId } = await setup('/work/u87-working', [{ dirName: '261206-a', active: true, parked: true, status: 'in-flight' }]);
+    vi.spyOn(m.store, 'activity').mockReturnValue([{ state: 'tool', sessionId: 's1', harness: 'claude' }]);
+    expect(await call('intents:unpark', {}, projectId, '261206-a', 'claude', 'claude')).toEqual({
+      ok: false,
+      error: t('intents.unpark.agentWorking'),
+      switched: false
+    });
+    expect(svc.unparkIntent).not.toHaveBeenCalled();
+    restore();
+  });
+
+  it('park with a working agent also types the park request into its tab, so it stops at its next step (AC2, #1)', async () => {
+    const { projectId } = await setup('/work/u87-request', [{ dirName: '261206-a', active: true, parked: false, status: 'in-flight' }]);
+    vi.spyOn(m.store, 'activity').mockReturnValue([{ state: 'tool', sessionId: 's1', harness: 'claude' }]);
+    vi.spyOn(m.storeDeps.channel, 'ptyOf').mockReturnValue('pty-1');
+    expect(await call('intents:park', {}, projectId)).toEqual({ ok: true });
+    expect(svc.parkIntent).toHaveBeenCalledTimes(1);
+    expect(svc.writeSession).toHaveBeenCalledWith('pty-1', expect.stringMatching(/orchestrate park --person-asked.*\r$/));
+    restore();
+  });
+
+  it('park with no working agent types nothing (AC2)', async () => {
+    const { projectId } = await setup('/work/u87-idle', [{ dirName: '261206-a', active: true, parked: false, status: 'in-flight' }]);
+    vi.spyOn(m.store, 'activity').mockReturnValue([{ state: 'idle', sessionId: 's1', harness: 'claude' }]);
+    vi.spyOn(m.storeDeps.channel, 'ptyOf').mockReturnValue('pty-1');
+    await call('intents:park', {}, projectId);
+    expect(svc.writeSession).not.toHaveBeenCalled();
+    restore();
+  });
+});
+
 describe('questions', () => {
   it("lists open projects' questions newest first and marks the ones that waited from the start as early", async () => {
     svc.loadPendingQuestions.mockResolvedValueOnce([{ id: 'q-old', timeMs: 1 }]);

@@ -82,10 +82,13 @@ export function RequestText({ text }) {
  * The done stages are the corner's figure and the foot bar's text (US-0037 FR3.4).
  */
 function headReadouts(t, { intentCost, intent, directive }) {
-  const live = isInFlight(intent?.status);
+  const parked = isInFlight(intent?.status) && intent.parked; // US-0087 AC2, AC6: parked is no live work
+  const live = isInFlight(intent?.status) && !parked;
   const topModel = [...(intentCost?.byModel ?? [])].sort((a, b) => b.usd - a.usd)[0]?.name;
   const mode = MODE_KEY[intent?.status];
-  const modeValue = live ? (
+  const modeValue = parked ? (
+    <span data-testid="intent-mode-parked">{t('intents.mode.parked')}</span>
+  ) : live ? (
     <span className="readout-live">
       <span className="lcars-live-dot" aria-hidden="true" />
       {t('intents.mode.live')}
@@ -122,29 +125,36 @@ function headReadouts(t, { intentCost, intent, directive }) {
  * the list follows on project:changed. US-0037 FR3.2: a parked intent has no Unpark here; Resume unparks
  * ("Avparkera och fortsätt vid …") and the parked mark sits in the progress row.
  */
-export function ParkControls({ projectId, intent, activeDirName }) {
+/**
+ * US-0087 AC5: `parkBusy` is the head's one in-flight flag, shared with Resume; Park sets it through `onBusy(true)` and
+ * clears it only on a failure. On success the head clears it once the intent shows parked.
+ * ponytail: a park whose parked mark never reaches the list keeps Park waiting until another intent is shown.
+ */
+export function ParkControls({ projectId, intent, activeDirName, parkBusy = false, onBusy }) {
   const { t } = useTranslation();
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  if (intent.dirName !== activeDirName || !isInFlight(intent.status) || intent.parked) return null;
+  // US-0087 AC4: a finished intent (also by its state file alone) is never parked.
+  if (intent.dirName !== activeDirName || !isInFlight(intent.status) || intent.parked || isFinished(intent)) return null;
 
   async function park() {
-    setBusy(true);
+    if (parkBusy) return;
+    onBusy?.(true);
     setError(null);
+    let res;
     try {
-      const res = await window.bridge.parkIntent(projectId);
-      if (!res?.ok) setError(res?.error ?? '');
+      res = await window.bridge.parkIntent(projectId);
     } catch (err) {
-      setError(String(err?.message ?? err));
-    } finally {
-      setBusy(false);
+      res = { ok: false, error: String(err?.message ?? err) };
     }
+    if (res?.ok) return;
+    setError(res?.error || t('intents.parkFailed')); // US-0087 AC6: never an empty alert
+    onBusy?.(false);
   }
 
   return (
     <div className="intent-park">
       {/* US-0417 (Shape rule): Park is an action, so a pill. */}
-      <Pill tone="quiet" disabled={busy} onClick={park} data-testid="intent-park">
+      <Pill tone="quiet" disabled={parkBusy} aria-busy={parkBusy} onClick={park} data-testid="intent-park">
         {t('intents.park')}
       </Pill>
       {error !== null && (
@@ -245,6 +255,9 @@ export default function IntentDetail({
   const [tab, setTab] = useState('pipeline');
   const [focusKey, setFocusKey] = useState(null); // US-0310 FR5: the event a Waterfall bar opens in the timeline
   const [openFile, setOpenFile] = useState(null);
+  // US-0087 AC5: one in-flight flag for Park and Resume; it clears when the parked mark flips or another intent shows.
+  const [parkBusy, setParkBusy] = useState(false);
+  useEffect(() => setParkBusy(false), [intent?.dirName, intent?.parked]);
   const { state, pipeline } = detail;
   const finished = isFinished({ status: intent?.status, stateStatus: state?.currentStatus, archivedFrom: state?.archivedFrom });
   const intentCost = cost?.available ? (cost.perIntent[detail.dirName] ?? null) : null;
@@ -289,9 +302,9 @@ export default function IntentDetail({
   }
 
   const entering = useEntrance(`intent:${detail.dirName}`); // US-0417: the shared entrance, each time an intent is shown
-  const live = isInFlight(intent?.status);
+  const live = isInFlight(intent?.status) && !intent?.parked; // US-0087 AC2: a parked intent has no live work
   // US-0511, US-0512 FR10: Go back here and Fix this only on the active intent in flight, not parked
-  const agentIntent = intent?.dirName === activeDirName && live && !intent.parked ? (activeIntent ?? intent) : null;
+  const agentIntent = intent?.dirName === activeDirName && live ? (activeIntent ?? intent) : null;
 
   // A re-read detail (a change on disk) is the token detail's refreshKey: it asks for the agent progress again (US-0507 FR5.1).
   if (showTokens) {
@@ -303,7 +316,7 @@ export default function IntentDetail({
           dirName={detail.dirName}
           intent={intent}
           cost={cost}
-          live={isInFlight(intent?.status)}
+          live={live}
           stageOrder={pipeline.phases.flatMap((p) => p.stages.map((s) => s.slug))}
           refreshKey={detail}
           onBack={() => setShowTokens(false)}
@@ -379,8 +392,23 @@ export default function IntentDetail({
                 activeIntent={activeIntent}
               />
               <div className="intent-head-work">
-                <ParkControls key={intent.dirName} projectId={projectId} intent={intent} activeDirName={activeDirName} />
-                <ResumeButton projectId={projectId} intent={intent} activeDirName={activeDirName} activeIntent={activeIntent} position={position} />
+                <ParkControls
+                  key={intent.dirName}
+                  projectId={projectId}
+                  intent={intent}
+                  activeDirName={activeDirName}
+                  parkBusy={parkBusy}
+                  onBusy={setParkBusy}
+                />
+                <ResumeButton
+                  projectId={projectId}
+                  intent={intent}
+                  activeDirName={activeDirName}
+                  activeIntent={activeIntent}
+                  position={position}
+                  parkBusy={parkBusy}
+                  onBusy={setParkBusy}
+                />
               </div>
             </div>
           )}

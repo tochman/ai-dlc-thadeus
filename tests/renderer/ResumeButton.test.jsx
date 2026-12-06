@@ -268,13 +268,61 @@ describe('ResumeButton on a parked intent (US-0510)', () => {
     delete window.bridge;
   });
 
-  it('says it unparks: "Avparkera och fortsätt vid <stage>", from the position or else the parked stage (US-0037 FR3.2)', () => {
-    const { rerender } = render(<ResumeButton projectId="p1" intent={parked} activeDirName={parked.dirName} activeIntent={parked} position={position} />);
+  it('says it unparks: "Avparkera och fortsätt vid <stage>", from the parked stage or else the position (US-0037 FR3.2, US-0087 AC3)', () => {
+    const { rerender } = render(
+      <ResumeButton projectId="p1" intent={{ ...parked, parkedStage: null }} activeDirName={parked.dirName} activeIntent={parked} position={position} />
+    );
     expect(screen.getByTestId('intent-resume').textContent).toBe('Avparkera och fortsätt vid Code Generation');
     rerender(<ResumeButton projectId="p1" intent={{ ...parked, parkedStage: 'functional-design' }} activeDirName={parked.dirName} activeIntent={parked} />);
     expect(screen.getByTestId('intent-resume').textContent).toBe('Avparkera och fortsätt vid Functional Design');
     rerender(<ResumeButton projectId="p1" intent={{ ...parked, parkedStage: null }} activeDirName={parked.dirName} activeIntent={parked} />);
     expect(screen.getByTestId('intent-resume').textContent).toBe('Avparkera och fortsätt');
+  });
+
+  it('US-0087 AC3: a parked intent names its parked stage, not the current position', () => {
+    render(
+      <ResumeButton
+        projectId="p1"
+        intent={{ ...parked, parkedStage: 'functional-design' }}
+        activeDirName={parked.dirName}
+        activeIntent={parked}
+        position={position}
+      />
+    );
+    expect(screen.getByTestId('intent-resume').textContent).toBe('Avparkera och fortsätt vid Functional Design');
+  });
+
+  it('US-0087 AC5: a double-click unparks once and types the resume once', async () => {
+    let finish;
+    window.bridge = { unparkIntent: vi.fn(() => new Promise((r) => (finish = r))) };
+    render(<ResumeButton projectId="p1" intent={parked} activeDirName={parked.dirName} activeIntent={parked} />);
+    const button = screen.getByTestId('intent-resume');
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(window.bridge.unparkIntent).toHaveBeenCalledTimes(1);
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    await act(async () => finish({ ok: true, switched: false }));
+    expect(terminal.type).toHaveBeenCalledTimes(1);
+  });
+
+  it('US-0087 AC5: waits while a Park runs (parkBusy), and reports its own run through onBusy', async () => {
+    const { rerender } = render(<ResumeButton projectId="p1" intent={parked} activeDirName={parked.dirName} activeIntent={parked} parkBusy />);
+    expect(unavailable(screen.getByTestId('intent-resume'))).toBe(true);
+    let finish;
+    window.bridge = { unparkIntent: vi.fn(() => new Promise((r) => (finish = r))) };
+    const onBusy = vi.fn();
+    rerender(<ResumeButton projectId="p1" intent={parked} activeDirName={parked.dirName} activeIntent={parked} onBusy={onBusy} />);
+    fireEvent.click(screen.getByTestId('intent-resume'));
+    expect(onBusy).toHaveBeenLastCalledWith(true);
+    await act(async () => finish({ ok: false, error: '' }));
+    expect(onBusy).toHaveBeenLastCalledWith(false);
+  });
+
+  it('US-0087 AC6: an unpark refusal with no reason shows the fallback text', async () => {
+    window.bridge = { unparkIntent: vi.fn(async () => ({ ok: false, error: '' })) };
+    render(<ResumeButton projectId="p1" intent={parked} activeDirName={parked.dirName} activeIntent={parked} />);
+    fireEvent.click(screen.getByTestId('intent-resume'));
+    expect((await screen.findByRole('status')).textContent).toBe('Avparkeringen gick inte igenom, och AI-DLC angav ingen orsak.');
   });
 
   it('types nothing and shows the reason when the unpark fails (AC4.1.5)', async () => {
