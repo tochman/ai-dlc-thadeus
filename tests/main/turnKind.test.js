@@ -19,10 +19,10 @@ const ctx = (extra = {}) => ({ sessionId: 's1', activeIntent: 'i-1', activeFeatu
 
 describe('classifyTurns', () => {
   it('lists the rules in the order they are tried (FR1.1)', () => {
-    expect(TURN_RULES).toEqual(['command', 'audit', 'shard', 'carry', 'free']);
+    expect(TURN_RULES).toEqual(['command', 'audit', 'shard', 'carry', 'session', 'free']);
   });
 
-  it('FR2.1: three /aidlc turns give aidlc with the active intent, two free prompts after them give free', () => {
+  it('US-1508 FR2.1: three /aidlc turns give aidlc by command, two plain prompts after them aidlc by session', () => {
     const lines = [
       ...turn(1, { command: '/aidlc' }),
       ...turn(2, { command: '/aidlc-code-generation' }),
@@ -34,8 +34,8 @@ describe('classifyTurns', () => {
       { turn: 1, kind: 'aidlc', ref: 'i-1', rule: 'command' },
       { turn: 2, kind: 'aidlc', ref: 'i-1', rule: 'command' },
       { turn: 3, kind: 'aidlc', ref: 'i-1', rule: 'command' },
-      { turn: 4, kind: 'free', ref: null, rule: 'free' },
-      { turn: 5, kind: 'free', ref: null, rule: 'free' }
+      { turn: 4, kind: 'aidlc', ref: 'i-1', rule: 'session' },
+      { turn: 5, kind: 'aidlc', ref: 'i-1', rule: 'session' }
     ]);
   });
 
@@ -82,9 +82,53 @@ describe('classifyTurns', () => {
     ]);
   });
 
-  it('FR5: after a plain turn, or a free turn that asked, the prompt is free', () => {
+  it('FR5: after a plain turn, or a free turn that asked, carry does not fire (the session rule decides instead)', () => {
     const lines = [...turn(1, { command: '/aidlc' }), ...turn(2), ...turn(3, { waiting: 'question' }), ...turn(4)];
-    expect(classifyTurns(lines, ctx()).map((t) => t.rule)).toEqual(['command', 'free', 'free', 'free']);
+    expect(classifyTurns(lines, ctx()).map((t) => t.rule)).toEqual(['command', 'session', 'session', 'carry']);
+    expect(classifyTurns([...turn(1, { waiting: 'question' }), ...turn(2)], ctx()).map((t) => t.rule)).toEqual(['free', 'free']);
+  });
+
+  it('US-1508 FR2.1: a plain reply right after /aidlc is aidlc by session', () => {
+    expect(classifyTurns([...turn(1, { command: '/aidlc' }), ...turn(2)], ctx())[1]).toEqual({ turn: 2, kind: 'aidlc', ref: 'i-1', rule: 'session' });
+  });
+
+  it('US-1508 FR2.2: a turn several turns after the work finished is still aidlc', () => {
+    const lines = [...turn(1, { command: '/aidlc' }), ...turn(2), ...turn(3), ...turn(4), ...turn(5), ...turn(6)];
+    expect(classifyTurns(lines, ctx()).at(-1)).toEqual({ turn: 6, kind: 'aidlc', ref: 'i-1', rule: 'session' });
+  });
+
+  it('US-1508 FR2.2: two plain turns before /aidlc take its kind', () => {
+    const lines = [...turn(1), ...turn(2), ...turn(3, { command: '/aidlc' })];
+    expect(classifyTurns(lines, ctx()).map((t) => [t.kind, t.ref, t.rule])).toEqual([
+      ['aidlc', 'i-1', 'session'],
+      ['aidlc', 'i-1', 'session'],
+      ['aidlc', 'i-1', 'command']
+    ]);
+  });
+
+  it('US-1508 FR2.1: a plain turn after /speckit-plan is speckit with the active feature', () => {
+    expect(classifyTurns([...turn(1, { command: '/speckit-plan' }), ...turn(2)], ctx())[1]).toEqual({
+      turn: 2,
+      kind: 'speckit',
+      ref: '001-login',
+      rule: 'session'
+    });
+  });
+
+  it('US-1508 FR2.2: with /aidlc then /speckit-plan, each plain turn takes the nearest earlier command, one before both the first', () => {
+    const lines = [...turn(1), ...turn(2, { command: '/aidlc' }), ...turn(3), ...turn(4, { command: '/speckit-plan' }), ...turn(5)];
+    expect(classifyTurns(lines, ctx()).map((t) => `${t.kind}:${t.rule}`)).toEqual([
+      'aidlc:session',
+      'aidlc:command',
+      'aidlc:session',
+      'speckit:command',
+      'speckit:session'
+    ]);
+  });
+
+  it('US-1508 FR3.1: a session with no command, audit or shard growth stays all free', () => {
+    const lines = [...turn(1), ...turn(2, { command: '/clear' }), ...turn(3, { shard: 5, endShard: 5 })];
+    expect(classifyTurns(lines, ctx()).map((t) => t.rule)).toEqual(['free', 'free', 'free']);
   });
 
   it('FR1.1: when the command and the audit rule both match, the command decides', () => {

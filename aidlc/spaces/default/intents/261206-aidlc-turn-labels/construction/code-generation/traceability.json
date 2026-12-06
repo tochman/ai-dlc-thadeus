@@ -1,0 +1,17 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": ["FR1.1", "FR1.2", "FR1.3", "FR2.1", "FR2.2", "FR2.3", "FR3.1", "FR4.1", "FR4.2", "NFR1", "NFR2"],
+  "coverage": [
+    { "id": "FR1.1", "status": "OK", "target": "src/main/auditTurns.js" },
+    { "id": "FR1.2", "status": "OK", "target": "src/main/auditTurns.js" },
+    { "id": "FR1.3", "status": "OK", "target": "src/shared/turnKind.js" },
+    { "id": "FR2.1", "status": "OK", "target": "src/shared/turnKind.js" },
+    { "id": "FR2.2", "status": "OK", "target": "src/shared/turnKind.js" },
+    { "id": "FR2.3", "status": "OK", "target": "src/shared/locales/en.json" },
+    { "id": "FR3.1", "status": "OK", "target": "src/shared/turnKind.js" },
+    { "id": "FR4.1", "status": "OK", "target": "src/main/freeSessions.js" },
+    { "id": "FR4.2", "status": "N/A", "target": "No code: credited tokens are never moved; nothing re-labels the free log" },
+    { "id": "NFR1", "status": "OK", "target": "src/main/auditTurns.js" },
+    { "id": "NFR2", "status": "OK", "target": "tests/main/turnKind.test.js" }
+  ]
+}

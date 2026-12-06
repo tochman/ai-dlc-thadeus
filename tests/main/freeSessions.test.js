@@ -114,6 +114,13 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
     expect(sessions[0].turns.every((x) => x.kind === 'free')).toBe(true);
   });
 
+  it('US-1508 FR1.3: a session whose only framework sign is an audit turn is left out', async () => {
+    await journal('claude-s1.jsonl', [...turn(1), ...turn(2)]);
+    await journal('claude-s2.jsonl', [...turn(1), ...turn(2)]);
+    const auditTurns = [{ session: 's1', atMs: at(9, 2), intent: '261206-x' }];
+    expect((await listFreeSessions(root, { auditTurns, exec: fakeExec().exec })).map((s) => s.key)).toEqual(['claude-s2']);
+  });
+
   it('leaves out a session with no free turns', async () => {
     await journal('claude-s1.jsonl', turn(1, { command: '/aidlc go' }));
     await journal('opencode-o1.jsonl', turn(1, { command: '/speckit-plan' }));
@@ -412,13 +419,25 @@ describe('last turn (US-1503 FR4.1, US-0081 FR5)', () => {
   });
 
   it('a second call after an append reads only the new bytes', async () => {
-    await journal('claude-s1.jsonl', turn(1, { command: '/aidlc go' }));
-    expect(await lastTurnFree(root, 'claude', 's1')).toBe(false);
-    const added = turn(2).map(jsonLine).join('');
+    await journal('claude-s1.jsonl', turn(1));
+    expect(await lastTurnFree(root, 'claude', 's1')).toBe(true);
+    const added = turn(2, { command: '/aidlc go' }).map(jsonLine).join('');
     await fs.appendFile(journalFile('claude-s1.jsonl'), added);
     const n = countReads();
-    expect(await lastTurnFree(root, 'claude', 's1')).toBe(true);
+    expect(await lastTurnFree(root, 'claude', 's1')).toBe(false);
     expect(n).toEqual({ opens: 1, bytes: Buffer.byteLength(added), readFiles: 0 });
+  });
+
+  it('US-1508 FR4.1: with a matching audit turn the last turn is not free', async () => {
+    await journal('claude-s1.jsonl', turn(1));
+    const auditTurns = [{ session: 's1', atMs: at(9, 1), intent: 'i' }];
+    expect(await lastTurnFree(root, 'claude', 's1', { auditTurns })).toBe(false);
+    expect(await lastTurnFree(root, 'claude', 's1', { auditTurns: [{ ...auditTurns[0], session: 's2' }] })).toBe(true);
+  });
+
+  it('US-1508 FR2.2, FR4.1: a plain last turn in a session that ran /aidlc earlier is not free', async () => {
+    await journal('claude-s1.jsonl', [...turn(1, { command: '/aidlc go' }), ...turn(2), ...turn(3)]);
+    expect(await lastTurnFree(root, 'claude', 's1', { activeIntent: 'i' })).toBe(false);
   });
 
   it('shares the cache with the list, so a load after it reads nothing new', async () => {

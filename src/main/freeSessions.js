@@ -264,12 +264,12 @@ export async function writeTitle(root, key, title) {
 }
 
 /**
- * US-1503 FR4.1, US-0081 FR5: whether the last turn in one session's journal is free, so its turn end goes to the free
+ * US-1503 FR4.1, US-0081 FR5, US-1508 FR4.1: whether the last turn in one session's journal is free, so its turn end goes to the free
  * token log. Reads through the same cache as readJournals, so only the bytes the turn added are read; with `indexDir`
  * the index is loaded after a restart. It never writes the index (loop-back 1): only the list saves it, so a turn end
  * does no more file work than the read. No journal for the session gives false.
  */
-export async function lastTurnFree(root, harness, sessionId, { activeIntent, activeFeature, indexDir } = {}) {
+export async function lastTurnFree(root, harness, sessionId, { auditTurns, activeIntent, activeFeature, indexDir } = {}) {
   const name = `${harness}-${sessionId}.jsonl`;
   if (!KEY.test(name.slice(0, -'.jsonl'.length)) || name.includes('..')) return false;
   const cache = await cacheOf(root, indexDir);
@@ -283,7 +283,7 @@ export async function lastTurnFree(root, harness, sessionId, { activeIntent, act
     return false;
   }
   cache.set(name, entry);
-  return classifyTurns(summaryLines(entry.summary), { sessionId, activeIntent, activeFeature }).at(-1)?.kind === 'free';
+  return classifyTurns(summaryLines(entry.summary), { sessionId, auditTurns, activeIntent, activeFeature }).at(-1)?.kind === 'free'; // US-1508 FR4.1
 }
 
 /**
