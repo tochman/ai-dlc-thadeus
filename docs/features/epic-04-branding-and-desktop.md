@@ -6,9 +6,9 @@
 
 > Auctum AIDLC Control should look and behave like a proper Auctum desktop app wherever it shows up: in the Dock, the application menu, the window switcher, the installer and the Linux launcher. Inside the app it should feel like a living bridge console. EPIC-01 added the name, splash screen, in-app logo and the restrained LCARS theme. This epic covers the parts of the operating system that still show Electron defaults, and the motion and light that make the theme come alive without hurting readability.
 
-**Stories:** US-0401, US-0402, US-0403, US-0404, US-0405, US-0406, US-0407, US-0408, US-0409, US-0410, US-0411, US-0412, US-0413, US-0414, US-0415, US-0416, US-0417, US-0418, US-0419, US-0420, US-0421, US-0422, US-0423, US-0424, US-0425, US-0426, US-0427
+**Stories:** US-0401, US-0402, US-0403, US-0404, US-0405, US-0406, US-0407, US-0408, US-0409, US-0410, US-0411, US-0412, US-0413, US-0414, US-0415, US-0416, US-0417, US-0418, US-0419, US-0420, US-0421, US-0422, US-0423, US-0424, US-0425, US-0426, US-0427, US-0428
 
-**Status (2026-12-06):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. ✅ US-0421 and US-0422 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0423 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0424 released in v0.3.40. ✅ US-0425 released in v0.3.41. Each story names its release. ✅ US-0426 released in v0.4.2. ✅ US-0427 released in v0.4.3.
+**Status (2026-12-06):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. ✅ US-0421 and US-0422 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0423 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0424 released in v0.3.40. ✅ US-0425 released in v0.3.41. Each story names its release. ✅ US-0426 released in v0.4.2. ✅ US-0427 released in v0.4.3. 📋 US-0428 planned.
 
 ---
 
@@ -597,3 +597,18 @@
   - [x] Given a harness does not provide a human-readable agent name, Astrometrics uses a stable, distinguishable fallback based on available identity metadata.
   - [x] Tests include representative Claude Code and OpenCode activity fixtures, including child-agent start, activity and end events, and verify displayed identity and attribution.
 - **Spike:** Inspect representative Claude Code and OpenCode event payloads and record the actual identity/name fields each provides before implementation.
+
+**US-0428: Astrometrics: find the real slowdown by profiling the running app** 📋 Planned
+- As a **developer watching Astrometrics during long agent sessions**, in order to **keep the view smooth when it matters**, I would like **the slowdowns I see in real use found with a profiler and fixed at their cause**.
+- **Epic:** EPIC-04
+- **Priority:** High
+- **Complexity:** Medium
+- **Background:** US-0427 removed five suspected costs found by reading the code. Its heavier perf scenario showed no measurable per-frame gain at the same device scale, and the slowdowns seen in real use were not reproduced. The hidden perf window reaches only 9 to 23 frames a second, so it cannot show loop or frame-cap effects.
+- **Acceptance Criteria:**
+  - [ ] **Given** a real session where Astrometrics is slow, **then** a performance profile (renderer and main process) of the running app is recorded, hidden or on the person's say-so, and its top costs are written down before any fix.
+  - [ ] **Given** the top costs found, **then** each fix targets one of them, and `npm run perf` gains a scenario that reproduces it.
+  - [ ] **Given** the reproducing scenario, **then** the after build is measurably faster than the before build at the same device scale (median and p95 frame time, CPU), with the figures recorded.
+  - [ ] The app is never opened visibly on the person's screen by tests or perf runs.
+  - [ ] Existing hit-testing, callouts, file clicks, lightning and the approved look keep working; the existing suite stays green.
+- **Notes:** Start from `scripts/perf.mjs --only astrometrics-heavy` (US-0427) and Chrome DevTools performance traces through Playwright or `contentTracing`. Candidates to rule in or out: main-process touch handling and IPC volume, React re-renders around `PulseView`, canvas fill rate at retina scale.
+- **Dependencies:** US-0427
