@@ -566,7 +566,7 @@
 - **Epic:** EPIC-04
 - **Priority:** High
 - **Complexity:** Medium
-- **Background:** Asked for 2026-12-06. Today the name is drawn flat over the sphere and never tilts (`drawSphere`, `src/renderer/pulse/scene.js`). The net, dots and edge spin together around one axis (`sphereNet`, `NET_SPIN_HZ`), with the same phase on every sphere. The instrument also sometimes slows down badly. A code read (not yet profiled) found these likely causes, worst first:
+- **Background:** Asked for 2026-12-06, with a screenshot of the "Main agent" sphere: a large flat name across the middle of a glass sphere with a static-looking triangle network. Today the name is drawn flat over the sphere and never tilts (`drawSphere`, `src/renderer/pulse/scene.js`). The net, dots and edge spin together around one axis (`sphereNet`, `NET_SPIN_HZ`), with the same phase on every sphere. The instrument also sometimes slows down badly. A code read (not yet profiled) found these likely causes, worst first:
   1. Every frame scans all touches for each file (`fileStrike`, `busy`, `liveLinks`, `strikeClock`), up to three times a frame. The cost grows with session length, because touches are capped by time (15 min) and not by count.
   2. Each sphere costs about 200 separate strokes, 4 gradients and 2 `shadowBlur`s, redrawn at 30 fps while any agent works.
   3. Each hover, drag, tilt or zoom restarts the render effect and draws an extra frame outside the 30 fps cap.
@@ -576,6 +576,7 @@
   - [ ] **Given** an active agent sphere, **then** its name is drawn on the sphere's surface, curved and foreshortened to follow the ring's tilt, and it stays readable (a minimum size, never mirrored).
   - [ ] **Given** the ring tilts or animates to a new orientation, **then** the names follow the same transform smoothly, together with their spheres.
   - [ ] **Given** an active sphere, **then** its dots and its lines move in different directions from each other (for example, they rotate around opposite or different axes), and two spheres do not move in lockstep.
+  - [ ] **Given** an active sphere, **then** each dot also drifts slightly on its own, a small slow wander on the sphere's surface, so the dots shift a little in relation to each other. The lines stay attached to their dots and stretch with them. The network keeps its shape: no dot leaves the sphere or crosses far from where it started.
   - [ ] **Given** reduced motion, **then** names and networks are drawn still.
   - [ ] **Given** a 200-session fixture with long touch history, **then** a frame's work no longer grows with the number of touches: the lookups are built once per scene, and `busy` and `liveLinks` are computed once per frame.
   - [ ] **Given** active spheres, **then** each sphere batches its net, rays and edge into a few paths and drops the body `shadowBlur`; the look stays as approved in US-0426.
