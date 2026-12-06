@@ -1,0 +1,49 @@
+<!doctype html>
+<html>
+  <body style="margin: 0; background: #000">
+    <canvas id="c" width="560" height="420"></canvas>
+    <script type="module">
+      // US-0427 visual check: a sphere name card at one tilt, beside the ring's own outline at that tilt.
+      import { sphereLabel, projectTilt, SPHERE_FONT } from '../../../../../../../../src/renderer/pulse/scene.js';
+      const tilt = JSON.parse(new URLSearchParams(location.search).get('t'));
+      const ctx = document.getElementById('c').getContext('2d');
+      const [cx, cy, RI] = [280, 210, 190];
+      // the ring outline, through the same projection the ring uses
+      ctx.strokeStyle = '#5a6a9a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (let i = 0; i <= 96; i++) {
+        const a = (i / 96) * Math.PI * 2;
+        const [x, y] = projectTilt(Math.cos(a) * RI, Math.sin(a) * RI, tilt, 3 * RI);
+        i ? ctx.lineTo(cx + x, cy + y) : ctx.moveTo(cx + x, cy + y);
+      }
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(154,162,187,0.15)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 120, 0, Math.PI * 2);
+      ctx.fill();
+      // as drawSphere does with NAME_3D on: widths at 100px scaled to SPHERE_FONT, 0.6 alpha, a soft glow
+      ctx.font = 'bold 100px Menlo, monospace';
+      const measure = (ch) => (ctx.measureText(ch).width * SPHERE_FONT) / 100;
+      const label = sphereLabel({ cx, cy, r: 120, z: 6, lines: ['Main Agent'] }, tilt, measure);
+      ctx.font = `bold ${label.size}px Menlo, monospace`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(154,162,187,1)';
+      ctx.shadowBlur = 2;
+      ctx.fillStyle = 'rgba(229,231,236,0.6)';
+      for (const g of label.glyphs) {
+        if (g.alpha <= 0) continue;
+        ctx.save();
+        ctx.globalAlpha = g.alpha;
+        ctx.transform(...g.m);
+        ctx.fillText(g.ch, 0, 0);
+        ctx.restore();
+      }
+      ctx.fillStyle = '#888';
+      ctx.font = '12px Menlo, monospace';
+      ctx.fillText(`yaw ${tilt.yaw}, pitch ${tilt.pitch}`, 10, 410);
+      document.title = 'done';
+    </script>
+  </body>
+</html>

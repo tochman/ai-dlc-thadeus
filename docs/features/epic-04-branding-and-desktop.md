@@ -8,7 +8,7 @@
 
 **Stories:** US-0401, US-0402, US-0403, US-0404, US-0405, US-0406, US-0407, US-0408, US-0409, US-0410, US-0411, US-0412, US-0413, US-0414, US-0415, US-0416, US-0417, US-0418, US-0419, US-0420, US-0421, US-0422, US-0423, US-0424, US-0425, US-0426, US-0427
 
-**Status (2026-12-06):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. ✅ US-0421 and US-0422 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0423 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0424 released in v0.3.40. ✅ US-0425 released in v0.3.41. Each story names its release. ✅ US-0426 released in v0.4.2. 📋 US-0427 planned.
+**Status (2026-12-06):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. ✅ US-0421 and US-0422 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0423 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0424 released in v0.3.40. ✅ US-0425 released in v0.3.41. Each story names its release. ✅ US-0426 released in v0.4.2. ✅ US-0427 done.
 
 ---
 
@@ -561,7 +561,7 @@
 - **Implementation notes:** Preserve the existing perspective projection, zoom/pan model, interaction handling and activity data model. Reuse existing event sources and file activity semantics. Coordinate performance work with US-0083; do not duplicate its idle-rendering scope.
 - **Dependencies:** US-0418, US-0420, US-0422, US-0424, US-0425; related to US-0083
 
-**US-0427: Astrometrics, sixth pass: names on the spheres, counter-moving networks and a faster instrument** 📋 Planned
+**US-0427: Astrometrics, sixth pass: names on the spheres, counter-moving networks and a faster instrument** ✅ Done (intent `261206-astrometrics-sixth-pass`)
 - As a **developer watching Astrometrics**, in order to **read which agent is which at any angle and keep the instrument smooth during long sessions**, I would like **each agent's name to sit on its sphere's surface and follow the ring's tilt, the dots and lines inside a sphere to move against each other, and the instrument to stay fast however long the session runs**.
 - **Epic:** EPIC-04
 - **Priority:** High
@@ -573,20 +573,20 @@
   4. `fitSphere` measures the name text again on every frame.
   5. The tilted ring is drawn as 192 clipped stamps on every frame.
 - **Acceptance Criteria:**
-  - [ ] **Given** an active agent sphere, **then** its name is drawn on the sphere's surface, curved and foreshortened to follow the ring's tilt, and it stays readable (a minimum size, never mirrored).
-  - [ ] **Given** the ring tilts or animates to a new orientation, **then** the names follow the same transform smoothly, together with their spheres.
-  - [ ] **Given** an active sphere, **then** its dots and its lines move in different directions from each other (for example, they rotate around opposite or different axes), and two spheres do not move in lockstep.
-  - [ ] **Given** an active sphere, **then** each dot also drifts slightly on its own, a small slow wander on the sphere's surface, so the dots shift a little in relation to each other. The lines stay attached to their dots and stretch with them. The network keeps its shape: no dot leaves the sphere or crosses far from where it started.
-  - [ ] **Given** reduced motion, **then** names and networks are drawn still.
-  - [ ] **Given** a 200-session fixture with long touch history, **then** a frame's work no longer grows with the number of touches: the lookups are built once per scene, and `busy` and `liveLinks` are computed once per frame.
-  - [ ] **Given** active spheres, **then** each sphere batches its net, rays and edge into a few paths and drops the body `shadowBlur`; the look stays as approved in US-0426.
-  - [ ] **Given** hover, drag, tilt or zoom, **then** the render loop is not restarted and frames stay within the 30 fps cap.
-  - [ ] **Given** a sphere's name and radius have not changed, **then** its text is not measured again.
-  - [ ] **Given** the ring is tilted and still, **then** its projection is not rebuilt every frame (cached per tilt).
-  - [ ] Touches are also capped by count in `src/main/pulse.js`, as a backstop.
-  - [ ] `npm run perf` (US-0080) shows Astrometrics frame time and CPU with active agents before and after; after is lower and none of the other baseline figures gets worse.
-  - [ ] Existing hit-testing, callouts, file clicks and lightning keep working; the scene tests are updated only where the approved look changes.
-  - [ ] Every text goes through `t()` in Swedish and English.
+  - [x] **Given** an active agent sphere, **then** its name is drawn on the sphere's surface, curved and foreshortened to follow the ring's tilt, and it stays readable (a minimum size, never mirrored).
+  - [x] **Given** the ring tilts or animates to a new orientation, **then** the names follow the same transform smoothly, together with their spheres.
+  - [x] **Given** an active sphere, **then** its dots and its lines move in different directions from each other (for example, they rotate around opposite or different axes), and two spheres do not move in lockstep.
+  - [x] **Given** an active sphere, **then** each dot also drifts slightly on its own, a small slow wander on the sphere's surface, so the dots shift a little in relation to each other. The lines stay attached to their dots and stretch with them. The network keeps its shape: no dot leaves the sphere or crosses far from where it started.
+  - [x] **Given** reduced motion, **then** names and networks are drawn still.
+  - [x] **Given** a 200-session fixture with long touch history, **then** a frame's work no longer grows with the number of touches: the lookups are built once per scene, and `busy` and `liveLinks` are computed once per frame.
+  - [x] **Given** active spheres, **then** each sphere batches its net, rays and edge into a few paths and drops the body `shadowBlur`; the look stays as approved in US-0426.
+  - [x] **Given** hover, drag, tilt or zoom, **then** the render loop is not restarted and frames stay within the 30 fps cap.
+  - [x] **Given** a sphere's name and radius have not changed, **then** its text is not measured again.
+  - [x] **Given** the ring is tilted and still, **then** its projection is not rebuilt every frame (cached per tilt).
+  - [x] Touches are also capped by count in `src/main/pulse.js`, as a backstop.
+  - [ ] `npm run perf` (US-0080) shows Astrometrics frame time and CPU with active agents before and after; after is lower and none of the other baseline figures gets worse. **Not met (2026-12-06):** at the same device scale the heavier scenario shows no measurable gain (equal within noise); at scale 2 the sharper canvas costs no more per frame. Finding the real slowdown by profiling is follow-up work.
+  - [x] Existing hit-testing, callouts, file clicks and lightning keep working; the scene tests are updated only where the approved look changes.
+  - [x] Every text goes through `t()` in Swedish and English.
 - **Notes:** `src/renderer/PulseView.jsx` (loop, effect deps), `src/renderer/pulse/scene.js` (`drawSphere` ~740–855, `sphereNet` ~715, `fitSphere` ~324, `fileStrike` ~1435, `liveLinks` ~1522, ring stamps ~1004–1060), `src/main/pulse.js` (touch window). Canvas 2D only, no new rendering dependency. Profile first to confirm the order of the causes.
 - **Dependencies:** US-0426, US-0080, US-0083
 
