@@ -1279,7 +1279,7 @@
 
 ---
 
-**US-0087: The park and unpark logic of an intent is audited and fixed** 📋 Planned
+**US-0087: The park and unpark logic of an intent is audited and fixed** 📋 Planned, for v0.4.3
 - As a **developer parking and unparking an intent**, in order to **trust that park stops the work and unpark resumes it at the right stage**, I would like **the park/unpark logic of an intent to be audited and fixed so it works the same way every time**.
 - **Epic:** EPIC-00
 - **Priority:** High
@@ -1298,7 +1298,7 @@
 
 ---
 
-**US-0088: Free flight details and list overhaul** 📋 Planned
+**US-0088: Free flight details and list overhaul** 📋 Planned, for v0.4.3
 - As a **developer using Free flight**, in order to **tell free sessions apart at a glance and read what each one did**, I would like **the Free flight list and its details page overhauled so every row uses its width, sessions are easy to tell apart, and the details show what the session touched, committed and cost**.
 - **Epic:** EPIC-00
 - **Priority:** High
@@ -1317,7 +1317,7 @@
 
 ---
 
-**US-0089: Identify planning sessions and user-story creation sessions and mark them as such** 📋 Planned
+**US-0089: Identify planning sessions and user-story creation sessions and mark them as such** 📋 Planned, for v0.4.3
 - As a **developer reading activity and cost**, in order to **see which sessions did planning work or created user stories**, I would like **sessions that run AI-DLC planning stages or create user stories to be identified and marked as such, so they are not mistaken for free sessions**.
 - **Epic:** EPIC-00
 - **Priority:** High
@@ -1335,7 +1335,7 @@
 
 ---
 
-**US-0090: Hypothetical cost for opencode models and Claude models not recording prices** 📋 Planned
+**US-0090: Hypothetical cost for opencode models and Claude models not recording prices** 📋 Planned, for v0.4.3
 - As a **developer watching cost**, in order to **see a cost for every model the agents use**, I would like **models without a recorded price — opencode models and any Claude model missing a price — to get a hypothetical/estimated price so cost still shows, clearly marked as an estimate**.
 - **Epic:** EPIC-00
 - **Priority:** High
