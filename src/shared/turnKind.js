@@ -1,8 +1,8 @@
 // US-1502 FR1–FR6: the kind of each journal turn (aidlc, speckit or free), its reference and the rule that decided it.
 // Pure: reads no files, clocks or network (FR1.2). The caller gathers everything into `context`.
 
-/** US-1502 FR1.1: the rules, in the order they are tried. */
-export const TURN_RULES = ['command', 'audit', 'shard', 'carry', 'free'];
+/** US-1502 FR1.1, US-1508 FR2.1: the rules, in the order they are tried. */
+export const TURN_RULES = ['command', 'audit', 'shard', 'carry', 'session', 'free'];
 
 const ASKING = new Set(['question', 'elicitation']);
 
@@ -55,27 +55,38 @@ function byCarry({ lines }, _ctx, prev) {
   return prev.lines.some((l) => l.name === 'waiting' && ASKING.has(l.reason)) ? { kind: prev.result.kind, ref: prev.result.ref } : null;
 }
 
+// US-1508 FR2.1, FR2.2: a turn the earlier rules leave undecided, in a session that ran a framework command, takes the kind
+// of the nearest command before it, else the session's first command. `command` is that command's result, worked out by the caller.
+function bySession(_t, _ctx, _prev, _audits, command) {
+  return command;
+}
+
 const RULES = [
   ['command', byCommand],
   ['audit', byAudit],
   ['shard', byShard],
-  ['carry', byCarry]
+  ['carry', byCarry],
+  ['session', bySession]
 ];
 
 /**
- * US-1502 FR1–FR6: classify one session's journal lines, one entry per turn.
+ * US-1502 FR1–FR6, US-1508 FR2: classify one session's journal lines, one entry per turn.
  * @param {object[]} lines journal lines of one session
  * @param {{sessionId?: string, activeIntent?: string, activeFeature?: string, auditTurns?: {session: string, atMs: number, intent: string}[], shardIntent?: string}} context
  * @returns {{turn: number, kind: 'aidlc'|'speckit'|'free', ref: string|null, rule: string}[]}
  */
 export function classifyTurns(lines, context = {}) {
   const audits = (context.auditTurns ?? []).filter((a) => a.session === context.sessionId && Number.isFinite(a.atMs)).sort((a, b) => a.atMs - b.atMs);
+  const turns = groupTurns(lines ?? []);
+  // US-1508 FR2.2: the first framework command stands in for the nearest one until a command has been seen.
+  let command = turns.reduce((found, t) => found ?? byCommand(t, context), null);
   const out = [];
   let prev = null;
-  for (const t of groupTurns(lines ?? [])) {
+  for (const t of turns) {
+    command = byCommand(t, context) ?? command;
     let result = { kind: 'free', ref: null, rule: 'free' }; // FR6
     for (const [rule, match] of RULES) {
-      const hit = match(t, context, prev, audits);
+      const hit = match(t, context, prev, audits, command);
       if (hit) {
         result = { ...hit, rule };
         break;

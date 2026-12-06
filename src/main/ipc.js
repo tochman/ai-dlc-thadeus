@@ -39,6 +39,7 @@ import { getConfiguredModels } from './models.js';
 import { loadRates } from './modelRates.js';
 import { readReadings, readingOf, recordReading, tokenTotals } from './tokenReadings.js';
 import { lastTurnFree, listFreeSessions, readTitles, writeTitle } from './freeSessions.js'; // US-1503
+import { createAuditTurns } from './auditTurns.js'; // US-1508 FR1.1
 import { createSpeckitTokens } from './speckitTokens.js';
 import { USAGE_DIR, localClone, snapshotOf, writeSnapshot } from './usageSnapshot.js';
 import { CONFIG_WATCH_PATHS, checkHarness, getAidlcConfig } from './aidlcConfig.js';
@@ -629,8 +630,7 @@ function agentWiring() {
     const usage = note.kind === 'usage' ? note.parsed.usage : null;
     if (!p || !(transcriptPath || usage)) return;
     try {
-      // ponytail: audit turns are not gathered here and the stop event may still be on its way to the journal, so an
-      // AI-DLC turn that only the audit marks can count as free. Pass auditTurns if the free bucket over-counts.
+      // US-1508 FR4.1: the turn end classifies with the same context as the list, audit turns included.
       await journalOf(p.root)?.flushAll();
       const free = await lastTurnFree(p.root, note.harness, note.sessionId, { ...(await turnContext(p)), indexDir: path.join(userData, 'free-flight') }); // US-0081 FR3.2
       const bucket = free ? `free-${note.harness}-${note.sessionId}` : p.framework === 'speckit' ? undefined : null;
@@ -745,11 +745,15 @@ const freeFlightHandlers = {
   'freeflight:rename': async (_event, projectId, key, title) => writeTitle(project(projectId).root, key, title)
 };
 
-/** US-1503 FR1.1: the active intent and Spec Kit feature, so turns that belong to them are not free. Never throws. */
+// US-1508 FR1.2: one audit-turn reader for the app, so each shard is reread only when it changed.
+const auditTurns = createAuditTurns();
+
+/** US-1503 FR1.1, US-1508 FR1.1: the active intent, Spec Kit feature and audit turns, so turns that belong to them are not free. Never throws. */
 async function turnContext(p) {
   return {
     activeIntent: (await activeIntent(p))?.dirName,
-    activeFeature: await activeFeature(p.root).catch(() => null)
+    activeFeature: await activeFeature(p.root).catch(() => null),
+    auditTurns: await auditTurns.read(p.root, p.space).catch(() => [])
   };
 }
 

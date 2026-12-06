@@ -2484,6 +2484,7 @@
       "audit": "Decided by the AI-DLC audit log: the same session wrote to it during this turn",
       "shard": "Decided by the audit log on this machine: it grew during this turn",
       "carry": "Carried over: this prompt answers the question the previous turn asked",
+      "session": "Decided by the session: it ran a framework command",
       "free": "No AI-DLC or Spec Kit sign: a free prompt"
     }
   },
