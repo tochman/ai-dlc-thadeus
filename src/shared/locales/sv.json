@@ -837,6 +837,9 @@
         "handoff": "Sessionsöverlämning"
       }
     },
+    "estimate": {
+      "tip": "Uppskattat pris: modellen finns inte i pristabellen, så priset bygger på en liknande modells pris."
+    },
     "reprice": {
       "pair": "registrerat {recorded} · till dagens priser {current}",
       "tip": "Till dagens priser: {current}",
@@ -844,7 +847,8 @@
       "source": {
         "project": "projektfilen",
         "app": "appens tabell",
-        "aidlc": "AI-DLC:s tabell"
+        "aidlc": "AI-DLC:s tabell",
+        "estimate": "uppskattning"
       },
       "notes": {
         "overrideMissing": "Prisfilen {path} finns inte och hoppas över.",

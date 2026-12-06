@@ -837,6 +837,9 @@
         "handoff": "Session handoff"
       }
     },
+    "estimate": {
+      "tip": "Estimated price: the model is not in the rate table, so a similar model's rate is used."
+    },
     "reprice": {
       "pair": "recorded {recorded} · at current prices {current}",
       "tip": "At current prices: {current}",
@@ -844,7 +847,8 @@
       "source": {
         "project": "the project file",
         "app": "the app table",
-        "aidlc": "the AI-DLC table"
+        "aidlc": "the AI-DLC table",
+        "estimate": "estimate"
       },
       "notes": {
         "overrideMissing": "The rates file {path} does not exist and is skipped.",

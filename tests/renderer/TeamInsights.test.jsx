@@ -47,6 +47,29 @@ afterEach(() => {
   delete window.bridge;
 });
 
+// The text the app's tooltip (US-0414) shows on keyboard focus, '' when the cell has none.
+function focusTip(el) {
+  fireEvent.focus(el);
+  const text = screen.queryByRole('tooltip')?.textContent ?? '';
+  fireEvent.blur(el);
+  return text;
+}
+
+describe('estimated cost in Velocity (US-0090 AC3)', () => {
+  it('marks an estimated cost and cost per story with ≈ and the estimate tip, and a confirmed cost with neither', async () => {
+    await renderView({ rows: [row('a', 10, 1, ['mac'], ANNA), row('b', 4, 2, ['linux'], null, { estimated: true })], me: null, perPerson: false });
+    const [team] = screen.getAllByTestId('velocity-group-row');
+    expect(team.cells[2].textContent).toBe('≈$14.00');
+    expect(focusTip(team.cells[2])).toBe(t('cost.estimate.tip'));
+    expect(team.cells[4].textContent).toBe('≈$7.00');
+    fireEvent.click(screen.getByTestId('velocity-group-machine'));
+    const [linux, mac] = screen.getAllByTestId('velocity-group-row');
+    expect(linux.cells[2].textContent).toBe('≈$4.00');
+    expect(mac.cells[2].textContent).toBe('$10.00');
+    expect(focusTip(mac.cells[2])).toBe('');
+  });
+});
+
 describe('Team insights in Velocity (US-1307)', () => {
   it('shows Team, Machine and Me, and Person only when the setting is on (FR1, FR2)', async () => {
     await renderView({ rows: ROWS, me: 'anna@x.se', perPerson: false });
