@@ -2,12 +2,12 @@
 
 One heading per component; the heading text is the component's name in the Scope of Analysis block. Paths are repo-relative. The external packages are in `dependencies.md`.
 
-The `90031e2` run (EPIC-14) re-read these components: Project Service, Project Access, Watcher, Settings Store, IPC Router (the project, cost, token, agents, setup, settings and pty parts), Preload Bridge, Setup Helper, Harness Detection, Token Readings, Token History, Questions Parser, Agent Progress Loader, Audit Parser, Intents Merger, State Parser, Pipeline Merger, Units Status, App Shell (the arm and view routing), ProjectView, ResumeButton, useProject, Terminal Control and Harness Table. The `39a3dbf` run (US-0608) read the planning components. The other entries are from earlier scans (`721e051`, `f46cb71`, `bbfb4c0`, `2b5d6a4`, `0ebb196`, `6ec3546`), or were only listed, which is marked.
+The `eaa7f031` run (US-0428, Astrometrics) read these components: Pulse Hub, Opencode Activity Mapper, Team Activity, PulseView, Pulse Scene and Perf Runner. The `90031e2` run (EPIC-14) re-read these components: Project Service, Project Access, Watcher, Settings Store, IPC Router (the project, cost, token, agents, setup, settings and pty parts), Preload Bridge, Setup Helper, Harness Detection, Token Readings, Token History, Questions Parser, Agent Progress Loader, Audit Parser, Intents Merger, State Parser, Pipeline Merger, Units Status, App Shell (the arm and view routing), ProjectView, ResumeButton, useProject, Terminal Control and Harness Table. The `39a3dbf` run (US-0608) read the planning components. The other entries are from earlier scans (`721e051`, `f46cb71`, `bbfb4c0`, `2b5d6a4`, `0ebb196`, `6ec3546`), or were only listed, which is marked.
 
 ## Main process (`src/main/`)
 
 ### Main Entry
-- `src/main/index.js`: the app lifecycle, single instance, `windowOptions()` (sandbox, contextIsolation), the navigation block, the close guard, the update check and shutdown.
+- `src/main/index.js`: the app lifecycle, single instance, `windowOptions()` (sandbox, contextIsolation), the navigation block, the close guard, the update check and shutdown. `THADEUS_PERF_HIDDEN=1` (set by the Perf Runner) keeps the window hidden and unfocused (`:41`, `:81`).
 
 ### IPC Router
 - `src/main/ipc.js` (1379 lines at `90031e2`): the invoke handlers in one table (`:748-1353`), wrapped by `registerIpc` (log, then rethrow).
@@ -24,6 +24,18 @@ The `90031e2` run (EPIC-14) re-read these components: Project Service, Project A
   - `registerIpc` starts a 60 s `tick` over every open project.
 - `file:read` / `file:write` (`:1007-1009`) go straight to `readForEdit` / `writeFileSafe`; nothing is recorded.
 - Agent progress (`0ebb196`): `agents:progress`, `agentActivity:list`, the `agent:activity` push.
+- Astrometrics wiring (skimmed at `eaa7f031`): `createPulseHub` with `watchProjectFiles` (polling on Linux) and a push to the project's sender (`:650-660`); `wirePulse` on the Agent Event Store (`:661`); `pulseHub.setActive` and a 10 s `refreshOpencodeActivity` interval on project open (`:1220-1224`), both stopped on close (`:1233-1235`); `pulse:list` (`:1532`).
+
+### Pulse Hub
+- `src/main/pulse.js` (266 lines, US-0418, US-0420, US-0426, US-0427; read at `eaa7f031`).
+  - `createPulseStore()`: `touches` (15 min, at most `TOUCH_LIMIT = 5000`), `files` (a Map in touch order, faded after 10 min), `known` agents and `working` agents. `add` filters every touch and walks every file per call; `snapshot(at)` copies the recent touches, counts touches per agent with one reduce per agent, and groups files by folder past `GROUP_LIMIT = 200`.
+  - `createPulseHub({watch, push, intervalMs = 2000, now})`: one store per project, a single batch timer for all dirty projects, `touch`, `setAgents`, `setActive` (file observer), `fileChange` (write-tool hold and shell credit), `list`, `drop`, `close`.
+  - `wirePulse({events, hub, rootOf})`: `onTouch` → `touch` (start or end), `onActivity` → `setAgents` (live, non-idle rows) and `setActive`.
+  - `pulsePaths(tool, input, cwd, root)`: the files a tool call touches (Read/Write/Edit/MultiEdit, opencode `patch`, Grep/Glob/List, a best guess from shell words), project-relative, at most 20. Pure.
+  - Performance notes: `code-quality-assessment.md`, "Astrometrics Performance Notes".
+
+### Opencode Activity Mapper
+- `src/main/opencodeActivity.js` (80 lines, US-0058, US-0061; read at `eaa7f031`): `opencodeActivityEvents(records, projectRoot)` maps opencode's stored sessions, messages (opencode 2 keeps tool calls in `content`) and parts to `agentStart`, `prompt`, `stop`, `toolStart` and `toolEnd` events with `pulsePaths`. Pure; parses JSON strings safely. Called on every 10 s refresh over the whole stored timeline; the Agent Event Store keeps only what is new.
 
 ### Project Service
 - `src/main/projectService.js` (433 lines at `90031e2`): every AI-DLC reader in one module. `detectProject` (`:49-58`; only `aidlc/spaces/` with a space counts), `listSpaces`, `loadIntentList` (cached per root and space), `summarizeIntent`, `inProgress(intent)`, `loadAuditEvents`, `workingAgents`, `inflightCount`, `loadHandoffInputs`, `loadPendingQuestions`, `loadCost`, `loadCrossMachineCost`, `loadVelocity`, `loadIntentDetail` (`PHASE_DIRS` for the artifacts); `LEDGER_PATH`, `INFLIGHT_PATH`, `intentsDir`, `assertName`. Nothing in it is framework-neutral except `assertName`.
@@ -33,6 +45,7 @@ The `90031e2` run (EPIC-14) re-read these components: Project Service, Project A
 
 ### Watcher
 - `src/main/watcher.js`: `watchIntents` (the intents folder, the ledger, `.thadeus/usage`, the worktree Unit plans; 300 ms, max 800 ms), `watchFiles` (named files and the `.md` files directly in named folders; 300 ms, max 800 ms), `watchOpenFiles` and `watchForAidlc` (`:219-238`, calls `onFound` once, when a folder appears under `aidlc/spaces/`; nothing else is let through). `watchFiles` and `watchFilesIn` work for any path set, and a Spec Kit watcher can reuse them.
+- `watchProjectFiles(root, onChange, onError, {usePolling})` (skimmed at `eaa7f031`, `:134-160`): the Astrometrics observer. chokidar over the whole root, skipping `.git`, `node_modules` and the paths `git ls-files -oi --exclude-standard --directory` listed at start; every later change runs `git check-ignore -q` before `onChange({path, kind})`. Polling at 1 s on Linux.
 
 ### Audit Parser
 - `src/main/parsers/audit.js`: the shards as events with stable keys; `mergeAudits`, `categoryOf`. Pure.
@@ -184,7 +197,7 @@ The `90031e2` run (EPIC-14) re-read these components: Project Service, Project A
   - `createScheduler({run, idle, intervalMs, now})` gives `{status, pushNow, kick, tick}`. A throw becomes `{error: {kind: 'git'}}`, and only the last result per key is kept.
 
 ### Team Activity
-- `src/main/teamActivity.js` and `src/main/platforms/` (listed only): machines per intent, collisions, pull requests and comments (US-1201).
+- `src/main/teamActivity.js` (222 lines, US-1201, US-1203; read at `eaa7f031`) and `src/main/platforms/` (listed only): `machinesOf` and `loadMachines` (machines per intent from the audit shard names, one shard read at a time), `possibleCollisions`, `matchPull`, `openQuestions` and `loadOpenQuestions`, `storyComments` (the pull request, what needs you, review threads), `collisions` (shared files between open pull requests). Pure except the two loaders. Not part of Astrometrics despite the name.
 
 ### Usage Snapshot
 - `src/main/usageSnapshot.js` (listed only): this machine's cost snapshot in `.thadeus/usage/` (US-0209).
@@ -207,6 +220,7 @@ The `90031e2` run (EPIC-14) re-read these components: Project Service, Project A
 ### Agent Event Store
 - `src/main/agentEvents.js` (569 lines at `6ec3546`; US-0506, US-0213, US-0214, US-0030): open agent events per project, the state machine, answers, the session signals and the activity rows (`KIND_ACTIVITY`, `feedActivity`, 250 ms push, 30 s idle push).
   - `move` (`:146-157`) is the one transition and deletes only on `ended` (3 s later for `KEPT` = `session`, `terminal`, `typed`); `list` (`:133-137`) returns every state, sorted by `byPager`. `OPEN` = `shown`, `timedOut`. `addHandoff` (`:493-520`) keeps one handoff per session. Settled pages in the list: see `code-quality-assessment.md`, US-0031 notes.
+  - It also emits `onTouch` and `onActivity`, which feed the Pulse Hub (`wirePulse`).
 
 ### Agent Adapters
 - `src/main/agentAdapters.js`: Claude Code and opencode hook payloads to events and back. Pure. Activity keeps only `IDENT`-shaped values.
@@ -232,6 +246,7 @@ The `90031e2` run (EPIC-14) re-read these components: Project Service, Project A
 - `src/preload/index.js` (188 lines at `90031e2`): `window.bridge` with named members only (see `api-documentation.md` section 1). It is one `call(channel)` or `subscribe(channel)` per member, so a new channel is one line here.
   - Feature docs: `loadFeatures`, `getStoryLinks`, `setStoryRelease`, `createRelease`, `deleteRelease`, `getPlanningStatus`, `pushPlanning`, `getLifecycleRuleStatus` (lines 85-95) and `onFeaturesChanged` (line 138).
   - Editor: `readFileForEdit`, `writeFile`, `watchOpenFiles`, `onFileChanged` (lines 34-38).
+  - Astrometrics: `pulse: { list: call('pulse:list'), onChanged: subscribe('pulse:changed') }` (line 132 at `eaa7f031`).
   - There is no planning-status subscription.
 
 ## Shared (`src/shared/`)
@@ -267,7 +282,7 @@ The `90031e2` run (EPIC-14) re-read these components: Project Service, Project A
 - `src/shared/alertPlan.js`: one alert decision per kind and setting.
 
 ### Locale Files
-- `src/shared/locales/sv.json`, `en.json`: every UI text, nested by view. Planning keys are under `features.planning.*` (`title`, `pending`, `reapplied`, `noRemote`, `prOffer`, `pushNow`, `error.{offline,conflict,push,commit,git}`) and `features.release.*`.
+- `src/shared/locales/sv.json`, `en.json`: every UI text, nested by view. Planning keys are under `features.planning.*` (`title`, `pending`, `reapplied`, `noRemote`, `prOffer`, `pushNow`, `error.{offline,conflict,push,commit,git}`) and `features.release.*`. Astrometrics keys are under `pulse.*`.
 
 ## Renderer (`src/renderer/`)
 
@@ -278,6 +293,22 @@ The `90031e2` run (EPIC-14) re-read these components: Project Service, Project A
 - **ResumeButton** (`src/renderer/ResumeButton.jsx`): builds a stage-aware parked label, blocks while the agent is busy/asking/running, unparks before sending, and uses the active terminal harness's AI-DLC command.
 - **AgentDialog** (`src/renderer/AgentDialog.jsx`): pages agent hook and audit events, with harness labels for hook events; not the intent-resume controller.
 - **Harness Table** (`src/shared/harnesses.js`): maps Claude Code and opencode to `/aidlc`; other configured harness entries have no AI-DLC command. `harnessCommand` returns null without one.
+
+### PulseView
+- `src/renderer/PulseView.jsx` (607 lines, US-0418 to US-0427; read at `eaa7f031`): the Astrometrics view inside an LCARS `DiagonalFrame`.
+  - Data: `pulse.list` once, then `pulse.onChanged` replaces `snap`; `focusOptions` and `focusedSnap` (intent or free-session focus) are memos over the snapshot; `scene = buildScene(focusedSnap)`; `readouts()` runs on every render.
+  - Stage fit: a ResizeObserver on the stage, the scrolling parent and the terminal panel, a `MutationObserver` on the whole document (subtree), and `window.resize`; it sets the stage height and the `short` layout.
+  - Draw loop (`:280-342`): keyed on `[scene, themes, geo, dpr]`; rebuilds the ring texture only when the size or sectors change (cross-fade from the old one), eases the layout, then a `requestAnimationFrame` loop capped at 30 fps (`FRAME_MS = 33`) that stops when `isSettled`, pauses while hidden, and is woken through `wakeRef` by a pointer change. Reduced motion draws one still frame per change.
+  - Pointer: hover (`hitTest` on each move, `setHover` with a new object), drag to tilt (±25°) or pan, wheel and keys to zoom (0.5 to 4), click opens a file in the editor, double-click resets the tilt. A screen-reader line repeats the callout.
+  - HUD arm: harness legend and fifteen one-minute bars (`Bars`, an SVG).
+
+### Pulse Scene
+- `src/renderer/pulse/scene.js` (2146 lines, US-0418 to US-0427; read at `eaa7f031`) with the vendored `pulse/vendor/` (pretty-events, MIT; `ring.js` texture via an offscreen canvas, `callouts.js`, `layout.js`, `random.js`).
+  - Scene: `buildScene(snapshot, {name})` gives words per agent, folder sectors (`layoutSectors`), files with angles, one bundle per touch (sorted), `lastByFile`, `lastByLink` and a flash list.
+  - Frame: `drawFrame(ctx, scene, ring, geo, themes, now, opts)` draws, in order, brackets, scope, ring (with cross-fade), marks, the ring pulse, file names, link bolts (with build-ups), spheres, asteroids, soft flashes and the hover callout; it returns the placed spheres with `frame = {scene, at, busy}`.
+  - State across frames: the last frame's spheres (fade, size ease, float, slot), `SEEN`/`SHOWN` (strike clock per touch), `RING_CACHE` (tilted ring picture), `FITTED` (sphere name fits, cap 256), `netCache` (sphere wireframes, never pruned), `MEASURERS`.
+  - Helpers exported for the view and tests: `isSettled`, `hitTest`, `isOnRing`, `readouts`, `fitRing`, `clampTilt`, `clampZoom`, `clampPan`, `zoomAt`, `easeLayout`, `sceneAngles`, `ringKey`, `lcarsTheme` and the pure geometry and effect functions.
+  - Caps: `FLASH_CAP = 8` bolts a frame, `NAMES = 24` file names, `STRIKE_GAP_MS = 120`, every flicker at most 3 Hz, alpha at most 0.8.
 
 ### Renderer Bootstrap
 - `main.jsx`, `index.html`: fonts, theme, the language before the first render, the CSP.
@@ -464,21 +495,28 @@ The `90031e2` run (EPIC-14) re-read these components: Project Service, Project A
   - `release` (tags only) writes `SHA256SUMS.txt` and runs `gh release create --generate-notes`.
   - There is no end-to-end job, no built app in `verify`, and no display server (xvfb).
 
+### Perf Runner
+- `scripts/perf.mjs` (437 lines, US-0080, US-0427; read at `eaa7f031`) with `scripts/perf-lib.mjs` (not read; `tests/main/perfLib.test.js` covers it): `npm run perf` builds, then launches `out/main/index.js` through Playwright's `_electron` with a temp fixture project (about 120 intents) and stand-in tools, hidden (`THADEUS_PERF_HIDDEN`) and unthrottled, at device scale 2 by default.
+  - Full run: startup, memory per arm view, 60 s idle CPU, then the LIGHT Astrometrics scenario; compared with `docs/perf/baseline.md` (exit 1 on a regression).
+  - `--only astrometrics-heavy`: the HEAVY scenario alone, with synthetic pointer input, printed per run and as medians.
+  - `feedPulse` replaces the `pulse:list` handler in main and pushes synthetic `pulse:changed` snapshots (LIGHT 150 files, 8 agents, 6 active, about 4,000 touches, every 1 s; HEAVY 400 files, 8 active, 4,800 touches, every 250 ms).
+  - `measurePulse` times each frame's JS from the first `clearRect` to the microtask after the frame callback, counts rAF ticks, and samples renderer (`Tab`) CPU once a second. Its limits are in `code-quality-assessment.md`.
+
 ### Build Scripts
 - `scripts/`, `electron.vite.config.mjs`, `vitest.config.mjs`, `eslint.config.mjs`.
 
 ### Packaging Config
 - `electron-builder.yml`, `package.json`, `build/`.
-- `package.json` (re-read at `39a3dbf`): `thadeus` 0.2.9, `main: out/main/index.js`. Scripts: `dev`, `build`, `build:mac`, `build:linux`, `test`, `coverage`, `lint`, `format`, `format:check`, `screenshots`, and `postinstall` (`install-app-deps`, `fix-pty-perms`). No Playwright or other end-to-end dependency.
+- `package.json` (re-read at `39a3dbf`): `thadeus` 0.2.9, `main: out/main/index.js`. Scripts: `dev`, `build`, `build:mac`, `build:linux`, `test`, `coverage`, `lint`, `format`, `format:check`, `screenshots`, and `postinstall` (`install-app-deps`, `fix-pty-perms`). No Playwright or other end-to-end dependency. At `eaa7f031` a `perf` script (`electron-vite build && node scripts/perf.mjs`) exists, and Playwright is used by `tests/e2e` and the Perf Runner.
 
 ### Dialog Hook Script
 - `.thadeus/hooks/dialog.sh` (78 lines): the POSIX sh hook bundled into main with `?raw`. It never parses the payload.
 
 ### Test Suite
-- `tests/main`, `tests/renderer`, plus `tests/helpers`; see `code-quality-assessment.md`.
+- `tests/main`, `tests/renderer`, `tests/e2e`, plus `tests/helpers`; see `code-quality-assessment.md`.
 
 ### Test Fixtures
 - `tests/fixtures/`: agent events, hooks, audit, features, ledger, picker screens, a sample project.
 
 ### Project Docs
-- `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `LICENSE`, `docs/`.
+- `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `LICENSE`, `docs/` (including `docs/perf/baseline.md`).

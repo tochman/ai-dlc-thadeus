@@ -21,6 +21,8 @@ flowchart TD
   IPC --> AW[aidlcWrite.js]
   IPC --> APL[agentProgress.js]
   IPC --> ES[agentEvents.js]
+  IPC --> PU[pulse.js]
+  IPC --> OA[opencodeActivity.js]
   IPC --> OTHER[pty, other agent and plan modules]
   PSY --> PRC
   PSY --> RS
@@ -42,13 +44,17 @@ flowchart TD
   SS --> PRP
   APL --> PS
   ES --> AACT[shared/agentActivity.js]
+  OA --> PU
+  TA --> PA
+  TA --> PS
 ```
 
 Text fallback:
-- `ipc.js` depends on every service: the Project Service, the Features Loader, Planning Sync and the Planning Record (the status read), the File Editor Service (`file:read`, `file:write`), the Releases Service (the rule status), the Git Reader, Team Activity, the Watcher, the Settings Store, Model Choice, the AI-DLC config reader and writer, the Agent Progress Loader, the Agent Event Store and the other modules.
+- `ipc.js` depends on every service: the Project Service, the Features Loader, Planning Sync and the Planning Record (the status read), the File Editor Service (`file:read`, `file:write`), the Releases Service (the rule status), the Git Reader, Team Activity, the Watcher, the Settings Store, Model Choice, the AI-DLC config reader and writer, the Agent Progress Loader, the Agent Event Store, the Pulse Hub, the Opencode Activity Mapper and the other modules.
 - `planningSync.js` uses the Planning Record, the Releases Service, the Features Loader (fingerprints and fresh hashes), the Git Reader (`currentBranch`, `listReleaseTags`, `originUrl`, `pushRef`, `worktreeAdd`, `worktreeRemove`), the Exec Runner (its own git calls), and `openRoot` from Project Access. `gh` comes in through `ctx.gh` (`runGh` in `ipc.js`).
 - `planningRecord.js` and `releases.js` write through `fileWrite.js` (`writeAtomic`, `writeFileSafe`). `releases.js` also writes new plan files directly with `fs.writeFile(…, {flag: 'wx'})` and deletes with `fs.unlink`.
 - `parsers/releases.js` is pure and is imported by `releases.js`, `features.js`, `settings.js` and the renderer (`FeaturesView.jsx`).
+- `opencodeActivity.js` imports only `pulsePaths` from `pulse.js`; `pulse.js` imports only `node:path`. `teamActivity.js` imports `projectAccess.js`, `parsers/audit.js`, `parsers/auditCost.js` and `intentsDir` from `projectService.js`.
 - There is no cycle.
 
 ## Internal Dependencies (renderer)
@@ -58,6 +64,12 @@ Text fallback:
 - `FeaturesView` → `parsers/releases.js` (`buildReleases`, `canDelete`, `newReleaseError`, `nextVersions`, `releaseOf`, `releaseOptions`), `StatusBadge`, `Tooltip`, and `window.bridge` directly for the release writes and the planning status.
 - `IntentDetail` → `Pipeline`, `Timeline`, `BoltDag`, `ArtifactReader`, `CostTab`, `VelocityView`, `StoryComments`, `ResumeButton`, `TokenView`, `TokenDetail` → `AgentProgress`.
 - `Lcars.jsx` → `Tooltip.jsx` → `tooltipPlacement.js`.
+- `PulseView.jsx` → `Lcars.jsx` (`DiagonalFrame`, `Pill`, `useEntrance`), `Tooltip.jsx`, `editor/EditorContext.jsx` (`useEditor`), `pulse/scene.js`, `pulse/vendor/components/ring.js` (`createRing`), `pulse/vendor/core/random.js`, `shared/harnesses.js` (`HARNESSES`), and `window.bridge.pulse`.
+- `pulse/scene.js` → `pulse/vendor/` (`callouts.js`, `exhaust.js` `eventAngle`, `scene/layout.js` `layoutSectors`, `core/math.js`, `components/canvas.js`, `core/random.js`). No React and no bridge.
+
+## US-0428 Astrometrics Dependency Path (read at `eaa7f031`)
+
+Hook events and the 10 s opencode poll reach the Agent Event Store, whose `onTouch`/`onActivity` feed `wirePulse` → Pulse Hub; `watchProjectFiles` (chokidar plus `git check-ignore`) feeds `hub.fileChange`. The hub pushes `pulse:changed` through the project's `sender` to `window.bridge.pulse.onChanged` → `PulseView` → `scene.js`. `scripts/perf.mjs` cuts this path in main: it replaces `pulse:list` and sends its own `pulse:changed`, so the hub, the store and the observer are not on the measured path.
 
 ## US-0807 Focused Dependency Path
 
@@ -70,7 +82,9 @@ Text fallback:
 | AI-DLC project files (`aidlc/…`) | read; watched | Project Service, Watcher, Agent Progress Loader |
 | AI-DLC memory files | marked-block and Guard Policy writes after a diff | Cost Rules Service, AI-DLC Config Writer |
 | Feature docs (`docs/FEATURES.md`, `docs/features/`, `docs/releases/`) | read; watched; marker and plan writes; editor saves | Features Loader, Releases Service, File Editor Service, IPC Router (watch) |
-| git (local) | reads; planning commits, worktrees, rebases, fast-forwards | Git Reader, Planning Sync, File Editor Service (`ls-files`) |
+| The whole project tree | watched (not read) for Astrometrics; git-ignored paths left out | Watcher (`watchProjectFiles`), Pulse Hub |
+| opencode's stored timeline | read every 10 s | `readOpencodeActivityRecords` (in `ipc.js` imports), Opencode Activity Mapper |
+| git (local) | reads; planning commits, worktrees, rebases, fast-forwards; `check-ignore` per observed change | Git Reader, Planning Sync, File Editor Service (`ls-files`), Watcher |
 | git remote `origin` | fetch; planning push to `main` or the docs branch | Planning Sync |
 | GitHub via `gh` | branch protection, pull request create and squash-merge | Planning Sync; Updater (fallback) |
 | GitHub, GitLab, Bitbucket | read pull requests and comments | Team Activity, `platforms/` |
@@ -126,4 +140,4 @@ Impact: high. Main, renderer, CI and a new kind of test are involved, and planni
 
 ## Licences
 
-All runtime dependencies are permissively licensed. `scripts/third-party-licenses.mjs` generates `build/THIRD_PARTY_LICENSES.txt` at build time (US-1101).
+All runtime dependencies are permissively licensed. `scripts/third-party-licenses.mjs` generates `build/THIRD_PARTY_LICENSES.txt` at build time (US-1101). The vendored pretty-events code carries its MIT licence in `src/renderer/pulse/vendor/LICENSE`.
