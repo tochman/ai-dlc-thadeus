@@ -6,9 +6,9 @@
 
 > Auctum AIDLC Control should look and behave like a proper Auctum desktop app wherever it shows up: in the Dock, the application menu, the window switcher, the installer and the Linux launcher. Inside the app it should feel like a living bridge console. EPIC-01 added the name, splash screen, in-app logo and the restrained LCARS theme. This epic covers the parts of the operating system that still show Electron defaults, and the motion and light that make the theme come alive without hurting readability.
 
-**Stories:** US-0401, US-0402, US-0403, US-0404, US-0405, US-0406, US-0407, US-0408, US-0409, US-0410, US-0411, US-0412, US-0413, US-0414, US-0415, US-0416, US-0417, US-0418, US-0419, US-0420, US-0421, US-0422, US-0423, US-0424, US-0425, US-0426, US-0427, US-0428
+**Stories:** US-0401, US-0402, US-0403, US-0404, US-0405, US-0406, US-0407, US-0408, US-0409, US-0410, US-0411, US-0412, US-0413, US-0414, US-0415, US-0416, US-0417, US-0418, US-0419, US-0420, US-0421, US-0422, US-0423, US-0424, US-0425, US-0426, US-0427, US-0428, US-0429
 
-**Status (2026-12-06):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. ✅ US-0421 and US-0422 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0423 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0424 released in v0.3.40. ✅ US-0425 released in v0.3.41. Each story names its release. ✅ US-0426 released in v0.4.2. ✅ US-0427 released in v0.4.3. 📋 US-0428 planned, for v0.4.4.
+**Status (2026-12-07):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. ✅ US-0421 and US-0422 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0423 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0424 released in v0.3.40. ✅ US-0425 released in v0.3.41. Each story names its release. ✅ US-0426 released in v0.4.2. ✅ US-0427 released in v0.4.3. 📋 US-0428 planned, for v0.4.4. 📋 US-0429 planned, for v0.4.4.
 
 ---
 
@@ -612,3 +612,19 @@
   - [ ] Existing hit-testing, callouts, file clicks, lightning and the approved look keep working; the existing suite stays green.
 - **Notes:** Start from `scripts/perf.mjs --only astrometrics-heavy` (US-0427) and Chrome DevTools performance traces through Playwright or `contentTracing`. Candidates to rule in or out: main-process touch handling and IPC volume, React re-renders around `PulseView`, canvas fill rate at retina scale.
 - **Dependencies:** US-0427
+
+**US-0429: The whole app stays fast and light, with Astrometrics as the first proof** 📋 Planned, for v0.4.4
+- As a **developer who keeps THADEUS open all day next to my agents**, in order to **trust that the app never slows down my machine or itself**, I would like **the app's performance measured across every view, held to written budgets, and checked on every pull request, starting with Astrometrics**.
+- **Epic:** EPIC-04
+- **Priority:** Highest
+- **Complexity:** Large
+- **Background:** Raised 2026-12-07: the person is worried about the app's performance in general and Astrometrics in particular. Earlier fixes treated single causes as they turned up: US-0079 (main process at about 200% CPU and 4.8 GB from re-read opencode events), US-0427 (five suspected Astrometrics costs found by reading code, no measured gain) and US-0428 (profile Astrometrics in real use). There is no app-wide budget, and nothing stops a slowdown from coming back.
+- **Acceptance Criteria:**
+  - [ ] **Given** the app idle with a long real project history, **then** a profile of the main and renderer processes is recorded and its top costs are written down before any fix. The same is done for each main view (Bridge, Astrometrics, Features, Free flight, Configuration).
+  - [ ] **Given** the measured figures, **then** written budgets are set and recorded: idle CPU, memory after an hour, startup time, view-switch time, and Astrometrics frame time (median and p95) during a heavy session.
+  - [ ] **Given** each top cost found, **then** a fix targets it at its cause, and `npm run perf` gains a scenario that reproduces it. The after build meets the budget at the same device scale, with before and after figures recorded.
+  - [ ] **Given** Astrometrics, **then** US-0428's findings and fixes are included, and the heavy scenario meets its frame-time and CPU budget.
+  - [ ] **Given** a pull request that breaks a budget, **then** a perf check fails it (in CI, or as a required local step if CI machines are too noisy, with the reason recorded).
+  - [ ] The app is never opened visibly on the person's screen by tests or perf runs; the existing suite stays green and the approved look is unchanged.
+- **Notes:** Start from `scripts/perf.mjs` (idle window, views, `--only astrometrics-heavy`). Candidates to check: polling loops and file watchers in the main process, IPC volume, React re-renders, canvas fill rate at retina scale, unbounded in-memory lists. Can be split into smaller stories once the profile shows where the cost is.
+- **Dependencies:** US-0428, US-0079
