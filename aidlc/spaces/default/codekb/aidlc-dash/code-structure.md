@@ -12,9 +12,11 @@ src/
     costRules.js   the THADEUS cost rule pack (US-0212)
     pulse.js       the Astrometrics (Pulse) store, hub and path classifier (US-0418 to US-0427)
     opencodeActivity.js  opencode's stored timeline as tool events (US-0058, US-0061)
+    journal*.js, freeSessions.js  the session journal (US-1501), its transcript backfill (US-1504) and the Free flight reader (US-1503, US-0081)
   preload/index.js window.bridge (188 lines at `90031e2`)
   renderer/        React views and helpers, editor/ subfolder, theme.css, pure helpers (*.js)
     PulseView.jsx  the Astrometrics view
+    FreeFlightView.jsx  the Free flight view (US-1503, US-1507)
     pulse/         scene.js (the Astrometrics scene and frame drawing) and vendor/ (pretty-events drawing code, MIT)
   shared/          pure modules for both sides (incl. configTables.js, costRules.js, agentActivity.js); locales/sv.json, en.json
 scripts/           build and CI helpers; perf.mjs and perf-lib.mjs (the perf baseline runner, US-0080, US-0427)
@@ -25,6 +27,30 @@ build/             icon sources
 ```
 
 The module and test counts are from `2b5d6a4`. The `90031e2` run (EPIC-14) read the detection, watcher, settings, IPC, terminal-command and token-log area (see `reverse-engineering-timestamp.md`); everything else is from earlier scans.
+
+## US-1509 Focused Area (Free flight, read at `6ea7890`)
+
+Read deeply:
+- `src/renderer/FreeFlightView.jsx` (225 lines). It has one default export and three private components: `SessionRow`, `SessionDetail` and `RebuiltBadge`. There are no memo, no filters and no entrance.
+- `src/renderer/IntentList.jsx` (394 lines), the reference list. It has memoised `IntentRow` (`memoByValue`), `sortIntents`, `filterIntents`, `SelectBar` and `ParkedMark`.
+- `src/renderer/IntentDetail.jsx`, the reference detail. It uses `DiagonalFrame` with readouts, chips and tiles (`Block`), and `TabIn`.
+- `src/renderer/Lcars.jsx`: the primitives.
+- `src/renderer/ProjectView.jsx` and `src/renderer/App.jsx`: the mounting and the arm.
+- `src/renderer/theme.css`: only the layout, drawer, row, Free flight and terminal rules.
+- `src/main/freeSessions.js` (325 lines): the journal reader with a byte-offset cache, titles, and `listFreeSessions`.
+- `src/main/journalBackfill.js` (413 lines): transcript to journal lines.
+- `src/shared/turnKind.js` (99 lines): `classifyTurns`, pure.
+- The `freeflight:*` handlers in `src/main/ipc.js`.
+
+Classification:
+- `FreeFlightView.jsx` is a view.
+- `freeSessions.js` is a repository (journal and titles) plus a service (`listFreeSessions`).
+- `journalBackfill.js` is a service with pure parsers (`linesOfTranscript`, `planBackfill`).
+- `turnKind.js` is a pure model.
+
+Pattern gaps against the reference views:
+- Free flight borrows `setup-actions`, `refresh-list`, `refresh-error`, `btn` and `btn-link` from unrelated views. The reference views use `Pill`, `lcars-input` in a `.field`, `lcars-chips`, `Block` tiles and `DiagonalFrame`.
+- See `component-inventory.md` ("Free flight vs the intents list").
 
 ## US-0428 Focused Area (Astrometrics, read at `eaa7f031`)
 
@@ -49,7 +75,8 @@ The focused scan read five files: `src/main/projectService.js` (intent data/serv
 | Controller/Handler | `src/main/ipc.js`, `src/main/agentIpc.js`, `src/preload/index.js`, `src/main/menu.js` |
 | Service/UseCase | `projectService.js`, `features.js`, `releases.js`, `planningSync.js`, `teamActivity.js`, `agentProgress.js`, `setup.js`, `plans.js`, `modelChoice.js`, `aidlcWrite.js`, `aidlcConfig.js`, `aidlcUpdate.js`, `costRules.js`, `updater.js`, `notify.js`, `agentEvents.js`, `agentPermissions.js`, `agentReplies.js`, `agentHooks.js`, `pulse.js` |
 | Repository/DAO | `projectAccess.js` (read), `fileWrite.js` (write), `planningRecord.js`, `settings.js`, `tokenReadings.js`, `usageSnapshot.js`, `credentials.js`, `git.js`, `models.js` |
-| Model/Parser | `src/main/parsers/*`, `questions.js`, `agentAdapters.js`, `opencodeActivity.js`, `src/shared/agentActivity.js` |
+| Model/Parser | `src/main/parsers/*`, `questions.js`, `agentAdapters.js`, `opencodeActivity.js`, `src/shared/agentActivity.js`, `src/shared/turnKind.js` |
+| Free flight (US-1503, US-1504) | `src/main/freeSessions.js` (repository and service), `src/main/journalBackfill.js` (service), `src/renderer/FreeFlightView.jsx` (view) |
 | Utility | `exec.js`, `tools.js`, `harness.js`, `watcher.js`, `pty.js`, `agentChannel.js`, `agentTiming.js`, `src/shared/*`, renderer `format.js`, `tooltipPlacement.js`, `terminalControl.js`, `picker.js`, `tokenFlow.js`, `tokenChart.js`, `storyFilter.js`, `workflowBusy.js`, `tokens.js`, `pulse/scene.js`, `pulse/vendor/*` |
 | View | `src/renderer/*.jsx` (including `PulseView.jsx`), `src/renderer/editor/*` |
 | Configuration | `package.json`, `electron.vite.config.mjs`, `electron-builder.yml`, `vitest.config.mjs`, `eslint.config.mjs`, `.prettierrc.json`, `.nvmrc`, `.github/workflows/release.yml` |

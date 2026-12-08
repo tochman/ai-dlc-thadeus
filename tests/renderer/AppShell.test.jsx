@@ -20,6 +20,9 @@ vi.mock('../../src/renderer/ProjectView.jsx', async () => {
           <LatestMessageStrip projectId={project.projectId} onOpenReply={onOpenReply} />
           <button onClick={onOpenTools} data-testid={`project-view-tools-${project.projectId}`} />
           <button onClick={() => onMeta(project.projectId, { intentCount: 8 })} data-testid={`project-view-recount-${project.projectId}`} />
+          {/* US-1509 FR5.4: what the Free flight view reports for the arm */}
+          <button onClick={() => onMeta(project.projectId, { freeCount: 3, freeLive: true })} data-testid={`project-view-free-${project.projectId}`} />
+          <button onClick={() => onMeta(project.projectId, { freeLive: false })} data-testid={`project-view-free-idle-${project.projectId}`} />
           {project.detection.framework === 'speckit' && <SpeckitFeatures projectId={project.projectId} onMeta={onMeta} />}
         </div>
       );
@@ -256,6 +259,23 @@ describe('App shell', () => {
     expect(screen.getByTestId('project-view-p1').dataset.view).toBe('freeflight');
     expect(screen.queryByTestId('arm-freeflight')).toBeNull(); // the default view, so not twice
     for (const id of ['arm-cost', 'arm-velocity', 'project-view-switch-setup']) expect(screen.queryByTestId(id), id).toBeNull();
+  });
+
+  it('US-1509 FR5.4: the Free flight block shows the session count and a live strip while a free session runs', async () => {
+    for (const framework of ['aidlc', 'none']) {
+      mockBridge({ openProjects: ['/p/app-a'], activeProject: '/p/app-a' });
+      openAs(framework);
+      render(<App />);
+      const id = framework === 'none' ? 'project-view-switch-freeflight' : 'arm-freeflight';
+      const block = await screen.findByTestId(id);
+      expect(block.querySelector('.lcars-nb-fig')).toBeNull();
+      fireEvent.click(screen.getByTestId('project-view-free-p1'));
+      await waitFor(() => expect(screen.getByTestId(id).querySelector('.lcars-nb-fig')?.textContent).toBe('3'));
+      expect(screen.getByTestId(id).classList.contains('lcars-strip--live')).toBe(true);
+      fireEvent.click(screen.getByTestId('project-view-free-idle-p1'));
+      await waitFor(() => expect(screen.getByTestId(id).classList.contains('lcars-strip--live')).toBe(false));
+      cleanup();
+    }
   });
 
   it('US-1401: a Spec Kit project shows the specs view and no Intents, Kostnad, Velocity, Planer or Github (AC1.1.2)', async () => {

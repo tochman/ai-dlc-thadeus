@@ -9,7 +9,7 @@ import IntentDetail from './IntentDetail.jsx';
 import CostPanel from './CostPanel.jsx';
 import RefreshPanel from './RefreshPanel.jsx';
 import MachinesView from './MachinesView.jsx';
-import FreeFlightView from './FreeFlightView.jsx'; // US-1503
+import FreeFlightView from './FreeFlightView.jsx'; // US-1503, US-1509
 import SetupAidlc from './SetupAidlc.jsx';
 import TerminalPanel from './TerminalPanel.jsx';
 import LatestMessageStrip from './LatestMessageStrip.jsx'; // US-0506 u3
@@ -559,7 +559,8 @@ function ProjectContent({
           {/* US-0418 FR1.1: Pulse is every framework's, so it sits beside the framework's own views. */}
           {view === 'pulse' && <PulseView projectId={project.projectId} intents={intentOptions} onBack={() => onView?.('intents')} />}
           {/* US-1503 FR7.1: Free flight, every framework's too, and the default of a project with "Neither". */}
-          {view === 'freeflight' && <FreeFlightView projectId={project.projectId} />}
+          {/* US-1509 FR1.1: kept mounted like the intents view, so its state survives a switch. */}
+          <FreeFlightView projectId={project.projectId} hidden={view !== 'freeflight'} onMeta={onMeta} />
           {view === 'features' && (
             <FeaturesView
               projectId={project.projectId}

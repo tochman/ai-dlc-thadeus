@@ -20,6 +20,7 @@ T.H.A.D.E.U.S. (package `thadeus`, repository `aidlc-dash`) is a desktop "bridge
 | AI-DLC configuration | Reading and changing settings, guards, plans and models through the `aidlc` CLI | EPIC-09 |
 | Editing | Monaco editor tabs with hash-checked saves | EPIC-10 |
 | Open source and team | The public-readiness review, licences, the secret scan; the team view | EPIC-11, EPIC-12 |
+| Free flight | A journal of every agent session (`.thadeus/journal/`), each turn classified as AI-DLC, Spec Kit or free, and a Free flight view listing the all-free sessions with files, commits, turns and cost; sessions run outside the app are rebuilt from transcripts (US-1501 to US-1508) | EPIC-15 |
 
 ## Business Rules That Shape the Code
 
@@ -33,7 +34,24 @@ T.H.A.D.E.U.S. (package `thadeus`, repository `aidlc-dash`) is a desktop "bridge
 - **Release planning never disturbs the work** (US-0606): on a branch other than the target, the app commits in a temporary worktree on its own branch `dash/planning`, never in the checkout.
 - **Astrometrics keeps no file content** (US-0418 FR5): only project-relative paths, one `outside` mark for anything outside the project, in memory for 15 minutes and at most 5,000 touches.
 
-## US-0428: Astrometrics profiling (current intent)
+## US-1509: Free flight overhaul (current intent)
+
+The person called the Free flight UI "a damn joke" (2026-12-06). US-1509 rebuilds the list and the detail so that they cannot be told apart from the intents list and detail. It covers:
+- the LCARS framing, the arm and sub-blocks, the rows, colours, type, spacing and states;
+- a list that scrolls inside its view and never covers the terminal;
+- rows that tell sessions apart;
+- a detail that shows files, commits, turns and cost.
+
+It runs on the `express` plan. Rendered pictures are approved before the build, and visual changes go behind a switch. The focused scan (`6ea7890`) read the view, the intents list and detail it must match, the LCARS primitives, the layout CSS and the main-side session reader. The gap table is in `component-inventory.md` ("Free flight vs the intents list"). The data path is in `architecture.md` ("Free flight list and detail").
+
+Business rules to keep:
+- A session is listed only when every turn is free (US-1507 FR8).
+- Its cost is only its `free-<harness>-<sessionId>` bucket.
+- The view's total sums the listed sessions.
+- Titles live in `.thadeus/sessions.json`.
+- The journal keeps no prompt, input or message text (US-1501).
+
+## US-0428: Astrometrics profiling (previous intent)
 
 The person reports that Astrometrics slows the app, and earlier passes (US-0083, US-0427 and the sixth pass) cut drawing work without finding the real cause. This intent profiles the running app to find it. The focused scan (`eaa7f031`) read the view, its scene code, the main-process Pulse hub, the opencode activity mapper and the perf runner. The likely costs and the blind spots of `scripts/perf.mjs` are in `code-quality-assessment.md` ("Astrometrics Performance Notes"); the data path is in `architecture.md` ("Astrometrics data path and frame loop").
 

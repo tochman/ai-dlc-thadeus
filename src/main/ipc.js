@@ -767,6 +767,7 @@ const freeFlightHandlers = {
       titles,
       costs: byKey,
       errors: backfills.get(projectId)?.errors() ?? {}, // US-1504 FR5.2
+      readingsOf: (bucket) => readReadings(p.root, bucket), // US-1509 FR6.4: per-turn costs, file reads only (NFR4)
       indexDir: path.join(app.getPath('userData'), 'free-flight') // US-0081 FR3.2
     });
     // US-1504 FR7.2, FR7.3: the project's coding tools whose sessions outside the app cannot be rebuilt, with the reason.

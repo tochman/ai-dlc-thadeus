@@ -2509,35 +2509,30 @@
     "show": "Visa listan",
     "showN": "Visa listan ({n})"
   },
-  "turnKind": {
-    "rule": {
-      "command": "Avgjort av kommandot {command}",
-      "audit": "Avgjort av AI-DLC:s granskningslogg: samma session skrev i den under den här turen",
-      "shard": "Avgjort av granskningsloggen på den här datorn: den växte under den här turen",
-      "carry": "Överförd: den här prompten svarar på frågan som förra turen ställde",
-      "session": "Avgjort av sessionen: den körde ett ramverkskommando",
-      "free": "Inget tecken på AI-DLC eller Spec Kit: en fri prompt"
-    }
-  },
   "freeFlight": {
     "title": "Fri flygning",
     "total": "Projektets totalt {usd}",
-    "freeTurns": "{n, plural, one {# fri tur} other {# fria turer}}",
-    "titleLabel": "Sessionens titel",
-    "rename": "Byt namn",
-    "turns": "Turer",
-    "files": "Filer",
-    "commits": "Commits",
-    "kind": {
-      "aidlc": "AI-DLC",
-      "speckit": "Spec Kit",
-      "free": "Fri"
-    },
     "empty": "Ingen session med fria turer än.",
     "loadFailed": "Kunde inte läsa sessionerna: {reason}",
     "rebuilt": "Återskapad",
     "rebuiltTitle": "Återskapad ur kodverktygets egen historik: sessionen kördes utanför appen eller innan fri flygning fanns.",
     "rebuildError": "Sessionen kunde inte återskapas ur sin historik, den senaste fungerande visas: {reason}",
-    "sourceUnavailable": "{harness}: sessioner som körts utanför appen kan inte återskapas. {reason, select, noReader {Appen kan inte läsa verktygets lokala historik.} other {{reason}}}"
+    "sourceUnavailable": "{harness}: sessioner som körts utanför appen kan inte återskapas. {reason, select, noReader {Appen kan inte läsa verktygets lokala historik.} other {{reason}}}",
+    "loading": "Läser sessionerna…",
+    "turnCount": "{n, plural, one {# tur} other {# turer}}",
+    "notRecorded": "Återskapad ur kodverktygets historik: dess filer, gren och commits registrerades inte.",
+    "searchLabel": "Sök bland sessionerna",
+    "searchPlaceholder": "Sök titel, gren eller fil",
+    "statusLabel": "Visa sessioner efter läge",
+    "status": { "all": "Alla lägen", "live": "Pågår", "done": "Avslutade" },
+    "sourceLabel": "Visa sessioner efter källa",
+    "source": { "all": "Alla källor", "rebuilt": "Återskapade", "recorded": "Registrerade" },
+    "readout": { "started": "Start", "duration": "Längd", "turns": "Turer", "cost": "Kostnad", "branch": "Gren", "none": "Ej registrerad" },
+    "tabs": { "turns": "Turer", "files": "Filer", "commits": "Commits" },
+    "col": { "time": "Tid", "prompt": "Prompt", "cost": "Kostnad", "commit": "Commit", "subject": "Ämne", "pull": "Pull request" },
+    "renameHint": "Högst 200 tecken. Tomt visar sessionens standardnamn igen.",
+    "costNone": "Inga tokenavläsningar för den här sessionen",
+    "noFiles": "Sessionen ändrade ingen fil.",
+    "noCommits": "Ingen commit gjordes i sessionen."
   }
 }

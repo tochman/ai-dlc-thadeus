@@ -657,8 +657,11 @@ export default function App() {
             {/* US-0417: the count as the block's figure, a live strip while an agent works. US-1401: the framework's default view. */}
             <ArmBlock
               current={!settingsView && view === defaultView}
-              figure={liveCount(activeId, { aidlc: activeMeta.intentCount, speckit: activeMeta.featureCount }[framework])}
-              strip={activeMeta.busy ? 'live' : undefined}
+              figure={liveCount(
+                activeId,
+                defaultView === 'freeflight' ? activeMeta.freeCount : { aidlc: activeMeta.intentCount, speckit: activeMeta.featureCount }[framework]
+              )}
+              strip={activeMeta.busy || (defaultView === 'freeflight' && activeMeta.freeLive) ? 'live' : undefined}
               onClick={() => showView(defaultView)}
               data-testid={`project-view-switch-${defaultView}`}
             >
@@ -700,7 +703,14 @@ export default function App() {
               {t('app.pulse')}
             </ArmBlock>
             {defaultView !== 'freeflight' && (
-              <ArmBlock current={!settingsView && view === 'freeflight'} onClick={() => showView('freeflight')} data-testid="arm-freeflight">
+              // US-1509 FR5.4: the session count and a live strip while a free session runs, as the intents block shows.
+              <ArmBlock
+                current={!settingsView && view === 'freeflight'}
+                figure={liveCount(activeId, activeMeta.freeCount)}
+                strip={activeMeta.freeLive ? 'live' : undefined}
+                onClick={() => showView('freeflight')}
+                data-testid="arm-freeflight"
+              >
                 {t('app.freeflight')}
               </ArmBlock>
             )}

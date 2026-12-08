@@ -1,5 +1,5 @@
-// US-1503 FR1.1, FR1.2, FR2.2, FR3.1, FR5, FR6, FR8 and US-1507 FR1–FR6, FR8: the Free flight view, with the bridge
-// stubbed in the shape freeflight:list returns ({sessions}).
+// US-1503 FR6, US-1504 and US-1509 FR1–FR8: the Free flight view, with the bridge stubbed in the shape freeflight:list
+// returns ({sessions, sources}).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { t } from '../../src/shared/i18n.js';
@@ -40,20 +40,20 @@ const LATER = {
 };
 
 let push, changed;
-function setup({ sessions = [SESSION], sources = [], open = vi.fn() } = {}) {
+function setup({ sessions = [SESSION], sources = [], open = vi.fn(), activity = [], list, props = {} } = {}) {
   push = null;
   changed = null;
   window.bridge = {
     freeFlight: {
-      list: vi.fn(async () => ({ sessions, sources })),
+      list: list ?? vi.fn(async () => ({ sessions, sources })),
       rename: vi.fn(async () => {}),
       onChanged: vi.fn((cb) => ((changed = cb), () => (changed = null)))
     },
-    agentActivity: { onChanged: vi.fn((cb) => ((push = cb), () => (push = null))) }
+    agentActivity: { list: vi.fn(async () => activity), onChanged: vi.fn((cb) => ((push = cb), () => (push = null))) }
   };
   render(
     <EditorCtx.Provider value={{ open }}>
-      <FreeFlightView projectId="p1" />
+      <FreeFlightView projectId="p1" {...props} />
     </EditorCtx.Provider>
   );
   return { open };
@@ -74,7 +74,6 @@ function hoverTip(el) {
 
 const rows = () => screen.getAllByTestId('free-flight-open');
 const titleOf = (row) => row.querySelector('.intent-slug').textContent;
-const metaOf = (row) => row.querySelector('.intent-row-meta').textContent;
 
 afterEach(() => {
   cleanup();
@@ -82,132 +81,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('FreeFlightView as an LCARS list (US-1507)', () => {
-  it('FR1: the sessions are intent rows inside the list drawer, risen in a stagger, the first one selected', async () => {
-    setup({ sessions: [SESSION, LATER] });
-    const [first] = await screen.findAllByTestId('free-flight-session');
-    const drawer = screen.getByTestId('list-drawer');
-    const list = within(drawer).getByRole('listbox');
-    expect(list.matches('ul.intent-rows')).toBe(true);
-    const items = within(list).getAllByTestId('free-flight-session');
-    expect(items).toHaveLength(2);
-    expect(first.matches('li.lcars-e-rise')).toBe(true);
-    expect(items.map((li) => li.style.getPropertyValue('--i'))).toEqual(['0', '1']);
-    const buttons = rows();
-    expect(buttons.every((b) => b.matches('button.intent-row') && b.querySelector('.intent-row-top .intent-slug') && b.querySelector('.intent-row-meta'))).toBe(
-      true
-    );
-    expect(buttons[0].classList.contains('is-selected')).toBe(true);
-    expect(buttons[0].getAttribute('aria-selected')).toBe('true');
-    expect(buttons[1].getAttribute('aria-selected')).toBe('false');
-  });
-
-  it("FR1: choosing a row shows that session's details beside the drawer", async () => {
-    setup({ sessions: [SESSION, LATER] });
-    await screen.findAllByTestId('free-flight-session');
-    // newest first: LATER is the first row and selected, with no files or commits
-    expect(screen.queryAllByTestId('free-flight-file')).toHaveLength(0);
-    expect(screen.getByTestId('free-flight-detail').closest('[data-testid="list-drawer"]')).toBeNull();
-    fireEvent.click(rows()[1]);
-    expect(rows()[1].getAttribute('aria-selected')).toBe('true');
-    expect(screen.getAllByTestId('free-flight-file').map((f) => f.textContent)).toEqual(SESSION.files);
-  });
-
-  it('FR3, FR4: without a saved title the title is the start time to the second; same-minute sessions differ; newest first', async () => {
-    setup({ sessions: [SESSION, LATER] });
-    await screen.findAllByTestId('free-flight-session');
-    expect(rows().map(titleOf)).toEqual(['10:15:47', '10:15:07']);
-    for (const row of rows()) {
-      expect(titleOf(row)).not.toContain('feat/login');
-      expect(row.textContent.split('feat/login')).toHaveLength(2); // the branch shows once
-    }
-  });
-
-  it('FR4: a saved title wins, and a session without a start time falls back to its key', async () => {
-    setup({
-      sessions: [
-        { ...SESSION, title: 'Login fix' },
-        { ...LATER, startMs: null }
-      ]
-    });
-    await screen.findAllByTestId('free-flight-session');
-    expect(rows().map(titleOf)).toEqual(['Login fix', 'opencode-o2']);
-  });
-
-  it('FR4: the meta line shows date, coding tool, branch, turn count and first file; no file leaves that part out', async () => {
-    setup({ sessions: [SESSION, LATER] });
-    await screen.findAllByTestId('free-flight-session');
-    const date = new Date(SESSION.startMs).toLocaleDateString('sv', { dateStyle: 'short' });
-    expect(metaOf(rows()[1])).toBe([date, harnessLabel('claude'), 'feat/login', t('freeFlight.freeTurns', { n: 2 }), 'src/login.js'].join(' · '));
-    expect(metaOf(rows()[0])).toBe([date, harnessLabel('opencode'), 'feat/login', t('freeFlight.freeTurns', { n: 1 })].join(' · '));
-  });
-
-  it('FR6: no cost shows "–" with the intents list tooltip; a cost shows in dollars', async () => {
-    setup({ sessions: [SESSION, LATER] });
-    await screen.findAllByTestId('free-flight-session');
-    const [none, some] = rows().map((r) => r.querySelector('.intent-cost'));
-    expect(none.textContent).toBe('–');
-    expect(hoverTip(none)).toBe(t('cost.noEntry'));
-    expect(some.textContent).toBe('$1.50');
-    expect(hoverTip(some)).toBe(t('cost.label'));
-  });
-
-  it('FR8: the total sums only the listed sessions', async () => {
-    setup({ sessions: [SESSION, LATER, { ...SESSION, key: 'claude-s3', cost: 2 }] });
-    expect((await screen.findByTestId('free-flight-total')).textContent).toContain('$3.50');
-  });
-
-  it('FR2: the view is the free-flight-view section the scroll rule hangs on, holding the drawer', async () => {
-    setup();
-    await screen.findAllByTestId('free-flight-session');
-    const view = screen.getByTestId('free-flight-view');
-    expect(view.matches('section.free-flight-view')).toBe(true);
-    expect(within(view).getByTestId('list-drawer')).toBeTruthy();
-  });
-});
-
-describe('FreeFlightView details (US-1503)', () => {
-  const MIXED = { ...SESSION, turns: [{ turn: 1, kind: 'aidlc', ref: '261204-login', rule: 'command' }, ...SESSION.turns] };
-
-  it("shows each turn's kind with the rule tooltip, the files and the commits in the detail (FR1.2, FR2.2, FR3.1)", async () => {
-    setup({ sessions: [MIXED] });
-    await screen.findAllByTestId('free-flight-session');
-    const turns = screen.getAllByTestId('free-flight-turn');
-    expect(turns).toHaveLength(3);
-    expect(turns[0].textContent).toContain(t('freeFlight.kind.aidlc'));
-    expect(turns[0].textContent).toContain('261204-login');
-    expect(turns[1].textContent).toContain(t('freeFlight.kind.free'));
-    act(() => turns[1].focus());
-    expect(screen.getByRole('tooltip').textContent).toBe(t('turnKind.rule.free'));
-    expect(screen.getAllByTestId('free-flight-file').map((f) => f.textContent)).toEqual(SESSION.files);
-    expect(screen.getAllByTestId('free-flight-commit').map((c) => c.textContent)).toEqual(['abcdef1 feat(US-0101): login#42', '1234567 chore: tidy']);
-  });
-
-  it("opens a file in the app's editor on click (FR2.2)", async () => {
-    const { open } = setup();
-    await screen.findAllByTestId('free-flight-session');
-    fireEvent.click(screen.getAllByTestId('free-flight-file')[1]);
-    expect(open).toHaveBeenCalledWith('tests/login.test.js');
-  });
-
-  it('links a commit to its pull request, and shows no link without one (FR3.1)', async () => {
-    setup();
-    await screen.findAllByTestId('free-flight-session');
-    const [linked, plain] = screen.getAllByTestId('free-flight-commit');
-    expect(within(linked).getByRole('link').getAttribute('href')).toBe('https://github.com/o/r/pull/42');
-    expect(within(plain).queryByRole('link')).toBeNull();
-  });
-
-  it('saves a new title and reloads the list (FR5)', async () => {
-    setup();
-    await screen.findAllByTestId('free-flight-session');
-    expect(screen.getByTestId('free-flight-title-input').value).toBe('');
-    fireEvent.change(screen.getByTestId('free-flight-title-input'), { target: { value: 'Login fix' } });
-    fireEvent.click(screen.getByTestId('free-flight-rename'));
-    await waitFor(() => expect(window.bridge.freeFlight.rename).toHaveBeenCalledWith('p1', 'claude-s1', 'Login fix'));
-    await waitFor(() => expect(window.bridge.freeFlight.list).toHaveBeenCalledTimes(2));
-  });
-
+// US-1503 and US-1504 behaviour the overhauled view keeps (its old-view tests went with the old view, US-1509 FR2.3).
+describe('FreeFlightView reloads and errors (US-1503)', () => {
   it("reloads on this project's activity push, not on another project's (FR6)", async () => {
     setup();
     await screen.findAllByTestId('free-flight-session');
@@ -216,14 +91,6 @@ describe('FreeFlightView details (US-1503)', () => {
     act(() => push({ projectId: 'p1', rows: [] }));
     await act(async () => vi.advanceTimersByTime(1000));
     expect(window.bridge.freeFlight.list).toHaveBeenCalledTimes(2);
-  });
-
-  it('shows the empty text and no detail when there is no session', async () => {
-    setup({ sessions: [] });
-    expect(await screen.findByText(t('freeFlight.empty'))).toBeTruthy();
-    expect(screen.queryByTestId('free-flight-session')).toBeNull();
-    expect(screen.queryByTestId('free-flight-detail')).toBeNull();
-    expect(screen.getByTestId('free-flight-total').textContent).toContain('$0.00');
   });
 
   it('shows an error when the list cannot be read', async () => {
@@ -249,7 +116,7 @@ describe('rebuilt sessions (US-1504 FR6.2, FR5.2, FR7.2, FR2.2)', () => {
     expect(badges).toHaveLength(2);
     expect(badges.every((b) => b.textContent === t('freeFlight.rebuilt'))).toBe(true);
     expect(within(rows()[0]).queryByTestId('free-flight-rebuilt-badge')).toBeNull();
-    expect(hoverTip(badges[0])).toContain(t('freeFlight.rebuiltTitle'));
+    expect(hoverTip(badges[1])).toContain(t('freeFlight.rebuiltTitle')); // the detail's chip explains it; the row keeps the row tooltip
   });
 
   it('shows the error of a session whose rebuild failed', async () => {
@@ -265,5 +132,266 @@ describe('rebuilt sessions (US-1504 FR6.2, FR5.2, FR7.2, FR2.2)', () => {
     act(() => changed({ projectId: 'other' }));
     act(() => changed({ projectId: 'p1' }));
     await waitFor(() => expect(window.bridge.freeFlight.list).toHaveBeenCalledTimes(2));
+  });
+});
+
+// US-1509: the overhauled view, the only Free flight view since the screenshots were approved (FR2.3).
+describe('Free flight overhaul (US-1509)', () => {
+  const START = new Date(2026, 11, 4, 10, 15, 7).getTime();
+  /** A session in the shape freeflight:list returns since US-1509 (changedFiles, turnList, firstPrompt). */
+  const make = (key, over = {}) => {
+    const n = over.n ?? 2;
+    const startMs = over.startMs ?? START;
+    return {
+      key,
+      harness: key.split('-')[0],
+      sessionId: key.slice(key.indexOf('-') + 1),
+      title: null,
+      startMs,
+      branch: 'feat/login',
+      turns: Array.from({ length: n }, (_, i) => ({ turn: i + 1, kind: 'free', ref: null, rule: 'free' })),
+      files: ['src/read-only.js', 'src/login.js'],
+      changedFiles: ['src/login.js'],
+      turnList: Array.from({ length: n }, (_, i) => ({ at: startMs + i * 60_000, prompt: `Prompt ${i + 1}`, ...(i === 0 ? { costUsd: 0.4 } : {}) })),
+      firstPrompt: 'Prompt 1',
+      commits: [
+        { hash: 'abcdef1234567', subject: 'feat(US-0101): login', pull: { number: 42, url: 'https://github.com/o/r/pull/42' } },
+        { hash: '1234567abcdef', subject: 'chore: tidy', pull: null }
+      ],
+      cost: 1.5,
+      rebuilt: false,
+      error: null,
+      ...over
+    };
+  };
+  const A = make('claude-a1');
+  const B = make('opencode-b2', { startMs: START + 40_000, n: 1, changedFiles: ['src/other.js'], cost: 0.25 }); // same minute, same branch
+  const R = make('claude-r3', {
+    startMs: START - 3_600_000,
+    rebuilt: true,
+    branch: null,
+    files: [],
+    changedFiles: [],
+    commits: [],
+    firstPrompt: 'Refactor the login form',
+    cost: null
+  });
+  const v2 = setup;
+  const slugs = () => rows().map(titleOf);
+  const tab = (id) => screen.getByTestId(`free-flight-tab-${id}`);
+
+  it('FR2.3: there is no switch: the overhauled view is the one that renders', async () => {
+    setup({ sessions: [A] });
+    await screen.findAllByTestId('free-flight-session');
+    expect(screen.getByTestId('free-flight-view').matches('div.project-mode')).toBe(true);
+  });
+
+  it('FR1.1, FR3.1: mounted like the intents view, .project-mode > .project-body with the drawer column and the content', async () => {
+    v2({ sessions: [A], props: { hidden: true } });
+    await waitFor(() => expect(window.bridge.freeFlight.list).toHaveBeenCalled());
+    const view = screen.getByTestId('free-flight-view');
+    expect(view.hidden).toBe(true);
+    const body = view.querySelector(':scope > .project-body');
+    expect(body.querySelector(':scope > aside.intents-col [data-testid="list-drawer"]')).toBeTruthy();
+    expect(body.querySelector(':scope > section.content [data-testid="free-flight-detail"]')).toBeTruthy();
+  });
+
+  it('FR1.2, FR1.4, FR4.1, FR5.1, FR5.2: intent rows newest first, a live or done strip, the turn count with dots on the right, Rebuilt as a row badge', async () => {
+    v2({ sessions: [R, A, B], activity: [{ harness: 'opencode', sessionId: 'b2', state: 'working' }] });
+    await screen.findAllByTestId('free-flight-session');
+    await waitFor(() => expect(rows()[0].classList.contains('status-live')).toBe(true));
+    expect(rows().map((r) => r.classList.contains('status-done'))).toEqual([false, true, true]);
+    const steps = rows().map((r) => r.querySelector('.intent-row-meta .intent-steps'));
+    expect(steps.map((s) => s.textContent)).toEqual([
+      t('freeFlight.turnCount', { n: 1 }),
+      t('freeFlight.turnCount', { n: 2 }),
+      t('freeFlight.turnCount', { n: 2 })
+    ]);
+    expect(steps.every((s) => s.querySelector('.lcars-dots'))).toBe(true);
+    const badge = within(rows()[2]).getByTestId('free-flight-rebuilt-badge');
+    expect(badge.matches('.intent-badge')).toBe(true);
+    expect(within(rows()[0]).queryByTestId('free-flight-rebuilt-badge')).toBeNull();
+    const view = screen.getByTestId('free-flight-view');
+    expect(view.querySelectorAll('.setup-actions, .refresh-list, .btn, .btn-link')).toHaveLength(0);
+    expect(view.querySelectorAll('aside .lcars-chip')).toHaveLength(0); // the list has no chips; the detail head has the intents chips row
+  });
+
+  it('FR4.2, FR4.4, FR4.5: the row names the saved title, else the first changed file, else the first prompt; same-minute sessions differ', async () => {
+    const none = make('claude-n4', { startMs: START - 7_200_000, changedFiles: [], firstPrompt: null, title: null });
+    v2({ sessions: [A, B, R, { ...make('claude-t5', { startMs: START - 60_000 }), title: 'Login fix' }, none] });
+    await screen.findAllByTestId('free-flight-session');
+    expect(slugs()).toEqual(['src/other.js', 'src/login.js', 'Login fix', 'Refactor the login form', '08:15:07']);
+    expect(rows()[0].textContent).not.toBe(rows()[1].textContent);
+  });
+
+  it('FR5.3: live/finished and rebuilt/recorded filters and a search narrow the list', async () => {
+    v2({ sessions: [R, A, B], activity: [{ harness: 'claude', sessionId: 'a1', state: 'tool' }] });
+    await screen.findAllByTestId('free-flight-session');
+    await waitFor(() => expect(rows()[1].classList.contains('status-live')).toBe(true));
+    fireEvent.change(screen.getByTestId('free-flight-status-filter'), { target: { value: 'live' } });
+    expect(slugs()).toEqual(['src/login.js']);
+    fireEvent.change(screen.getByTestId('free-flight-status-filter'), { target: { value: 'done' } });
+    expect(slugs()).toEqual(['src/other.js', 'Refactor the login form']);
+    fireEvent.change(screen.getByTestId('free-flight-status-filter'), { target: { value: '' } });
+    fireEvent.change(screen.getByTestId('free-flight-source-filter'), { target: { value: 'rebuilt' } });
+    expect(slugs()).toEqual(['Refactor the login form']);
+    fireEvent.change(screen.getByTestId('free-flight-source-filter'), { target: { value: 'recorded' } });
+    expect(slugs()).toEqual(['src/other.js', 'src/login.js']);
+    fireEvent.change(screen.getByTestId('free-flight-source-filter'), { target: { value: '' } });
+    fireEvent.change(screen.getByTestId('free-flight-search'), { target: { value: 'other' } });
+    expect(slugs()).toEqual(['src/other.js']);
+    fireEvent.change(screen.getByTestId('free-flight-search'), { target: { value: 'zzz' } });
+    expect(screen.getByTestId('free-flight-list-empty').textContent).toBe(t('intents.noMatch'));
+  });
+
+  it('FR1.3, FR6.1: the elbow holds the turns figure and one readout (cost); started, duration and branch sit in the body row', async () => {
+    v2({ sessions: [A] });
+    const detail = await screen.findByTestId('free-flight-detail');
+    expect(within(detail).getByTestId('lcars-diagonal-frame')).toBeTruthy();
+    const readouts = within(detail).getAllByTestId('lcars-diagonal-readout');
+    expect(readouts.map((r) => r.querySelector('.lcars-dblk-k').textContent)).toEqual([t('freeFlight.readout.cost')]);
+    expect(readouts[0].textContent).toContain('$1.50');
+    const row = within(detail).getByTestId('free-flight-readouts');
+    expect(row.classList.contains('intent-progress')).toBe(true);
+    for (const k of ['started', 'duration', 'branch']) expect(row.textContent).toContain(t(`freeFlight.readout.${k}`));
+    expect(row.textContent).toContain('feat/login');
+    // the order of the intents detail: head, the readout row, then the tabs
+    const head = detail.querySelector('.intent-head');
+    const tabs = detail.querySelector('.detail-tabs');
+    expect(head.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(row.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('FR6.1: the head is a chips row (tool, branch, Rebuilt) with the actions row (Rename) beneath it, as in the intents detail', async () => {
+    v2({ sessions: [{ ...R, branch: 'feat/x' }] });
+    const detail = await screen.findByTestId('free-flight-detail');
+    const main = detail.querySelector('.intent-head > .intent-head-main');
+    const chips = main.querySelector(':scope > .lcars-chips');
+    expect([...chips.querySelectorAll('.lcars-chip')].map((c) => c.textContent)).toEqual(['Claude Code', 'feat/x', t('freeFlight.rebuilt')]);
+    const actions = main.querySelector(':scope > .intent-head-actions');
+    expect(within(actions).getByTestId('intent-rename')).toBeTruthy();
+    expect(chips.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('FR4.2: the detail title is the saved title, else the changed file name in normal case with the full path as the sub line', async () => {
+    v2({ sessions: [{ ...A, changedFiles: ['src/renderer/login.js'] }] });
+    const detail = await screen.findByTestId('free-flight-detail');
+    const frame = within(detail).getByTestId('lcars-diagonal-frame');
+    expect(frame.classList.contains('lcars-df--plain-title')).toBe(true);
+    expect(frame.querySelector('.lcars-title').textContent).toBe('login.js');
+    expect(frame.querySelector('.lcars-seg-lab').textContent).toBe('src/renderer/login.js');
+    cleanup();
+    v2({ sessions: [{ ...A, title: 'Login fix' }] });
+    const titled = await screen.findByTestId('free-flight-detail');
+    expect(titled.querySelector('.lcars-title').textContent).toBe('Login fix');
+  });
+
+  it('FR6.4: when no turn has prompt text (a hook-recorded session) the Prompt column is left out', async () => {
+    v2({ sessions: [{ ...A, turnList: A.turnList.map((x) => ({ ...x, prompt: null })) }] });
+    const detail = await screen.findByTestId('free-flight-detail');
+    const heads = [...detail.querySelectorAll('th')].map((h) => h.textContent);
+    expect(heads).not.toContain(t('freeFlight.col.prompt'));
+    expect(screen.getAllByTestId('free-flight-turn')[0].querySelectorAll('td')).toHaveLength(2);
+  });
+
+  it('FR6.4: a row without a cost reading says so in Free flight words, not the intents ledger text', async () => {
+    v2({ sessions: [R] });
+    await screen.findAllByTestId('free-flight-session');
+    const cost = rows()[0].querySelector('.intent-cost');
+    expect(hoverTip(cost)).toBe(t('freeFlight.costNone'));
+    expect(t('freeFlight.costNone')).not.toBe(t('cost.noEntry'));
+  });
+
+  it('FR7.2: the total sits in the bar under the filters where the intents list has Select, not on a line of its own', async () => {
+    v2({ sessions: [A] });
+    await screen.findAllByTestId('free-flight-session');
+    const total = screen.getByTestId('free-flight-total');
+    expect(total.parentElement.classList.contains('intent-select')).toBe(true);
+    expect(total.parentElement.previousElementSibling.classList.contains('filters')).toBe(true);
+  });
+
+  it('FR6.4: the turn list shows each turn with its time, prompt and cost, no identical chips', async () => {
+    v2({ sessions: [A] });
+    await screen.findByTestId('free-flight-detail');
+    const turns = screen.getAllByTestId('free-flight-turn');
+    expect(turns).toHaveLength(2);
+    expect(turns[0].textContent).toContain('10:15:07');
+    expect(turns[0].textContent).toContain('Prompt 1');
+    expect(turns[0].textContent).toContain('$0.40');
+    expect(turns[1].textContent).toContain('–'); // no reading: no cost
+  });
+
+  it('FR6.2, FR6.3: the files tile opens a file in the editor; the commits tile links its pull request as a pill', async () => {
+    const { open } = v2({ sessions: [A] });
+    await screen.findByTestId('free-flight-detail');
+    fireEvent.click(tab('files'));
+    const files = screen.getAllByTestId('free-flight-file');
+    expect(files.map((f) => f.textContent)).toEqual(['src/login.js']); // changed files only
+    fireEvent.click(files[0]);
+    expect(open).toHaveBeenCalledWith('src/login.js');
+    fireEvent.click(tab('commits'));
+    const [linked, plain] = screen.getAllByTestId('free-flight-commit');
+    const link = within(linked).getByRole('link');
+    expect(link.getAttribute('href')).toBe('https://github.com/o/r/pull/42');
+    expect(link.matches('a.lcars-pill')).toBe(true);
+    expect(within(plain).queryByRole('link')).toBeNull();
+  });
+
+  it('FR6.5: renames through the intents rename control and reloads', async () => {
+    v2({ sessions: [A] });
+    await screen.findByTestId('free-flight-detail');
+    fireEvent.click(screen.getByTestId('intent-rename'));
+    fireEvent.change(screen.getByTestId('intent-rename-input'), { target: { value: 'Login fix' } });
+    fireEvent.click(screen.getByTestId('intent-rename-save'));
+    await waitFor(() => expect(window.bridge.freeFlight.rename).toHaveBeenCalledWith('p1', 'claude-a1', 'Login fix'));
+    await waitFor(() => expect(window.bridge.freeFlight.list).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByTestId('intent-rename-form')).toBeNull());
+  });
+
+  it('FR6.6: a rebuilt session says files, branch and commits were not recorded instead of empty tiles', async () => {
+    v2({ sessions: [R] });
+    await screen.findByTestId('free-flight-detail');
+    expect(screen.getByTestId('free-flight-not-recorded').textContent).toBe(t('freeFlight.notRecorded'));
+    expect(screen.queryByTestId('free-flight-tab-files')).toBeNull();
+    expect(screen.queryByTestId('free-flight-tab-commits')).toBeNull();
+  });
+
+  it('FR1.2, FR1.3: loading and empty states use the loading text and the intents empty frame', async () => {
+    let resolve;
+    v2({ list: vi.fn(() => new Promise((r) => (resolve = r))) });
+    expect(screen.getByTestId('free-flight-loading').textContent).toBe(t('freeFlight.loading'));
+    await act(async () => resolve({ sessions: [], sources: [] }));
+    expect(screen.getByTestId('free-flight-list-empty').textContent).toBe(t('freeFlight.empty'));
+    const frame = screen.getByTestId('free-flight-detail-empty');
+    expect(frame.closest('.lcars-frame')).toBeTruthy();
+    expect(screen.queryByTestId('free-flight-detail')).toBeNull();
+  });
+
+  it('FR7.2: the total shown equals the sum of the listed sessions', async () => {
+    v2({ sessions: [A, B, R] });
+    await screen.findAllByTestId('free-flight-session');
+    expect(screen.getByTestId('free-flight-total').textContent).toContain('$1.75');
+    fireEvent.change(screen.getByTestId('free-flight-source-filter'), { target: { value: 'rebuilt' } });
+    expect(screen.getByTestId('free-flight-total').textContent).toContain('$0.00');
+  });
+
+  it('FR5.4: reports the session count and whether one is live, for the arm', async () => {
+    const onMeta = vi.fn();
+    v2({ sessions: [A, B], activity: [{ harness: 'claude', sessionId: 'a1', state: 'working' }], props: { onMeta } });
+    await waitFor(() => expect(onMeta).toHaveBeenLastCalledWith('p1', { freeCount: 2, freeLive: true }));
+    act(() => push({ projectId: 'p1', rows: [] }));
+    await waitFor(() => expect(onMeta).toHaveBeenLastCalledWith('p1', { freeCount: 2, freeLive: false }));
+  });
+
+  it('FR8: no emoji or Markdown in titles and prompts; every new text is in sv and en', async () => {
+    v2({ sessions: [{ ...A, title: '🚀 **Login** fix', turnList: [{ at: START, prompt: '`Fix` ✅ it' }] }] });
+    await screen.findByTestId('free-flight-detail');
+    expect(titleOf(rows()[0])).toBe('Login fix');
+    expect(screen.getByTestId('free-flight-turn').textContent).toContain('Fix it');
+    expect(screen.getByTestId('free-flight-view').textContent).not.toMatch(/\p{Extended_Pictographic}|\*\*|`/u);
+    const sv = (await import('../../src/shared/locales/sv.json')).default.freeFlight;
+    const en = (await import('../../src/shared/locales/en.json')).default.freeFlight;
+    for (const k of ['loading', 'turnCount', 'notRecorded', 'searchLabel', 'statusLabel', 'sourceLabel', 'readout', 'tabs', 'col'])
+      expect([k, k in sv, k in en]).toEqual([k, true, true]);
   });
 });

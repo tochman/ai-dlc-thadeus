@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { detectPlatform } from '../../src/main/platforms/detect.js';
+import { matchPull } from '../../src/main/teamActivity.js';
 import { PLATFORM_TIMEOUT_MS, listComments, listMergedPulls, listPulls, listReleases, listReviews } from '../../src/main/platforms/index.js';
 
 const fixture = (name) => JSON.parse(readFileSync(path.resolve(__dirname, `../fixtures/platforms/${name}.json`), 'utf8'));
@@ -249,7 +250,16 @@ describe('listMergedPulls and listReleases (US-1304 FR3.4, FR5.1, FR5.3)', () =>
             defaultBranchRef: { name: 'main' },
             pullRequests: {
               nodes: [
-                { number: 58, createdAt: '2026-11-14T10:00:00Z', mergedAt: '2026-11-15T12:00:00Z', baseRefName: 'main', reviews: { totalCount: 2 } },
+                {
+                  number: 58,
+                  title: 'feat(US-1509): free flight',
+                  headRefName: 'feat/US-1509',
+                  url: 'https://github.com/tochman/ai-dlc-thadeus/pull/58',
+                  createdAt: '2026-11-14T10:00:00Z',
+                  mergedAt: '2026-11-15T12:00:00Z',
+                  baseRefName: 'main',
+                  reviews: { totalCount: 2 }
+                },
                 { number: 57, createdAt: '2026-11-13T10:00:00Z', mergedAt: '2026-11-13T12:00:00Z', baseRefName: 'release', reviews: { totalCount: 0 } }
               ]
             }
@@ -258,7 +268,17 @@ describe('listMergedPulls and listReleases (US-1304 FR3.4, FR5.1, FR5.3)', () =>
       }
     });
     const github = detectPlatform('git@github.com:tochman/ai-dlc-thadeus.git');
-    expect(await listMergedPulls(github, { exec })).toEqual([{ number: 58, createdAt: '2026-11-14T10:00:00Z', mergedAt: '2026-11-15T12:00:00Z', changes: 2 }]);
+    expect(await listMergedPulls(github, { exec })).toEqual([
+      {
+        number: 58,
+        title: 'feat(US-1509): free flight',
+        branch: 'feat/US-1509',
+        url: 'https://github.com/tochman/ai-dlc-thadeus/pull/58',
+        createdAt: '2026-11-14T10:00:00Z',
+        mergedAt: '2026-11-15T12:00:00Z',
+        changes: 2
+      }
+    ]);
     expect(calls).toHaveLength(1);
     expect(calls[0].args).toEqual(expect.arrayContaining(['-f', 'owner=tochman', '-f', 'name=ai-dlc-thadeus']));
     expect(calls[0].opts.timeout).toBe(PLATFORM_TIMEOUT_MS);
@@ -268,24 +288,73 @@ describe('listMergedPulls and listReleases (US-1304 FR3.4, FR5.1, FR5.3)', () =>
     const { exec } = cliExec('glab', {
       'projects/team%2Fdash': { default_branch: 'main' },
       'projects/team%2Fdash/merge_requests?state=merged&target_branch=main&per_page=50': [
-        { iid: 12, created_at: '2026-11-14T10:00:00Z', merged_at: '2026-11-15T12:00:00Z' }
+        {
+          iid: 12,
+          title: 'US-12 fix',
+          source_branch: 'fix/US-12',
+          web_url: 'https://gitlab.com/team/dash/-/merge_requests/12',
+          created_at: '2026-11-14T10:00:00Z',
+          merged_at: '2026-11-15T12:00:00Z'
+        }
       ]
     });
     expect(await listMergedPulls(detectPlatform('https://gitlab.com/team/dash.git'), { exec })).toEqual([
-      { number: 12, createdAt: '2026-11-14T10:00:00Z', mergedAt: '2026-11-15T12:00:00Z', changes: null }
+      {
+        number: 12,
+        title: 'US-12 fix',
+        branch: 'fix/US-12',
+        url: 'https://gitlab.com/team/dash/-/merge_requests/12',
+        createdAt: '2026-11-14T10:00:00Z',
+        mergedAt: '2026-11-15T12:00:00Z',
+        changes: null
+      }
     ]);
     const fetch = bitbucketFetch({
       'repositories/team/dash': { mainbranch: { name: 'main' } },
       'repositories/team/dash/pullrequests?state=MERGED&pagelen=50': {
         values: [
-          { id: 7, created_on: '2026-11-14T10:00:00+00:00', updated_on: '2026-11-15T12:00:00+00:00', destination: { branch: { name: 'main' } } },
+          {
+            id: 7,
+            title: 'US-7 fix',
+            source: { branch: { name: 'fix/US-7' } },
+            links: { html: { href: 'https://bitbucket.org/team/dash/pull-requests/7' } },
+            created_on: '2026-11-14T10:00:00+00:00',
+            updated_on: '2026-11-15T12:00:00+00:00',
+            destination: { branch: { name: 'main' } }
+          },
           { id: 8, created_on: '2026-11-14T10:00:00+00:00', updated_on: '2026-11-15T12:00:00+00:00', destination: { branch: { name: 'feat/x' } } }
         ]
       }
     });
     expect(await listMergedPulls(detectPlatform('git@bitbucket.org:team/dash.git'), { fetch, credentials })).toEqual([
-      { number: 7, createdAt: '2026-11-14T10:00:00+00:00', mergedAt: '2026-11-15T12:00:00+00:00', changes: null }
+      {
+        number: 7,
+        title: 'US-7 fix',
+        branch: 'fix/US-7',
+        url: 'https://bitbucket.org/team/dash/pull-requests/7',
+        createdAt: '2026-11-14T10:00:00+00:00',
+        mergedAt: '2026-11-15T12:00:00+00:00',
+        changes: null
+      }
     ]);
+  });
+
+  it('US-1509 FR6.3: a commit naming its story finds its merged pull request and url, from the same one call', async () => {
+    const { exec, calls } = cliExec('gh', {
+      graphql: {
+        data: {
+          repository: {
+            defaultBranchRef: { name: 'main' },
+            pullRequests: {
+              nodes: [{ number: 9, title: 'Free flight', headRefName: 'feat/US-1509', url: 'https://github.com/o/r/pull/9', baseRefName: 'main' }]
+            }
+          }
+        }
+      }
+    });
+    const pulls = await listMergedPulls(detectPlatform('git@github.com:o/r.git'), { exec });
+    expect(matchPull(pulls, 'feat(US-1509): rebuild the list'.match(/US-\d+/gi))?.url).toBe('https://github.com/o/r/pull/9');
+    expect(calls).toHaveLength(1); // NFR4: no extra platform call per reload
   });
 
   it("reads GitHub's releases with their prerelease mark", async () => {

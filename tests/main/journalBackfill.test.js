@@ -67,7 +67,7 @@ describe('transcript folder and boundary (NFR1)', () => {
 });
 
 const read = (fixture) => fs.readFile(path.join(FIX, fixture), 'utf8');
-const ALLOWED = new Set(['sessionId', 'harness', 'atMs', 'name', 'tool', 'toolId', 'agentId', 'agentType', 'turn', 'command', 'rebuilt']);
+const ALLOWED = new Set(['sessionId', 'harness', 'atMs', 'name', 'tool', 'toolId', 'agentId', 'agentType', 'turn', 'command', 'rebuilt', 'prompt']);
 const count = (lines, name) => lines.filter((l) => l.name === name).length;
 
 describe('transcript to journal lines (FR1.1–FR1.3)', () => {
@@ -83,12 +83,23 @@ describe('transcript to journal lines (FR1.1–FR1.3)', () => {
     expect(lines.every((l) => l.rebuilt === true && l.harness === 'claude' && l.sessionId === 'plain' && Number.isFinite(l.atMs))).toBe(true);
   });
 
-  it('holds no prompt, tool input or message text, only whitelisted fields', async () => {
+  it('holds no tool input or message text, only whitelisted fields; the prompt only shortened (US-1509 FR4.4)', async () => {
     for (const fixture of ['plain.jsonl', 'slash.jsonl', 'grown-longer.jsonl']) {
       const lines = linesOfTranscript(await read(fixture), { sessionId: 's' });
-      expect(JSON.stringify(lines)).not.toContain('SECRET');
+      expect(JSON.stringify(lines.map((l) => ({ ...l, prompt: undefined })))).not.toContain('SECRET');
+      expect(JSON.stringify(lines)).not.toMatch(/SECRET-(?!PROMPT)/);
       for (const l of lines) for (const k of Object.keys(l)) expect(ALLOWED.has(k), k).toBe(true);
     }
+  });
+
+  it("US-1509 FR4.4, FR8.2: each prompt line keeps the turn's prompt, first line only, cleaned and at most 80 characters", async () => {
+    const prompts = linesOfTranscript(await read('plain.jsonl'), { sessionId: 'plain' }).filter((l) => l.name === 'prompt');
+    expect(prompts[0].prompt).toBe('Please refactor the login form SECRET-PROMPT-ALPHA');
+    const long = JSON.stringify({ type: 'user', timestamp: '2026-12-01T10:00:00.000Z', message: { content: `**Big** ${'x'.repeat(200)} 🚀\nmore` } });
+    const [line] = linesOfTranscript(long + '\n', { sessionId: 'l' });
+    expect(line.prompt.startsWith('Big xxx')).toBe(true);
+    expect(line.prompt.endsWith('…')).toBe(true);
+    expect([...line.prompt].length).toBe(81);
   });
 
   it('keeps only the leading slash command; a turn without one has no command field', async () => {
@@ -316,7 +327,7 @@ describe('opencode and other harnesses (FR7.2, FR7.3)', () => {
       readRows: async (ids) => (ids.includes('ses_main') ? ROWS : [])
     });
 
-  it('maps an opencode session to turns, tool calls and its subagent, with no text', async () => {
+  it('maps an opencode session to turns, tool calls and its subagent, with no text but a shortened prompt (US-1509 FR4.4)', async () => {
     const [entry] = await source().list();
     expect(entry).toMatchObject({ harness: 'opencode', sessionId: 'ses_main', size: 5, mtimeMs: 9000 });
     const lines = entry.toLines(await entry.read(), entry);
@@ -333,7 +344,8 @@ describe('opencode and other harnesses (FR7.2, FR7.3)', () => {
     expect(lines[0].command).toBe('/speckit-plan');
     expect(lines[3]).toMatchObject({ agentId: 'ses_child', agentType: 'explore' });
     expect(lines.every((l) => l.harness === 'opencode' && l.rebuilt === true)).toBe(true);
-    expect(JSON.stringify(lines)).not.toContain('SECRET');
+    expect(JSON.stringify(lines.map((l) => ({ ...l, prompt: undefined })))).not.toContain('SECRET');
+    expect(lines.filter((l) => l.prompt).every((l) => l.name === 'prompt' && [...l.prompt].length <= 81)).toBe(true);
   });
 
   it('rebuilds opencode sessions in a pass, never one the plugin journaled', async () => {

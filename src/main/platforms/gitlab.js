@@ -48,5 +48,14 @@ export async function reviews(api, p, number) {
 export async function merged(api, p) {
   const { default_branch: branch } = (await api(project(p))) ?? {};
   const list = asList(await api(`${project(p)}/merge_requests?state=merged&target_branch=${encodeURIComponent(branch ?? '')}&per_page=50`));
-  return list.map((mr) => ({ number: mr.iid, createdAt: mr.created_at ?? null, mergedAt: mr.merged_at ?? null, changes: null }));
+  // US-1509 FR6.3: title, branch and url too, so matchPull can link a commit to its merge request.
+  return list.map((mr) => ({
+    number: mr.iid,
+    title: mr.title ?? '',
+    branch: mr.source_branch ?? null,
+    url: mr.web_url ?? null,
+    createdAt: mr.created_at ?? null,
+    mergedAt: mr.merged_at ?? null,
+    changes: null
+  }));
 }

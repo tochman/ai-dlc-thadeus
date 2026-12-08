@@ -169,9 +169,10 @@ export function ParkControls({ projectId, intent, activeDirName, parkBusy = fals
 /**
  * US-0508 FR1.2–FR1.5: the intent's display name, edited in place. Save sends the trimmed name (empty resets it to
  * the folder name); a refusal shows its reason next to the field. Offered in every state, also while work runs.
- * The list follows on project:changed.
+ * The list follows on project:changed. US-1509 FR6.5: Free flight reuses it with its own `onSave(name)` (resolving to
+ * `{ok}` like renameIntent), `hint` and `maxLength`.
  */
-export function RenameControl({ projectId, intent }) {
+export function RenameControl({ projectId, intent, onSave, hint, maxLength = 60 }) {
   const { t } = useTranslation();
   const [value, setValue] = useState(null); // null: not editing
   const [busy, setBusy] = useState(false);
@@ -186,7 +187,8 @@ export function RenameControl({ projectId, intent }) {
     setBusy(true);
     setError(null);
     try {
-      const res = await window.bridge.renameIntent(projectId, intent.dirName, value.trim());
+      const name = value.trim();
+      const res = await (onSave ? onSave(name) : window.bridge.renameIntent(projectId, intent.dirName, name));
       if (res?.ok) setValue(null);
       else setError(res?.error ?? '');
     } catch (err) {
@@ -211,14 +213,14 @@ export function RenameControl({ projectId, intent }) {
           type="text"
           className="lcars-input"
           value={value}
-          maxLength={60}
+          maxLength={maxLength}
           onChange={(e) => setValue(e.target.value)}
           aria-invalid={error !== null}
           autoFocus
           data-testid="intent-rename-input"
         />
       </label>
-      <span className="muted">{t('intents.rename.hint')}</span>
+      <span className="muted">{hint ?? t('intents.rename.hint')}</span>
       <div className="intent-rename-actions">
         <Pill type="submit" disabled={busy} data-testid="intent-rename-save">
           {t('intents.rename.save')}

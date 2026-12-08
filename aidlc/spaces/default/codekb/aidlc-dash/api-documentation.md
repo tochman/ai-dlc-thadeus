@@ -1,6 +1,6 @@
 # API Documentation
 
-The app has no network API. Its surfaces are listed below. The EPIC-14 contracts (detection, settings, token log, terminal commands) are in section 8; the Astrometrics contracts are in section 10.
+The app has no network API. Its surfaces are listed below. The EPIC-14 contracts (detection, settings, token log, terminal commands) are in section 8; the Astrometrics contracts are in section 10; the Free flight contracts are in section 11.
 
 ## 1. Preload Bridge (`window.bridge`, `src/preload/index.js`)
 
@@ -205,3 +205,35 @@ Invalid actions are dropped on read; an unreadable file reads as empty (and warn
 - `npm run perf` builds and runs three launches (`PERF_RUNS`), measuring startup, memory per view, idle CPU (60 s), then the LIGHT Astrometrics scenario (10 s), and compares with `docs/perf/baseline.md` (`--write-baseline` writes it).
 - `--only astrometrics-heavy` runs only the HEAVY scenario (15 s, with synthetic pointer input); `--scale=<n>` sets the device scale (default 2); `PERF_SHOT=<png>` saves a screenshot.
 - Figures: `pulseFrames`, `pulseFps`, `rafFps`, `pulseFrameMs` (median), `pulseFrameP95Ms`, `pulseFrameMaxMs`, `pulseRendererCpu`, `pulseCpuMsPerFrame`. What they can and cannot show is in `code-quality-assessment.md`.
+
+## 11. Free Flight Contracts (US-1509 focused scan, read at `6ea7890`)
+
+### Channels
+
+| Channel | Arguments | Returns or payload |
+|---|---|---|
+| `freeflight:list` (invoke) | `projectId` | `{sessions, sources}` |
+| `freeflight:rename` (invoke) | `projectId, key, title` | nothing. `writeTitle` throws for a bad key (`^[a-z]+-[\w.-]+$`, no `..`) or a non-string title; trims and cuts to 200 characters; an empty title removes it |
+| `freeflight:changed` (push) | `{projectId}` | the transcript backfill rebuilt or updated a session |
+
+Bridge: `window.bridge.freeFlight.{list, rename, onChanged}` (`preload/index.js:234-238`). The view also listens to `agentActivity.onChanged`.
+
+### Session shape (`listFreeSessions`, `freeSessions.js:300-325`)
+
+```
+{ key: '<harness>-<sessionId>', harness, sessionId, title: string|null, startMs: number|null, branch: string|null,
+  turns: [{turn, kind: 'free', ref: null, rule}], files: string[] (first touch first, reads included),
+  commits: [{hash, subject, pull: {number, url}|null}], cost: number|null (USD of bucket free-<key>),
+  rebuilt: boolean, error: string|null }
+```
+
+- Only sessions whose every turn is `free` are listed. One AI-DLC or Spec Kit turn leaves the session out (US-1507 FR8). So every `turns[].kind` is `free`, and `rule` is the deciding rule (`turnKind.rule.*` tooltip).
+- A turn carries no time, duration, tool count or file list. Per-turn detail needs new summary fields (`freeSessions.js` keeps only `RULE_FIELDS` per turn).
+- `sources = [{harness, available: false, reason}]` from `backfillSources`, for installed coding tools whose outside sessions cannot be rebuilt.
+- Journal line fields Free flight reads (`KEPT_FIELDS`): `name`, `turn`, `atMs`, `command`, `shard`, `reason`, `path`, `git.head`, `git.branch`. Rebuilt lines carry no `path` and no `git` (`journalBackfill.js:65-150`).
+
+### Files the view depends on
+
+- `.thadeus/journal/<harness>-<sessionId>.jsonl` (US-1501 format)
+- `.thadeus/sessions.json` (`{[key]: title}`)
+- `<userData>/free-flight/<sha1(root)>.json` (index version 2)
