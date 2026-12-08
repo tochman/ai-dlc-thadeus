@@ -15,10 +15,10 @@ const DAY_MS = 86400000;
 
 /** US-1501 FR1.1: the only fields a line may hold, besides `turn`, `command`, `git` and (US-1502 FR4.1) `shard`. */
 const FIELDS = ['sessionId', 'harness', 'atMs', 'name', 'tool', 'toolId', 'agentId', 'agentType', 'ref', 'reason', 'error', 'final', 'intentId'];
-const SESSION_ID = /^[\w.:@-]{1,128}$/;
+export const SESSION_ID = /^[\w.:@-]{1,128}$/; // US-1504: the backfill names its sessions by the same rule
 const HARNESS = /^[a-z][\w-]{0,31}$/;
 /** US-1501 FR2.1: the adapter hands over the first word only; anything else is dropped here too. */
-const COMMAND = /^\/[\w:.-]{1,64}$/;
+export const COMMAND = /^\/[\w:.-]{1,64}$/;
 const TURN_END = new Set(['stop', 'idle', 'error']);
 
 /** US-1503 FR2.1: a written file's path, only relative to the project: not absolute, not from home, no `..` segment. */
@@ -32,7 +32,7 @@ function pick(ev) {
 }
 
 /** A link where a folder should be could send the journal outside the project: refuse it. */
-async function assertPlainDir(dir) {
+export async function assertPlainDir(dir) {
   const st = await fs.lstat(dir);
   if (!st.isDirectory()) throw new Error(`${dir} is not a plain folder`);
 }

@@ -183,6 +183,29 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
     expect(named.title).toBe('Login fix');
   });
 
+  it('US-1504 FR6.1, FR6.2: a rebuilt journal lists as rebuilt, and its framework turns still keep it out', async () => {
+    const rebuilt = (lines) => lines.map((l) => ({ ...l, rebuilt: true }));
+    await journal('claude-s1.jsonl', rebuilt([...turn(1), ...turn(2)]));
+    await journal('claude-s2.jsonl', rebuilt([...turn(1), ...turn(2, { command: '/aidlc go' })]));
+    await journal('claude-s3.jsonl', turn(1));
+    const sessions = await listFreeSessions(root, { exec: fakeExec().exec });
+    expect(sessions.map((s) => [s.key, s.rebuilt])).toEqual([
+      ['claude-s1', true],
+      ['claude-s3', false]
+    ]);
+  });
+
+  it('US-1504 FR5.2: a session whose last rebuild failed carries the error; the others carry null', async () => {
+    await journal(
+      'claude-s1.jsonl',
+      turn(1).map((l) => ({ ...l, rebuilt: true }))
+    );
+    await journal('claude-s2.jsonl', turn(1));
+    const [s1, s2] = await listFreeSessions(root, { errors: { 'claude-s1': 'line 2 is not JSON' }, exec: fakeExec().exec });
+    expect(s1.error).toBe('line 2 is not JSON');
+    expect(s2.error).toBeNull();
+  });
+
   it('NFR2: 200 sessions with 5 MB in total list in under 500 ms', { retry: 2 }, async () => {
     await fs.mkdir(journalDir(), { recursive: true });
     const pad = 'x'.repeat(100);

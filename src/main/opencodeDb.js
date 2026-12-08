@@ -61,3 +61,37 @@ export async function readOpencodeActivityRecords(root, file = OPENCODE_DB) {
     db?.close();
   }
 }
+
+const BACKFILL_SESSIONS_SQL = `SELECT s.id, s.parent_id, s.agent, s.time_created, s.time_updated,
+  (SELECT count(*) FROM session_message m WHERE m.session_id = s.id) AS messages
+  FROM session_v2 s WHERE s.directory = ? OR s.directory LIKE ? ESCAPE '\\'`;
+
+/**
+ * US-1504 FR7.2, NFR3: the sessions of a project for the transcript backfill, `{id, parent_id, agent, time_created,
+ * time_updated, messages}`, with a message count instead of their contents. A missing database or any error gives [].
+ */
+export async function readOpencodeSessions(root, file = OPENCODE_DB) {
+  let db;
+  try {
+    const { DatabaseSync } = await import('node:sqlite');
+    db = new DatabaseSync(file, { readOnly: true });
+    return db.prepare(BACKFILL_SESSIONS_SQL).all(root, `${root.replace(/[\\%_]/g, '\\$&')}/%`);
+  } catch (err) {
+    if (!/unable to open/i.test(err.message)) console.warn('[backfill] could not read the opencode sessions:', err.message);
+    return [];
+  } finally {
+    db?.close();
+  }
+}
+
+/** US-1504 FR7.2, FR5.1: every message row `{session_id, type, data}` of the given sessions, in order; an error throws. */
+export async function readOpencodeSessionRows(ids, file = OPENCODE_DB) {
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    const sql = `SELECT session_id, type, data FROM session_message WHERE session_id IN (${ids.map(() => '?').join(',')}) ORDER BY seq`;
+    return db.prepare(sql).all(...ids);
+  } finally {
+    db.close();
+  }
+}

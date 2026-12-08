@@ -1,0 +1,5 @@
+{"type":"user","sessionId":"grown","uuid":"u1","timestamp":"2026-12-03T08:00:00.000Z","message":{"role":"user","content":"First question SECRET-PROMPT-TANGO"}}
+{"type":"assistant","sessionId":"grown","uuid":"a1","timestamp":"2026-12-03T08:00:03.000Z","message":{"role":"assistant","content":[{"type":"text","text":"First answer SECRET-MESSAGE-UNIFORM"}]}}
+{"type":"user","sessionId":"grown","uuid":"u2","timestamp":"2026-12-03T08:10:00.000Z","message":{"role":"user","content":"Second question SECRET-PROMPT-VICTOR"}}
+{"type":"assistant","sessionId":"grown","uuid":"a2","timestamp":"2026-12-03T08:10:02.000Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_g1","name":"Edit","input":{"file_path":"/x/SECRET-INPUT-WHISKEY"}}]}}
+{"type":"user","sessionId":"grown","uuid":"u3","timestamp":"2026-12-03T08:10:04.000Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_g1","content":"ok"}]}}

@@ -1,0 +1,5 @@
+{"type":"user","sessionId":"slash","uuid":"u1","timestamp":"2026-12-02T09:00:00.000Z","message":{"role":"user","content":"<command-message>speckit-plan</command-message>\n<command-name>/speckit-plan</command-name>\n<command-args>SECRET-ARGS-OSCAR</command-args>"}}
+{"type":"user","sessionId":"slash","uuid":"u2","isMeta":true,"timestamp":"2026-12-02T09:00:00.100Z","message":{"role":"user","content":[{"type":"text","text":"Expanded skill text SECRET-META-PAPA"}]}}
+{"type":"assistant","sessionId":"slash","uuid":"a1","timestamp":"2026-12-02T09:00:04.000Z","message":{"role":"assistant","content":[{"type":"text","text":"Planning SECRET-MESSAGE-QUEBEC"}]}}
+{"type":"user","sessionId":"slash","uuid":"u3","timestamp":"2026-12-02T09:02:00.000Z","message":{"role":"user","content":"Thanks, looks good SECRET-PROMPT-ROMEO"}}
+{"type":"assistant","sessionId":"slash","uuid":"a2","timestamp":"2026-12-02T09:02:03.000Z","message":{"role":"assistant","content":[{"type":"text","text":"Ok SECRET-MESSAGE-SIERRA"}]}}

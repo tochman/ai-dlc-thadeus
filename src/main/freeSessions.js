@@ -107,7 +107,7 @@ async function readFrom(file, start, length) {
 const ASKING = new Set(['question', 'elicitation']); // the same set as turnKind.js; a new asking reason goes in both
 const RULE_FIELDS = ['name', 'turn', 'atMs', 'command', 'shard', 'reason']; // KEPT_FIELDS without path
 const isAsk = (l) => l.name === 'waiting' && ASKING.has(l.reason);
-const newSummary = () => ({ lineCount: 0, maxTurn: null, turns: [], files: [], firstHead: null, lastHead: null, branch: null, startMs: null });
+const newSummary = () => ({ lineCount: 0, maxTurn: null, turns: [], files: [], firstHead: null, lastHead: null, branch: null, startMs: null, rebuilt: false });
 
 function ruleLine(line) {
   const out = {};
@@ -118,6 +118,7 @@ function ruleLine(line) {
 /** US-0081 loop-back 1: adds one journal line to a summary, in place. */
 function addLine(s, line) {
   s.lineCount++;
+  if (line.rebuilt === true) s.rebuilt = true; // US-1504 FR6.2: a line the backfill wrote
   if (typeof line.path === 'string' && !s.files.includes(line.path)) s.files.push(line.path);
   const head = isObject(line.git) ? line.git.head : null;
   if (head) {
@@ -188,7 +189,7 @@ export async function readJournals(root, { indexDir } = {}) {
     kept.add(name);
     const key = keyOf(name);
     const cut = key.indexOf('-');
-    const { lineCount, files: touched, firstHead, lastHead, branch, startMs } = entry.summary;
+    const { lineCount, files: touched, firstHead, lastHead, branch, startMs, rebuilt } = entry.summary;
     out.push({
       key,
       harness: key.slice(0, cut),
@@ -199,7 +200,8 @@ export async function readJournals(root, { indexDir } = {}) {
       firstHead,
       lastHead,
       branch,
-      startMs
+      startMs,
+      rebuilt: rebuilt === true // US-1504 FR6.2; an index saved before US-1504 has no such field
     });
   }
   for (const name of [...cache.keys()]) {
@@ -292,11 +294,12 @@ export async function lastTurnFree(root, harness, sessionId, { auditTurns, activ
  * cost}`. `title` is the saved title or null (US-1507 NFR2: the view builds the default). `turns` is classifyTurns' result;
  * `files` the paths touched, first touch first; `commits` those between the first and last HEAD, each with its matched
  * pull request or null; `cost` the session's `free-<key>` token total in dollars, or null. `indexDir` goes to
- * readJournals (US-0081 FR3).
+ * readJournals (US-0081 FR3). US-1504 FR6.1, FR6.2, FR5.2: a rebuilt session goes through classifyTurns like any other
+ * and carries `rebuilt: true`; `error` is its last failed rebuild from `errors` (`{[key]: message}`), else null.
  */
-export async function listFreeSessions(root, { auditTurns, activeIntent, activeFeature, pulls, titles = {}, costs = {}, exec, indexDir } = {}) {
+export async function listFreeSessions(root, { auditTurns, activeIntent, activeFeature, pulls, titles = {}, costs = {}, errors = {}, exec, indexDir } = {}) {
   const out = [];
-  for (const { key, harness, sessionId, lines, files, firstHead, lastHead, branch, startMs } of await readJournals(root, { indexDir })) {
+  for (const { key, harness, sessionId, lines, files, firstHead, lastHead, branch, startMs, rebuilt } of await readJournals(root, { indexDir })) {
     const turns = classifyTurns(lines, { sessionId, auditTurns, activeIntent, activeFeature });
     if (turns.length === 0 || turns.some((t) => t.kind !== 'free')) continue;
     const commits = (await commitsBetween(root, firstHead, lastHead, { exec })).map((c) => ({
@@ -313,7 +316,9 @@ export async function listFreeSessions(root, { auditTurns, activeIntent, activeF
       turns,
       files: [...files],
       commits,
-      cost: costs[`free-${key}`]?.usd ?? null
+      cost: costs[`free-${key}`]?.usd ?? null,
+      rebuilt,
+      error: errors[key] ?? null
     });
   }
   return out;
