@@ -1,6 +1,6 @@
 // US-0418 FR1, FR2, FR3.4, FR7, FR8, FR9, NFR3: the Pulse adapter (scene.js) and the vendored pretty-events modules,
 // drawn against a stub 2D context so they count toward coverage.
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   DEFAULT_TILT,
   LABEL_SPACE,
@@ -60,7 +60,9 @@ import {
   SPHERE_LABEL_MIN,
   sphereNet,
   netAxes,
-  NET_WANDER
+  NET_WANDER,
+  boltLayerCount,
+  releaseSprites
 } from '../../src/renderer/pulse/scene.js';
 import { createRing } from '../../src/renderer/pulse/vendor/components/ring.js';
 import { drawCallouts } from '../../src/renderer/pulse/vendor/components/callouts.js';
@@ -2710,5 +2712,148 @@ describe('Astrometrics sixth pass (US-0427)', () => {
       expect(c.segs.length).toBeGreaterThan(0);
       expect(c.segs.slice(0, 20)).not.toEqual(a.segs.slice(0, 20));
     });
+  });
+});
+
+// US-0429 FR2.3, NFR3: the lightning stutter under agent load. A settled bolt's path is built once per re-strike and its
+// strokes are drawn once into a cached layer, which is stamped each frame; the glow blobs, sparks and packets stay live.
+describe('cached bolt layers (US-0429 FR2.3)', () => {
+  const T = 30 * MIN; // a multiple of the re-strike period (1000 / RESTRIKE_HZ ms)
+  const geo = frameGeometry({ width: 1080, height: 720, hero: 'orbit', panels: '0' });
+  const theme = lcarsTheme(() => '#808080');
+  const ring = { draw() {}, flash() {} };
+  const one = (at) =>
+    buildScene(
+      {
+        agents: [{ id: 'a1', label: 'busy', group: 'g', active: true, count: 1 }],
+        files: [{ path: 'f0.js', kind: 'write', weight: 1, deleted: false, lastAt: at, agents: ['a1'] }],
+        touches: [{ agent: 'a1', path: 'f0.js', kind: 'write', at }]
+      },
+      { name: (a) => a.label }
+    );
+  /** The long stroked paths (a bolt's channel has 64 points) drawn in `ctx`. */
+  const boltStrokes = (ctx) => {
+    let pts = 0;
+    let n = 0;
+    for (const c of ctx.calls) {
+      if (c[0] === 'beginPath') pts = 0;
+      if (c[0] === 'moveTo' || c[0] === 'lineTo') pts++;
+      if (c[0] === 'stroke' && pts >= 30) n++;
+    }
+    return n;
+  };
+  /**
+   * Draws the frames at `times` with sprites on; returns the screen context, the offscreen contexts holding bolt strokes
+   * (`layers`) and the screen's stamps of those layers, each with the globalAlpha it was stamped at.
+   */
+  const frames = (times, ctx = stubCtx()) => {
+    drawFrame(ctx, one(T - 60 * MIN), ring, geo, theme, T - 16, { motion: true, sprites: true }); // the view is open
+    // the strike starts at T (a frame must see it within STRIKE_LAG_MS), charges, grows and lands before the frames measured
+    for (let t = T; t < Math.min(times[0], T + 2000); t += 100) drawFrame(ctx, one(T), ring, geo, theme, t, { motion: true, sprites: true });
+    ctx.calls.length = 0;
+    const made = new Map();
+    const own = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function () {
+      const c = own.call(this);
+      made.set(this, c);
+      return c;
+    };
+    try {
+      for (const t of times) drawFrame(ctx, one(T), ring, geo, theme, t, { motion: true, sprites: true });
+    } finally {
+      HTMLCanvasElement.prototype.getContext = own;
+    }
+    const layerCanvases = new Set([...made].filter(([, c]) => boltStrokes(c) > 0).map(([canvas]) => canvas));
+    const stamps = [];
+    let alpha = 1;
+    for (const c of ctx.calls) {
+      if (c[0] === '=globalAlpha') alpha = c[1];
+      if (c[0] === 'drawImage' && layerCanvases.has(c[1])) stamps.push(alpha);
+    }
+    return { ctx, layers: [...layerCanvases], stamps };
+  };
+  const settled = Array.from({ length: 10 }, (_, i) => T + 2000 + i * 40); // one re-strike, after the strike has landed
+
+  beforeEach(() => releaseSprites());
+
+  it('builds a settled bolt once per re-strike, in one cached layer, instead of every frame', () => {
+    const { ctx, layers } = frames(settled);
+    expect(layers).toHaveLength(1);
+    expect(boltStrokes(ctx)).toBe(0); // the screen gets no bolt strokes ...
+    expect(boltLayerCount()).toBe(1);
+  });
+
+  it('stamps the cached layer once each frame, and builds a new one at the next re-strike', () => {
+    const { layers, stamps } = frames([...settled, T + 2500, T + 2540]);
+    expect(layers).toHaveLength(2);
+    expect(stamps).toHaveLength(12);
+    expect(boltLayerCount()).toBe(1); // the old re-strike's layer is gone
+  });
+
+  it('drops the layer when the bolt ends, and builds a new one on a new device scale (a resize)', () => {
+    frames([T + 2100, T + 5000]); // WORD_LIFE (4 s) after the touch, the bolt is gone
+    expect(boltLayerCount()).toBe(0);
+    const before = frames(settled.slice(0, 2));
+    expect(before.layers).toHaveLength(1);
+    const retina = stubCtx();
+    retina.getTransform = () => ({ a: 2, b: 0 });
+    const after = frames(settled.slice(2, 4), retina);
+    expect(after.layers).toHaveLength(1); // drawn again for the new scale, not stretched
+    expect(boltLayerCount()).toBe(1);
+  });
+
+  it('draws a growing strike live, as before, and caches nothing without sprites', () => {
+    const growing = frames([T + 700, T + 740]);
+    expect(growing.layers).toHaveLength(0);
+    expect(boltStrokes(growing.ctx)).toBeGreaterThan(0);
+    releaseSprites();
+    const plain = stubCtx();
+    drawFrame(plain, one(T - 60 * MIN), ring, geo, theme, T - 16, { motion: true });
+    for (let t = T; t < T + 2000; t += 100) drawFrame(plain, one(T), ring, geo, theme, t, { motion: true });
+    plain.calls.length = 0;
+    for (const t of settled) drawFrame(plain, one(T), ring, geo, theme, t, { motion: true });
+    expect(boltLayerCount()).toBe(0);
+    expect(boltStrokes(plain)).toBeGreaterThan(0);
+  });
+
+  it('draws the same bolt: the cached body and the live parts are together exactly what strokeBolt draws in one go (NFR3)', () => {
+    const bolt = { ...boltPath(7, [0, 0], [200, 60]), reach: 1 };
+    const opts = { core: 0.6, sparks: 0.3, width: 3, glow: 16, time: 1.2, pulse: 0.4 };
+    const all = stubCtx();
+    strokeBolt(all, bolt, '255,158,64', opts);
+    const body = stubCtx();
+    strokeBolt(body, bolt, '255,158,64', { ...opts, only: 'body' });
+    const live = stubCtx();
+    strokeBolt(live, bolt, '255,158,64', { ...opts, only: 'live' });
+    const ops = (c) =>
+      c.calls.filter((k) => ['stroke', 'fill', 'drawImage', 'lineTo', '=strokeStyle', '=fillStyle', '=lineWidth'].includes(k[0])).map(JSON.stringify);
+    expect([...ops(body), ...ops(live)].sort()).toEqual(ops(all).sort());
+    expect(boltStrokes(body)).toBeGreaterThan(0);
+    expect(boltStrokes(live)).toBe(0);
+  });
+
+  // US-0429 FR2.4 (US-0428's cost ranking: sphere ops next): a sphere's front nodes are one filled path, not one each
+  it('fills the front nodes of a sphere’s net as one path', () => {
+    const first = drawFrame(stubCtx(), one(T), ring, geo, theme, T + 100, { motion: true });
+    const ctx = stubCtx();
+    drawFrame(ctx, one(T), ring, geo, theme, T + 100, { motion: true, prev: first.map((s) => ({ ...s, alpha: 1, at: T + 100 })) }); // faded in
+    let group = null;
+    const groups = [];
+    for (const c of ctx.calls) {
+      if (c[0] === '=fillStyle') groups.push((group = { style: String(c[1]), arcs: 0, fills: 0 }));
+      if (group && c[0] === 'arc') group.arcs++;
+      if (group && c[0] === 'fill') group.fills++;
+    }
+    const nodes = groups.find((g) => g.style.endsWith(',0.7)') && g.arcs > 5); // the node dots' colour at full alpha
+    expect(nodes).toBeDefined();
+    expect(nodes.fills).toBe(1);
+  });
+
+  it('stamps the layer at full strength when it is made and dims it with the bolt after', () => {
+    const { stamps } = frames([T + 2000, T + 2400]);
+    expect(stamps).toHaveLength(2);
+    expect(stamps[0]).toBeCloseTo(1, 5);
+    expect(stamps[1]).toBeLessThan(1);
+    expect(stamps[1]).toBeGreaterThan(0);
   });
 });

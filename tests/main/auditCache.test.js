@@ -3,6 +3,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import v8 from 'node:v8';
+import vm from 'node:vm';
 import { openRoot } from '../../src/main/projectAccess.js';
 import { clearAuditCache, loadAuditEvents } from '../../src/main/projectService.js';
 import { categoryOf, mergeAudits, parseAudit, parseAuditFrom, splitFinished } from '../../src/main/parsers/audit.js';
@@ -82,5 +84,44 @@ describe('loadAuditEvents with its shard cache (US-0428)', () => {
     expect(await loadAuditEvents(root, base)).toHaveLength(1);
     await fs.rm(shard);
     expect(await loadAuditEvents(root, base)).toEqual([]);
+  });
+});
+
+// US-0429 FR2.1 (the idle profile: 32 MB of whole audit-shard texts held in the main process): the parsed events keep
+// their own copies of the field values, not slices that keep the whole shard text alive.
+describe('parsed audit events and the shard text (US-0429 FR2.1)', () => {
+  const gc = (() => {
+    v8.setFlagsFromString('--expose-gc');
+    return vm.runInNewContext('gc');
+  })();
+  const heapMb = () => {
+    /x/.exec('y'); // V8 keeps the last regex subject alive; point it at a tiny string
+    'a b'.split(/ /);
+    gc();
+    gc();
+    return process.memoryUsage().heapUsed / 1048576;
+  };
+
+  it('lets a large shard text go once it is parsed, while its events are kept', () => {
+    const base = heapMb();
+    // about 40 MB of text in one string: each block carries 2 KB of prose the parser does not keep, and short fields
+    // (V8 copies a substring under 13 characters, so the values are longer, as real ones are)
+    const prose = `${'p'.repeat(2000)}\n`;
+    let text = Array.from(
+      { length: 20000 },
+      (_, i) => `## Stage ${i}\n${prose}**Timestamp**: 2026-12-08T07:00:00Z\n**Event**: STAGE_STARTED\n**Stage**: s${i}-code-generation\n`
+    ).join('\n---\n');
+    let events = parseAudit(text, 'big.md');
+    expect(events).toHaveLength(20000);
+    text = null;
+    // the events themselves take a few MB; the 40 MB text must not stay behind them
+    expect(heapMb() - base).toBeLessThan(20);
+    expect(events[19999].fields.Stage).toBe('s19999-code-generation');
+    events = null;
+  });
+
+  it('keeps every parsed value equal to the text it came from', () => {
+    const [e] = parseAudit(block('A', '2026-12-08T07:00:00Z', '**Request**: hello\nmore\n'), 's.md');
+    expect(e).toMatchObject({ title: 'A', timestamp: '2026-12-08T07:00:00Z', event: 'STAGE_STARTED', fields: { Request: 'hello\nmore' } });
   });
 });

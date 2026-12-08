@@ -2154,6 +2154,8 @@ button.tool-row-path:hover { color: var(--steel-text); }
    data-motion from the saved choice, or Dämpad under prefers-reduced-motion (FR4.2). */
 :root[data-motion='reduced'] *, :root[data-motion='reduced'] *::before, :root[data-motion='reduced'] *::after { animation: none !important; }
 :root[data-motion='off'] *, :root[data-motion='off'] *::before, :root[data-motion='off'] *::after { animation: none !important; transition: none !important; }
+/* US-0429 FR2.1: paused, not removed, while the window is hidden or minimised (pauseWhenHidden.js); they go on where they were */
+:root[data-hidden] *, :root[data-hidden] *::before, :root[data-hidden] *::after { animation-play-state: paused !important; }
 :root:is([data-motion='reduced'], [data-motion='off']) .is-breathing { box-shadow: inset 0 0 0 1px var(--steel-a55), 0 0 12px var(--steel-a25); }
 :root:is([data-motion='reduced'], [data-motion='off']) .is-attn { box-shadow: 0 0 0 2px var(--coral-a90); }
 :root:is([data-motion='reduced'], [data-motion='off']) .update-dialog-run { box-shadow: inset 0 0 0 1px var(--steel-a55), 0 0 12px var(--steel-a25); } /* US-0050 item 11 */

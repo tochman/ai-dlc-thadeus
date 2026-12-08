@@ -1,5 +1,6 @@
 // Watches one space's intents/ folder and reports which intents changed, debounced.
 import chokidar from 'chokidar';
+import fsSync from 'node:fs';
 import { execFile, spawn } from 'node:child_process';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -196,7 +197,7 @@ const TOP_SKIP = new Set(['out', 'dist', '.traces']); // build output and traces
  * US-0418 FR4.1, NFR6: every project file written (`write`) or deleted (`delete`), as `onChange({path, kind})` with a
  * root-relative path. `.git`, `node_modules`, `out`, `dist`, `.traces` and what git ignores are skipped and never descended.
  * ponytail: the git-ignored list is read once at start; a .gitignore edited while it runs takes effect on the next start.
- * ponytail: chokidar holds one handle per folder of the project; move to one recursive fs.watch if a large repo is slow.
+ * US-0429 FR2.2, NFR5: macOS uses one recursive fs.watch; Linux keeps chokidar, which holds one handle per folder.
  * US-0077 FR2, NFR2: `usePolling` stats the files every second instead (Linux, where inotify is not recursive and runs
  * out of watches); off by default so macOS keeps FSEvents (NFR1).
  * ponytail: polling stats every non-ignored file each second; narrow what is watched if a large repo is measured slow.
@@ -227,13 +228,37 @@ export function watchProjectFiles(root, onChange, onError = console.error, { use
         from = end + 1;
       }
     };
+    const report = async (rel, kind) => {
+      if (!(await checker.ignores(rel)) && !closed) onChange({ path: rel, kind });
+    };
+    if (process.platform === 'darwin' && !usePolling) {
+      // US-0429 FR2.2: one recursive fs.watch is one FSEvents stream for the whole tree; chokidar held one handle per
+      // folder (6,125 on this repository). Skipped paths are filtered per event, as FSEvents cannot exclude them.
+      // ponytail: a removed folder is reported as a deleted path (FSEvents does not say it was a folder); the hub
+      // shows it as one deleted file until it ages out.
+      try {
+        watcher = fsSync.watch(base, { recursive: true });
+        watcher.on('change', (_event, name) => {
+          if (!name) return;
+          const rel = path.sep === '/' ? name : name.split(path.sep).join('/');
+          if (skip(rel)) return;
+          fsSync.stat(path.join(base, name), (err, st) => {
+            if (closed) return;
+            if (err) report(rel, 'delete');
+            else if (st.isFile()) report(rel, 'write');
+          });
+        });
+        watcher.on('error', onError);
+      } catch (err) {
+        onError(err);
+      }
+      return undefined;
+    }
     const polling = usePolling ? { usePolling: true, interval: 1000, binaryInterval: 1000 } : {};
     watcher = chokidar.watch(base, { ignoreInitial: true, ignored: (p) => skip(relOf(p)), ...polling });
-    watcher.on('all', async (event, p) => {
+    watcher.on('all', (event, p) => {
       const kind = PULSE_KINDS[event];
-      if (!kind) return;
-      const rel = relOf(p);
-      if (!(await checker.ignores(rel)) && !closed) onChange({ path: rel, kind });
+      if (kind) report(relOf(p), kind);
     });
     watcher.on('error', onError);
     return new Promise((resolve) => watcher.once('ready', () => resolve()));

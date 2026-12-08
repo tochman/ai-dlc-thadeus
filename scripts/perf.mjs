@@ -4,22 +4,57 @@
 // `docs/perf/baseline.md` and exits 1 on a regression. `--write-baseline` writes the current platform's
 // section. Not unit-tested (needs Electron); verified by the real run in plan Step 12.
 // US-0427 FR3.1: after the idle window, an Astrometrics scenario with active agents adds its frame time and renderer CPU.
+// US-0429 FR1.1-FR1.3: `--project <path>` measures a clone of a real project instead of the fixture; `--profile` writes
+// main and renderer CPU profiles and heap snapshots to `.traces/` and prints their top costs; every view (Bridge,
+// Features, Configuration and the arms) is timed from click to the next painted frame; `--soak <seconds>` stretches the
+// idle window (the hour baseline is `--soak 3600`) and records memory growth over it.
 /* global PointerEvent, WheelEvent, CanvasRenderingContext2D, requestAnimationFrame, cancelAnimationFrame, document, innerWidth, innerHeight, devicePixelRatio -- the page's own, inside page.evaluate */
 import { _electron } from '@playwright/test';
 import { promises as fs } from 'node:fs';
-import { execSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { standInTools } from '../tests/e2e/standInTools.js';
-import { combineRuns, compare, cpuOf, makeFixture, memoryOf, readBaseline, renderSection, screenAndGpuCpu, writeBaseline } from './perf-lib.mjs';
+import {
+  checkBudgets,
+  combineRuns,
+  compare,
+  cpuOf,
+  makeFixture,
+  memoryOf,
+  readBaseline,
+  renderSection,
+  screenAndGpuCpu,
+  summariseCpuProfile,
+  summariseHeap,
+  viewSwitchStats,
+  writeBaseline
+} from './perf-lib.mjs';
 
 const APP = path.resolve('out/main/index.js');
 const BASELINE = path.resolve('docs/perf/baseline.md');
+const TRACES = path.resolve('.traces');
 const ARM_IDS = ['arm-pulse', 'arm-freeflight', 'arm-cost', 'arm-velocity', 'arm-github'];
+// US-0429 FR1.2: Bridge (the intents list), Features and Configuration, then the arms
+const VIEW_IDS = ['project-view-switch-intents', 'project-view-switch-features', 'project-view-switch-config', ...ARM_IDS];
+const VIEW_ROUNDS = 5; // US-0429 FR1.2: each view is switched to this many times for its timing
+const PROFILE_VIEW_MS = 10 * 1000; // US-0429 FR1.2: how long each view is profiled with --profile
+const argOf = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
+const PROJECT = argOf('--project');
+const PROFILE = process.argv.includes('--profile');
+// US-0429 FR4.1-FR4.3: `--check [--steady]` checks the run against `docs/perf/budgets.json` (section `--budgets <name>`,
+// default `development`, the quick check's build) and exits 1 on a breach. It soaks 5 minutes for the growth figure, and
+// measures the heavy Astrometrics scenario for the frame times; `--steady` (CI) leaves out the views and Astrometrics.
+const BUDGETS = path.resolve('docs/perf/budgets.json');
+const CHECK = process.argv.includes('--check');
+const STEADY = process.argv.includes('--steady');
+const BUDGET_SET = argOf('--budgets') || 'development';
+const SOAK_S = Number(argOf('--soak')) || (CHECK ? 300 : 0);
 const IDLE_MS = 60 * 1000;
 const CPU_INTERVAL_MS = 5 * 1000;
 const STARTUP_TIMEOUT_MS = 30 * 1000;
-const RUN_COUNT = Number(process.env.PERF_RUNS) || 3; // US-0427: PERF_RUNS=1 for a quick look
+// US-0427: PERF_RUNS=1 for a quick look. US-0429: the check is one run. ponytail: one startup sample; the margin covers its spread
+const RUN_COUNT = Number(process.env.PERF_RUNS) || (CHECK ? 1 : 3);
 
 const PULSE_MS = 10 * 1000; // US-0427 FR3.1: how long the Astrometrics scenario is measured
 const HEAVY_MS = 15 * 1000; // US-0427 FR3.1: how long the heavy Astrometrics scenario is measured
@@ -34,7 +69,9 @@ const LIGHT = { files: 150, agents: 8, active: 6, history: 4000, pushMs: 1000, p
 const HEAVY = { files: 400, agents: 8, active: 8, history: 4800, pushMs: 250, perPush: 5 };
 // US-0428 FR5: the heavy session gone quiet: all 8 agents still active, but no new snapshot after the first and no pointer
 const QUIET = { ...HEAVY, pushMs: 24 * 3600 * 1000 };
-const SCENARIOS = ['astrometrics-heavy', 'astrometrics-quiet'];
+const SCENARIOS = ['astrometrics-heavy', 'astrometrics-quiet', 'watcher-churn', 'bridge-hidden'];
+const BRIDGE_MS = 20 * 1000; // US-0429 Step 11b: how long Bridge idles in each state
+const CHURN_MS = 15 * 1000; // US-0429 FR2.5: how long the watcher-churn scenario writes
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -242,6 +279,103 @@ const measurePulse = async (app, page, { scenario = LIGHT, ms = PULSE_MS, pointe
   };
 };
 
+/**
+ * US-0429 FR1.2: one view switch, from the click to the next painted frame (a task after the next animation frame).
+ * ponytail: data a view loads over IPC after its first paint is not in this figure; the memory sample after it is.
+ */
+const switchMs = (page, id) =>
+  page.evaluate(
+    (id) =>
+      new Promise((resolve) => {
+        const el = document.querySelector(`[data-testid="${id}"]`);
+        const t = performance.now();
+        el.click();
+        requestAnimationFrame(() => setTimeout(() => resolve(performance.now() - t), 0));
+      }),
+    id
+  );
+
+/**
+ * US-0429 FR1.1: CPU profiles and heap snapshots of both processes through the Chrome DevTools protocol: the main
+ * process through its own `node:inspector` session, the renderer through Playwright's CDP session. Files go to
+ * `.traces/<name>-<process>.cpuprofile|.heapsnapshot`; the top costs are printed.
+ */
+const mainCdp = (app, method, params, file) =>
+  app.evaluate(
+    async (_electron, { method, params, file }) => {
+      const req = process.mainModule.require;
+      const inspector = req('node:inspector');
+      const s = (globalThis.__perfInspector ??= (() => {
+        const x = new inspector.Session();
+        x.connect();
+        return x;
+      })());
+      const post = (m, p) => new Promise((res, rej) => s.post(m, p, (e, r) => (e ? rej(e) : res(r))));
+      const chunks = [];
+      const onChunk = (m) => chunks.push(m.params.chunk);
+      s.on('HeapProfiler.addHeapSnapshotChunk', onChunk);
+      try {
+        const out = await post(method, params);
+        if (file) req('node:fs').writeFileSync(file, chunks.length ? chunks.join('') : JSON.stringify(out.profile));
+      } finally {
+        s.off('HeapProfiler.addHeapSnapshotChunk', onChunk);
+      }
+    },
+    { method, params, file }
+  );
+
+const rendererCdp = async (cdp, method, params, file) => {
+  const chunks = [];
+  const onChunk = (m) => chunks.push(m.chunk);
+  cdp.on('HeapProfiler.addHeapSnapshotChunk', onChunk);
+  try {
+    const out = await cdp.send(method, params);
+    if (file) await fs.writeFile(file, chunks.length ? chunks.join('') : JSON.stringify(out.profile));
+  } finally {
+    cdp.off('HeapProfiler.addHeapSnapshotChunk', onChunk);
+  }
+};
+
+const printTop = async (file, kind) => {
+  const data = JSON.parse(await fs.readFile(file, 'utf8'));
+  const rows = kind === 'cpu' ? summariseCpuProfile(data, 8) : summariseHeap(data, 8);
+  console.log(`  ${path.basename(file)}`);
+  for (const r of rows) {
+    console.log(
+      kind === 'cpu'
+        ? `    ${r.selfMs.toFixed(0)} ms ${r.percent.toFixed(1)}% ${r.name} ${r.url.split('/').pop()}:${r.line}`
+        : `    ${r.mb.toFixed(1)} MB ${r.count}x ${r.name}`
+    );
+  }
+};
+
+/** US-0429 FR1.1, FR1.2: runs `fn` with both processes' CPU profiled when --profile is on; otherwise just runs it. */
+const profiled = async (app, cdp, name, fn) => {
+  if (!PROFILE) return fn();
+  await fs.mkdir(TRACES, { recursive: true });
+  for (const m of ['Profiler.enable', 'Profiler.start']) {
+    await mainCdp(app, m, {});
+    await cdp.send(m);
+  }
+  const out = await fn();
+  const files = { main: path.join(TRACES, `${name}-main.cpuprofile`), renderer: path.join(TRACES, `${name}-renderer.cpuprofile`) };
+  await mainCdp(app, 'Profiler.stop', {}, files.main);
+  await rendererCdp(cdp, 'Profiler.stop', {}, files.renderer);
+  console.log(`Profile ${name}:`);
+  for (const f of Object.values(files)) await printTop(f, 'cpu');
+  return out;
+};
+
+/** US-0429 FR1.1: heap snapshots of both processes when --profile is on. */
+const snapshots = async (app, cdp, name) => {
+  if (!PROFILE) return;
+  const files = { main: path.join(TRACES, `${name}-main.heapsnapshot`), renderer: path.join(TRACES, `${name}-renderer.heapsnapshot`) };
+  await mainCdp(app, 'HeapProfiler.takeHeapSnapshot', { reportProgress: false }, files.main);
+  await rendererCdp(cdp, 'HeapProfiler.takeHeapSnapshot', { reportProgress: false }, files.renderer);
+  console.log(`Heap ${name}:`);
+  for (const f of Object.values(files)) await printTop(f, 'heap');
+};
+
 const gitCommit = () => {
   try {
     return execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim() || 'unknown';
@@ -272,7 +406,63 @@ const sampleMetrics = async (app) => {
   return { raw, memory: memoryOf(toLibRows(raw)) };
 };
 
-const runOnce = async ({ userData }) => {
+/**
+ * US-0429 FR2.1, FR2.5 (Step 11b): Bridge left idle, first shown, then as the page sees a hidden or minimised window:
+ * `document.hidden` true and a `visibilitychange` event. CPU of all processes, sampled each second for BRIDGE_MS in each
+ * state. The window is never shown.
+ * ponytail: `document.hidden` is emulated in the page; the perf window stays drawn and unthrottled (turning background
+ * throttling back on does not make it report hidden), so this measures what the pause saves, not Chromium's own
+ * throttling of a minimised window.
+ */
+const bridgeHidden = async (app, page) => {
+  await page.getByTestId('project-view-switch-intents').click();
+  await sleep(3000);
+  const sample = async () => {
+    const samples = [];
+    for (const end = Date.now() + BRIDGE_MS; Date.now() < end; await sleep(1000)) samples.push(await app.evaluate(({ app: a }) => a.getAppMetrics()));
+    return cpuOf(samples);
+  };
+  const bridgeShownCpu = await sample();
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await sleep(2000);
+  return { bridgeShownCpu, bridgeHiddenCpu: await sample() };
+};
+
+/**
+ * US-0429 FR2.2, FR2.5: the project watcher under an agent writing many files. With Astrometrics open (its hub watches
+ * the project), new folders and files are written in the project every 100 ms for CHURN_MS, and the main process's
+ * CPU and memory are sampled each second. The written folder is removed afterwards.
+ */
+const watcherChurn = async (app, page, projectDir) => {
+  await page.getByTestId('arm-pulse').click();
+  await sleep(3000); // the hub starts watching
+  const dir = path.join(projectDir, 'perf-churn');
+  const mainRows = (rows) => rows.filter((r) => r.type === 'Browser');
+  const samples = [];
+  let n = 0;
+  const end = Date.now() + CHURN_MS;
+  const writing = (async () => {
+    while (Date.now() < end) {
+      const sub = path.join(dir, `d${Math.floor(n / 20)}`);
+      await fs.mkdir(sub, { recursive: true });
+      for (let i = 0; i < 10; i++, n++) await fs.writeFile(path.join(sub, `f${n % 20}.js`), `// ${n}\n`);
+      await sleep(100);
+    }
+  })();
+  while (Date.now() < end) {
+    samples.push(await app.evaluate(({ app: a }) => a.getAppMetrics()));
+    await sleep(1000);
+  }
+  await writing;
+  const memory = memoryOf(toLibRows(samples.at(-1)));
+  await fs.rm(dir, { recursive: true, force: true });
+  return { churnFiles: n, churnMainCpu: cpuOf(samples.map(mainRows)), churnMainMemory: memory.main };
+};
+
+const runOnce = async ({ userData, projectDir }) => {
   // US-0427: retina, as the person's Mac, so the Astrometrics figures count the pixels the app really draws; and hidden,
   // so a run never puts a window on the screen or takes focus
   const env = { ...process.env, THADEUS_E2E_USER_DATA: userData, THADEUS_PERF_HIDDEN: '1' };
@@ -295,36 +485,90 @@ const runOnce = async ({ userData }) => {
       step = 'astrometrics-quiet';
       return { figures: { startupMs, ...(await measurePulse(app, page, { scenario: QUIET, ms: HEAVY_MS })) } };
     }
+    if (ONLY === 'watcher-churn') {
+      step = 'watcher-churn';
+      return { figures: { startupMs, ...(await watcherChurn(app, page, projectDir)) } };
+    }
+    if (ONLY === 'bridge-hidden') {
+      step = 'bridge-hidden';
+      return { figures: { startupMs, ...(await bridgeHidden(app, page)) } };
+    }
 
     step = 'memory:start';
     const memStart = (await sampleMetrics(app)).memory;
+    // US-0429: a hidden window's frames are not throttled, so the view-switch frames are real ones
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.setBackgroundThrottling(false)));
+    const cdp = PROFILE ? await page.context().newCDPSession(page) : null;
 
     step = 'views';
     const views = {};
-    for (const id of ARM_IDS) {
+    const switches = [];
+    const switchesBy = {}; // US-0429 FR1.2: per view, to see which one is slow
+    const shown = [];
+    for (const id of VIEW_IDS) {
       const loc = page.getByTestId(id);
-      if (await loc.isEnabled()) {
-        await loc.click();
+      if ((await loc.count()) && (await loc.isEnabled())) shown.push(id);
+    }
+    for (let round = 0; round < (STEADY ? 0 : VIEW_ROUNDS); round++) {
+      for (const id of shown) {
+        const ms = await switchMs(page, id);
+        switches.push(ms);
+        (switchesBy[id] ??= []).push(ms);
         await sleep(300);
-        views[id] = (await sampleMetrics(app)).memory;
+        if (round === 0) views[id] = (await sampleMetrics(app)).memory;
       }
     }
+    // US-0429 FR1.2: each view profiled on its own, with the app left on it
+    for (const id of shown) {
+      await profiled(app, cdp, `view-${id.split('-').pop()}`, async () => {
+        await page.getByTestId(id).click();
+        await sleep(PROFILE_VIEW_MS);
+      });
+    }
+    if (PROFILE) await page.getByTestId(shown[0]).click();
+    const sw = viewSwitchStats(switches);
 
     step = 'idle';
+    if (PROFILE) {
+      // US-0429 FR1.1: the endless CSS animations running while idle (each can repaint every frame)
+      const running = await page.evaluate(() =>
+        document.getAnimations().map((a) => `${a.animationName ?? a.constructor.name} on .${String(a.effect?.target?.className ?? '').split(' ')[0]}`)
+      );
+      console.log(`Animations at idle (${running.length}): ${[...new Set(running)].join(', ') || 'none'}`);
+    }
     const cpuSamples = [];
     let peak = { main: memStart.main, renderer: memStart.renderer };
-    const idleEnd = Date.now() + IDLE_MS;
-    while (Date.now() < idleEnd) {
-      const { raw, memory } = await sampleMetrics(app);
-      cpuSamples.push(raw);
-      if (memory.main + memory.renderer > peak.main + peak.renderer) peak = memory;
-      await sleep(CPU_INTERVAL_MS);
-    }
+    const idleMs = SOAK_S ? SOAK_S * 1000 : IDLE_MS;
+    const idleStart = Date.now();
+    let warm = null; // memory at the start of the idle window, after the views
+    let nextNote = idleStart + 5 * 60 * 1000;
+    await profiled(app, cdp, 'idle', async () => {
+      while (Date.now() < idleStart + idleMs) {
+        const { raw, memory } = await sampleMetrics(app);
+        warm ??= memory;
+        cpuSamples.push(raw);
+        if (memory.main + memory.renderer > peak.main + peak.renderer) peak = memory;
+        if (SOAK_S && Date.now() >= nextNote) {
+          console.log(`Soak ${Math.round((Date.now() - idleStart) / 60000)} min: main ${memory.main.toFixed(0)} MB, renderer ${memory.renderer.toFixed(0)} MB`);
+          nextNote += 5 * 60 * 1000;
+        }
+        await sleep(CPU_INTERVAL_MS);
+      }
+    });
     const memIdle = (await sampleMetrics(app)).memory;
     const idleCpu = cpuOf(cpuSamples);
+    // US-0429 FR1.1: idle CPU per process, to see where it goes
+    const idleSplit = screenAndGpuCpu(cpuSamples);
+    const idleMainCpu = cpuOf(cpuSamples.map((rows) => rows.filter((r) => r.type === 'Browser')));
+    await snapshots(app, cdp, 'idle');
 
     step = 'pulse'; // US-0427 FR3.1: after idle, so the idle figures are measured as before
-    const pulse = await measurePulse(app, page);
+    // US-0429 FR3.1: the check measures the heavy session, where the frame-time budgets apply
+    const pulse = STEADY
+      ? {}
+      : await profiled(app, cdp, CHECK ? 'astrometrics-heavy' : 'astrometrics-light', () =>
+          measurePulse(app, page, CHECK ? { scenario: HEAVY, ms: HEAVY_MS, pointer: true } : {})
+        );
 
     const figures = {
       startupMs,
@@ -333,14 +577,23 @@ const runOnce = async ({ userData }) => {
       memoryIdleMain: memIdle.main,
       memoryIdleRenderer: memIdle.renderer,
       idleCpu,
+      idleMainCpu,
+      idleRendererCpu: idleSplit.screen,
+      idleGpuCpu: idleSplit.gpu,
       peakMemory: peak.main + peak.renderer,
+      // US-0429 FR3.1, FR4.3: memory at the end of the idle window and its growth over it
+      memoryMb: memIdle.main + memIdle.renderer,
+      ...(SOAK_S ? { soakSeconds: SOAK_S, memoryGrowthMb: memIdle.main + memIdle.renderer - (warm.main + warm.renderer) } : {}),
+      viewSwitchMs: sw.median,
+      viewSwitchP95Ms: sw.p95,
       ...pulse
     };
     for (const [id, m] of Object.entries(views)) {
-      const arm = id.slice(4);
-      const cap = arm[0].toUpperCase() + arm.slice(1);
+      const view = id.split('-').pop();
+      const cap = view[0].toUpperCase() + view.slice(1);
       figures[`memoryView${cap}Main`] = m.main;
       figures[`memoryView${cap}Renderer`] = m.renderer;
+      if (switchesBy[id]) figures[`switch${cap}Ms`] = viewSwitchStats(switchesBy[id]).median;
     }
     return { figures };
   } catch (err) {
@@ -364,7 +617,16 @@ const main = async () => {
   const tempFolders = [tmp];
   try {
     currentStep = 'fixture';
-    await makeFixture(tmp); // ~120 intents, ~25 journals of ~4 MB, default seed
+    let projectDir = tmp;
+    if (PROJECT) {
+      // US-0429 FR1.1: a clone, with its remote removed, so the app's own sync can never commit or push to the real
+      // project or its origin. ponytail: committed history only; uncommitted files are not in the clone.
+      projectDir = path.join(tmp, 'project');
+      execFileSync('git', ['clone', '--quiet', path.resolve(PROJECT), projectDir]);
+      execFileSync('git', ['-C', projectDir, 'remote', 'remove', 'origin']);
+    } else {
+      await makeFixture(tmp); // ~120 intents, ~25 journals of ~4 MB, default seed
+    }
 
     currentStep = 'stand-in tools';
     const tools = standInTools(tmp);
@@ -374,8 +636,8 @@ const main = async () => {
     await fs.mkdir(userData, { recursive: true });
     tempFolders.push(userData);
     const settings = {
-      openProjects: [tmp],
-      activeProject: tmp,
+      openProjects: [projectDir],
+      activeProject: projectDir,
       language: 'en',
       updates: { lastCheckMs: Date.now() },
       toolPaths: tools
@@ -391,7 +653,7 @@ const main = async () => {
 
     currentStep = 'runs';
     const runs = [];
-    for (let i = 0; i < RUN_COUNT; i++) runs.push((await runOnce({ userData })).figures);
+    for (let i = 0; i < RUN_COUNT; i++) runs.push((await runOnce({ userData, projectDir })).figures);
     const result = { figures: combineRuns(runs) };
 
     if (ONLY) {
@@ -423,6 +685,26 @@ const main = async () => {
       }
     } else {
       console.log('No regression vs baseline.');
+    }
+    // US-0429 FR4.1: a regression fails the run; the check (a development build) answers to its budgets instead
+    process.exitCode = CHECK ? 0 : comparison.exitCode;
+
+    if (CHECK) {
+      // US-0429 FR4.1-FR4.3: the written budgets, per platform; a breach fails the run
+      currentStep = 'check';
+      const all = JSON.parse(await fs.readFile(BUDGETS, 'utf8'));
+      const budgets = all[platform]?.[BUDGET_SET];
+      if (!budgets) throw new Error(`no ${BUDGET_SET} budgets for ${platform} in ${BUDGETS}`);
+      const res = checkBudgets(result.figures, budgets, { steady: STEADY });
+      console.log(`Budget check (${BUDGET_SET}, ${platform}${STEADY ? ', steady' : ''}):`);
+      for (const figure of res.checked) {
+        const bad = res.failures.find((f) => f.figure === figure);
+        const value = bad ? bad.value : res.values[figure];
+        const line = `  ${bad ? 'OVER' : 'ok  '} ${figure}: ${value == null ? 'not measured' : Math.round(value * 100) / 100} (budget ${budgets[figure]})`;
+        if (bad) console.error(line);
+        else console.log(line);
+      }
+      process.exitCode = Math.max(process.exitCode, res.exitCode);
     }
 
     if (writeBaselineFlag) {

@@ -733,7 +733,7 @@ const free = (entry) => entry?.canvas && (entry.canvas.width = entry.canvas.heig
  * size and when Astrometrics closes, so no sprite outlives the ring it was drawn for.
  */
 export function releaseSprites() {
-  for (const map of [GLOWS, NAMES_CACHE, RING_CACHE, LABELS]) {
+  for (const map of [GLOWS, NAMES_CACHE, RING_CACHE, LABELS, BOLT_LAYERS]) {
     map.forEach(free);
     map.clear();
   }
@@ -913,7 +913,8 @@ function netShape(seed) {
       edges.push([i, j]);
     }
   });
-  const shape = { nodes, edges, dots, tangents, axes };
+  const rest = nodes.flatMap((_, i) => [fbm(seed * 64 + 2 * i, 0), fbm(seed * 64 + 2 * i + 1, 0)]);
+  const shape = { nodes, edges, dots, tangents, axes, rest };
   netCache.set(seed, shape);
   return shape;
 }
@@ -929,10 +930,11 @@ export const netAxes = (seed) => netShape(seed).axes;
  * wander alone).
  */
 export function sphereNet(seed, t = 0, turn = true) {
-  const { nodes, edges, dots, tangents, axes } = netShape(seed);
+  const { nodes, edges, dots, tangents, axes, rest } = netShape(seed);
   const wandered = nodes.map((p, i) => {
     // measured from t = 0, so a node starts at its place; |fbm| <= 1 keeps each offset <= 0.7 NET_WANDER
-    const off = (k) => 0.35 * NET_WANDER * (fbm(seed * 64 + 2 * i + k, t * WANDER_RATE) - fbm(seed * 64 + 2 * i + k, 0));
+    // US-0429 FR2.4: the noise at t = 0 (`rest`) is the same every frame, so it is worked out once per seed
+    const off = (k) => 0.35 * NET_WANDER * (fbm(seed * 64 + 2 * i + k, t * WANDER_RATE) - rest[2 * i + k]);
     const [a, b] = [off(0), off(1)];
     const th = Math.hypot(a, b); // <= 0.99 NET_WANDER
     if (!th) return p;
@@ -1125,8 +1127,17 @@ function drawSphere(ctx, s, themes, now, motion, P, zoom = 1, tilt = {}, sprites
       }
       ctx.stroke();
     });
+    // US-0429 FR2.4: the front nodes in one path, one fill instead of one each (US-0428's ranking: sphere ops next)
     ctx.fillStyle = rgba(towardWhite(rgb, 0.8), 0.7 * a);
-    for (const p of net.nodes) if (p[2] > 0.2) dot(ctx, at(p), Math.max(0.5, 0.9 * k));
+    ctx.beginPath();
+    for (const p of net.nodes) {
+      if (p[2] <= 0.2) continue;
+      const [nx, ny] = at(p);
+      const nr = Math.max(0.5, 0.9 * k);
+      ctx.moveTo(nx + nr, ny);
+      ctx.arc(nx, ny, nr, 0, TAU);
+    }
+    ctx.fill();
     // the free dots: smaller and dimmer, front half only, in one path
     ctx.fillStyle = rgba(towardWhite(rgb, 0.6), 0.45 * a);
     ctx.beginPath();
@@ -1741,12 +1752,19 @@ const dot = (ctx, p, r) => {
  * ponytail: at most BLOBS_PER_BOLT stamped blobs plus its blooms and a few haloed strokes per bolt, at most FLASH_CAP bolts.
  */
 const BLOBS_PER_BOLT = 12;
+/**
+ * US-0429 FR2.3: `only` splits a settled bolt in two: `'body'` (forks, root, channel and tip, the same between re-strikes
+ * but for brightness, so drawLinks caches it) and `'live'` (the flickering glow, leader, packet, impact and sparks).
+ * All of it is added as light, so the two halves drawn apart add up to the whole.
+ */
 export function strokeBolt(
   ctx,
   bolt,
   rgb,
-  { core, sparks = 0, width, glow, time = 0, head = false, surge = 1, impact = null, pulse = null, scale = 1, root = 0 }
+  { core, sparks = 0, width, glow, time = 0, head = false, surge = 1, impact = null, pulse = null, scale = 1, root = 0, only = 'all' }
 ) {
+  const body = only !== 'live';
+  const live = only !== 'body';
   ctx.globalCompositeOperation = 'lighter';
   ctx.shadowBlur = 0; // US-0428: every glow below is drawn, none blurred
   const hot = towardWhite(rgb, 0.92);
@@ -1769,12 +1787,12 @@ export function strokeBolt(
   for (let i = 1; i < pts.length; i += step)
     blobs.push({ x: pts[i][0], y: pts[i][1], r: (0.5 + 1.6 * jit(i, 1) ** 2) * widen, a: 0.08 + 0.2 * jit(i, 2), k: i });
   for (const [k, b] of (bolt.blooms ?? []).entries()) blobs.push({ ...b, a: 0.3, k: k + 400 });
-  for (const b of blobs) {
+  for (const b of live ? blobs : []) {
     const r = glow * b.r * surge * (0.8 + 0.2 * flick(b.k));
     glowBlob(ctx, b.x, b.y, r, Math.min(FLASH_ALPHA, core * b.a * surge * flick(b.k + 1)), rgb);
   }
   // The forks: thin jagged side channels, fainter than the main one.
-  for (const fork of bolt.forks ?? []) {
+  for (const fork of body ? (bolt.forks ?? []) : []) {
     glowStroke(ctx, fork, rgb, Math.min(FLASH_ALPHA, core * 0.5 * surge), Math.max(1, width * 0.6), glow * 0.6);
     ctx.strokeStyle = rgba(hot, Math.min(FLASH_ALPHA, core * 0.6 * surge));
     ctx.lineWidth = Math.max(0.6, width * 0.25);
@@ -1799,18 +1817,18 @@ export function strokeBolt(
   // US-0428 (the 2026-12-08 07:25 trace: about 48 root strokes per bolt): the root is ROOT_STEPS paths, each at the mean
   // width of its stretch, instead of one path per segment, so at most 12 root strokes per bolt.
   // ponytail: the taper is in ROOT_STEPS width steps, not smooth; more steps if the steps show.
-  const steps = Math.min(ROOT_STEPS, m);
+  const steps = body ? Math.min(ROOT_STEPS, m) : 0;
   for (let s = 0; s < steps; s++) {
     const [a, b] = [Math.floor((s * m) / steps), Math.floor(((s + 1) * m) / steps)];
     for (const [lineWidth, alpha, colour, blur] of layers((thick(a) + thick(b)) / 2)) glowStroke(ctx, pts.slice(a, b + 1), colour, alpha, lineWidth, blur);
   }
-  if (m < pts.length - 1) for (const [lineWidth, alpha, colour, blur] of layers(1)) glowStroke(ctx, pts.slice(m), colour, alpha, lineWidth, blur);
+  if (body && m < pts.length - 1) for (const [lineWidth, alpha, colour, blur] of layers(1)) glowStroke(ctx, pts.slice(m), colour, alpha, lineWidth, blur);
   const n = bolt.core.length - 1;
   // The leader: while the strike grows, its front tenth burns white-hot and thin, so the eye rides it out to the ring
   // (glow pass: thinner and shorter; the person's screenshot showed thick white worms).
-  if (head) hotRun(ctx, bolt.core.slice(Math.floor(n * 0.9)), hot, FLASH_ALPHA, width * 0.7, glow * 0.8, rgb);
+  if (live && head) hotRun(ctx, bolt.core.slice(Math.floor(n * 0.9)), hot, FLASH_ALPHA, width * 0.7, glow * 0.8, rgb);
   // An energy packet: a short, thin white-hot run travelling out along the living bolt, at share `pulse` of the way.
-  if (pulse != null) {
+  if (live && pulse != null) {
     const [i0, i1] = [Math.max(0, Math.floor((pulse - 0.08) * n)), Math.min(n, Math.ceil(pulse * n))];
     if (i1 > i0) hotRun(ctx, bolt.core.slice(i0, i1 + 1), hot, lit * 0.8, width * 0.5, glow * 0.6, rgb);
   }
@@ -1818,18 +1836,20 @@ export function strokeBolt(
   // follows it out from the centre to the ring; once it lands it is the glowing dot on the file's mark.
   const tip = bolt.core.at(-1);
   const size = (width + 1.5) * (head ? 1.4 : 1);
-  ctx.fillStyle = radial(ctx, tip[0], tip[1], 0, tip[0], tip[1], size * 5, [
-    [0, rgba(towardWhite(rgb, 0.5), 0.55 * core)],
-    [0.35, rgba(rgb, 0.22 * core)],
-    [1, rgba(rgb, 0)]
-  ]);
-  dot(ctx, tip, size * 5);
-  ctx.fillStyle = rgba(rgb, lit * 0.3); // US-0428: the dot's own glow, a faint wider disc in place of a blur
-  dot(ctx, tip, size + glow * 0.75);
-  ctx.fillStyle = rgba(towardWhite(rgb, head ? 0.85 : 0.5), lit);
-  dot(ctx, tip, size);
+  if (body) {
+    ctx.fillStyle = radial(ctx, tip[0], tip[1], 0, tip[0], tip[1], size * 5, [
+      [0, rgba(towardWhite(rgb, 0.5), 0.55 * core)],
+      [0.35, rgba(rgb, 0.22 * core)],
+      [1, rgba(rgb, 0)]
+    ]);
+    dot(ctx, tip, size * 5);
+    ctx.fillStyle = rgba(rgb, lit * 0.3); // US-0428: the dot's own glow, a faint wider disc in place of a blur
+    dot(ctx, tip, size + glow * 0.75);
+    ctx.fillStyle = rgba(towardWhite(rgb, head ? 0.85 : 0.5), lit);
+    dot(ctx, tip, size);
+  }
   // The impact: when the strike lands, a shockwave ring spreads from the mark and fades (`impact` runs 0 to 1).
-  if (impact != null) {
+  if (live && impact != null) {
     const k = easeOut(impact);
     const r = size * (1.5 + 7 * k);
     ctx.fillStyle = rgba(hot, FLASH_ALPHA * (1 - impact));
@@ -1840,7 +1860,7 @@ export function strokeBolt(
     ]);
     dot(ctx, tip, r * 1.6);
   }
-  for (const s of bolt.sparks) {
+  for (const s of live ? bolt.sparks : []) {
     ctx.fillStyle = rgba(towardWhite(rgb, 0.4), sparks * (0.55 + 0.45 * Math.sin(TAU * SPARK_HZ * time + s.phase)));
     dot(ctx, [s.x, s.y], s.r * scale); // `scale`: the zoom above 125%
   }
@@ -2013,17 +2033,66 @@ function drawFlashes(ctx, scene, placed, geo, themes, now, P) {
  * bolts read as flowing from the ring to the centre). With motion off time stands at 0 and the tendril is whole and still.
  */
 export function linkBolt(link, now, motion) {
+  const { seed, time, fx, waver } = linkFx(link, now, motion);
+  return { ...boltPath(seed, link.from, link.to, fx.reach, Math.floor(time * RESTRIKE_HZ)), fx, reach: fx.reach, waver };
+}
+
+/** US-0429 FR2.3: what of a link's bolt changes every frame (its strike effects and brightness), without its path. */
+function linkFx(link, now, motion) {
   const seed = strHash(link.key);
   const time = motion ? now / 1000 : 0;
   const fx = link.at == null ? strikeFx(now - 1e9, now, motion, seed) : strikeFx(link.at, now, motion, seed);
-  return {
-    ...boltPath(seed, link.from, link.to, fx.reach, Math.floor(time * RESTRIKE_HZ)),
-    fx,
-    reach: fx.reach,
-    // glow pass: each re-strike flashes bright, then dims until the next (RESTRIKE_HZ, at most 3 a second)
-    // (FR4.3: still within 0.7 to 1)
-    waver: motion ? 0.7 + 0.3 * Math.exp(-6 * ((time * RESTRIKE_HZ) % 1)) * (0.75 + 0.25 * fbm(seed + 7, time * 3)) : 1
-  };
+  // glow pass: each re-strike flashes bright, then dims until the next (RESTRIKE_HZ, at most 3 a second)
+  // (FR4.3: still within 0.7 to 1)
+  const waver = motion ? 0.7 + 0.3 * Math.exp(-6 * ((time * RESTRIKE_HZ) % 1)) * (0.75 + 0.25 * fbm(seed + 7, time * 3)) : 1;
+  return { seed, time, fx, waver };
+}
+
+/**
+ * US-0429 FR2.3 (the lightning stutter: every bolt's ~90 drawing ops replayed by the GPU each frame): a settled bolt's
+ * body, drawn once per re-strike into its own canvas, keyed by link, re-strike, end points, colour, size and device scale.
+ * Entries not drawn in a frame are dropped at its end (the bolt ended, moved, or the view was resized).
+ * ponytail: one canvas per live bolt, at most FLASH_CAP, each the bolt's box at device scale (up to about 1.5 MB).
+ */
+const BOLT_LAYERS = new Map();
+let boltFrame = 0;
+
+/** US-0429: how many bolt layers are cached (for the tests). */
+export const boltLayerCount = () => BOLT_LAYERS.size;
+
+/** US-0429 FR2.3: a bolt whose strike has landed, whose shockwave is over and whose return-stroke flare has died down. */
+const isSettledBolt = (fx) => fx.reach === 1 && !fx.head && fx.impact == null && !(fx.root > 0) && fx.surge < 1.01;
+
+/** US-0429 FR2.3: the cached layer of a settled bolt, built from `make()` (the bolt, already clipped to its rim) on a miss. */
+function boltLayer(ctx, key, make, rgb, opts) {
+  const hit = BOLT_LAYERS.get(key);
+  if (hit) {
+    hit.frame = boltFrame;
+    return hit;
+  }
+  const bolt = make();
+  const s = deviceScale(ctx);
+  const box = boltBox(bolt, opts.glow * 1.5 + 6 * (opts.width + 1.5)); // the widest halo and the tip's bloom
+  const [w, h] = [box[2] - box[0], box[3] - box[1]];
+  const canvas = offscreen(w * s, h * s);
+  const off = canvas.getContext('2d');
+  off.scale(s, s);
+  off.translate(-box[0], -box[1]);
+  off.lineCap = 'round';
+  strokeBolt(off, bolt, rgb, { ...opts, only: 'body' });
+  const layer = { bolt, canvas, box, w, h, lit: opts.core * opts.surge, frame: boltFrame };
+  BOLT_LAYERS.set(key, layer);
+  return layer;
+}
+
+/** US-0429 FR2.3: stamps a cached bolt body at the bolt's brightness now, relative to when it was drawn. */
+function stampLayer(ctx, layer, core, surge) {
+  const alpha = ctx.globalAlpha;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = alpha * Math.min(1, layer.lit > 0 ? (core * surge) / layer.lit : 0);
+  ctx.drawImage(layer.canvas, layer.box[0], layer.box[1], layer.w, layer.h);
+  ctx.globalAlpha = alpha;
+  ctx.globalCompositeOperation = 'source-over';
 }
 
 const FILE_KINDS = new Set(['read', 'write', 'delete']);
@@ -2062,7 +2131,8 @@ function liveLinks(scene, now, start = (t) => t.at) {
  * build-ups and launch flashes are returned as draws for after the spheres, so no sphere paints over them.
  * ponytail: one even-odd clip per bolt, at most FLASH_CAP a frame.
  */
-function drawLinks(ctx, links, placed, geo, themes, now, motion, P, start) {
+function drawLinks(ctx, links, placed, geo, themes, now, motion, P, start, sprites = false) {
+  boltFrame++;
   const byName = new Map(placed.map((w) => [w.name, w]));
   const discs = new Map(
     placed.map((w) => {
@@ -2093,24 +2163,38 @@ function drawLinks(ctx, links, placed, geo, themes, now, motion, P, start) {
       continue;
     }
     if (motion && now - fire < POP_MS) after.push(() => drawPop(ctx, from, rgb, (now - fire) / POP_MS, z, disc));
-    const bolt = linkBolt({ key, from, to, at: fire }, now, motion);
-    const out = (p) => {
-      if (!disc) return p;
-      const d = Math.hypot(p[0] - disc.x, p[1] - disc.y);
-      return d >= disc.r || d === 0 ? p : [disc.x + ((p[0] - disc.x) * disc.r) / d, disc.y + ((p[1] - disc.y) * disc.r) / d];
+    const link = { key, from, to, at: fire };
+    const make = () => {
+      const bolt = linkBolt(link, now, motion);
+      const out = (p) => {
+        if (!disc) return p;
+        const d = Math.hypot(p[0] - disc.x, p[1] - disc.y);
+        return d >= disc.r || d === 0 ? p : [disc.x + ((p[0] - disc.x) * disc.r) / d, disc.y + ((p[1] - disc.y) * disc.r) / d];
+      };
+      bolt.core = bolt.core.map(out);
+      bolt.forks = bolt.forks.map((f) => f.map(out));
+      return bolt;
     };
-    bolt.core = bolt.core.map(out);
-    bolt.forks = bolt.forks.map((f) => f.map(out));
-    const core = style.alpha * bolt.waver * Math.max(0, 1 - (now - at) / WORD_LIFE);
+    const { fx, waver, time } = linkFx(link, now, motion);
+    const core = style.alpha * waver * Math.max(0, 1 - (now - at) / WORD_LIFE);
     const look = { width: style.width * g, glow: style.glow * g, scale: g };
+    const opts = { ...fx, ...look, core, sparks: core / 2, time: motion ? now / 1000 : 0 };
+    // US-0429 FR2.3: a settled bolt's body comes from its layer, drawn once per re-strike; the rest is drawn live
+    const cacheKey = `${key}|${Math.floor(time * RESTRIKE_HZ)}|${Math.round(from[0])},${Math.round(from[1])}|${Math.round(to[0])},${Math.round(to[1])}|${rgb}|${g}|${deviceScale(ctx)}`;
+    const layer = sprites && isSettledBolt(fx) ? boltLayer(ctx, cacheKey, make, rgb, opts) : null;
+    const bolt = layer ? layer.bolt : make();
+    const draw = () => {
+      if (!layer) return strokeBolt(ctx, bolt, rgb, opts);
+      strokeBolt(ctx, bolt, rgb, { ...opts, only: 'live' });
+      stampLayer(ctx, layer, core, fx.surge);
+    };
     // US-0428 (the 2026-12-08 07:25 trace: every bolt op clipped by a path with one arc per sphere): the clip holds only
     // the other spheres that meet the bolt's box, padded by the most its glow, tip bloom, shockwave and sparks reach;
     // with none, no clip at all.
     const box = boltBox(bolt, 8 * look.glow + 20 * (look.width + 1.5) + 10 * g);
     const hidden = [...discs].filter(([n, d]) => n !== w?.name && discMeetsBox(d, box));
-    const opts = { ...bolt.fx, ...look, core, sparks: core / 2, time: motion ? now / 1000 : 0 };
     if (!hidden.length) {
-      strokeBolt(ctx, bolt, rgb, opts);
+      draw();
       continue;
     }
     ctx.save();
@@ -2121,8 +2205,13 @@ function drawLinks(ctx, links, placed, geo, themes, now, motion, P, start) {
       ctx.arc(d.x, d.y, d.r, 0, TAU);
     }
     ctx.clip('evenodd');
-    strokeBolt(ctx, bolt, rgb, opts);
+    draw();
     ctx.restore();
+  }
+  for (const [k, layer] of BOLT_LAYERS) {
+    if (layer.frame === boltFrame) continue;
+    free(layer);
+    BOLT_LAYERS.delete(k);
   }
   return after;
 }
@@ -2418,7 +2507,7 @@ export function drawFrame(
   // US-0428 option 3: with `lowFx` the bolts, build-ups, asteroids and flashes are drawn at device scale 1 into one effects
   // layer, stamped twice (under the spheres, then over them) so the stacking order stays; under reduced motion, as before
   const fx = lowFx && motion ? effectsLayer(geo, ox, oy) : null;
-  const buildUps = drawLinks(fx ?? ctx, links, placed, geo, themes, now, motion, P, start); // US-0424 FR7.1: still bolts under reduced motion
+  const buildUps = drawLinks(fx ?? ctx, links, placed, geo, themes, now, motion, P, start, sprites); // US-0424 FR7.1: still bolts under reduced motion
   if (fx) stampEffects(ctx, fx, geo, ox, oy);
   // US-0426 glow pass: the main agent is drawn last, on top of the cluster.
   for (const s of [...placed].sort((p, q) => Number(Boolean(p.main)) - Number(Boolean(q.main))))
