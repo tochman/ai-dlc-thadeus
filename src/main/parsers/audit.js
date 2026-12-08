@@ -25,7 +25,9 @@ function parseBlock(block, source) {
   }
   if (!title && Object.keys(fields).length === 0) return null;
   const { Timestamp: timestamp = null, Event: event = null, ...rest } = fields;
-  return { timestamp, event, title, fields: rest, source };
+  // US-0429 FR2.1: a copy, so the values are not slices of the shard text: cached events kept every whole shard alive
+  // (32 MB in the main process on this repository's own history)
+  return structuredClone({ timestamp, event, title, fields: rest, source });
 }
 
 const SEP = /^---\s*$/m;

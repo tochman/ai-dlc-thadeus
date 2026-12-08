@@ -310,19 +310,113 @@ export function writeBaseline(md, platform, section) {
   return [...lines.slice(0, idx), ...out, '', ...lines.slice(end)].join('\n');
 }
 
-/** US-0080 FR5.1-FR5.3: compares a run against a baseline; only startup and peak memory can fail. */
+const SKIP_FRAMES = new Set(['(root)', '(idle)']);
+
+/**
+ * US-0429 FR1.1: the top functions by self time from a Chrome DevTools protocol CPU profile (`Profiler.stop`). Each
+ * sample's time delta is its node's self time; nodes of the same function (name, url, line) are merged. Lines are 1-based.
+ * ponytail: delta i is credited to sample i (DevTools shifts by one); fine for a ranking, not for exact microseconds.
+ */
+export function summariseCpuProfile(profile, top = 15) {
+  if (!profile || !Array.isArray(profile.nodes) || !Array.isArray(profile.samples)) return [];
+  const byId = new Map(profile.nodes.map((n) => [n.id, n.callFrame || {}]));
+  const totals = new Map();
+  let busy = 0;
+  profile.samples.forEach((id, i) => {
+    const f = byId.get(id);
+    if (!f || SKIP_FRAMES.has(f.functionName)) return;
+    const us = (profile.timeDeltas && profile.timeDeltas[i]) || 0;
+    const key = `${f.functionName}|${f.url}|${f.lineNumber}`;
+    const row = totals.get(key) ?? { name: f.functionName || '(anonymous)', url: f.url || '', line: (f.lineNumber ?? -1) + 1, us: 0 };
+    row.us += us;
+    busy += us;
+    totals.set(key, row);
+  });
+  return [...totals.values()]
+    .sort((a, b) => b.us - a.us)
+    .slice(0, top)
+    .map(({ us, ...r }) => ({ ...r, selfMs: us / 1000, percent: busy ? (us / busy) * 100 : 0 }));
+}
+
+const NAMED_TYPES = new Set(['object', 'closure', 'native']);
+
+/**
+ * US-0429 FR1.1: the largest constructors in a V8 heap snapshot (`HeapProfiler.takeHeapSnapshot`), by summed size in MB.
+ * ponytail: shallow (self) size, not retained size, which needs the dominator tree; open the .heapsnapshot in DevTools for that.
+ */
+export function summariseHeap(snapshot, top = 15) {
+  const meta = snapshot && snapshot.snapshot && snapshot.snapshot.meta;
+  if (!meta || !Array.isArray(snapshot.nodes) || !Array.isArray(snapshot.strings)) return [];
+  const fields = meta.node_fields;
+  const types = meta.node_types[0];
+  const [iType, iName, iSize] = ['type', 'name', 'self_size'].map((f) => fields.indexOf(f));
+  const totals = new Map();
+  for (let i = 0; i < snapshot.nodes.length; i += fields.length) {
+    const type = types[snapshot.nodes[i + iType]];
+    if (type === 'hidden') continue;
+    // objects and closures by constructor or function name, as DevTools' Summary; strings, code and the rest by type
+    const name = NAMED_TYPES.has(type) ? snapshot.strings[snapshot.nodes[i + iName]] : `(${type})`;
+    const row = totals.get(name) ?? { name, count: 0, bytes: 0 };
+    row.count += 1;
+    row.bytes += snapshot.nodes[i + iSize];
+    totals.set(name, row);
+  }
+  return [...totals.values()]
+    .sort((a, b) => b.bytes - a.bytes)
+    .slice(0, top)
+    .map(({ bytes, ...r }) => ({ ...r, mb: bytes / 1048576 }));
+}
+
+/** US-0429 FR1.2: median, p95 and max of view-switch times (ms, click to the next painted frame). */
+export function viewSwitchStats(times) {
+  if (!times.length) return { median: 0, p95: 0, max: 0, count: 0 };
+  const s = [...times].sort((a, b) => a - b);
+  return { median: median(s), p95: s[Math.min(s.length - 1, Math.floor(s.length * 0.95))], max: s.at(-1), count: s.length };
+}
+
+// US-0429 FR4.1: the figures CI checks; startup, view switch and frame times are checked locally (FR4.2)
+const STEADY_FIGURES = new Set(['idleCpu', 'memoryMb', 'memoryHourMb', 'memoryGrowthMbPerHour']);
+const HOUR_S = 3600;
+
+/**
+ * US-0429 FR3.1, FR4.1-FR4.3: checks a run's figures against budgets (`{ figure: max }`). Growth over a short soak
+ * (`memoryGrowthMb` over `soakSeconds`) is scaled to MB an hour, and memory after an hour is projected from the end of the
+ * run at that rate. A budgeted figure the run did not measure fails, so a broken run never passes. `steady` checks only
+ * memory, growth and CPU. Returns the failures, the figures checked, the values with the derived ones, and the exit code.
+ */
+export function checkBudgets(figures, budgets, { steady = false } = {}) {
+  const f = { ...figures };
+  if (typeof f.memoryGrowthMb === 'number' && f.soakSeconds > 0) f.memoryGrowthMbPerHour = (f.memoryGrowthMb / f.soakSeconds) * HOUR_S;
+  if (typeof f.memoryMb === 'number' && typeof f.memoryGrowthMbPerHour === 'number' && f.memoryHourMb == null) {
+    // shrinking memory (garbage collection after startup) never projects below the end of the run
+    f.memoryHourMb = f.memoryMb + (Math.max(0, f.memoryGrowthMbPerHour) * Math.max(0, HOUR_S - (f.soakSeconds || 0))) / HOUR_S;
+  }
+  const checked = Object.keys(budgets || {}).filter((k) => !steady || STEADY_FIGURES.has(k));
+  const failures = [];
+  for (const figure of checked) {
+    const value = Number.isFinite(f[figure]) ? f[figure] : null;
+    if (value === null || value > budgets[figure]) failures.push({ figure, value, budget: budgets[figure] });
+  }
+  return { failures, checked, values: f, exitCode: failures.length ? 1 : 0 };
+}
+
+/** US-0080 FR5.1-FR5.3: compares a run against a baseline; only startup and peak memory can fail. US-0429 FR4.1: with an exit code. */
 export function compare(result, baseline) {
-  if (baseline == null) return { failures: [], noBaseline: true };
+  if (baseline == null) return { failures: [], noBaseline: true, exitCode: 0 };
   const runFigures = result && result.figures ? result.figures : {};
   const baseFigures = baseline.figures || {};
-  const failures = [];
+  const budgets = {};
   for (const key of REGRESS_FIGURES) {
     const old = baseFigures[key];
-    const value = runFigures[key];
-    if (typeof old !== 'number' || typeof value !== 'number' || !Number.isFinite(old) || !Number.isFinite(value) || old <= 0) continue;
-    if (value > old * OVER) {
-      failures.push({ figure: key, old, new: value, percent: Math.round(((value - old) / old) * 100) });
-    }
+    if (Number.isFinite(old) && old > 0 && Number.isFinite(runFigures[key])) budgets[key] = old * OVER;
   }
-  return { failures, noBaseline: false };
+  const { failures, exitCode } = checkBudgets(runFigures, budgets);
+  return {
+    failures: failures.map(({ figure, value }) => {
+      const old = baseFigures[figure];
+      return { figure, old, new: value, percent: Math.round(((value - old) / old) * 100) };
+    }),
+    noBaseline: false,
+    exitCode
+  };
 }
