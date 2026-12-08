@@ -108,7 +108,10 @@ describe('watchProjectFiles', { retry: 2 }, () => {
 
     it('uses one recursive fs.watch on the root and no chokidar', async () => {
       const chok = vi.spyOn(chokidar, 'watch');
-      const watch = vi.spyOn(fsSync, 'watch');
+      // A stand-in watcher: on Linux, Node emulates a recursive fs.watch with one fs.watch per file and folder
+      // (internal/fs/recursive_watch calls require('fs').watch), and a plain spy would count those too.
+      const fake = { on: () => fake, close: () => {} };
+      const watch = vi.spyOn(fsSync, 'watch').mockReturnValue(fake);
       watcher = watchProjectFiles(TMP, () => {});
       await watcher.ready;
       expect(watch).toHaveBeenCalledTimes(1);
