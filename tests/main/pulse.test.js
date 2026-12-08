@@ -290,3 +290,26 @@ describe('pulsePaths for opencode patch (US-0061)', () => {
     ]);
   });
 });
+
+describe('pulsePaths for shell commands (US-0091)', () => {
+  it('AC1: code fragments in a command give no file marks', () => {
+    const command = 'node -e "m.sphereLabel; g.map(x=>x.ch+\':\'); n.edges.length; d${i; `f${i}.js`"';
+    expect(pulsePaths('Bash', { command }, '/project', '/project')).toBeNull();
+  });
+
+  it('AC2: real paths in a command still give marks', () => {
+    const command = 'cat src/main/pulse.js; ls src/main && node scripts/perf.mjs | vim README.md';
+    expect(pulsePaths('Bash', { command }, '/project', '/project')).toEqual([
+      { path: 'src/main/pulse.js', kind: 'read' },
+      { path: 'src/main', kind: 'read' },
+      { path: 'scripts/perf.mjs', kind: 'read' },
+      { path: 'README.md', kind: 'read' }
+    ]);
+  });
+
+  it('AC2: Read, Edit and Write keep their file marks', () => {
+    expect(pulsePaths('Read', { file_path: '/project/g.map' }, '/project', '/project')).toEqual([{ path: 'g.map', kind: 'read' }]);
+    expect(pulsePaths('Edit', { file_path: 'src/main/pulse.js' }, '/project', '/project')).toEqual([{ path: 'src/main/pulse.js', kind: 'write' }]);
+    expect(pulsePaths('Write', { file_path: 'docs/a.md' }, '/project', '/project')).toEqual([{ path: 'docs/a.md', kind: 'write' }]);
+  });
+});
