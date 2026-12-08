@@ -233,6 +233,7 @@ contextBridge.exposeInMainWorld('bridge', {
   // The Free flight view (US-1503 FR6): a project id, a session key and a title cross the bridge.
   freeFlight: {
     list: call('freeflight:list'),
-    rename: call('freeflight:rename')
+    rename: call('freeflight:rename'),
+    onChanged: subscribe('freeflight:changed') // US-1504 FR2.2: a rebuilt session, {projectId}
   }
 });

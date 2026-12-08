@@ -2534,6 +2534,10 @@
       "free": "Free"
     },
     "empty": "No session with free turns yet.",
-    "loadFailed": "Could not read the sessions: {reason}"
+    "loadFailed": "Could not read the sessions: {reason}",
+    "rebuilt": "Rebuilt",
+    "rebuiltTitle": "Rebuilt from the coding tool's own history: the session ran outside the app or before free flight existed.",
+    "rebuildError": "This session could not be rebuilt from its history; the last good one is shown: {reason}",
+    "sourceUnavailable": "{harness}: sessions run outside the app cannot be rebuilt. {reason, select, noReader {The app cannot read its local history.} other {{reason}}}"
   }
 }

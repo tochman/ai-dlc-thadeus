@@ -1,0 +1,2 @@
+{"type":"user","sessionId":"decoy","uuid":"u1","timestamp":"2026-12-05T07:00:00.000Z","message":{"role":"user","content":"Another project's prompt SECRET-DECOY-YANKEE"}}
+{"type":"assistant","sessionId":"decoy","uuid":"a1","timestamp":"2026-12-05T07:00:02.000Z","message":{"role":"assistant","content":[{"type":"text","text":"SECRET-DECOY-ZULU"}]}}

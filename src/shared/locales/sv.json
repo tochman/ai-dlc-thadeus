@@ -2534,6 +2534,10 @@
       "free": "Fri"
     },
     "empty": "Ingen session med fria turer än.",
-    "loadFailed": "Kunde inte läsa sessionerna: {reason}"
+    "loadFailed": "Kunde inte läsa sessionerna: {reason}",
+    "rebuilt": "Återskapad",
+    "rebuiltTitle": "Återskapad ur kodverktygets egen historik: sessionen kördes utanför appen eller innan fri flygning fanns.",
+    "rebuildError": "Sessionen kunde inte återskapas ur sin historik, den senaste fungerande visas: {reason}",
+    "sourceUnavailable": "{harness}: sessioner som körts utanför appen kan inte återskapas. {reason, select, noReader {Appen kan inte läsa verktygets lokala historik.} other {{reason}}}"
   }
 }
