@@ -1794,10 +1794,16 @@ export function strokeBolt(
     [(width + 1) * w, Math.min(FLASH_ALPHA, core * 0.6 * surge), rgb, (glow * 0.7 * surge) / w],
     [Math.max(1, width * 0.4) * w, w > 1 ? Math.min(ROOT_ALPHA, lit) : lit, w > 1 ? towardWhite(rgb, 0.45 + 0.45 * root) : hot, 0]
   ];
-  // The channel itself: a coloured body with a tight glow hugging it, and a thin white-hot core on top; the root's
-  // segments first, then the rest as one path from where the root ends (they share that point, so there is no seam).
-  for (let i = 0; i < m; i++)
-    for (const [lineWidth, alpha, colour, blur] of layers((thick(i) + thick(i + 1)) / 2)) glowStroke(ctx, [pts[i], pts[i + 1]], colour, alpha, lineWidth, blur);
+  // The channel itself: a coloured body with a tight glow hugging it, and a thin white-hot core on top; the root first,
+  // then the rest as one path from where the root ends (they share that point, so there is no seam).
+  // US-0428 (the 2026-12-08 07:25 trace: about 48 root strokes per bolt): the root is ROOT_STEPS paths, each at the mean
+  // width of its stretch, instead of one path per segment, so at most 12 root strokes per bolt.
+  // ponytail: the taper is in ROOT_STEPS width steps, not smooth; more steps if the steps show.
+  const steps = Math.min(ROOT_STEPS, m);
+  for (let s = 0; s < steps; s++) {
+    const [a, b] = [Math.floor((s * m) / steps), Math.floor(((s + 1) * m) / steps)];
+    for (const [lineWidth, alpha, colour, blur] of layers((thick(a) + thick(b)) / 2)) glowStroke(ctx, pts.slice(a, b + 1), colour, alpha, lineWidth, blur);
+  }
   if (m < pts.length - 1) for (const [lineWidth, alpha, colour, blur] of layers(1)) glowStroke(ctx, pts.slice(m), colour, alpha, lineWidth, blur);
   const n = bolt.core.length - 1;
   // The leader: while the strike grows, its front tenth burns white-hot and thin, so the eye rides it out to the ring
@@ -1878,6 +1884,7 @@ export const strikeReach = (at, now, motion) => {
 const ROOT_SURGE_MS = 80; // the root's core flashes nearer white for this long after launch, then is a pale tint
 const ROOT_SHARE = 0.18; // the root: the first 18% of the bolt's full length, tapering to normal width
 const ROOT_WIDTH = 2; // the root is this many times as wide at the sphere's edge
+const ROOT_STEPS = 3; // US-0428: the root's taper is drawn in this many width steps
 const ROOT_ALPHA = 0.75; // the root's core never brighter than this
 const LEADER_STEPS = 10;
 
@@ -2096,20 +2103,47 @@ function drawLinks(ctx, links, placed, geo, themes, now, motion, P, start) {
     bolt.forks = bolt.forks.map((f) => f.map(out));
     const core = style.alpha * bolt.waver * Math.max(0, 1 - (now - at) / WORD_LIFE);
     const look = { width: style.width * g, glow: style.glow * g, scale: g };
+    // US-0428 (the 2026-12-08 07:25 trace: every bolt op clipped by a path with one arc per sphere): the clip holds only
+    // the other spheres that meet the bolt's box, padded by the most its glow, tip bloom, shockwave and sparks reach;
+    // with none, no clip at all.
+    const box = boltBox(bolt, 8 * look.glow + 20 * (look.width + 1.5) + 10 * g);
+    const hidden = [...discs].filter(([n, d]) => n !== w?.name && discMeetsBox(d, box));
+    const opts = { ...bolt.fx, ...look, core, sparks: core / 2, time: motion ? now / 1000 : 0 };
+    if (!hidden.length) {
+      strokeBolt(ctx, bolt, rgb, opts);
+      continue;
+    }
     ctx.save();
     ctx.beginPath();
     ctx.rect(-1e5, -1e5, 2e5, 2e5);
-    for (const [n, d] of discs)
-      if (n !== w?.name) {
-        ctx.moveTo(d.x + d.r, d.y);
-        ctx.arc(d.x, d.y, d.r, 0, TAU);
-      }
+    for (const [, d] of hidden) {
+      ctx.moveTo(d.x + d.r, d.y);
+      ctx.arc(d.x, d.y, d.r, 0, TAU);
+    }
     ctx.clip('evenodd');
-    strokeBolt(ctx, bolt, rgb, { ...bolt.fx, ...look, core, sparks: core / 2, time: motion ? now / 1000 : 0 });
+    strokeBolt(ctx, bolt, rgb, opts);
     ctx.restore();
   }
   return after;
 }
+
+/** US-0428: the box [x0, y0, x1, y1] round a bolt's channel, forks and sparks, grown by `pad` on every side. */
+function boltBox(bolt, pad) {
+  const box = [Infinity, Infinity, -Infinity, -Infinity];
+  const add = (x, y) => {
+    box[0] = Math.min(box[0], x);
+    box[1] = Math.min(box[1], y);
+    box[2] = Math.max(box[2], x);
+    box[3] = Math.max(box[3], y);
+  };
+  for (const p of bolt.core) add(p[0], p[1]);
+  for (const f of bolt.forks) for (const p of f) add(p[0], p[1]);
+  for (const sp of bolt.sparks ?? []) add(sp.x, sp.y);
+  return [box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad];
+}
+
+/** US-0428: whether the disc {x, y, r} overlaps the box [x0, y0, x1, y1]. */
+const discMeetsBox = (d, [x0, y0, x1, y1]) => Math.hypot(d.x - Math.min(x1, Math.max(x0, d.x)), d.y - Math.min(y1, Math.max(y0, d.y))) < d.r;
 
 /**
  * US-0426 glow pass: how long a sphere builds up energy before its bolt shoots (the person: "we really want to see an

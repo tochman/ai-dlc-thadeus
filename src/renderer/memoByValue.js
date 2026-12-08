@@ -12,10 +12,26 @@ export function sameValue(a, b) {
   if (typeof a === 'function' || typeof b === 'function') return false;
   if (differsCheaply(a, b)) return false;
   try {
-    return JSON.stringify(a) === JSON.stringify(b);
+    return jsonOf(a) === jsonOf(b);
   } catch {
     return false;
   }
+}
+
+/**
+ * US-0428 (the 2026-12-08 07:25 trace: `sameValue` was 6% of renderer JS, most compared props being equal): each object's
+ * JSON is built at most once and kept in a WeakMap; primitives never reach here (`differsCheaply` decides them).
+ * ponytail: assumes props are not mutated in place (React's own rule); an object mutated after its first compare keeps its old
+ * JSON. Drop the cache if a caller ever mutates props.
+ */
+const jsonCache = new WeakMap();
+function jsonOf(value) {
+  let json = jsonCache.get(value);
+  if (json === undefined) {
+    json = JSON.stringify(value);
+    jsonCache.set(value, json);
+  }
+  return json;
 }
 
 /**

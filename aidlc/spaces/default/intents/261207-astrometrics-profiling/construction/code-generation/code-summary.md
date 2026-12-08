@@ -69,3 +69,13 @@ From the 06:43 trace (GPU process 77% replaying canvas ops). Approved by the per
 - **Not done:** the three strokes per bolt path (two halos and a core) stay three; merging the halos changes the glow's falloff, which needs a visible check first.
 - **Hidden-window perf** (median of 3): 10.7 ms median, p95 24.2 ms, 11.6 frames/s, GPU CPU 7.83%, 5.52 CPU ms/frame; within noise of before, as the hidden window does not show the GPU replay cost. A visible-window trace is the real check.
 - **Tests to update:** `pulseScene.test.jsx` now has 12 failures (was 10): the two new ones count `drawImage` calls per frame, which now include the stamped blobs.
+
+## Bolt root, clip and sameValue fixes (2026-12-08, after the 07:25 trace)
+
+Fixes 1, 2 and 4 of the 07:25 ranking. Approved by the person; no new tests (tests paused).
+
+- **Bolt root in width steps** (`scene.js` `strokeBolt`, `ROOT_STEPS = 3`): the root is 3 paths, each at the mean width of its stretch, instead of one path per segment: at most 12 root strokes per bolt (was about 48). Colours, halos and the taper from 2x at the rim stay; the taper is now in 3 steps.
+- **Bolt clip only where needed** (`scene.js` `drawLinks`, `boltBox`, `discMeetsBox`): the `evenodd` clip holds only the other spheres that meet the bolt's box (channel, forks and sparks, padded by 8x glow + 20x (width + 1.5) + 10x zoom growth, covering the glow cloud, tip bloom and shockwave). With none, no `save`/`clip`/`restore`.
+- **`sameValue` JSON cache** (`memoByValue.js` `jsonOf`): each object's JSON is built once and kept in a `WeakMap`. Assumes props are not mutated in place (marked `ponytail:`).
+- **Hidden-window perf** (median of 3): 9.9 ms median, p95 24.2 ms, 11.5 frames/s, GPU CPU 7.68%, 6.04 CPU ms/frame; within noise, as the hidden window does not show the GPU replay cost. A visible-window trace is the real check.
+- **Tests to update:** `pulseScene.test.jsx` now has 14 failures (was 12). The two new ones depend on the old drawing: the `whole()` helper rebuilds a bolt from 2-point root strokes, and one test expects every other sphere in each bolt's clip.
