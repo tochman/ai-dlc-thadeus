@@ -154,6 +154,33 @@ describe('cpuOf (FR3.3)', () => {
   });
 });
 
+// US-0428 FR4.1: screen (Tab) and GPU CPU apart, averaged over samples.
+describe('screenAndGpuCpu (US-0428 FR4.1)', () => {
+  it('sums Tab and GPU rows separately and averages across samples', () => {
+    const samples = [
+      [
+        { type: 'Browser', cpu: { percentCPUUsage: 50 } },
+        { type: 'Tab', cpu: { percentCPUUsage: 10 } },
+        { type: 'Tab', cpu: { percentCPUUsage: 5 } },
+        { type: 'GPU', cpu: { percentCPUUsage: 20 } }
+      ],
+      [
+        { type: 'Tab', cpu: { percentCPUUsage: 25 } },
+        { type: 'GPU', cpu: { percentCPUUsage: 40 } }
+      ]
+    ];
+    expect(lib.screenAndGpuCpu(samples)).toEqual({ screen: 20, gpu: 30 });
+  });
+
+  it('skips rows without a numeric percentCPUUsage', () => {
+    expect(lib.screenAndGpuCpu([[{ type: 'GPU' }, { type: 'Tab', cpu: {} }, null]])).toEqual({ screen: 0, gpu: 0 });
+  });
+
+  it('returns zeros for no samples', () => {
+    expect(lib.screenAndGpuCpu([])).toEqual({ screen: 0, gpu: 0 });
+  });
+});
+
 describe('combineRuns (FR3.4)', () => {
   it('returns the median per figure over three runs', () => {
     const runs = [

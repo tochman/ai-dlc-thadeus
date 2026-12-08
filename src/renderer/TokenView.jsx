@@ -8,6 +8,7 @@ import { useEffect, useEffectEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatTokens } from './format.js';
 import { HISTORY_MAX, SEGMENTS, meterLevel, pushSample, tokensOf } from './tokenFlow.js';
+import { memoByValue } from './memoByValue.js';
 
 const METERS = ['input', 'output', 'cacheWrite', 'cacheRead'];
 const WAVE_W = 240;
@@ -31,7 +32,7 @@ export function wavePoints(history) {
  * The whole view is one button that opens the token detail (US-0208 FR1): click, Enter or Space calls `onOpen`.
  * @param {{cost: object|null, dirName: string, live: boolean, onOpen?: () => void, ref?: object}} props `cost` is what `project:cost` returns
  */
-export default function TokenView({ cost, dirName, live, onOpen, ref }) {
+function TokenView({ cost, dirName, live, onOpen, ref }) {
   const { t } = useTranslation();
   const [history, setHistory] = useState([]);
   const now = tokensOf(cost, dirName);
@@ -102,3 +103,6 @@ export default function TokenView({ cost, dirName, live, onOpen, ref }) {
     </section>
   );
 }
+
+/** US-0428: re-rendered only when its data changes, not on every list or cost refresh. */
+export default memoByValue(TokenView);

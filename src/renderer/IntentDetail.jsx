@@ -1,5 +1,5 @@
 // US-0420 FR1: intent details no longer own the project-wide Astrometrics entry point.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Pipeline, { pipelineSteps } from './Pipeline.jsx';
 import Timeline from './Timeline.jsx';
@@ -291,15 +291,19 @@ export default function IntentDetail({
     (openedFrom.current === 'head' ? headTokensRef : tokensRef).current?.focus();
     openedFrom.current = null;
   }, [showTokens]);
-  const openTokens = (from) => () => {
-    openedFrom.current = from;
-    setShowTokens(true);
-  };
-
-  function showFile(rel) {
+  // US-0428: stable callbacks (refs and setters only), so the memoised Pipeline and TokenView keep their props
+  const openTokens = useCallback(
+    (from) => () => {
+      openedFrom.current = from;
+      setShowTokens(true);
+    },
+    []
+  );
+  const openSideTokens = useMemo(() => openTokens('side'), [openTokens]);
+  const showFile = useCallback((rel) => {
     setOpenFile(rel);
     setTab('files');
-  }
+  }, []);
 
   const entering = useEntrance(`intent:${detail.dirName}`); // US-0417: the shared entrance, each time an intent is shown
   const live = isInFlight(intent?.status) && !intent?.parked; // US-0087 AC2: a parked intent has no live work
@@ -333,7 +337,7 @@ export default function IntentDetail({
   const arm = (
     <>
       {live ? (
-        <TokenView cost={cost} dirName={detail.dirName} live onOpen={openTokens('side')} ref={tokensRef} />
+        <TokenView cost={cost} dirName={detail.dirName} live onOpen={openSideTokens} ref={tokensRef} />
       ) : (
         intentCost && (
           <Block as="button" ref={tokensRef} tone="dark" size="sm" onClick={openTokens('side')} data-testid="token-view-open">

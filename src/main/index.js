@@ -1,4 +1,4 @@
-import { app, BrowserWindow, shell } from 'electron';
+import { app, BrowserWindow, contentTracing, shell } from 'electron';
 import { join } from 'node:path';
 import { guardClose, noteQuitting, registerIpc, shutdown, startAidlcCheck, startUpdateCheck } from './ipc.js';
 import { applyMenu } from './menu.js';
@@ -6,6 +6,7 @@ import { getSettings, setSettings } from './settings.js';
 import { setToolPaths } from './tools.js';
 import { setLanguageFromSettings } from './i18n.js';
 import { APP_NAME } from '../shared/appName.js';
+import { quitAfterTrace, startTraceIfAsked } from './profileTrace.js';
 
 // The folder is still called aidlc-dash so settings and open projects survive renames (US-0406 FR4.1).
 // US-0608 FR9: the end-to-end tests set THADEUS_E2E_USER_DATA to a temp folder, whose settings open a temp project.
@@ -117,6 +118,8 @@ async function createWindow() {
 
 app.whenReady().then(async () => {
   if (!primary) return; // a second instance is quitting: no IPC, no channel, no window (K5)
+  // US-0428 FR1: THADEUS_TRACE=1 records a trace from here until quit; off by default, contentTracing untouched then
+  if (startTraceIfAsked(process.env, () => contentTracing)) quitAfterTrace(app);
   const settings = await getSettings(); // never rejects; falls back to the defaults
   setLanguageFromSettings(settings); // before the first menu and window (EPIC-07 FR4.2)
   setToolPaths(settings.toolPaths); // a chosen aidlc path applies from the first command (US-0405 FR2.4)

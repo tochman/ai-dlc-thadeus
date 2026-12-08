@@ -11,7 +11,7 @@ import { execSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { standInTools } from '../tests/e2e/standInTools.js';
-import { combineRuns, compare, cpuOf, makeFixture, memoryOf, readBaseline, renderSection, writeBaseline } from './perf-lib.mjs';
+import { combineRuns, compare, cpuOf, makeFixture, memoryOf, readBaseline, renderSection, screenAndGpuCpu, writeBaseline } from './perf-lib.mjs';
 
 const APP = path.resolve('out/main/index.js');
 const BASELINE = path.resolve('docs/perf/baseline.md');
@@ -32,6 +32,9 @@ const UNTHROTTLED = ['--disable-renderer-backgrounding', '--disable-backgroundin
 const LIGHT = { files: 150, agents: 8, active: 6, history: 4000, pushMs: 1000, perPush: 3 };
 // US-0427 FR3.1: a long session near TOUCH_LIMIT (5,000) on 400 files, all 8 agents active, 5 new touches every 250 ms
 const HEAVY = { files: 400, agents: 8, active: 8, history: 4800, pushMs: 250, perPush: 5 };
+// US-0428 FR5: the heavy session gone quiet: all 8 agents still active, but no new snapshot after the first and no pointer
+const QUIET = { ...HEAVY, pushMs: 24 * 3600 * 1000 };
+const SCENARIOS = ['astrometrics-heavy', 'astrometrics-quiet'];
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -161,12 +164,11 @@ const measurePulse = async (app, page, { scenario = LIGHT, ms = PULSE_MS, pointe
   await feedPulse(app, scenario);
   await page.getByTestId('arm-pulse').click();
   await sleep(2000); // the view opens and the first pushes land
-  const cpu = [];
+  const cpu = []; // raw app.getAppMetrics() samples; screen (Tab) and GPU CPU are taken apart below (US-0428 FR4.1)
   const sampling = (async () => {
     const end = Date.now() + ms;
     while (Date.now() < end) {
-      const raw = await app.evaluate(({ app: a }) => a.getAppMetrics());
-      cpu.push(raw.filter((r) => r.type === 'Tab').reduce((s, r) => s + (r.cpu?.percentCPUUsage ?? 0), 0));
+      cpu.push(await app.evaluate(({ app: a }) => a.getAppMetrics()));
       await sleep(1000);
     }
   })();
@@ -224,6 +226,7 @@ const measurePulse = async (app, page, { scenario = LIGHT, ms = PULSE_MS, pointe
   if (shown.some(Boolean)) throw new Error('a perf window became visible');
   await app.evaluate(() => clearInterval(globalThis.__perfPulseTimer));
   const sorted = [...frames].sort((a, b) => a - b);
+  const { screen, gpu } = screenAndGpuCpu(cpu);
   const pick = (q) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))] : 0);
   return {
     pulseFrames: frames.length,
@@ -232,9 +235,10 @@ const measurePulse = async (app, page, { scenario = LIGHT, ms = PULSE_MS, pointe
     pulseFrameMs: pick(0.5),
     pulseFrameP95Ms: pick(0.95),
     pulseFrameMaxMs: sorted.at(-1) ?? 0,
-    pulseRendererCpu: cpu.length ? cpu.reduce((s, v) => s + v, 0) / cpu.length : 0,
+    pulseRendererCpu: screen,
+    pulseGpuCpu: gpu, // US-0428 FR4.1: the GPU process, where canvas drawing lands
     // US-0427: renderer CPU time per drawn frame (percent of a core x 10 = ms per second), fair across frame rates
-    pulseCpuMsPerFrame: frames.length && cpu.length ? ((cpu.reduce((s, v) => s + v, 0) / cpu.length) * 10) / (frames.length / (ms / 1000)) : 0
+    pulseCpuMsPerFrame: frames.length ? (screen * 10) / (frames.length / (ms / 1000)) : 0
   };
 };
 
@@ -286,6 +290,10 @@ const runOnce = async ({ userData }) => {
     if (ONLY === 'astrometrics-heavy') {
       step = 'astrometrics-heavy';
       return { figures: { startupMs, ...(await measurePulse(app, page, { scenario: HEAVY, ms: HEAVY_MS, pointer: true })) } };
+    }
+    if (ONLY === 'astrometrics-quiet') {
+      step = 'astrometrics-quiet';
+      return { figures: { startupMs, ...(await measurePulse(app, page, { scenario: QUIET, ms: HEAVY_MS })) } };
     }
 
     step = 'memory:start';
@@ -347,8 +355,8 @@ const main = async () => {
   const writeBaselineFlag = process.argv.includes('--write-baseline');
   const platform = process.platform;
   let currentStep = 'setup';
-  if (ONLY && ONLY !== 'astrometrics-heavy') {
-    console.error(`Unknown --only ${ONLY}; the only one is astrometrics-heavy.`);
+  if (ONLY && !SCENARIOS.includes(ONLY)) {
+    console.error(`Unknown --only ${ONLY}; the scenarios are ${SCENARIOS.join(', ')}.`);
     process.exitCode = 1;
     return;
   }

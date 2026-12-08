@@ -596,7 +596,7 @@ function hitGlow(f, now, strike = f.lastAt) {
  * Step 12, FR7.1: one mark per file in the ring band, in its kind's colour (coral once deleted); a fresh one is larger and
  * glows. US-0426 glow pass: a struck mark flares with a halo and more glow, and its energy lingers (hitGlow).
  */
-export function drawMarks(ctx, files, now, geo, themes, P = FLAT, motion = true, strikeOf = (f) => f.lastAt) {
+export function drawMarks(ctx, files, now, geo, themes, P = FLAT, motion = true, strikeOf = (f) => f.lastAt, sprites = false) {
   for (const f of files) {
     const age = Math.max(0, now - f.lastAt);
     if (age > FADE) continue;
@@ -632,12 +632,122 @@ export function drawMarks(ctx, files, now, geo, themes, P = FLAT, motion = true,
       }
       ctx.globalCompositeOperation = 'source-over';
     }
+    if (sprites && !hit) {
+      glowDot(ctx, x, y, s, fresh, rgb);
+      continue;
+    }
     ctx.shadowColor = rgba(rgb, 0.9);
     ctx.shadowBlur = 12 * fresh + 20 * hit;
     ctx.fillStyle = rgba(hit ? towardWhite(rgb, 0.5 * hit) : rgb, 0.35 + 0.65 * fresh);
     dot(ctx, [x, y], size);
   }
   ctx.shadowBlur = 0;
+}
+
+/** The canvas's device pixels per CSS pixel (the view's devicePixelRatio transform), so a cached picture stays sharp. */
+function deviceScale(ctx) {
+  const m = ctx.getTransform?.();
+  return typeof m?.a === 'number' ? Math.hypot(m.a, m.b) || 1 : 1;
+}
+
+/**
+ * US-0428 FR3 (the trace's top cost: blurred shadows filled on the GPU every frame): a resting mark's glowing dot is
+ * painted once, shadow and all, into a small sprite and stamped each frame. `fresh` is rounded to 1/16 and the depth
+ * scale `s` to a quarter, and the stamp is stretched by what is left of `s`, so marks share sprites keyed only by
+ * colour, fade step, scale step and device scale: a tilt or zoom builds none, a mark fading a step reuses or builds one.
+ * ponytail: bounded LRU of GLOW_CAP (128) sprites, each at most 68 x 68 device px at scale 2 (about 18 KB), so at most
+ * about 2.3 MB; the leftover stretch (at most 1/8) also widens or narrows the glow that much.
+ */
+const GLOWS = new Map();
+const GLOW_CAP = 128;
+function glowDot(ctx, x, y, s, fresh, rgb) {
+  const dpr = deviceScale(ctx);
+  const [fq, sq] = [Math.round(fresh * 16) / 16, Math.max(0.25, Math.round(s * 4) / 4)];
+  const hit = remember(GLOWS, `${rgb}|${fq}|${sq}|${dpr}`, GLOW_CAP, () => {
+    const size = (2.5 + 3 * fq) * sq;
+    const blur = 12 * fq; // device pixels: a shadow's blur ignores the transform, on screen and here alike
+    const half = Math.ceil(size + (1.5 * blur) / dpr + 2);
+    const canvas = offscreen(2 * half * dpr, 2 * half * dpr);
+    const off = canvas.getContext('2d');
+    off.scale(dpr, dpr);
+    off.shadowColor = rgba(rgb, 0.9);
+    off.shadowBlur = blur;
+    off.fillStyle = rgba(rgb, 0.35 + 0.65 * fq);
+    dot(off, [half, half], size);
+    return { canvas, half };
+  });
+  if (ctx.shadowBlur) ctx.shadowBlur = 0; // a struck mark drawn just before leaves its glow on
+  const half = (hit.half * s) / sq;
+  ctx.drawImage(hit.canvas, x - half, y - half, 2 * half, 2 * half);
+}
+
+/**
+ * US-0428: a bounded least-recently-used cache. A hit moves to the back; a miss builds and, past `cap`, drops the oldest
+ * entry and frees its canvas. Nothing is kept per frame or per touch: the keys are what the picture depends on.
+ */
+function remember(map, key, cap, build) {
+  let hit = map.get(key);
+  if (hit) map.delete(key);
+  else {
+    hit = build();
+    if (map.size >= cap) {
+      const [oldKey, old] = map.entries().next().value;
+      free(old);
+      map.delete(oldKey);
+    }
+  }
+  map.set(key, hit);
+  return hit;
+}
+
+/** Gives a cached canvas's pixels back at once rather than at the next garbage collection. */
+const free = (entry) => entry?.canvas && (entry.canvas.width = entry.canvas.height = 0);
+
+/**
+ * US-0428: empties the glow, name and ring sprite caches and frees their canvases; the view calls it when the canvas changes
+ * size and when Astrometrics closes, so no sprite outlives the ring it was drawn for.
+ */
+export function releaseSprites() {
+  for (const map of [GLOWS, NAMES_CACHE, RING_CACHE]) {
+    map.forEach(free);
+    map.clear();
+  }
+  free(FX);
+  FX = null;
+}
+
+/**
+ * US-0428 option 3 (the person, 2026-12-07): the blurred and additive effects are filled at device scale 1, a quarter of
+ * the pixels at scale 2, in one layer the size of the canvas in CSS pixels, then stretched onto the screen canvas; the
+ * glows come out slightly softer, text, lines and the ring stay sharp on the screen canvas.
+ * ponytail: one layer, reused every frame and replaced on a resize; 1500 x 950 CSS px is about 5.7 MB (it would be
+ * 22.8 MB at device scale 2). Returns its context, cleared and translated to the ring centre like the screen canvas.
+ */
+let FX = null;
+function effectsLayer(geo, ox, oy) {
+  const [w, h] = [Math.ceil(geo.w), Math.ceil(geo.h)];
+  if (FX?.w !== w || FX?.h !== h) {
+    free(FX);
+    const canvas = offscreen(w, h);
+    FX = { canvas, w, h, ctx: canvas.getContext('2d') };
+  }
+  FX.ctx.setTransform(1, 0, 0, 1, 0, 0);
+  FX.ctx.clearRect(0, 0, w, h);
+  FX.ctx.setTransform(1, 0, 0, 1, ox, oy);
+  return FX.ctx;
+}
+
+/** Adds the effects layer onto the screen canvas (its effects are additive light), then clears it for the next pass. */
+function stampEffects(ctx, fx, geo, ox, oy) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = 1;
+  ctx.shadowBlur = 0;
+  ctx.drawImage(FX.canvas, -ox, -oy, FX.w, FX.h);
+  ctx.restore();
+  fx.setTransform(1, 0, 0, 1, 0, 0);
+  fx.clearRect(0, 0, FX.w, FX.h);
+  fx.setTransform(1, 0, 0, 1, ox, oy);
 }
 
 const colourOf = (x, themes) => (x.deleted || x.kind === 'delete' ? themes.base.accent : (themes.kinds?.[x.kind] ?? themes.base.ink));
@@ -911,7 +1021,7 @@ const sphereColour = (s, themes) =>
  * 3 fading steps, the edge in EDGE_BANDS noise bands of two strokes each.
  * ponytail: cache a sprite per colour if very many agents run.
  */
-function drawSphere(ctx, s, themes, now, motion, P, zoom = 1, tilt = {}) {
+function drawSphere(ctx, s, themes, now, motion, P, zoom = 1, tilt = {}, sprites = false) {
   const rgb = sphereColour(s, themes);
   const [x, y, k] = P(s.x, s.y); // US-0424 FR2.2: a near sphere is larger
   const r = s.r * k;
@@ -1052,6 +1162,7 @@ function drawSphere(ctx, s, themes, now, motion, P, zoom = 1, tilt = {}) {
   ctx.globalCompositeOperation = 'source-over';
   // The name, crisp and lit by its sphere. US-0427 FR1: a card in 3D at the sphere's centre, in perspective.
   const z = k * (s.u ?? 1) * (s.fs ?? 1); // glow pass: the name follows the sphere's zoom, in its fitted size
+  if (sprites && s.inside && NAME_3D && nameSprite(ctx, s, x, y, r, z, tilt, rgb, a, now)) return; // US-0428 FR3
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.shadowColor = rgba(rgb, 1);
@@ -1066,24 +1177,80 @@ function drawSphere(ctx, s, themes, now, motion, P, zoom = 1, tilt = {}) {
       // the approved straight, centred lines, until the 3D card is approved
       ctx.font = `bold ${size}px ${FONT}`;
       s.lines.slice(0, 2).forEach((line, i, all) => ctx.fillText(line, x, y + (i - (all.length - 1) / 2) * 1.25 * size, 2 * r * LABEL_R));
-    } else {
-      // widths measured at a large size and scaled, since tiny sizes round them and the glyphs would not join
-      ctx.font = `bold 100px ${FONT}`;
-      const measure = (ch) => (ctx.measureText(ch).width * SPHERE_FONT) / 100;
-      const label = sphereLabel({ cx: x, cy: y, r, z, lines: s.lines }, tilt, measure);
-      ctx.font = `bold ${label.size}px ${FONT}`;
-      ctx.textAlign = 'left';
-      for (const gl of label.glyphs) {
-        if (gl.alpha <= 0) continue; // on the back of the sphere
-        ctx.save();
-        ctx.globalAlpha *= gl.alpha;
-        ctx.transform(...gl.m);
-        ctx.fillText(gl.ch, 0, 0);
-        ctx.restore();
-      }
-    }
+    } else paintName(ctx, s.lines, x, y, r, z, tilt);
   }
   ctx.shadowBlur = 0;
+}
+
+/** US-0427 FR1: the name's glyphs on the sphere's surface (sphereLabel), in the fill and glow already set on `ctx`. */
+function paintName(ctx, lines, x, y, r, z, tilt) {
+  // widths measured at a large size and scaled, since tiny sizes round them and the glyphs would not join
+  ctx.font = `bold 100px ${FONT}`;
+  const measure = (ch) => (ctx.measureText(ch).width * SPHERE_FONT) / 100;
+  const label = sphereLabel({ cx: x, cy: y, r, z, lines }, tilt, measure);
+  ctx.font = `bold ${label.size}px ${FONT}`;
+  ctx.textAlign = 'left';
+  for (const gl of label.glyphs) {
+    if (gl.alpha <= 0) continue; // on the back of the sphere
+    ctx.save();
+    ctx.globalAlpha *= gl.alpha;
+    ctx.transform(...gl.m);
+    ctx.fillText(gl.ch, 0, 0);
+    ctx.restore();
+  }
+}
+
+/**
+ * US-0428 FR3 (the trace's second cost: a long draw list, one blurred glyph after another, replayed on the GPU): a
+ * sphere's name is painted once, glow and all, into a sprite kept per sphere, and stamped at its centre each frame with
+ * the sphere's alpha. The sprite is rebuilt when the name, tilt, colour or device scale change, or when the radius or
+ * font scale move a step (0.5 px, 1/100), so a floating sphere does not rebuild it every frame. While a drag or zoom
+ * changes it frame after frame it is not rebuilt at all: the name is drawn directly (returns false) until its new look
+ * has held for NAME_HOLD_MS, then built once.
+ * ponytail: painted at full alpha, so during a fade the glow is 2 px, not 2 x alpha px; invisible at that size.
+ * Bounded: one sprite per sphere, replaced in place (the old canvas freed), at most NAME_CAP (16) spheres, least
+ * recently drawn dropped first. A sprite is (r + font + 6) x 2 CSS px a side, about 150 x 150 device px at scale 2 for a
+ * 30 px sphere (90 KB), so the cache stays under about 1.5 MB for 16 spheres of that size.
+ */
+const NAMES_CACHE = new Map();
+const NAME_CAP = 16;
+const NAME_HOLD_MS = 200;
+function nameSprite(ctx, s, x, y, r, z, tilt, rgb, a, now) {
+  const dpr = deviceScale(ctx);
+  const [rq, zq] = [Math.round(r * 2) / 2, Math.round(z * 100) / 100];
+  const key = `${s.lines.join('\n')}|${rq}|${zq}|${tilt.yaw}|${tilt.pitch}|${rgb}|${dpr}`;
+  let hit = NAMES_CACHE.get(s.name);
+  if (hit && hit.key !== key) {
+    if (hit.seen !== key) [hit.seen, hit.seenAt] = [key, now];
+    if (now - hit.seenAt < NAME_HOLD_MS) return false;
+  }
+  NAMES_CACHE.delete(s.name); // re-set below: the most recently drawn sphere goes to the back
+  if (hit?.key !== key) {
+    free(hit);
+    if (NAMES_CACHE.size >= NAME_CAP) {
+      const [oldName, old] = NAMES_CACHE.entries().next().value;
+      free(old);
+      NAMES_CACHE.delete(oldName);
+    }
+    const size = Math.max(SPHERE_LABEL_MIN, SPHERE_FONT * LABEL_SCALE * zq);
+    const half = Math.ceil(rq + size + 6);
+    const canvas = offscreen(2 * half * dpr, 2 * half * dpr);
+    const off = canvas.getContext('2d');
+    off.scale(dpr, dpr);
+    off.textBaseline = 'middle';
+    off.shadowColor = rgba(rgb, 1);
+    off.shadowBlur = 2;
+    off.fillStyle = rgba(towardWhite(rgb, 0.8), 0.6);
+    paintName(off, s.lines, half, half, rq, zq, tilt);
+    hit = { key, canvas, half };
+  }
+  NAMES_CACHE.set(s.name, hit);
+  ctx.shadowBlur = 0;
+  ctx.save();
+  ctx.globalAlpha *= a;
+  ctx.drawImage(hit.canvas, x - hit.half, y - hit.half, 2 * hit.half, 2 * hit.half);
+  ctx.restore();
+  return true;
 }
 
 /**
@@ -1148,6 +1315,12 @@ function drawPulse(ctx, geo, themes, t, load, P) {
   ctx.fillStyle = rgba(themes.base.ink, 0.15 + 0.6 * p);
   band(ctx, P, geo.ri - 2 * z, (1 + 2 * p) * z);
 }
+
+/**
+ * US-0428 FR5 (the person, 2026-12-07: yes): after this long without a new snapshot or pointer movement the view's loop
+ * stops, even while an agent is active (which otherwise never settles); longer than any bolt, afterglow or float ease.
+ */
+export const IDLE_MS = 10 * 1000;
 
 /**
  * US-0426 FR5.2: true when nothing on the instrument changes from frame to frame: no layout ease or ring cross-fade
@@ -1244,23 +1417,35 @@ const WEDGES = 48;
  * US-0427 FR3.6: a tilted ring's picture, kept per ring texture and drawn again until the tilt, zoom, size or colours
  * change, so a still tilted view stamps its 192 clipped triangles once instead of every frame.
  */
-const RING_CACHE = new WeakMap();
+/**
+ * US-0428 FR3 (the 2026-12-08 trace: the flat ring's shadow was blurred every frame): the ring, its shadow included, is
+ * painted once per ring, view, size, scale and colour into a canvas and stamped each frame, flat or tilted.
+ * ponytail: at most RING_CAP (2: the ring and the one fading out) canvases of about 2 x 1.3 ring radii at device scale;
+ * the oldest is freed past that, and all of them by releaseSprites on a resize or when the view closes.
+ */
+const RING_CACHE = new Map();
+const RING_CAP = 2;
 
 function drawRing(ctx, ring, geo, themes, P, flat, tiltKey = '') {
-  if (flat) return paintRing(ctx, ring, geo, themes, P, true);
   // US-0427: built at the canvas's device pixels (the view's devicePixelRatio transform), so it is sharp on retina
-  const m = ctx.getTransform?.();
-  const s = typeof m?.a === 'number' ? Math.hypot(m.a, m.b) || 1 : 1;
-  const key = `${tiltKey}|${geo.ri}|${geo.ro}|${geo.zoom}|${s}|${themes.base.ring}|${themes.base.ink}`;
+  const s = deviceScale(ctx);
+  const key = `${flat ? 'flat' : tiltKey}|${geo.ri}|${geo.ro}|${geo.zoom}|${s}|${themes.base.ring}|${themes.base.ink}`;
   let hit = RING_CACHE.get(ring);
   if (hit?.key !== key) {
+    free(hit);
+    RING_CACHE.delete(ring);
     // the perspective brings the near side up to ~1.2x closer; the margin holds the shadow's blur and offset
     const half = Math.ceil((geo.ro + 40 * geo.zoom) * 1.3 + 60);
     const canvas = offscreen(Math.ceil(2 * half * s), Math.ceil(2 * half * s));
     const off = canvas.getContext('2d');
     off.scale(s, s);
     off.translate(half, half);
-    paintRing(off, ring, geo, themes, P, false);
+    paintRing(off, ring, geo, themes, P, flat);
+    if (RING_CACHE.size >= RING_CAP) {
+      const [oldRing, old] = RING_CACHE.entries().next().value;
+      free(old);
+      RING_CACHE.delete(oldRing);
+    }
     RING_CACHE.set(ring, (hit = { key, canvas, half }));
   }
   ctx.drawImage(hit.canvas, -hit.half, -hit.half, 2 * hit.half, 2 * hit.half);
@@ -1479,14 +1664,34 @@ export const SPARK_HZ = 2;
 const GLOW_HZ = 2.5;
 export const RESTRIKE_HZ = 2;
 
-/** US-0426 glow pass: a short white-hot run along a tendril (the leader, an energy packet), glowing in its own light. */
-function hotRun(ctx, pts, colour, alpha, width, glow) {
-  if (pts.length < 2) return;
-  ctx.shadowBlur = glow;
+/**
+ * US-0428 FR3 (the 2026-12-08 trace: per-frame shadowBlur strokes kept the GPU at 100% and its memory at 7-10 GB): a
+ * stroke's glow is two wider, faint strokes in the `halo` colour under it, added as light, instead of a blurred shadow.
+ * The halos have round joins, so the bolt's sharp corners make no long mitre spikes.
+ */
+function glowStroke(ctx, pts, colour, alpha, width, blur, halo = colour) {
+  if (blur > 0) {
+    const join = ctx.lineJoin;
+    ctx.lineJoin = 'round';
+    for (const [k, a] of [
+      [1.4, 0.16],
+      [0.6, 0.3]
+    ]) {
+      ctx.strokeStyle = rgba(halo, alpha * a);
+      ctx.lineWidth = width + blur * k;
+      strokePath(ctx, pts);
+    }
+    ctx.lineJoin = join;
+  }
   ctx.strokeStyle = rgba(colour, alpha);
   ctx.lineWidth = width;
   strokePath(ctx, pts);
-  ctx.shadowBlur = 0;
+}
+
+/** US-0426 glow pass: a short white-hot run along a tendril (the leader, an energy packet), glowing in the bolt's `rgb`. */
+function hotRun(ctx, pts, colour, alpha, width, glow, rgb) {
+  if (pts.length < 2) return;
+  glowStroke(ctx, pts, colour, alpha, width, glow, rgb);
 }
 
 /** A filled dot of radius r at p. */
@@ -1501,7 +1706,7 @@ const dot = (ctx, p, r) => {
  * cloud of glow in its colour, jagged forks, a glowing coloured body and a thin white-hot core; then a dot at its tip and
  * its faint sparks, which shimmer SPARK_HZ times a second with `time` (seconds; hold it at 0 for reduced motion). No
  * alpha above the `core` given (<= 0.8).
- * ponytail: about 34 gradient blobs and one blurred stroke per bolt, at most FLASH_CAP bolts; thin the blobs if a frame runs slow.
+ * ponytail: about 34 gradient blobs and a few haloed strokes per bolt, at most FLASH_CAP bolts; thin the blobs if a frame runs slow.
  */
 export function strokeBolt(
   ctx,
@@ -1510,7 +1715,7 @@ export function strokeBolt(
   { core, sparks = 0, width, glow, time = 0, head = false, surge = 1, impact = null, pulse = null, scale = 1, root = 0 }
 ) {
   ctx.globalCompositeOperation = 'lighter';
-  ctx.shadowColor = rgba(rgb, 1);
+  ctx.shadowBlur = 0; // US-0428: every glow below is drawn, none blurred
   const hot = towardWhite(rgb, 0.92);
   // `surge` (>= 1) is the return stroke: when the leader lands the whole channel flares, wider and brighter, then settles.
   const lit = Math.min(FLASH_ALPHA, core * surge);
@@ -1526,7 +1731,6 @@ export function strokeBolt(
   const blobs = [];
   for (let i = 1; i < pts.length; i += 2) blobs.push({ x: pts[i][0], y: pts[i][1], r: 0.5 + 1.6 * jit(i, 1) ** 2, a: 0.08 + 0.2 * jit(i, 2), k: i });
   for (const [k, b] of (bolt.blooms ?? []).entries()) blobs.push({ ...b, a: 0.3, k: k + 400 });
-  ctx.shadowBlur = 0;
   for (const b of blobs) {
     const r = glow * b.r * surge * (0.8 + 0.2 * flick(b.k));
     const a = Math.min(FLASH_ALPHA, core * b.a * surge * flick(b.k + 1));
@@ -1538,11 +1742,7 @@ export function strokeBolt(
   }
   // The forks: thin jagged side channels, fainter than the main one.
   for (const fork of bolt.forks ?? []) {
-    ctx.shadowBlur = glow * 0.6;
-    ctx.strokeStyle = rgba(rgb, Math.min(FLASH_ALPHA, core * 0.5 * surge));
-    ctx.lineWidth = Math.max(1, width * 0.6);
-    strokePath(ctx, fork);
-    ctx.shadowBlur = 0;
+    glowStroke(ctx, fork, rgb, Math.min(FLASH_ALPHA, core * 0.5 * surge), Math.max(1, width * 0.6), glow * 0.6);
     ctx.strokeStyle = rgba(hot, Math.min(FLASH_ALPHA, core * 0.6 * surge));
     ctx.lineWidth = Math.max(0.6, width * 0.25);
     strokePath(ctx, fork);
@@ -1564,43 +1764,31 @@ export function strokeBolt(
   // The channel itself: a coloured body with a tight glow hugging it, and a thin white-hot core on top; the root's
   // segments first, then the rest as one path from where the root ends (they share that point, so there is no seam).
   for (let i = 0; i < m; i++)
-    for (const [lineWidth, alpha, colour, blur] of layers((thick(i) + thick(i + 1)) / 2)) {
-      ctx.shadowBlur = blur;
-      ctx.strokeStyle = rgba(colour, alpha);
-      ctx.lineWidth = lineWidth;
-      strokePath(ctx, [pts[i], pts[i + 1]]);
-    }
-  if (m < pts.length - 1)
-    for (const [lineWidth, alpha, colour, blur] of layers(1)) {
-      ctx.shadowBlur = blur;
-      ctx.strokeStyle = rgba(colour, alpha);
-      ctx.lineWidth = lineWidth;
-      strokePath(ctx, pts.slice(m));
-    }
+    for (const [lineWidth, alpha, colour, blur] of layers((thick(i) + thick(i + 1)) / 2)) glowStroke(ctx, [pts[i], pts[i + 1]], colour, alpha, lineWidth, blur);
+  if (m < pts.length - 1) for (const [lineWidth, alpha, colour, blur] of layers(1)) glowStroke(ctx, pts.slice(m), colour, alpha, lineWidth, blur);
   const n = bolt.core.length - 1;
   // The leader: while the strike grows, its front tenth burns white-hot and thin, so the eye rides it out to the ring
   // (glow pass: thinner and shorter; the person's screenshot showed thick white worms).
-  if (head) hotRun(ctx, bolt.core.slice(Math.floor(n * 0.9)), hot, FLASH_ALPHA, width * 0.7, glow * 0.8);
+  if (head) hotRun(ctx, bolt.core.slice(Math.floor(n * 0.9)), hot, FLASH_ALPHA, width * 0.7, glow * 0.8, rgb);
   // An energy packet: a short, thin white-hot run travelling out along the living bolt, at share `pulse` of the way.
   if (pulse != null) {
     const [i0, i1] = [Math.max(0, Math.floor((pulse - 0.08) * n)), Math.min(n, Math.ceil(pulse * n))];
-    if (i1 > i0) hotRun(ctx, bolt.core.slice(i0, i1 + 1), hot, lit * 0.8, width * 0.5, glow * 0.6);
+    if (i1 > i0) hotRun(ctx, bolt.core.slice(i0, i1 + 1), hot, lit * 0.8, width * 0.5, glow * 0.6, rgb);
   }
   // The tip: a soft bloom and a bright dot. While the strike grows (`head`) it is white-hot and larger, so the eye
   // follows it out from the centre to the ring; once it lands it is the glowing dot on the file's mark.
   const tip = bolt.core.at(-1);
   const size = (width + 1.5) * (head ? 1.4 : 1);
-  ctx.shadowBlur = 0;
   ctx.fillStyle = radial(ctx, tip[0], tip[1], 0, tip[0], tip[1], size * 5, [
     [0, rgba(towardWhite(rgb, 0.5), 0.55 * core)],
     [0.35, rgba(rgb, 0.22 * core)],
     [1, rgba(rgb, 0)]
   ]);
   dot(ctx, tip, size * 5);
-  ctx.shadowBlur = glow * 1.5;
+  ctx.fillStyle = rgba(rgb, lit * 0.3); // US-0428: the dot's own glow, a faint wider disc in place of a blur
+  dot(ctx, tip, size + glow * 0.75);
   ctx.fillStyle = rgba(towardWhite(rgb, head ? 0.85 : 0.5), lit);
   dot(ctx, tip, size);
-  ctx.shadowBlur = 0;
   // The impact: when the strike lands, a shockwave ring spreads from the mark and fades (`impact` runs 0 to 1).
   if (impact != null) {
     const k = easeOut(impact);
@@ -1679,24 +1867,34 @@ export function strikeClock(ctx, scene, now) {
   // The person: "lightnings can not begin at the same time": new strikes queue in a stable order (touch time, then
   // file) and each starts at least STRIKE_GAP_MS after the latest start already on the clock, across all agents.
   let last = -Infinity;
-  for (const t of seen.values()) if (t > last) last = t; // US-0427 FR3.2: a loop, not a spread of the whole map
+  for (const t of seen.values()) if (t > last && t !== SKIPPED) last = t; // US-0427 FR3.2: a loop, not a spread of the whole map
   const fresh = [];
+  const live = new Set(); // the touches still in the window, so a skipped one is forgotten only once it has left it
   for (let i = recentFrom(scene.bundles, now, WORD_LIFE); i < scene.bundles.length; i++) {
-    const b = scene.bundles[i];
-    if (!seen.has(touchId(b))) fresh.push(b);
+    const id = touchId(scene.bundles[i]);
+    live.add(id);
+    if (!seen.has(id)) fresh.push(scene.bundles[i]);
   }
   fresh.sort((x, y) => x.at - y.at || (x.key < y.key ? -1 : x.key > y.key ? 1 : 0));
   for (const b of fresh) {
-    if (seen.has(touchId(b))) continue; // the same touch twice in one snapshot
-    last = Math.max(first ? b.at : Math.max(b.at, now), last + STRIKE_GAP_MS);
-    seen.set(touchId(b), last);
-    SHOWN.set(touchId(b), last);
+    const id = touchId(b);
+    if (seen.has(id)) continue; // the same touch twice in one snapshot
+    const from = first ? b.at : Math.max(b.at, now);
+    const next = Math.max(from, last + STRIKE_GAP_MS);
+    // US-0428: more touches than one per STRIKE_GAP_MS queued without end, each bolt further behind its touch until none
+    // showed at all (the person: "the first few lightnings appear okay, and then it slows down"). A strike that would
+    // wait more than STRIKE_LAG_MS is skipped: no bolt, no flare, and no slot among the live links.
+    const at = next - from > STRIKE_LAG_MS ? SKIPPED : (last = next);
+    seen.set(id, at);
+    SHOWN.set(id, at);
   }
-  for (const map of [seen, SHOWN]) for (const [k, t] of map) if (now - t > WORD_LIFE + HIT_LINGER_MS) map.delete(k);
+  for (const map of [seen, SHOWN]) for (const [k, t] of map) if (t === SKIPPED ? !live.has(k) : now - t > WORD_LIFE + HIT_LINGER_MS) map.delete(k);
   return (t) => seen.get(touchId(t)) ?? t.at;
 }
 const SHOWN = new Map(); // touch id -> when a view first drew its strike
 export const STRIKE_GAP_MS = 120; // no two strikes start closer together than this
+export const STRIKE_LAG_MS = 1000; // US-0428: a strike starts at most this long after its touch shows, or is skipped
+const SKIPPED = Infinity; // the strike clock's time for a skipped strike: it never starts
 const touchId = (t) => `${t.word}:${t.key}:${t.at}`;
 
 /** US-0426 glow pass: when the strike of file `f`'s latest touch started, by the strike clock `start`; its touch time else. */
@@ -1799,11 +1997,20 @@ export function boltStyle(kind) {
  * US-0426 FR3.4: the latest touch of each agent on each file in the last 4 s, newest first, at most FLASH_CAP.
  * US-0427 FR3.2: read from the scene's per-link latest touches, so it costs the number of links, not of touches.
  * ponytail: a link whose latest touch is still in the future shows no older one; only a test clock runs behind a snapshot.
+ * US-0428: ranked by when its strike started on the strike clock `start`, and only once it has: a strike still queued
+ * (STRIKE_GAP_MS) or skipped (STRIKE_LAG_MS) draws nothing, so it no longer takes the place of one that is showing. Before,
+ * under a steady stream the FLASH_CAP newest touches were all still queued and no bolt was drawn at all.
  */
-function liveLinks(scene, now) {
+function liveLinks(scene, now, start = (t) => t.at) {
   const live = [];
-  for (const b of scene.lastByLink?.values() ?? []) if (b.at <= now && now - b.at < WORD_LIFE) live.push([`${b.word}:${b.key}`, b]);
-  return live.sort((x, y) => y[1].at - x[1].at).slice(0, FLASH_CAP);
+  for (const b of scene.lastByLink?.values() ?? []) {
+    const at = b.at <= now && now - b.at < WORD_LIFE ? start(b) : Infinity;
+    if (at <= now) live.push([`${b.word}:${b.key}`, b, at]);
+  }
+  return live
+    .sort((x, y) => y[2] - x[2])
+    .slice(0, FLASH_CAP)
+    .map(([key, b]) => [key, b]);
 }
 
 /**
@@ -1989,20 +2196,27 @@ function drawAsteroids(ctx, scene, ring, geo, themes, now, P) {
     const c = bend(b.a1, geo.ri);
     const [hx, hy, s] = P(...at(a, c, end, q)); // US-0424 FR2.2: the flight, the tail and the rock through the projection
     const head = [hx, hy];
-    // The tail: glowing dots behind the rock, smaller and dimmer further back.
-    ctx.shadowColor = rgba(rgb, 1);
+    // The tail: glowing dots behind the rock, smaller and dimmer further back; US-0428: each glow is a faint wider disc
+    // under the dot, not a blur.
     for (let i = 1; i <= 5; i++) {
       const [x, y] = xy(P, at(a, c, end, Math.max(0, q - i * 0.03)));
-      ctx.shadowBlur = 8;
-      ctx.fillStyle = rgba(rgb, 0.5 * (1 - i / 6));
-      ctx.beginPath();
-      ctx.arc(x, y, 2.5 * (1 - i / 7) * s, 0, TAU);
-      ctx.fill();
+      const [alpha, r] = [0.5 * (1 - i / 6), 2.5 * (1 - i / 7) * s];
+      ctx.fillStyle = rgba(rgb, alpha * 0.3);
+      dot(ctx, [x, y], r + 4);
+      ctx.fillStyle = rgba(rgb, alpha);
+      dot(ctx, [x, y], r);
     }
     // The rock: an irregular outline of curved segments around the head, turning as it flies.
     const spin = age / 150 + b.t0;
     const seed = strHash(`${b.at}${b.word}`);
-    ctx.shadowBlur = 14;
+    // US-0428: the rock's glow is two faint wider discs under it, not a blur
+    for (const [r, alpha] of [
+      [5 * s + 8, 0.12],
+      [4 * s + 4, 0.22]
+    ]) {
+      ctx.fillStyle = rgba(rgb, alpha);
+      dot(ctx, head, r);
+    }
     ctx.fillStyle = rgba(rgb, 1);
     ctx.beginPath();
     const corners = 6;
@@ -2056,13 +2270,26 @@ function sphereMeasure(ctx) {
 /**
  * One frame. `now` is in milliseconds; with motion off (NFR3) nothing flies or pulses and the cloud stands still.
  * Returns the placed words, for hit-testing.
+ * US-0428 FR3: `sprites` stamps sphere names and resting marks from cached sprites (the view turns it on; off, the
+ * direct drawing, the same picture, which the older tests read call by call).
  */
-export function drawFrame(ctx, scene, ring, geo, themes, now, { motion, hover, tilt = {}, view = NO_VIEW, display = null, fade = null, prev = [] } = {}) {
+export function drawFrame(
+  ctx,
+  scene,
+  ring,
+  geo,
+  themes,
+  now,
+  { motion, hover, tilt = {}, view = NO_VIEW, display = null, fade = null, prev = [], sprites = false, lowFx = false } = {}
+) {
   const t = now / 1000;
   const given = scene; // isSettled is handed the scene the view knows, not the eased copy
   if (display && now - display.t0 < LAYOUT_EASE_MS) scene = withAngles(scene, layoutAt(display, now)); // US-0426 FR1.1
+  // glow pass: one strike clock per frame (from the frame that first shows each strike) for the bolts and their dots; set
+  // before the live links, so a strike skipped this frame (STRIKE_LAG_MS) takes no link's place
+  const start = motion ? strikeClock(ctx, scene, now) : (t) => t.at;
   // US-0427 FR3.2: the frame's live links and whether anything is going on, worked out once for the whole frame
-  const links = liveLinks(scene, now);
+  const links = liveLinks(scene, now, start);
   const isBusy = busy(scene, now, links);
   const brackets = geo;
   // US-0421 FR2: zoom moves and spreads the geometry only; text, marks and the callout keep their size on screen.
@@ -2118,19 +2345,23 @@ export function drawFrame(ctx, scene, ring, geo, themes, now, { motion, hover, t
   ctx.globalAlpha = k;
   drawRing(ctx, ring, geo, themes, P, flat, tiltKey); // US-0419: with a soft instrument shadow for depth
   ctx.globalAlpha = 1;
-  // glow pass: one strike clock per frame (from the frame that first shows each strike) for the bolts and their dots
-  const start = motion ? strikeClock(ctx, scene, now) : (t) => t.at;
-  drawMarks(ctx, scene.files, now, geo, themes, P, motion, (f) => fileStrike(scene, f, start));
+  drawMarks(ctx, scene.files, now, geo, themes, P, motion, (f) => fileStrike(scene, f, start), sprites);
   if (motion && links.length) drawPulse(ctx, geo, themes, t, Math.min(1, links.length / FLASH_CAP), P);
   drawFileNames(ctx, scene.files, now, geo, themes, P);
-  const buildUps = drawLinks(ctx, links, placed, geo, themes, now, motion, P, start); // US-0424 FR7.1: still bolts under reduced motion
+  // US-0428 option 3: with `lowFx` the bolts, build-ups, asteroids and flashes are drawn at device scale 1 into one effects
+  // layer, stamped twice (under the spheres, then over them) so the stacking order stays; under reduced motion, as before
+  const fx = lowFx && motion ? effectsLayer(geo, ox, oy) : null;
+  const buildUps = drawLinks(fx ?? ctx, links, placed, geo, themes, now, motion, P, start); // US-0424 FR7.1: still bolts under reduced motion
+  if (fx) stampEffects(ctx, fx, geo, ox, oy);
   // US-0426 glow pass: the main agent is drawn last, on top of the cluster.
-  for (const s of [...placed].sort((p, q) => Number(Boolean(p.main)) - Number(Boolean(q.main)))) drawSphere(ctx, s, themes, now, motion, P, geo.zoom, tilt);
+  for (const s of [...placed].sort((p, q) => Number(Boolean(p.main)) - Number(Boolean(q.main))))
+    drawSphere(ctx, s, themes, now, motion, P, geo.zoom, tilt, sprites);
   // glow pass: the build-ups and launch flashes go over the spheres (under them, the edge washed them out: "I do not see
   // any build up effect")
   for (const draw of buildUps) draw();
-  if (motion) drawAsteroids(ctx, scene, ring, geo, themes, now, P);
-  if (motion) drawFlashes(ctx, scene, placed, geo, themes, now, P); // US-0422 FR9, FR10: none under reduced motion
+  if (motion) drawAsteroids(fx ?? ctx, scene, ring, geo, themes, now, P);
+  if (motion) drawFlashes(fx ?? ctx, scene, placed, geo, themes, now, P); // US-0422 FR9, FR10: none under reduced motion
+  if (fx) stampEffects(ctx, fx, geo, ox, oy);
   ctx.restore();
   if (hover) {
     const anchorAt = hover.at ?? [Math.cos(hover.angle) * geo.ri, Math.sin(hover.angle) * geo.ri];
