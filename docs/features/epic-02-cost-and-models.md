@@ -8,7 +8,7 @@
 
 **Stories:** US-0201, US-0202, US-0203, US-0204, US-0205, US-0206, US-0207, US-0208, US-0209, US-0210, US-0211, US-0212, US-0213, US-0214, US-0215, US-0216, US-0217
 
-**Status (2026-12-08):** ✅ US-0201–US-0205 and US-0207 released (v0.2.0–v0.2.4; CSV export in US-0203 deferred). ➡️ US-0206 moved to US-0904. ✅ US-0208 released in v0.2.7. ✅ US-0209 released in v0.2.8. ✅ US-0212 released in v0.2.9. ✅ US-0210 released in v0.2.9. ✅ US-0211 released in v0.2.9. ✅ US-0213 released in v0.2.9. ✅ US-0214 released in v0.2.9. ✅ US-0215 released in v0.2.10. 📋 US-0216 planned, for v0.4.4. 📋 US-0217 planned. Each story names its release.
+**Status (2026-12-08):** ✅ US-0201–US-0205 and US-0207 released (v0.2.0–v0.2.4; CSV export in US-0203 deferred). ➡️ US-0206 moved to US-0904. ✅ US-0208 released in v0.2.7. ✅ US-0209 released in v0.2.8. ✅ US-0212 released in v0.2.9. ✅ US-0210 released in v0.2.9. ✅ US-0211 released in v0.2.9. ✅ US-0213 released in v0.2.9. ✅ US-0214 released in v0.2.9. ✅ US-0215 released in v0.2.10. 🚧 US-0216 in progress, for v0.4.4. 📋 US-0217 planned. Each story names its release.
 
 ---
 
@@ -308,21 +308,21 @@ The key format of `workflows` was confirmed during requirements analysis (see ab
 - **Notes:** Decided 2026-11-17: a rebuilt history is not saved as readings in `.thadeus/tokens/`; the transcripts stay the source, and nothing is written for a past intent. Decided 2026-11-17: comparing several intents side by side is a later story, not part of this one. Transcripts are local to the machine that ran the work: a teammate's intent has the ledger totals only (see US-0209).
 - **Dependencies:** US-0208, US-0209
 
-**US-0216: See which large files the agents read again and again** 📋 Planned, for v0.4.4
+**US-0216: See which large files the agents read again and again** 🚧 In progress, for v0.4.4 (intent `261208-large-reads`)
 - As a **developer paying for AI-DLC runs**, in order to **know whether large file reads waste tokens before anything is changed to stop them**, I would like **the token view to show which large files the agents read in full, how often, and roughly what those reads cost**.
 - **Epic:** EPIC-02
 - **Priority:** Medium
 - **Complexity:** Medium
 - **Background:** Suggested 2026-12-03 after looking at Spotify's `portal-ai-plugins` (its `shunt` plugin blocks full reads of files over 350 lines and sends them to a cheaper model, and reports 82–94% fewer tokens in Claude's context). That plugin only works with Spotify Portal, so we do not adopt it. The idea is still worth checking, but against our own data first: cache reads of long contexts are already the largest part of this repo's cost.
 - **Acceptance Criteria:**
-  - [ ] **Given** an intent with transcripts on this machine, **when** I open its token view, **then** a "Large reads" list shows each file read in full that has more lines than a threshold (default 350), with how many times it was read, by which agents (the main session or the subagent's type), and its estimated tokens: the file's size in bytes divided by 4, times the number of full reads.
+  - [ ] **Given** an intent with transcripts on this machine, **when** I open its token view, **then** a "Large reads" list shows each file read in full that has more lines than a threshold (default 350), with how many times it was read and its estimated tokens: the file's size in bytes divided by 4, times the number of full reads.
   - [ ] Reads that use an offset or a limit are not counted as full reads.
   - [ ] The threshold is fixed at 350 lines in this story; making it a setting is left to US-0217.
   - [ ] The list is sorted by estimated tokens, the largest first, and says in one sentence that the tokens are an estimate from the file's size.
   - [ ] **Given** no transcripts on this machine, **then** the list says so in one sentence. It never shows an empty list as if no large reads happened.
   - [ ] Reading writes nothing in `aidlc/` or `.thadeus/`.
   - [ ] Every text goes through `t()` in Swedish and English, in the LCARS look.
-- **Notes:** Read from the same transcripts as US-0215. The result decides whether US-0217 is worth building.
+- **Notes:** Read from the same transcripts as US-0215. The result decides whether US-0217 is worth building. Decided 2026-12-08: the list covers live and finished intents, shows 20 rows per page and is loaded only when its section is opened; only the main session's reads are counted, so "by which agents" is dropped from this story and left as later work together with subagent reads; line count and size come from the read in the transcript.
 - **Dependencies:** US-0215
 
 **US-0217: Opt-in guard against large full-file reads** 📋 Planned
