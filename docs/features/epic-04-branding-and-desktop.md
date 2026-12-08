@@ -8,7 +8,7 @@
 
 **Stories:** US-0401, US-0402, US-0403, US-0404, US-0405, US-0406, US-0407, US-0408, US-0409, US-0410, US-0411, US-0412, US-0413, US-0414, US-0415, US-0416, US-0417, US-0418, US-0419, US-0420, US-0421, US-0422, US-0423, US-0424, US-0425, US-0426, US-0427, US-0428, US-0429
 
-**Status (2026-12-08):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. ✅ US-0421 and US-0422 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0423 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0424 released in v0.3.40. ✅ US-0425 released in v0.3.41. Each story names its release. ✅ US-0426 released in v0.4.2. ✅ US-0427 released in v0.4.3. ✅ US-0428 done, for v0.4.4. 📋 US-0429 planned, for v0.4.4.
+**Status (2026-12-08):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. ✅ US-0421 and US-0422 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0423 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0424 released in v0.3.40. ✅ US-0425 released in v0.3.41. Each story names its release. ✅ US-0426 released in v0.4.2. ✅ US-0427 released in v0.4.3. ✅ US-0428 done, for v0.4.4. 🚧 US-0429 in progress, for v0.4.4.
 
 ---
 
@@ -614,7 +614,7 @@
 - **Notes:** Start from `scripts/perf.mjs --only astrometrics-heavy` (US-0427) and Chrome DevTools performance traces through Playwright or `contentTracing`. Candidates to rule in or out: main-process touch handling and IPC volume, React re-renders around `PulseView`, canvas fill rate at retina scale.
 - **Dependencies:** US-0427
 
-**US-0429: The whole app stays fast and light, with Astrometrics as the first proof** 📋 Planned, for v0.4.4
+**US-0429: The whole app stays fast and light, with Astrometrics as the first proof** 🚧 In progress, for v0.4.4 (intent `261208-app-perf-budgets`)
 - As a **developer who keeps THADEUS open all day next to my agents**, in order to **trust that the app never slows down my machine or itself**, I would like **the app's performance measured across every view, held to written budgets, and checked on every pull request, starting with Astrometrics**.
 - **Epic:** EPIC-04
 - **Priority:** Highest
