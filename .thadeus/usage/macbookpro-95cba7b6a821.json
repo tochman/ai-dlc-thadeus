@@ -27382,6 +27382,100 @@
           }
         }
       }
+    },
+    "01a254bd-d4bc-7fc6-8f8c-99c52972e9b0": {
+      "totals": {
+        "usd": 1.4738616,
+        "tokens": {
+          "input": 50,
+          "output": 5876,
+          "cacheCreate5m": 41070,
+          "cacheCreate1h": 52256,
+          "cacheRead": 3663718
+        }
+      },
+      "byStage": {
+        "requirements-analysis": {
+          "totals": {
+            "usd": 1.4738616,
+            "tokens": {
+              "input": 50,
+              "output": 5876,
+              "cacheCreate5m": 41070,
+              "cacheCreate1h": 52256,
+              "cacheRead": 3663718
+            }
+          },
+          "byModel": {
+            "opus-5-5": {
+              "usd": 1.4738616,
+              "tokens": {
+                "input": 50,
+                "output": 5876,
+                "cacheCreate5m": 41070,
+                "cacheCreate1h": 52256,
+                "cacheRead": 3663718
+              }
+            }
+          },
+          "byAgent": {
+            "main": {
+              "usd": 1.22758,
+              "tokens": {
+                "input": 42,
+                "output": 4784,
+                "cacheCreate5m": 0,
+                "cacheCreate1h": 52256,
+                "cacheRead": 3568420
+              }
+            },
+            "Explore": {
+              "usd": 0.24628160000000004,
+              "tokens": {
+                "input": 8,
+                "output": 1092,
+                "cacheCreate5m": 41070,
+                "cacheCreate1h": 0,
+                "cacheRead": 95298
+              }
+            }
+          }
+        }
+      },
+      "byModel": {
+        "opus-5-5": {
+          "usd": 1.4738616,
+          "tokens": {
+            "input": 50,
+            "output": 5876,
+            "cacheCreate5m": 41070,
+            "cacheCreate1h": 52256,
+            "cacheRead": 3663718
+          }
+        }
+      },
+      "byAgent": {
+        "main": {
+          "usd": 1.22758,
+          "tokens": {
+            "input": 42,
+            "output": 4784,
+            "cacheCreate5m": 0,
+            "cacheCreate1h": 52256,
+            "cacheRead": 3568420
+          }
+        },
+        "Explore": {
+          "usd": 0.24628160000000004,
+          "tokens": {
+            "input": 8,
+            "output": 1092,
+            "cacheCreate5m": 41070,
+            "cacheCreate1h": 0,
+            "cacheRead": 95298
+          }
+        }
+      }
     }
   }
 }
