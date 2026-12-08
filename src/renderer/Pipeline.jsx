@@ -10,6 +10,7 @@ import { t as translate } from '../shared/i18n.js';
 import { stageRuns } from '../shared/planChange.js';
 import Tooltip from './Tooltip.jsx';
 import GoBackDialog, { jumpNotice } from './GoBackDialog.jsx';
+import { memoByValue } from './memoByValue.js';
 import { useAgentAvailability } from './useAgentAvailability.js';
 
 const filesForStage = (groups, slug) => groups.filter((g) => g.dir === slug || g.dir.endsWith(`/${slug}`));
@@ -244,7 +245,7 @@ function useStageEffects(pipeline) {
  * US-0511: `goBackIntent` is the project's active intent when this pipeline is it, in flight and not parked; else null.
  * ponytail: another intent offers no Go back here, since the line would jump the active one; Resume switches first.
  */
-export default function Pipeline({ pipeline, files, hasGraph, onOpenFile, cost, goBackIntent = null, events = [] }) {
+function Pipeline({ pipeline, files, hasGraph, onOpenFile, cost, goBackIntent = null, events = [] }) {
   const { t } = useTranslation();
   const [openSlug, setOpenSlug] = useState(null);
   const [showSkipped, setShowSkipped] = useState(false);
@@ -351,3 +352,6 @@ export default function Pipeline({ pipeline, files, hasGraph, onOpenFile, cost, 
     </div>
   );
 }
+
+/** US-0428: re-rendered only when its data changes, not on every list or cost refresh. */
+export default memoByValue(Pipeline);

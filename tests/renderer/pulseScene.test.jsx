@@ -105,6 +105,27 @@ beforeAll(() => {
 });
 
 const count = (ctx, name) => ctx.calls.filter((c) => c[0] === name).length;
+// US-0428: the ring is painted once into its own canvas (flat or tilted) and stamped centred on the ring each frame;
+// glow blobs and sprites are stamped elsewhere and are far smaller, so a centred stamp over 100 px a side is the ring.
+const ringStamps = (ctx) => ctx.calls.filter((c) => c[0] === 'drawImage' && c[2] === c[3] && c[2] < -100 && c[4] === -2 * c[2]);
+/** Runs `fn` and returns every offscreen context made meanwhile. */
+const offscreens = (fn) => {
+  const made = [];
+  const own = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function () {
+    const c = own.call(this);
+    made.push(c);
+    return c;
+  };
+  try {
+    fn();
+  } finally {
+    HTMLCanvasElement.prototype.getContext = own;
+  }
+  return made;
+};
+/** The offscreen contexts a ring picture was built in: each is translated to its centre, more than 100 px in. */
+const ringBuilds = (made) => made.filter((c) => c.calls.some((k) => k[0] === 'translate' && k[1] === k[2] && k[1] > 100));
 const MIN = 60000;
 const NOW = 10 * MIN;
 
@@ -325,9 +346,12 @@ describe('drawing a frame with the vendored modules', () => {
     const scene = buildScene(SNAP, { name });
     const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
     const ctx = stubCtx();
-    drawFrame(ctx, scene, ring, geo, theme, NOW, { motion: true });
-    drawFrame(ctx, scene, ring, geo, theme, NOW + 16, { motion: true });
-    expect(count(ctx, 'drawImage')).toBe(2);
+    const made = offscreens(() => {
+      drawFrame(ctx, scene, ring, geo, theme, NOW, { motion: true });
+      drawFrame(ctx, scene, ring, geo, theme, NOW + 16, { motion: true });
+    });
+    expect(ringBuilds(made)).toHaveLength(1); // US-0428: painted once, its shadow included ...
+    expect(ringStamps(ctx)).toHaveLength(2); // ... and stamped once per frame
     expect(count(ctx, 'arc')).toBeGreaterThan(0); // the file marks
   });
 
@@ -344,18 +368,10 @@ describe('drawing a frame with the vendored modules', () => {
     const scene = buildScene(SNAP, { name });
     const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
     // US-0427 FR3.6: a tilted ring is stamped into a cached canvas, then that canvas is drawn once
-    const made = [];
-    const own = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function () {
-      const c = own.call(this);
-      made.push(c);
-      return c;
-    };
     const main = stubCtx();
-    drawFrame(main, scene, ring, geo, theme, NOW, { motion: false, tilt: { yaw: 20, pitch: -10 } });
-    HTMLCanvasElement.prototype.getContext = own;
+    const made = ringBuilds(offscreens(() => drawFrame(main, scene, ring, geo, theme, NOW, { motion: false, tilt: { yaw: 20, pitch: -10 } })));
     expect(made).toHaveLength(1);
-    expect(count(main, 'drawImage')).toBe(1);
+    expect(ringStamps(main)).toHaveLength(1);
     const tilted = made[0];
     const stamps = count(tilted, 'drawImage');
     expect(stamps).toBeGreaterThan(1);
@@ -369,16 +385,13 @@ describe('drawing a frame with the vendored modules', () => {
     }
     expect(clippedStamps).toBe(stamps);
     expect(tilted.calls.filter((call) => call[0] === 'transform').every((call) => call[1] !== 1 || call[2] !== 0)).toBe(true);
+    // US-0428: flat, the ring is cached too (its shadow was blurred every frame), drawn as it is: no mesh, no clip
     const flat = stubCtx();
-    HTMLCanvasElement.prototype.getContext = function () {
-      const c = own.call(this);
-      made.push(c);
-      return c;
-    };
-    drawFrame(flat, scene, ring, geo, theme, NOW, { motion: false });
-    HTMLCanvasElement.prototype.getContext = own;
-    expect(count(flat, 'drawImage')).toBe(1); // flat: the ring drawn once, as it is
-    expect(made).toHaveLength(1); // and no cached canvas made for it
+    const flatMade = ringBuilds(offscreens(() => drawFrame(flat, scene, ring, geo, theme, NOW, { motion: false })));
+    expect(flatMade).toHaveLength(1);
+    expect(count(flatMade[0], 'clip')).toBe(0);
+    expect(count(flatMade[0], 'transform')).toBe(0);
+    expect(ringStamps(flat)).toHaveLength(1);
   });
 
   it('hit-tests the same file after the view tilt is inverted', () => {
@@ -463,9 +476,9 @@ describe('drawing a frame with the vendored modules', () => {
     const flat = stubCtx();
     drawFrame(flat, scene, ring, geo, theme, NOW, { motion: false });
     const zoomed = stubCtx();
-    drawFrame(zoomed, scene, ring, geo, theme, NOW, { motion: false, view: { zoom: 2, pan: { x: 30, y: -20 } } });
+    const [built] = ringBuilds(offscreens(() => drawFrame(zoomed, scene, ring, geo, theme, NOW, { motion: false, view: { zoom: 2, pan: { x: 30, y: -20 } } })));
     expect(zoomed.calls.find((c) => c[0] === 'translate').slice(1)).toEqual([geo.cx + 30, geo.cy - 20]);
-    expect(zoomed.calls.some((c) => c[0] === 'scale' && c[1] === 2 && c[2] === 2)).toBe(true);
+    expect(built.calls.some((c) => c[0] === 'scale' && c[1] === 2 && c[2] === 2)).toBe(true); // US-0428: the ring picture is built zoomed
     const fonts = (ctx) => ctx.calls.filter((c) => c[0] === 'fillText').length;
     expect(fonts(zoomed)).toBe(fonts(flat));
   });
@@ -477,7 +490,7 @@ describe('drawing a frame with the vendored modules', () => {
     drawFrame(ctx, scene, ring, geo, theme, NOW - 500, { motion: false });
     expect(strokes(ctx).filter((s) => s.pts.length >= 30).length).toBeGreaterThan(0);
     expect(filledCurves(ctx)).toBe(0); // no asteroid rock (a filled curved path); bolts are stroked curves
-    expect(count(ctx, 'drawImage')).toBe(1);
+    expect(ringStamps(ctx)).toHaveLength(1); // the ring once; no flash or effects layer stamped over it
   });
 
   it('draws a hover callout with its title and lines (FR8.1)', () => {
@@ -908,9 +921,12 @@ describe('Astrometrics fourth pass (US-0425)', () => {
     const scene = buildScene(SNAP, { name });
     const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
     const ctx = stubCtx();
-    drawFrame(ctx, scene, ring, geo, theme, NOW, { motion: false, view: { zoom: clampZoom(0.2), pan: { x: 0, y: 0 } } });
+    const [built] = ringBuilds(
+      offscreens(() => drawFrame(ctx, scene, ring, geo, theme, NOW, { motion: false, view: { zoom: clampZoom(0.2), pan: { x: 0, y: 0 } } }))
+    );
     expect(ctx.calls.find((c) => c[0] === 'translate').slice(1)).toEqual([geo.cx, geo.cy]);
-    expect(ctx.calls.some((c) => c[0] === 'scale' && c[1] === 0.5 && c[2] === 0.5)).toBe(true);
+    expect(built.calls.some((c) => c[0] === 'scale' && c[1] === 0.5 && c[2] === 0.5)).toBe(true); // US-0428: in the cached ring picture
+    expect(ringStamps(ctx)).toHaveLength(1);
   });
 
   // FR1: the sideways offset of each point from the straight line from-to.
@@ -1006,15 +1022,18 @@ describe('Astrometrics fourth pass (US-0425)', () => {
       if (c[0].startsWith('=')) state[c[0].slice(1)] = c[1];
       if (c[0] === 'beginPath') arc = null;
       if (c[0] === 'arc') arc = c;
-      if (c[0] === 'fill' && arc) out.push({ ...state, x: arc[1], y: arc[2], alpha: Number(/,([\d.]+)\)$/.exec(state.fillStyle)?.[1]) });
+      if (c[0] === 'fill' && arc) out.push({ ...state, x: arc[1], y: arc[2], r: arc[3], alpha: Number(/,([\d.]+)\)$/.exec(state.fillStyle)?.[1]) });
     }
     return out;
   };
 
+  // US-0428: a glow blob is a cached sprite stamped as drawImage(sprite, x - r, y - r, 2r, 2r); its radius is half the width.
+  const blobRadii = (ctx) => ctx.calls.filter((c) => c[0] === 'drawImage').map((c) => c[4] / 2);
+
   // US-0426 FR3 glow pass replaces "never shadowBlur"; the person: the glow "is too regular, it needs to be more distorted".
-  it('glows with a mottled cloud of uneven blobs, then a glowing body and a thin near-white core, never above 0.8 alpha (FR2, US-0426 FR3)', () => {
+  // US-0428: the glow is drawn, never blurred: stamped blobs (at most 12 a bolt) and two faint wider halo strokes.
+  it('glows with a mottled cloud of uneven blobs, then a haloed body and a thin near-white core, never above 0.8 alpha (FR2, US-0426 FR3, US-0428)', () => {
     const bolt = boltPath(5, [0, 0], [200, 50]);
-    const full = (ctx) => strokeStates(ctx).slice(-2);
     for (const kind of ['write', 'tokens']) {
       const ctx = stubCtx();
       const style = boltStyle(kind);
@@ -1022,44 +1041,53 @@ describe('Astrometrics fourth pass (US-0425)', () => {
       const all = strokeStates(ctx);
       expect(all.every((s) => s.globalCompositeOperation === 'lighter')).toBe(true);
       for (const s of all) expect(s.alpha).toBeLessThanOrEqual(0.8);
-      const blobs = ctx.calls.filter((c) => c[0] === 'createRadialGradient').map((c) => c[6]);
-      expect(blobs.length).toBeGreaterThan(20); // a cloud of blobs along the channel ...
+      const blobs = blobRadii(ctx);
+      expect(blobs.length).toBeGreaterThanOrEqual(6); // a cloud of blobs along the channel ...
+      expect(blobs.length).toBeLessThanOrEqual(12 + (bolt.blooms?.length ?? 0)); // ... thinned to a bounded number
       expect(Math.max(...blobs)).toBeGreaterThan(2 * Math.min(...blobs)); // ... of uneven size
-      expect(full(ctx)[0].shadowBlur).toBeGreaterThan(0); // a tight glow hugs the body
-      const [body, core] = full(ctx);
+      expect(ctx.calls.filter((c) => c[0] === '=shadowBlur').every((c) => c[1] === 0)).toBe(true); // nothing blurred
+      const [halo1, halo2, body, core] = all.slice(-4);
+      for (const halo of [halo1, halo2]) {
+        expect(halo.lineJoin).toBe('round'); // no mitre spikes at the bolt's corners
+        expect(halo.lineWidth).toBeGreaterThan(body.lineWidth); // a glow hugs the body ...
+        expect(halo.alpha).toBeLessThan(body.alpha); // ... fainter than it
+      }
       expect(body.strokeStyle.startsWith('rgba(200,100,50,')).toBe(true);
       expect(body.lineWidth).toBeGreaterThan(core.lineWidth);
       const [r, g, b] = /rgba\((\d+),(\d+),(\d+),/.exec(core.strokeStyle).slice(1).map(Number);
       expect(Math.min(r, g, b)).toBeGreaterThanOrEqual(200); // a near-white core
       expect(count(ctx, 'quadraticCurveTo')).toBe(0); // straight segments, sharp corners
       expect(ctx.calls.at(-1)).toEqual(['=globalCompositeOperation', 'source-over']);
-      expect(ctx.calls.filter((c) => c[0] === '=shadowBlur').at(-1)[1]).toBe(0);
     }
     const haloMax = (kind) => {
       const ctx = stubCtx();
       const st = boltStyle(kind);
       strokeBolt(ctx, bolt, '200,100,50', { core: st.alpha, width: st.width, glow: st.glow });
-      return Math.max(...ctx.calls.filter((c) => c[0] === 'createRadialGradient').map((c) => c[6]));
+      return Math.max(...blobRadii(ctx));
     };
     expect(haloMax('write')).toBeGreaterThan(haloMax('tokens'));
     const at = (time) => {
       const ctx = stubCtx();
       strokeBolt(ctx, bolt, '200,100,50', { core: 0.8, width: 3, glow: 16, time });
-      return ctx.calls.filter((c) => c[0] === 'createRadialGradient').map((c) => c[6]);
+      return blobRadii(ctx);
     };
     expect(at(0)).not.toEqual(at(0.15)); // the cloud flickers
   });
 
   // US-0426 FR3 glow pass replaces the stroked forks: a glowing dot at the tip and faint sparks along the curve.
-  it('ends in a glowing dot at its tip and scatters faint sparks along the curve, near it (US-0426 FR3)', () => {
+  it('ends in a glowing dot at its tip and scatters faint sparks along the curve, near it (US-0426 FR3, US-0428)', () => {
     const bolt = boltPath(5, [0, 0], [200, 50]);
     const ctx = stubCtx();
     strokeBolt(ctx, bolt, '200,100,50', { core: 0.8, sparks: 0.4, width: 2.5, glow: 14 });
     const dots = fillStates(ctx).filter((d) => typeof d.fillStyle === 'string'); // the tip's soft bloom is a gradient
-    expect(dots).toHaveLength(1 + bolt.sparks.length);
-    const [tip, ...sparks] = dots;
+    expect(dots).toHaveLength(2 + bolt.sparks.length);
+    const [halo, tip, ...sparks] = dots;
     expect([tip.x, tip.y]).toEqual(bolt.core.at(-1));
-    expect(tip.shadowBlur).toBeGreaterThan(0);
+    // US-0428: the dot's glow is a faint wider disc under it, not a blur
+    expect([halo.x, halo.y]).toEqual(bolt.core.at(-1));
+    expect(halo.r).toBeGreaterThan(tip.r);
+    expect(halo.alpha).toBeLessThan(tip.alpha);
+    expect(tip.shadowBlur).toBe(0);
     for (const s of sparks) {
       expect(s.alpha).toBeLessThan(tip.alpha);
       expect(Math.min(...bolt.core.map((p) => Math.hypot(p[0] - s.x, p[1] - s.y)))).toBeLessThan(12);
@@ -1130,7 +1158,8 @@ describe('Astrometrics fourth pass (US-0425)', () => {
     const ctx = stubCtx();
     drawFrame(ctx, scene, ring, geo, theme, NOW - 500, { motion: false });
     const ends = Object.groupBy(boltStrokes(ctx), (s) => String(s.pts.at(-1)));
-    expect(Object.values(ends).every((g) => g.length === 2)).toBe(true); // glow pass: the full-length body and core; the glow is filled blobs
+    // US-0428: the full-length body with its two halo strokes, and the core; the rest of the glow is stamped blobs
+    expect(Object.values(ends).every((g) => g.length === 4)).toBe(true);
     expect(Object.keys(ends)).toHaveLength(3); // main: src/a.js and src/gone.js; Unattributed: outside
   });
 
@@ -1242,16 +1271,31 @@ describe('Astrometrics fifth pass (US-0426)', () => {
 
   it('cross-fades the old ring picture into the new one, alphas adding to 1, then draws only the new one (FR1.2)', () => {
     const scene = buildScene(SNAP, { name });
-    const seen = [];
-    const ringOf = (id) => ({ draw: (c) => seen.push([id, c.globalAlpha ?? 1]), flash() {} });
-    const fade = { ring: ringOf('old'), t0: NOW };
-    drawFrame(stubCtx(), scene, ringOf('new'), geo5, theme5, NOW + LAYOUT_EASE_MS / 4, { motion: true, fade });
-    const alpha = Object.fromEntries(seen);
-    expect(alpha.old + alpha.new).toBeCloseTo(1);
-    expect(alpha.old).toBeGreaterThan(alpha.new);
-    seen.length = 0;
-    drawFrame(stubCtx(), scene, ringOf('new'), geo5, theme5, NOW + LAYOUT_EASE_MS, { motion: true, fade });
-    expect(seen).toEqual([['new', 1]]);
+    const built = [];
+    const ringOf = (id) => ({ draw: () => built.push(id), flash() {} });
+    // US-0428: each ring is painted once into its own cached picture; the fade is the alpha that picture is stamped with
+    const stampAlphas = (ctx) => {
+      let alpha = 1;
+      const out = [];
+      for (const c of ctx.calls) {
+        if (c[0] === '=globalAlpha') alpha = c[1];
+        if (ringStamps({ calls: [c] }).length) out.push(alpha);
+      }
+      return out;
+    };
+    const [oldRing, newRing] = [ringOf('old'), ringOf('new')];
+    const fade = { ring: oldRing, t0: NOW };
+    const mid = stubCtx();
+    drawFrame(mid, scene, newRing, geo5, theme5, NOW + LAYOUT_EASE_MS / 4, { motion: true, fade });
+    const [a0, a1] = stampAlphas(mid);
+    expect(a0 + a1).toBeCloseTo(1);
+    expect(a0).toBeGreaterThan(a1); // the old one, still the stronger a quarter of the way in
+    expect(built).toEqual(['old', 'new']);
+    built.length = 0;
+    const end = stubCtx();
+    drawFrame(end, scene, newRing, geo5, theme5, NOW + LAYOUT_EASE_MS, { motion: true, fade });
+    expect(stampAlphas(end)).toEqual([1]); // only the new one ...
+    expect(built).toEqual([]); // ... its picture reused, not painted again
   });
 
   it('keeps each placed agent where it was when another is added or removed (FR1.5)', () => {
@@ -1453,14 +1497,15 @@ describe('Astrometrics fifth pass (US-0426)', () => {
     }
     return out;
   };
-  // A bolt's whole path: its root is stroked segment by segment (wider), then the body as one path from where the root
-  // ends, so walk back from the body's first point through the 2-point root segments to the bolt's start.
+  // A bolt's whole path: its root is stroked in a few wider paths, then the body as one path from where the root ends,
+  // so walk back from the body's first point through the root's paths to the bolt's start.
   const whole = (sts, body) => {
     const pts = [...body.pts];
     for (let k = 0; k < sts.length; k++) {
-      const seg = sts.find((st) => st.pts.length === 2 && st.pts[1][0] === pts[0][0] && st.pts[1][1] === pts[0][1]);
+      // US-0428: the root is a few paths (ROOT_STEPS), each ending where the next begins
+      const seg = sts.find((st) => st.pts.length >= 2 && st.pts.at(-1)[0] === pts[0][0] && st.pts.at(-1)[1] === pts[0][1]);
       if (!seg) break;
-      pts.unshift(seg.pts[0]);
+      pts.unshift(...seg.pts.slice(0, -1));
     }
     return pts;
   };
@@ -1712,11 +1757,27 @@ describe('Astrometrics fifth pass (US-0426)', () => {
         const [x0, y0] = whole(segs, { pts })[0];
         const own = placed.find((s) => Math.abs(Math.hypot(x0 - s.x, y0 - s.y) - s.r) < 1e-6);
         expect(own).toBeDefined(); // the bolt starts on its own sphere's rim ...
+        // ... and is clipped out of the other sphere it passes (US-0428: only spheres near the bolt), never its own
         expect(clipArcs).not.toBeNull();
         for (const s of placed) expect(clipArcs.some(([x, y]) => x === s.x && y === s.y)).toBe(s !== own);
       }
     }
     expect(bolts).toBeGreaterThan(0);
+  });
+
+  it('clips a bolt only when another sphere is near it: a lone agent’s bolt is drawn with no clip (US-0428)', () => {
+    const lone = {
+      agents: [{ id: 'a1', label: 'busy', group: 'g', active: true, count: 1 }],
+      files: [{ path: 'x.js', kind: 'write', weight: 1, deleted: false, lastAt: NOW - 2000, agents: ['a1'] }],
+      touches: [{ agent: 'a1', path: 'x.js', kind: 'write', at: NOW - 2000 }]
+    };
+    const ctx = stubCtx();
+    drawFrame(ctx, buildScene(lone, { name }), still, geo5, theme5, NOW, { motion: false });
+    expect(strokes5(ctx).filter((st) => st.pts.length >= 30).length).toBeGreaterThan(0); // the bolt is drawn ...
+    expect(count(ctx, 'clip')).toBe(0); // ... with no clip path for the GPU to apply to every op
+    const pair = stubCtx();
+    drawFrame(pair, buildScene(two(NOW - 2000), { name }), still, geo5, theme5, NOW, { motion: false });
+    expect(count(pair, 'clip')).toBeGreaterThan(0); // a neighbour beside it still clips it
   });
 
   // The person: "when we talk about build up I mean the sphere edge".
@@ -1944,47 +2005,77 @@ describe('Astrometrics fifth pass (US-0426)', () => {
     // Round 2, the person: "it is a bit too bright"; the screenshot showed a straight white cone ending in a round blob.
     it('thickens the bolt’s own jagged path at its root, about 2x at the edge, with no seam, no end blob and no white after the pop', () => {
       const bolt = boltPath(5, [0, 0], [200, 50]);
+      // every stroke with its points, width, colour and join; a halo (round join) is the glow under a body stroke
+      const paths = (ctx) => {
+        const st = {};
+        let pts = [];
+        const out = [];
+        for (const c of ctx.calls) {
+          if (c[0].startsWith('=')) st[c[0].slice(1)] = c[1];
+          if (c[0] === 'beginPath') pts = [];
+          if (c[0] === 'moveTo' || c[0] === 'lineTo') pts.push(c.slice(1));
+          if (c[0] === 'stroke') out.push({ pts, width: st.lineWidth, style: st.strokeStyle, alpha: alphaOf(st.strokeStyle), halo: st.lineJoin === 'round' });
+        }
+        return out;
+      };
       const draw = (opts) => {
         const ctx = stubCtx();
+        ctx.globalAlpha = 1;
         strokeBolt(ctx, bolt, '200,100,50', { core: 0.8, width: 3, glow: 16, ...opts });
-        return { ctx, sts: strokes5(ctx) };
+        return { ctx, sts: paths(ctx).filter((p) => !p.halo), all: paths(ctx) };
       };
       const n = bolt.core.length - 1;
-      const same = (p, q) => p[0] === q[0] && p[1] === q[1];
-      const at = (sts, i) => sts.filter((st) => st.pts.length === 2 && same(st.pts[0], bolt.core[i]));
-      const widest = (sts) => Math.max(0, ...sts.map((st) => st.width));
-      const { ctx, sts } = draw({ root: 0 });
       const m = Math.ceil(0.18 * n);
-      // the root is the lightning itself: segment by segment along the bolt's own points, then the rest from where it ends
-      for (let i = 0; i < m; i++) {
-        expect(at(sts, i).length).toBeGreaterThan(0);
-        for (const st of at(sts, i)) expect(same(st.pts[1], bolt.core[i + 1])).toBe(true);
+      const same = (p, q) => p[0] === q[0] && p[1] === q[1];
+      // the strokes along the bolt's own points from point i (a fork also leaves from a core point, but off the channel)
+      const from = (sts, i) => sts.filter((st) => st.pts.length >= 2 && st.pts.every((p, k) => bolt.core[i + k] && same(p, bolt.core[i + k])));
+      const widest = (sts) => Math.max(0, ...sts.map((st) => st.width));
+      const { ctx, sts, all } = draw({ root: 0 });
+      // the root is the lightning itself: a few wider paths along the bolt's own points, each starting where the last ended
+      const steps = [];
+      for (let i = 0; i < m;) {
+        const here = from(sts, i);
+        expect(here.length).toBeGreaterThan(0);
+        const j = i + here[0].pts.length - 1;
+        for (const st of here) expect(st.pts).toHaveLength(j - i + 1); // the body and core layers of one step
+        steps.push(widest(here));
+        i = j;
       }
+      expect(steps.length).toBeLessThanOrEqual(3); // US-0428: ROOT_STEPS paths, not one per segment
       expect(sts.some((st) => st.pts.length === n - m + 1 && same(st.pts[0], bolt.core[m]))).toBe(true); // no seam
-      expect(widest(at(sts, 0))).toBeGreaterThanOrEqual((3 + 1) * 1.8); // about 2x the body at the sphere's edge
-      expect(widest(at(sts, 0))).toBeLessThanOrEqual((3 + 1) * 2.1);
-      expect(widest(at(sts, Math.floor(n * 0.1)))).toBeLessThan(widest(at(sts, 0)));
-      expect(widest(at(sts, m - 1))).toBeLessThanOrEqual((3 + 1) * 1.05); // tapers smoothly into the plain channel
-      expect(at(sts, Math.ceil(n * 0.3))).toHaveLength(0);
-      // no round blob along the root: only the soft glow cloud sits on its points, each a gradient fading to nothing
+      expect(steps[0]).toBeGreaterThanOrEqual((3 + 1) * 1.5); // about 2x the body at the sphere's edge (its first step's mean)
+      expect(steps[0]).toBeLessThanOrEqual((3 + 1) * 2.1);
+      for (let k = 1; k < steps.length; k++) expect(steps[k]).toBeLessThan(steps[k - 1]); // tapering ...
+      expect(steps.at(-1)).toBeLessThanOrEqual((3 + 1) * 1.1); // ... into the plain channel
+      for (let i = m + 1; i < n; i++) expect(from(sts, i)).toHaveLength(0); // past the root, one path
+      // the root's glow is halo strokes along the same points, wider and fainter than the body
+      const halos = all.filter((p) => p.halo && same(p.pts[0], bolt.core[0]));
+      expect(halos.length).toBeGreaterThan(0);
+      for (const h of halos) {
+        expect(h.width).toBeGreaterThan(steps[0]);
+        expect(h.alpha).toBeLessThan(Math.max(...from(sts, 0).map((st) => st.alpha)));
+      }
+      // no round blob along the root: no solid disc on its points, only the soft stamped glow cloud, faint
       let fill = null;
-      const onRoot = [];
+      let alpha = 1;
+      const solid = [];
+      const blobs = [];
       for (const c of ctx.calls) {
         if (c[0] === '=fillStyle') fill = c[1];
-        if (c[0] === 'arc' && bolt.core.slice(1, m + 1).some((p) => Math.hypot(c[1] - p[0], c[2] - p[1]) < 1e-6)) onRoot.push(fill);
+        if (c[0] === '=globalAlpha') alpha = c[1];
+        if (c[0] === 'arc' && typeof fill === 'string' && bolt.core.slice(1, m + 1).some((p) => Math.hypot(c[1] - p[0], c[2] - p[1]) < 1e-6)) solid.push(c);
+        if (c[0] === 'drawImage' && bolt.core.slice(1, m + 1).some((p) => Math.hypot(c[2] + c[4] / 2 - p[0], c[3] + c[5] / 2 - p[1]) < 1e-6)) blobs.push(alpha);
       }
-      for (const g of onRoot) {
-        expect(typeof g).toBe('object'); // never a solid fill
-        expect(alphaOf(g.stops.at(-1)[1])).toBe(0);
-        expect(alphaOf(g.stops[0][1])).toBeLessThanOrEqual(0.8 * 0.28 + 1e-9); // faint: well under the channel's own core
-      }
+      expect(solid).toHaveLength(0);
+      expect(blobs.length).toBeGreaterThan(0);
+      for (const a of blobs) expect(a).toBeLessThanOrEqual(0.8 * 0.28 + 1e-9); // faint: well under the channel's own core
       const rgbOf = (st) => /rgba\((\d+),(\d+),(\d+),/.exec(st.style).slice(1).map(Number);
       const whitest = (list) => Math.max(...list.map((st) => Math.min(...rgbOf(st))));
       // after the pop: a pale tint of the colour, never white, and no brighter than 0.75
-      for (const st of at(sts, 0)) expect(rgbOf(st)).not.toEqual([255, 255, 255]);
-      expect(Math.max(...at(sts, 0).map((st) => st.alpha))).toBeLessThanOrEqual(0.75);
-      expect(whitest(at(draw({ root: 1 }).sts, 0))).toBeGreaterThan(whitest(at(sts, 0)) + 40); // nearer white at the pop
-      expect(widest(at(draw({ root: 0, width: 6 }).sts, 0))).toBeGreaterThan(widest(at(sts, 0)) * 1.5); // zoom widens it
+      for (const st of from(sts, 0)) expect(rgbOf(st)).not.toEqual([255, 255, 255]);
+      expect(Math.max(...from(sts, 0).map((st) => st.alpha))).toBeLessThanOrEqual(0.75);
+      expect(whitest(from(draw({ root: 1 }).sts, 0))).toBeGreaterThan(whitest(from(sts, 0)) + 40); // nearer white at the pop
+      expect(widest(from(draw({ root: 0, width: 6 }).sts, 0))).toBeGreaterThan(steps[0] * 1.5); // zoom widens it
     });
 
     it('never starts two strikes together: touches in one snapshot queue STRIKE_GAP_MS apart, by touch time then file', () => {
@@ -2126,7 +2217,9 @@ describe('Astrometrics fifth pass (US-0426)', () => {
     };
     const crowd = stubCtx();
     drawFrame(crowd, buildScene(many, { name }), still, geo5, kinds, NOW, { motion: false });
-    expect(strokes5(crowd).filter((s) => s.pts.length >= 30)).toHaveLength(2 * FLASH_CAP); // body and core per bolt
+    const long = strokes5(crowd).filter((s) => s.pts.length >= 30);
+    expect(long).toHaveLength(4 * FLASH_CAP); // US-0428: per bolt two halo strokes, the body and the core ...
+    expect(new Set(long.map((s) => String(s.pts.at(-1)))).size).toBe(FLASH_CAP); // ... and at most FLASH_CAP bolts
     expect(flashAlpha({ at: 0, soft: true }, 0).core).toBeLessThan(flashAlpha({ at: 0 }, 0).core);
     expect(boltStyle('token').alpha).toBeLessThan(boltStyle('write').alpha);
   });
@@ -2406,11 +2499,12 @@ describe('Astrometrics sixth pass (US-0427)', () => {
         const ctx = stubCtx();
         ctx.getTransform = () => ({ a: scale, b: 0, c: 0, d: scale, e: 0, f: 0 });
         drawFrame(ctx, buildScene(one, { name: nm6 }), ring, geo6, theme6, NOW, { motion: false, tilt: { yaw: 20, pitch: -10 } });
-        return ctx.calls.find((c) => c[0] === 'drawImage');
+        const [, img, ...rest] = ringStamps(ctx)[0];
+        return [img.width, ...rest]; // read now: US-0428 frees the old picture (width 0) when the next one replaces it
       };
-      const [, img1, , , w1] = draw(1);
-      const [, img2, x2, , w2, h2] = draw(2);
-      expect(img2.width).toBe(2 * img1.width); // twice the pixels
+      const [px1, , , w1] = draw(1);
+      const [px2, x2, , w2, h2] = draw(2);
+      expect(px2).toBe(2 * px1); // twice the pixels
       expect([w2, h2]).toEqual([w1, w1]); // drawn at the same size in CSS pixels
       expect(x2).toBe(-w2 / 2);
     });

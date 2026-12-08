@@ -2,40 +2,45 @@
 
 ## Run Record
 
-- Date: 2026-11-28
-- Commit: 434247b9c15e0de4b60c1623439344bdb632957a
-- Intent: harness-handoff (`261128-harness-handoff`, US-0807)
+- Date: 2026-12-07
+- Commit: eaa7f0315ca4bfee2c39eb6047eb6615f7152b46
+- Intent: astrometrics-profiling (`261207-astrometrics-profiling`, US-0428)
 
-Focused scan of the cross-harness parked-intent resume path. The store was stale, so this block records only the five paths deeply read for this run; prior analyzed paths and prior shallow paths are recorded as shallow, and existing prose outside this area is preserved. Scan and synthesis were both performed by the developer link; the architect was not dispatched. No tests, builds, or application programs were run.
+Focused scan of the Astrometrics (Pulse) area for performance: the render loop and frame cap, per-frame drawing cost, React re-renders around PulseView, main-process touch handling and IPC volume, and how `scripts/perf.mjs` measures. The store was stale, so this block records only the six paths deeply read for this run; the prior analyzed paths and the prior shallow paths are recorded as shallow, and prose outside this area is preserved. The developer link performed both scan and synthesis; the architect was not dispatched. No tests, builds, perf runs or application programs were run.
 
-### Previous Run Notes (2026-11-19)
+### Previous Run Notes (2026-11-28)
 
-The prior focused scan covered AI-DLC assumptions in project detection, intent and audit readers, watchers, project settings, IPC wiring, terminal commands, token log, waiting questions, agent progress, and left-arm view routing. It merged onto the store from the US-0031 scan at `6ec3546`. That store was stale, so only that run's coverage was verified; earlier analyzed paths were demoted to shallow except `App.jsx`, which was analyzed again. Prose outside that area was retained. The developer performed both scan and synthesis because collaborators were off.
-
-Previously read line by line: `projectService.js`, `projectAccess.js`, `watcher.js`, `settings.js`, `preload/index.js`, `setup.js`, `harness.js`, `tokenReadings.js`, `tokenHistory.js`, `questions.js`, `agentProgress.js`, `parsers/{audit,intents,state,pipeline,units}.js`, `ProjectView.jsx`, `ResumeButton.jsx`, `useProject.js`, `terminalControl.js`, `shared/harnesses.js`; by sections: `ipc.js`, `App.jsx`. Previously skimmed or listed areas remain recorded as shallow below. `node_modules/`, `out/`, `dist/`, `coverage/`, `tests/.tmp/`, `.claude/`, and the rest of AI-DLC's install/workspace were not opened.
+The prior focused scan (harness-handoff, US-0807, at `434247b`) covered the cross-harness parked-intent resume path: `projectService.js`, `ipc.js`, `ResumeButton.jsx`, `AgentDialog.jsx` and `shared/harnesses.js`. Those are now shallow. Earlier runs (2026-11-19 and before) are summarised in their own sections of the other files.
 
 ## Scope of Analysis
 
 ```yaml
 scope_version: 1
 kind: partial
-intent: harness-handoff
-fingerprint: e8976aef6ee6cd94e8398298638e37f0dd9fdb5e
+intent: astrometrics-profiling
+fingerprint: 4f9139489adecf3e56125ee96ae2fe56a26f0a9c
 analyzed:
+  paths:
+    - src/renderer/pulse/scene.js
+    - src/renderer/PulseView.jsx
+    - src/main/pulse.js
+    - src/main/opencodeActivity.js
+    - src/main/teamActivity.js
+    - scripts/perf.mjs
+  components:
+    - Pulse Hub
+    - Opencode Activity Mapper
+    - Team Activity
+    - PulseView
+    - Pulse Scene
+    - Perf Runner
+shallow:
   paths:
     - src/main/projectService.js
     - src/main/ipc.js
     - src/renderer/ResumeButton.jsx
     - src/renderer/AgentDialog.jsx
     - src/shared/harnesses.js
-  components:
-    - Project Service
-    - IPC Router
-    - ResumeButton
-    - AgentDialog
-    - Harness Table
-shallow:
-  paths:
     - src/main/projectAccess.js
     - src/main/watcher.js
     - src/main/settings.js
@@ -110,4 +115,9 @@ shallow:
     - build/
     - tests/main/
     - tests/renderer/
+    - src/renderer/pulse/vendor/
+    - scripts/perf-lib.mjs
+    - docs/perf/
+    - src/main/index.js
+    - tests/e2e/
 ```

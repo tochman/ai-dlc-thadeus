@@ -1,11 +1,12 @@
 // Loads AI-DLC data for one project root. All reads go through projectAccess.
 // A broken file only affects its own intent; the last good result is returned instead (NFR2, FR7.4).
-import { exists, listDir, newestMtime, readJsonSafe, readText } from './projectAccess.js';
+import { promises as fs } from 'node:fs';
+import { exists, listDir, newestMtime, readJsonSafe, readText, resolveInRoot } from './projectAccess.js';
 import { mergeIntents } from './parsers/intents.js';
 import { readIntentNames } from './intentNames.js';
 import { parseState } from './parsers/state.js';
 import { parseRuntimeGraph } from './parsers/runtimeGraph.js';
-import { mergeAudits, categoryOf } from './parsers/audit.js';
+import { categoryOf, mergeParsed, parseAudit, parseAuditFrom, splitFinished } from './parsers/audit.js';
 import { buildSpans } from './parsers/spans.js';
 import { mergePipeline } from './parsers/pipeline.js';
 import { unitDetails, unitStatuses } from './parsers/units.js';
@@ -211,11 +212,69 @@ async function listArtifacts(root, base) {
   return [...groups].map(([dir, files]) => ({ dir, files }));
 }
 
+// US-0428: parsed audit shards per project root, intent folder and file name, so a cost refresh parses only what was
+// appended since the last one. One entry per shard; dropped when the shard disappears or the project closes.
+// ponytail: "only grew" is judged by size; a shard rewritten to a larger size with a changed start would be misread
+// until it changes again. AI-DLC only appends, and a shrink or same-size change re-parses fully.
+const auditCache = new Map();
+
+/** US-0428: drops a project's parsed audit shards (on project close). */
+export function clearAuditCache(root) {
+  auditCache.delete(root);
+}
+
+async function readRange(abs, from, to) {
+  const fh = await fs.open(abs, 'r');
+  try {
+    const buf = Buffer.alloc(to - from);
+    const { bytesRead } = await fh.read(buf, 0, buf.length, from);
+    return buf.toString('utf8', 0, bytesRead);
+  } finally {
+    await fh.close();
+  }
+}
+
+/** One shard's parsed events (parseAudit's shape), from the cache when it did not change, its tail when it grew. */
+async function cachedShard(root, base, name, files) {
+  const rel = `${base}/audit/${name}`;
+  try {
+    const abs = await resolveInRoot(root, rel);
+    const { mtimeMs, size } = await fs.stat(abs);
+    const old = files.get(name);
+    if (old && old.mtimeMs === mtimeMs && old.size === size) return old.events;
+    let done, cutByte, tail;
+    if (old && size > old.size) {
+      tail = await readRange(abs, old.cutByte, size);
+      ({ done, cutByte } = old);
+    } else {
+      tail = await fs.readFile(abs, 'utf8');
+      done = [];
+      cutByte = 0;
+    }
+    const parts = splitFinished(tail);
+    done = done.concat(parseAuditFrom(parts.head, name, done.length));
+    cutByte += Buffer.byteLength(parts.head);
+    const events = done.concat(parseAuditFrom(parts.tail, name, done.length));
+    files.set(name, { mtimeMs, size, done, cutByte, events });
+    return events;
+  } catch (err) {
+    files.delete(name);
+    console.warn(`[audit cache] ${rel}: ${err.message}; parsed in full`);
+    return parseAudit(await readText(root, rel), name);
+  }
+}
+
 /** An intent's audit events in time order with their category; a missing audit folder gives []. */
 export async function loadAuditEvents(root, base) {
-  const files = (await listDir(root, `${base}/audit`)).filter((e) => !e.isDir && e.name.endsWith('.md'));
-  const texts = await Promise.all(files.map(async (f) => ({ source: f.name, text: await readText(root, `${base}/audit/${f.name}`) })));
-  return mergeAudits(texts).map((e) => ({ ...e, category: categoryOf(e.event, e.title) }));
+  const names = (await listDir(root, `${base}/audit`)).filter((e) => !e.isDir && e.name.endsWith('.md')).map((e) => e.name);
+  if (!auditCache.has(root)) auditCache.set(root, new Map());
+  const intents = auditCache.get(root);
+  if (!intents.has(base)) intents.set(base, new Map());
+  const files = intents.get(base);
+  for (const name of files.keys()) if (!names.includes(name)) files.delete(name);
+  if (!names.length) intents.delete(base);
+  const lists = await Promise.all(names.map((name) => cachedShard(root, base, name, files)));
+  return mergeParsed(lists).map((e) => ({ ...e, category: categoryOf(e.event, e.title) }));
 }
 
 /**

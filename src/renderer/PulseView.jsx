@@ -27,10 +27,12 @@ import {
   easeLayout,
   fitRing,
   hitTest,
+  IDLE_MS,
   isOnRing,
   isSettled,
   lcarsTheme,
   readouts,
+  releaseSprites,
   ringKey,
   sceneAngles,
   zoomAt
@@ -255,7 +257,9 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     observeTerminal();
     // US-0427: a notice or row that appears above pushes the stage down without resizing anything observed, which left
     // the canvas running under the terminal and past the window's bottom; refit when the stage's top has moved
-    // ponytail: one layout read per batch of DOM changes; a ResizeObserver on the rows above if that ever shows
+    // US-0428 (the trace: one forced layout per DOM change anywhere): only the stage's ancestors are watched, each for
+    // its own children, so a row, notice or the terminal panel added beside the stage at any level still refits it.
+    // ponytail: a row growing deep inside a sibling is not seen; a ResizeObserver on the rows above if that ever shows
     let lastTop = box.getBoundingClientRect().top;
     const onMutation = () => {
       observeTerminal();
@@ -265,7 +269,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
       fit();
     };
     const mo = new MutationObserver(onMutation);
-    mo.observe(document.documentElement, { childList: true, subtree: true });
+    for (let el = box.parentElement; el && el !== document.documentElement; el = el.parentElement) mo.observe(el, { childList: true });
     // US-0427: a shorter window moves the foot bar up while nothing observed changes size (the stage holds the view
     // tall), which left the canvas running under the terminal and past the window's bottom
     window.addEventListener('resize', fit);
@@ -288,6 +292,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     if (ringRef.current?.key !== key) {
       // US-0426 FR1.2: new sectors at the same size cross-fade from the old picture; a resize or reduced motion swaps it.
       const old = ringRef.current;
+      if (old && old.size !== size) releaseSprites(); // US-0428: no sprite outlives the size it was drawn for
       fadeRef.current = motion && old?.size === size ? { ring: old.ring, t0: now } : null;
       ringRef.current = { key, size, ring: createRing(geo, scene.layout, themes.base, createRandom(7)) };
     }
@@ -298,7 +303,10 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
       const t = Date.now();
       const { tip, tilt, view } = pointerRef.current;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const opts = { motion, hover: tip, tilt, view, display: displayRef.current, fade: fadeRef.current, prev: cloudRef.current };
+      // US-0428 FR3: names and resting marks from cached sprites. Option 3 (`lowFx`, the effects at device scale 1) is
+      // off: in the hidden-window run each stamp of the layer waited on a GPU flush (p95 17.6 -> 85 ms); try it on with a
+      // visible-window trace before turning it on.
+      const opts = { motion, hover: tip, tilt, view, display: displayRef.current, fade: fadeRef.current, prev: cloudRef.current, sprites: true, lowFx: false };
       cloudRef.current = drawFrame(ctx, scene, ring, geo, themes, t, opts);
       return isSettled(scene, displayRef.current, t, { spheres: cloudRef.current, fade: fadeRef.current, motion });
     };
@@ -311,11 +319,14 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     // ponytail: a fixed 30 fps cap; make it adaptive if a slower machine needs it.
     let last = Date.now();
     let id = null;
+    // US-0428 FR5: the last change: this snapshot (the effect runs again on a new one), a pointer move or being shown
+    let changed = last;
     const tick = () => {
       const t = Date.now();
       if (t - last >= FRAME_MS) {
         last = t;
-        if (frame()) return void (id = null); // settled: no frame is requested (NFR3)
+        // settled, or idle for IDLE_MS (FR5): no frame is requested (NFR3) until something changes
+        if (frame() || t - changed >= IDLE_MS) return void (id = null);
       }
       id = requestAnimationFrame(tick);
     };
@@ -324,7 +335,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
       cancelAnimationFrame(id);
       id = null;
       if (document.visibilityState === 'hidden') return;
-      last = Date.now();
+      last = changed = Date.now();
       if (!frame()) id = requestAnimationFrame(tick);
     };
     if (document.visibilityState !== 'hidden' && !settled) id = requestAnimationFrame(tick);
@@ -332,6 +343,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     // US-0427 FR3.4: a hover, drag-tilt, pan or zoom never restarts this loop; it only wakes it when it has settled, and
     // the 33 ms cap still holds, so it draws on the next due tick
     wakeRef.current = () => {
+      changed = Date.now(); // US-0428 FR5: a pointer change is new activity
       if (id === null && document.visibilityState !== 'hidden') id = requestAnimationFrame(tick);
     };
     return () => {
@@ -343,6 +355,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
 
   // US-0427 FR3.4: the pointer state goes to the loop through a ref; a change only wakes it
   pointerRef.current = { tip, tilt, view };
+  useEffect(() => releaseSprites, []); // US-0428: Astrometrics closed, its sprites go with it
   useEffect(() => wakeRef.current?.(), [tip, tilt, view]);
 
   // US-0421 FR1.1: React's wheel listener is passive, so preventDefault needs a native one.
@@ -380,6 +393,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
   const onPointerMove = (e) => {
+    wakeRef.current?.(); // US-0428 FR5: any pointer movement wakes an idle loop, hover change or not
     const drag = dragRef.current;
     if (drag && drag.pointerId === e.pointerId) {
       const dx = e.clientX - drag.startX;

@@ -11,6 +11,7 @@ import {
   assertName,
   detectProject,
   inProgress,
+  clearAuditCache,
   intentsDir,
   listSpaces,
   loadAuditEvents,
@@ -128,6 +129,7 @@ import { currentLanguage, setLanguageFromSettings } from './i18n.js';
 import { t } from '../shared/i18n.js';
 import { APP_REPO_URL } from '../shared/appName.js';
 import { HEALTH_IDS, installFor } from '../shared/installCommands.js';
+import { coalesced } from './coalesced.js';
 
 // US-0213 FR1.1, US-0215 FR2.1: Claude Code transcripts are read only under this folder.
 const CLAUDE_PROJECTS = path.join(os.homedir(), '.claude', 'projects');
@@ -1177,6 +1179,47 @@ async function aiSharePrs(p, space) {
   });
 }
 
+const COST_GAP_MS = 3000;
+
+/** The cost summary behind `project:cost`; see costRuns. */
+async function computeCost(projectId, space) {
+  const p = project(projectId);
+  const cost = await loadCost(p.root);
+  const { intents } = await loadIntentList(p.root, space, []); // cached list; only new folders are read
+  const { ledger = null, ...rest } = cost;
+  const rates = await costRates(p.root);
+  // US-0209: every machine's cost (ledger, audit shard rows, snapshots); a fresh clone without a ledger still has one (FR1.4).
+  // US-0058 FR1: opencode's own usage on this machine, which no ledger records.
+  const messages = await readOpencodeMessages(p.root);
+  const { summary, local, opencode = {} } = await loadCrossMachineCost(p.root, space, intents, ledger, rates?.rates ?? null, messages);
+  if (!summary) return cost;
+  // US-0209 FR3.1: this machine's snapshot, written only when it changed; never awaited, like the readings below.
+  // ponytail: the snapshot stays ledger-only, so another clone does not see this machine's opencode usage yet.
+  if (ledger && local) writeSnapshot(p.root, snapshotOf(ledger, local)).catch((err) => console.error('Kunde inte spara kostnadssnapshot:', err.message));
+  if (ledger || Object.keys(opencode).length) {
+    // A reading per running intent for the token detail view, from this machine's ledger and opencode only (US-0208 FR2,
+    // NFR2; US-0209 assumption; US-0058 FR1).
+    const workflows = { ...ledger?.workflows };
+    for (const [k, node] of Object.entries(opencode)) workflows[k] = addTree(workflows[k], node);
+    const own = summarizeLedger(
+      { ...ledger, workflows },
+      intents.map((i) => ({ ...i, uuid: i.uuid ?? `dir:${i.dirName}` }))
+    );
+    const now = Date.now();
+    for (const i of intents) {
+      const reading = i.status === 'in-flight' ? readingOf(own.perIntent[i.dirName], now) : null;
+      if (reading) recordReading(p.root, i.dirName, reading).catch((err) => console.error(`Kunde inte spara tokenavläsning för ${i.dirName}:`, err.message));
+    }
+  }
+  const kept = { ...rest };
+  delete kept.reason; // no ledger but audit rows: the cost is available
+  const shown = rates ? { sources: rates.sources, notes: rates.notes, asOf: rates.asOf } : null;
+  return { ...kept, available: true, ...summary, rates: shown };
+}
+
+// US-0428: the cost refresh is coalesced; agents writing audits and ledgers asked for it about once a second.
+const costRuns = coalesced(computeCost, COST_GAP_MS);
+
 const handlers = {
   'project:pick': async (event) => {
     const { defaultProjectFolder } = await getSettings();
@@ -1236,6 +1279,8 @@ const handlers = {
     killProjectSessions(projectId);
     agentStore?.clearImportedActivity(projectId); // US-0058: persisted opencode rows are scoped to the open project
     if (!p.sender.isDestroyed()) p.sender.send('questions:changed', allQuestions()); // its questions leave the popup
+    costRuns.drop(projectId);
+    if (![...projects.values()].some((o) => o.root === p.root)) clearAuditCache(p.root); // US-0428: another window may hold the same root
     await closeWatcher(p);
   },
   // Waiting questions of the open projects (US-0505 FR1.4); with no project open the list is empty (NFR2).
@@ -1364,40 +1409,7 @@ const handlers = {
     });
     return { ...velocity, delivery: { ...delivery, missing } };
   },
-  'project:cost': async (_event, projectId, space) => {
-    const p = project(projectId);
-    const cost = await loadCost(p.root);
-    const { intents } = await loadIntentList(p.root, space, []); // cached list; only new folders are read
-    const { ledger = null, ...rest } = cost;
-    const rates = await costRates(p.root);
-    // US-0209: every machine's cost (ledger, audit shard rows, snapshots); a fresh clone without a ledger still has one (FR1.4).
-    // US-0058 FR1: opencode's own usage on this machine, which no ledger records.
-    const messages = await readOpencodeMessages(p.root);
-    const { summary, local, opencode = {} } = await loadCrossMachineCost(p.root, space, intents, ledger, rates?.rates ?? null, messages);
-    if (!summary) return cost;
-    // US-0209 FR3.1: this machine's snapshot, written only when it changed; never awaited, like the readings below.
-    // ponytail: the snapshot stays ledger-only, so another clone does not see this machine's opencode usage yet.
-    if (ledger && local) writeSnapshot(p.root, snapshotOf(ledger, local)).catch((err) => console.error('Kunde inte spara kostnadssnapshot:', err.message));
-    if (ledger || Object.keys(opencode).length) {
-      // A reading per running intent for the token detail view, from this machine's ledger and opencode only (US-0208 FR2,
-      // NFR2; US-0209 assumption; US-0058 FR1).
-      const workflows = { ...ledger?.workflows };
-      for (const [k, node] of Object.entries(opencode)) workflows[k] = addTree(workflows[k], node);
-      const own = summarizeLedger(
-        { ...ledger, workflows },
-        intents.map((i) => ({ ...i, uuid: i.uuid ?? `dir:${i.dirName}` }))
-      );
-      const now = Date.now();
-      for (const i of intents) {
-        const reading = i.status === 'in-flight' ? readingOf(own.perIntent[i.dirName], now) : null;
-        if (reading) recordReading(p.root, i.dirName, reading).catch((err) => console.error(`Kunde inte spara tokenavläsning för ${i.dirName}:`, err.message));
-      }
-    }
-    const kept = { ...rest };
-    delete kept.reason; // no ledger but audit rows: the cost is available
-    const shown = rates ? { sources: rates.sources, notes: rates.notes, asOf: rates.asOf } : null;
-    return { ...kept, available: true, ...summary, rates: shown };
-  },
+  'project:cost': (_event, projectId, space) => costRuns.call(projectId, space),
   // The stored readings of one intent (US-0208 FR2.1); readReadings checks the dir name before it becomes a path.
   // US-0215 FR6: with a space, `{source, readings, wallMs, gap}`; a finished intent without readings is rebuilt from its
   // transcripts (read only under ~/.claude/projects). A live or unknown intent keeps its recorded readings only.

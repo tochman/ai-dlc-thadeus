@@ -2,6 +2,10 @@
 
 ## Tests
 
+### US-0428 Focused Scan Limits
+
+The scan listed the Astrometrics tests by name only: `tests/main/pulse.test.js`, `pulseObserver.test.js`, `agentAdaptersPulse.test.js`, `opencodeActivity.test.js`, `teamActivity.test.js`, `perfLib.test.js`; `tests/renderer/PulseView.test.jsx`, `pulseScene.test.jsx`. It ran no tests, builds, perf runs or the app. The renderer tests run in jsdom, which has no layout and no real canvas raster, so they can check what is drawn but never what it costs.
+
 ### US-0807 Focused Scan Limits
 
 The scan inspected the `tests/main/` and `tests/renderer/` directory contents only. It ran no tests, builds, or application programs, and opened no test files. Test coverage, CI, lint, and formatting notes below are retained from earlier scans and were not re-verified for this intent.
@@ -25,16 +29,17 @@ The scan inspected the `tests/main/` and `tests/renderer/` directory contents on
 | Prettier | in CI (`npx prettier --check .`) |
 | Secret scan | gitleaks on every PR commit |
 | Build | mac universal dmg and Linux deb on every PR, after `verify` |
-| End-to-end | none; no built-app test, no display server in `verify` |
+| End-to-end | Playwright `tests/e2e` exists (US-0608, per `team.md`; the workflow was not re-read in this run). The `39a3dbf` note "none" is out of date. |
+| Perf | `npm run perf` (`scripts/perf.mjs`), local only; not seen in CI |
 
-`team.md` still says that coverage, ESLint and Prettier are "not set up yet". That is out of date: all three run in `.github/workflows/release.yml`.
+`team.md` now records coverage, ESLint and Prettier as set up; the older note that it said "not set up yet" is out of date.
 
 ## Quality Ratings
 
 | Aspect | Rating | Evidence |
 |---|---|---|
 | Naming clarity | good | intent-revealing names; story ids in the headers |
-| Function size | fair | most functions are small; `ipc.js` (1300 lines), `agentHooks.js` (864), `FeaturesView.jsx` (758), `agentEvents.js` (569), `AgentDialog.jsx` (775) are large |
+| Function size | fair | most functions are small; `ipc.js` (1300 lines), `agentHooks.js` (864), `FeaturesView.jsx` (758), `agentEvents.js` (569), `AgentDialog.jsx` (775) are large; `pulse/scene.js` is 2146 lines in one module |
 | Error handling | good | never-throw readers, results as values, refused commits unstaged again, worktrees removed in `finally`; but see note 3 below for a throw after a write |
 | Input validation | good | story ids, versions and branch names checked before git runs; `safeArg`; no shell |
 | Test presence | good | real-git planning tests; pure parsers; an injectable `exec` |
@@ -56,8 +61,30 @@ The scan inspected the `tests/main/` and `tests/renderer/` directory contents on
   - `ipc.js:563`: "an agent is running" is read from AI-DLC writes;
   - `fileWrite.js:95`: no fsync before rename;
   - EPIC-14 area (`90031e2`): `projectService.js:18` (unbounded caches), `tokenReadings.js:66` (no lock), `tokenHistory.js:100`, `:117`, `ipc.js:254` (`.git/HEAD` only at the root), `ResumeButton.jsx:12` (10-minute quiet rule);
+  - Astrometrics area (`eaa7f031`): `PulseView.jsx:201`, `:258`, `:311`; `pulse.js:208`; `watcher.js:117`; `scene.js` (many, for example `:347`, `:407`, `:733`, `:912`, `:1195`, `:1241`, `:1504`, `:1672`, `:1816`);
   - kept from earlier scans: `parsers/agentProgress.js:69`, `projectService.js:158`, `agentEvents.js:345-347`, `agentAdapters.js:320`, `settings.js` (200 roots), `modelChoice.js` (alias price).
 - `.thadeus/tokens/<intent>.json` is written into the project and shows as untracked (US-0609).
+
+## Astrometrics Performance Notes (US-0428, read at `eaa7f031`)
+
+Read from the code only; nothing was measured. These are the likely costs, ranked by how often they run. The data path is in `architecture.md`.
+
+1. **The loop never rests while any agent is active.** `busy()` is true while an agent is active (`scene.js:1174`), so `isSettled` stays false and the 30 fps loop (`PulseView.jsx:52`, `FRAME_MS = 33`) runs for the whole session, not only during motion.
+2. **Per frame, GPU-heavy drawing** (every frame redraws everything):
+   - `shadowBlur` on every file mark (`scene.js:635-638`), asteroid tails and rocks (`:1996`, `:2005`), the flat ring (`shadowBlur` 18, `:1272-1278`) and every sphere glyph (`shadowBlur` 2, `:1058-1083`);
+   - each link bolt: about 34 radial-gradient blobs plus about 12 root segments drawn twice with blur (`strokeBolt`, `:1530-1572`), up to `FLASH_CAP = 8` bolts, each in its own even-odd clip (`:1859-1869`), with `boltPath` rebuilt every frame;
+   - each sphere: about 6 gradients, the `fbm` wireframe math (`:791-800`, cached per sphere in `netCache`, never pruned), and per glyph a `save`/`transform`/`fillText` plus an uncached `measureText` at 100 px (`:1072`);
+   - file names: filter, sort and a `measureText` loop per frame (`:648-652`).
+   - Tilt or zoom changes the tilted-ring cache key, so every drag or wheel frame makes a new offscreen canvas and re-stamps 192 triangles (`:1254-1265`, `:1286-1293`).
+3. **Per snapshot and per pointer move (React):** `buildScene` reruns on each `pulse:changed` (`PulseView.jsx:169`) and sorts up to 5,000 touches; `readouts` runs on every render (`:435`); `setHover` with a new object on every pointer move (`:402`) re-renders the view, and the tooltip re-filters every touch (`:176-197`); `hitTest` scans every file (`scene.js:466-469`). A `MutationObserver` on the whole document with `subtree` (`PulseView.jsx:267-268`) re-measures on any DOM change anywhere, including the terminal's.
+4. **Main and IPC:** `store.add` filters all touches and walks all files per call (`pulse.js:29`, `:36`), so a burst of N touches costs about N x 5,000; `snapshot` reduces once per agent (`:45`). The hub pushes the full snapshot (up to 5,000 touches, structured-cloned) every 2 s while dirty, whether Astrometrics is shown or not. The file observer runs one `git check-ignore` process per changed file (`watcher.js`). opencode projects re-map the whole stored timeline every 10 s (`ipc.js:1224`, `opencodeActivity.js`).
+5. **What `scripts/perf.mjs` cannot see:**
+   - frame time is JS only, from the first `clearRect` to a microtask (`perf.mjs:183-196`); canvas raster, compositing and `shadowBlur` happen later in the GPU process;
+   - CPU is sampled only for `type === 'Tab'` (`:169`), so the GPU process and the main process are never measured;
+   - `feedPulse` replaces `pulse:list` and pushes synthetic snapshots (`:94-102`), so the hub, `store.add`, the observer, `git check-ignore` and the opencode poll are bypassed; its 400 marks are sent ungrouped, while the real hub folds anything past `GROUP_LIMIT = 200` into folder marks, so HEAVY draws more marks than the app ever would;
+   - the window is hidden and unthrottled, at device scale 2; the real app is visible, with a real size, a terminal and other views mounted;
+   - runs are 10 to 15 s, so growth over a long session (caches, history up to 15 min, `netCache`) is not seen.
+   A profile of the running app (Chromium tracing with the GPU process, plus main-process CPU) is needed to rank these.
 
 ## Brownfield Notes for EPIC-14 (read at `90031e2`)
 

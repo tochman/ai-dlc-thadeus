@@ -8,7 +8,7 @@
 
 **Stories:** US-0401, US-0402, US-0403, US-0404, US-0405, US-0406, US-0407, US-0408, US-0409, US-0410, US-0411, US-0412, US-0413, US-0414, US-0415, US-0416, US-0417, US-0418, US-0419, US-0420, US-0421, US-0422, US-0423, US-0424, US-0425, US-0426, US-0427, US-0428, US-0429
 
-**Status (2026-12-07):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. ✅ US-0421 and US-0422 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0423 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0424 released in v0.3.40. ✅ US-0425 released in v0.3.41. Each story names its release. ✅ US-0426 released in v0.4.2. ✅ US-0427 released in v0.4.3. 🚧 US-0428 in progress, for v0.4.4. 📋 US-0429 planned, for v0.4.4.
+**Status (2026-12-08):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. ✅ US-0421 and US-0422 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0423 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0424 released in v0.3.40. ✅ US-0425 released in v0.3.41. Each story names its release. ✅ US-0426 released in v0.4.2. ✅ US-0427 released in v0.4.3. ✅ US-0428 done, for v0.4.4. 📋 US-0429 planned, for v0.4.4.
 
 ---
 
@@ -598,18 +598,19 @@
   - [x] Tests include representative Claude Code and OpenCode activity fixtures, including child-agent start, activity and end events, and verify displayed identity and attribution.
 - **Spike:** Inspect representative Claude Code and OpenCode event payloads and record the actual identity/name fields each provides before implementation.
 
-**US-0428: Astrometrics: find the real slowdown by profiling the running app** 🚧 In progress, for v0.4.4 (intent `261207-astrometrics-profiling`)
+**US-0428: Astrometrics: find the real slowdown by profiling the running app** ✅ Done, for v0.4.4 (intent `261207-astrometrics-profiling`)
 - As a **developer watching Astrometrics during long agent sessions**, in order to **keep the view smooth when it matters**, I would like **the slowdowns I see in real use found with a profiler and fixed at their cause**.
 - **Epic:** EPIC-04
 - **Priority:** High
 - **Complexity:** Medium
 - **Background:** US-0427 removed five suspected costs found by reading the code. Its heavier perf scenario showed no measurable per-frame gain at the same device scale, and the slowdowns seen in real use were not reproduced. The hidden perf window reaches only 9 to 23 frames a second, so it cannot show loop or frame-cap effects.
 - **Acceptance Criteria:**
-  - [ ] **Given** a real session where Astrometrics is slow, **then** a performance profile (renderer and main process) of the running app is recorded, hidden or on the person's say-so, and its top costs are written down before any fix.
+  - [x] **Given** a real session where Astrometrics is slow, **then** a performance profile (renderer and main process) of the running app is recorded, hidden or on the person's say-so, and its top costs are written down before any fix.
   - [ ] **Given** the top costs found, **then** each fix targets one of them, and `npm run perf` gains a scenario that reproduces it.
   - [ ] **Given** the reproducing scenario, **then** the after build is measurably faster than the before build at the same device scale (median and p95 frame time, CPU), with the figures recorded.
-  - [ ] The app is never opened visibly on the person's screen by tests or perf runs.
-  - [ ] Existing hit-testing, callouts, file clicks, lightning and the approved look keep working; the existing suite stays green.
+  - [x] The app is never opened visibly on the person's screen by tests or perf runs.
+  - [x] Existing hit-testing, callouts, file clicks, lightning and the approved look keep working; the existing suite stays green.
+- **Outcome (2026-12-08):** Whole-story gain on the visible app under agent load: worst freeze 6.9 s → 0.31 s, 1–7 → 19 frames/s, main CPU 124% → 60%, GPU memory 7–10 GB → 300 MB. Not every fix got its own perf scenario, and the gain was measured for the story as a whole, not per fix, so the second and third criteria stay open; the remaining lightning stutter and the project watcher move to US-0429.
 - **Notes:** Start from `scripts/perf.mjs --only astrometrics-heavy` (US-0427) and Chrome DevTools performance traces through Playwright or `contentTracing`. Candidates to rule in or out: main-process touch handling and IPC volume, React re-renders around `PulseView`, canvas fill rate at retina scale.
 - **Dependencies:** US-0427
 
@@ -618,7 +619,7 @@
 - **Epic:** EPIC-04
 - **Priority:** Highest
 - **Complexity:** Large
-- **Background:** Raised 2026-12-07: the person is worried about the app's performance in general and Astrometrics in particular. Earlier fixes treated single causes as they turned up: US-0079 (main process at about 200% CPU and 4.8 GB from re-read opencode events), US-0427 (five suspected Astrometrics costs found by reading code, no measured gain) and US-0428 (profile Astrometrics in real use). There is no app-wide budget, and nothing stops a slowdown from coming back. On 2026-12-07 the person asked again to look for other areas of the app that use a lot of memory and processing power. US-0428 found the main process at about 13.5% of one core during Astrometrics (about 1% at idle), almost all Node event-loop work, with no line named yet; its `THADEUS_TRACE` switch, run with the v8 CPU profiler category, or a `--cpu-prof` run is the starting point.
+- **Background:** Raised 2026-12-07: the person is worried about the app's performance in general and Astrometrics in particular. Earlier fixes treated single causes as they turned up: US-0079 (main process at about 200% CPU and 4.8 GB from re-read opencode events), US-0427 (five suspected Astrometrics costs found by reading code, no measured gain) and US-0428 (profile Astrometrics in real use). There is no app-wide budget, and nothing stops a slowdown from coming back. On 2026-12-07 the person asked again to look for other areas of the app that use a lot of memory and processing power. Left over from US-0428 (2026-12-08 traces): the main process's project watcher (chokidar, `watcher.js:231`) is about 60% of its JavaScript and causes its tasks over 100 ms, so replacing it with one recursive `fs.watch` is the first fix. Some lightning still stutters while agents work, because the GPU replays every bolt's drawing steps on each frame. A production-build trace should come first, since React's development mode inflates the screen-side figures.
 - **Acceptance Criteria:**
   - [ ] **Given** the app idle with a long real project history, **then** a profile of the main and renderer processes is recorded, both CPU and memory (heap and retained objects), and its top costs are written down before any fix. The same is done for each main view (Bridge, Astrometrics, Features, Free flight, Configuration).
   - [ ] **Given** the measured figures, **then** written budgets are set and recorded: idle CPU, memory after an hour, startup time, view-switch time, and Astrometrics frame time (median and p95) during a heavy session.

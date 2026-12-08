@@ -187,6 +187,7 @@ const m = vi.hoisted(() => {
       loadMachines: vi.fn(async (_root, _space, intents) => intents.map((i) => ({ ...i, machines: [{ host: 'mac', cloneId: 'a' }] }))),
       loadOpenQuestions: vi.fn(async () => [{ text: 'Q2. Open?', file: 'q.md', time: null }]),
       loadAuditEvents: vi.fn(async () => []),
+      clearAuditCache: vi.fn(), // US-0428: dropped when the last window on a root closes
       inflightCount: vi.fn(async () => 0),
       writeProjectFile: vi.fn(async () => ({ ok: true, file: '.thadeus/project.json', replaced: false })), // US-1407: U2's write
       // US-0513: the archive run and its commit, each tested on its own.
@@ -225,6 +226,7 @@ vi.mock('../../src/main/projectService.js', () => ({
   loadPendingQuestions: m.svc.loadPendingQuestions,
   loadWorkingAgents: m.svc.loadWorkingAgents,
   loadAuditEvents: m.svc.loadAuditEvents, // US-1410: agents:progress's AI-DLC path
+  clearAuditCache: m.svc.clearAuditCache,
   inflightCount: m.svc.inflightCount,
   workingAgents: () => [],
   assertName: (name, what) => {
@@ -566,6 +568,7 @@ describe('projects', () => {
     await call('project:close', {}, projectId);
     expect(svc.killProjectSessions).toHaveBeenCalledWith(projectId);
     expect(sender.send).toHaveBeenCalledWith('questions:changed', expect.any(Array));
+    expect(svc.clearAuditCache).toHaveBeenCalledWith('/work/close'); // US-0428: no other window holds that root
     await expect(call('project:spaces', {}, projectId)).rejects.toThrow(/Okänt projekt/);
     await expect(call('project:close', {}, projectId)).resolves.toBeUndefined();
   });

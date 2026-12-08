@@ -41,3 +41,6 @@ build/THIRD_PARTY_LICENSES.txt
 aidlc/.aidlc-subagent-inflight
 
 .DS_Store
+
+# US-0428 FR1.2: dev traces from THADEUS_TRACE=1
+.traces/

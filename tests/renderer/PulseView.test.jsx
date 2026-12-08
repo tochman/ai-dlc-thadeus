@@ -8,9 +8,14 @@ vi.mock('../../src/renderer/pulse/vendor/components/ring.js', async (orig) => {
   const real = await orig();
   return { createRing: vi.fn(real.createRing) };
 });
+// US-0428: the sprite caches' release is watched, the rest of the scene is real
+vi.mock('../../src/renderer/pulse/scene.js', async (orig) => {
+  const real = await orig();
+  return { ...real, releaseSprites: vi.fn(real.releaseSprites) };
+});
 const { createRing } = await import('../../src/renderer/pulse/vendor/components/ring.js');
 const { default: PulseView } = await import('../../src/renderer/PulseView.jsx');
-const { buildScene, DEFAULT_TILT, fitRing, projectTilt } = await import('../../src/renderer/pulse/scene.js');
+const { buildScene, DEFAULT_TILT, fitRing, IDLE_MS, projectTilt, releaseSprites } = await import('../../src/renderer/pulse/scene.js');
 
 const MIN = 60000;
 const NOW = Date.UTC(2026, 10, 27, 12);
@@ -87,6 +92,9 @@ function pointAt(snapshot, pick, tilt = DEFAULT_TILT) {
   return { clientX: cx + x, clientY: cy + y };
 }
 
+/** The view's tilt as the canvas carries it (data-yaw, data-pitch). */
+const tiltOf = (canvas) => ({ yaw: Number(canvas.dataset.yaw), pitch: Number(canvas.dataset.pitch) });
+
 function pointOnRing(radius = 1) {
   const { cx, cy, ri, ro } = fitRing(1080, 720);
   const r = ((ri + ro) / 2) * radius;
@@ -147,6 +155,32 @@ describe('PulseView', () => {
     expect(createRing).toHaveBeenCalledTimes(2);
     await act(async () => fire(600, 0));
     expect(createRing).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
+  });
+
+  it('frees the sprite caches when the canvas changes size and when the view closes (US-0428)', async () => {
+    let fire;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb) {
+          this.cb = cb;
+        }
+        observe(target) {
+          if (target.classList.contains('pulse-stage')) fire = (w, h) => this.cb([{ target, contentRect: { width: w, height: h } }]);
+        }
+        disconnect() {}
+      }
+    );
+    mount();
+    await settle();
+    releaseSprites.mockClear();
+    await act(async () => fire(600, 0));
+    expect(releaseSprites).toHaveBeenCalledTimes(1); // the new size
+    await act(async () => fire(600, 0));
+    expect(releaseSprites).toHaveBeenCalledTimes(1); // the same size again: kept
+    cleanup();
+    expect(releaseSprites).toHaveBeenCalledTimes(2); // closed
     vi.unstubAllGlobals();
   });
 
@@ -533,9 +567,8 @@ describe('PulseView', () => {
     fireEvent.pointerUp(canvas, { ...start, clientX: start.clientX + 48, clientY: start.clientY - 32, pointerId: 7 });
 
     expect(canvas.setPointerCapture).toHaveBeenCalledWith(7);
-    const transforms = ctx.calls.filter((call) => call[0] === 'transform');
-    expect(transforms.length).toBeGreaterThan(1);
-    expect(transforms.at(-1).slice(1, 5)).not.toEqual([1, 0, 0, 1]);
+    // US-0428 FR3: the tilted glyphs now go into the name sprites, so the tilt is read from the canvas itself
+    expect(tiltOf(canvas)).not.toEqual(DEFAULT_TILT);
   });
 
   it('keeps a press-and-release below the drag threshold as a file click', async () => {
@@ -582,15 +615,10 @@ describe('PulseView', () => {
     await settle();
     const canvas = screen.getByTestId('pulse-canvas');
     canvas.setPointerCapture = vi.fn();
-    const tiltOf = () =>
-      ctx.calls
-        .filter((call) => call[0] === 'transform')
-        .at(-1)
-        .slice(1, 5);
-    const before = tiltOf();
+    const before = tiltOf(canvas);
     fireEvent.pointerDown(canvas, { clientX: 540, clientY: 245, pointerId: 8, button: 0, pointerType: 'mouse' });
     fireEvent.pointerMove(canvas, { clientX: 580, clientY: 265, pointerId: 8 });
-    expect(tiltOf()).toEqual(before);
+    expect(tiltOf(canvas)).toEqual(before);
   });
 
   it('ends a cancelled drag without resetting tilt or keeping pointer capture', async () => {
@@ -606,18 +634,10 @@ describe('PulseView', () => {
     fireEvent.pointerCancel(canvas, { ...start, clientX: start.clientX + 32, pointerId: 11 });
 
     expect(canvas.releasePointerCapture).toHaveBeenCalledWith(11);
-    const transform = ctx.calls
-      .filter((call) => call[0] === 'transform')
-      .at(-1)
-      .slice(1, 5);
-    expect(transform).not.toEqual([1, 0, 0, 1]);
+    const tilted = tiltOf(canvas);
+    expect(tilted).not.toEqual(DEFAULT_TILT);
     fireEvent.pointerMove(canvas, { ...start, clientX: start.clientX + 80, pointerId: 11 });
-    expect(
-      ctx.calls
-        .filter((call) => call[0] === 'transform')
-        .at(-1)
-        .slice(1, 5)
-    ).toEqual(transform);
+    expect(tiltOf(canvas)).toEqual(tilted);
   });
 
   it('names a grouped folder mark with its file count and does not open it (FR7.2, FR8.2)', async () => {
@@ -1029,6 +1049,37 @@ describe('PulseView frame rate (US-0083)', () => {
     expect(at.length).toBeGreaterThan(5);
     for (let i = 1; i < at.length; i++) expect(at[i] - at[i - 1]).toBeGreaterThanOrEqual(33);
     cancel.mockRestore();
+  });
+
+  // US-0428 FR5 (the person, 2026-12-07: yes): with an agent active the picture never settles, so the 30 fps loop ran on
+  // while nothing new happened. Now it stops after IDLE_MS without a new snapshot or pointer movement.
+  it('stops the loop after IDLE_MS with no new activity even while an agent is active, and picks up on a pointer move (FR5)', async () => {
+    mount(); // SNAP: an agent is active
+    await settle();
+    act(() => vi.advanceTimersByTime(IDLE_MS - 1000));
+    let n = draws();
+    act(() => vi.advanceTimersByTime(500));
+    expect(draws()).toBeGreaterThan(n); // still drawing before the idle time
+    act(() => vi.advanceTimersByTime(1500));
+    const raf = vi.spyOn(window, 'requestAnimationFrame');
+    n = draws();
+    act(() => vi.advanceTimersByTime(2000));
+    expect(draws()).toBe(n); // stopped
+    expect(raf).not.toHaveBeenCalled();
+    raf.mockRestore();
+    fireEvent.pointerMove(screen.getByTestId('pulse-canvas'), { clientX: 30, clientY: 30 }); // empty space: no hover change
+    act(() => vi.advanceTimersByTime(500));
+    expect(draws()).toBeGreaterThan(n + 5); // running again
+  });
+
+  it('picks up again on a new snapshot after going idle (FR5)', async () => {
+    mount();
+    await settle();
+    act(() => vi.advanceTimersByTime(IDLE_MS + 1000));
+    const n = draws();
+    await act(async () => changed({ projectId: 'p1', snapshot: { ...SNAP } }));
+    act(() => vi.advanceTimersByTime(500));
+    expect(draws()).toBeGreaterThan(n + 5);
   });
 
   it('wakes a settled loop on a pointer change, drawing on its next tick rather than at once (US-0427 FR3.4)', async () => {

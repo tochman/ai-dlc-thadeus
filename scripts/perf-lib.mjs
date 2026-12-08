@@ -192,6 +192,24 @@ export function cpuOf(samples) {
   return count ? total / count : 0;
 }
 
+/** US-0428 FR4.1: average screen (`Tab`) and GPU (`GPU`) `percentCPUUsage`, apart, across `app.getAppMetrics()` samples. */
+export function screenAndGpuCpu(samples) {
+  const out = { screen: 0, gpu: 0 };
+  for (const snapshot of samples) {
+    for (const row of snapshot) {
+      const p = row && row.cpu && row.cpu.percentCPUUsage;
+      if (typeof p !== 'number') continue;
+      if (row.type === 'Tab') out.screen += p;
+      else if (row.type === 'GPU') out.gpu += p;
+    }
+  }
+  if (samples.length) {
+    out.screen /= samples.length;
+    out.gpu /= samples.length;
+  }
+  return out;
+}
+
 /** US-0080 FR3.4: the median per figure over three runs. */
 export function combineRuns(runs) {
   if (!Array.isArray(runs) || runs.length === 0) throw new Error('combineRuns: empty');

@@ -1030,5 +1030,13 @@
     "scope": "ultra-express",
     "status": "complete",
     "request": "8053aca2"
+  },
+  {
+    "uuid": "01a251fd-f58c-7591-bff1-37a79738434c",
+    "slug": "astrometrics-profiling",
+    "dirName": "261207-astrometrics-profiling",
+    "scope": "express",
+    "status": "in-flight",
+    "request": "c771bb63"
   }
 ]
