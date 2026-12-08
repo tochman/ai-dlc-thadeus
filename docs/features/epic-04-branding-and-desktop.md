@@ -598,7 +598,7 @@
   - [x] Tests include representative Claude Code and OpenCode activity fixtures, including child-agent start, activity and end events, and verify displayed identity and attribution.
 - **Spike:** Inspect representative Claude Code and OpenCode event payloads and record the actual identity/name fields each provides before implementation.
 
-**US-0428: Astrometrics: find the real slowdown by profiling the running app** ✅ Done, for v0.4.4 (intent `261207-astrometrics-profiling`)
+**US-0428: Astrometrics: find the real slowdown by profiling the running app** ✅ Released in v0.4.4 (intent `261207-astrometrics-profiling`)
 - As a **developer watching Astrometrics during long agent sessions**, in order to **keep the view smooth when it matters**, I would like **the slowdowns I see in real use found with a profiler and fixed at their cause**.
 - **Epic:** EPIC-04
 - **Priority:** High
