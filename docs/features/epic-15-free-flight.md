@@ -10,7 +10,7 @@
 
 **Stories:** US-1501–US-1509
 
-**Status (2026-12-06):** ✅ US-1501, US-1502 and US-1503 released in v0.4.0. 🚧 US-1504 in progress, for v0.4.5. 📋 US-1505–US-1506 planned, for v0.4.5. ✅ US-1507 released in v0.4.2. ✅ US-1508 released in v0.4.3. 📋 US-1509 planned, for v0.4.4.
+**Status (2026-12-08):** ✅ US-1501, US-1502 and US-1503 released in v0.4.0. 🚧 US-1504 in progress, for v0.4.5. 📋 US-1505–US-1506 planned, for v0.4.5. ✅ US-1507 released in v0.4.2. ✅ US-1508 released in v0.4.3. 📋 US-1509 planned, for v0.4.5.
 
 ---
 
@@ -147,7 +147,7 @@
   - [x] Tests in `tests/main/turnKind.test.js` and `tests/main/freeSessions.test.js` for each case.
 - **Dependencies:** US-1502, US-1507
 
-**US-1509: A deep overhaul of the Free flight view, in line with the app's design** 📋 Planned, for v0.4.4
+**US-1509: A deep overhaul of the Free flight view, in line with the app's design** 📋 Planned, for v0.4.5
 - As a **developer using Free flight**, in order to **trust and use it like every other part of THADEUS**, I would like **the Free flight list and detail rebuilt from the ground up in the app's LCARS design, so they look and work like the intents list and the other views**.
 - **Epic:** EPIC-15
 - **Priority:** Highest
