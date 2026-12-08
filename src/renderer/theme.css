@@ -580,6 +580,8 @@ button.lcars-nb:hover:not(:disabled), a.lcars-nb:hover { filter: brightness(1.15
 .lcars-drawer { --lw: 310px; position: relative; flex: 0 0 var(--lw); width: var(--lw); min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .lcars-drawer.is-folded { flex-basis: var(--bar-med); width: var(--bar-med); }
 .lcars-drawer-content { width: var(--lw); flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; }
+/* US-1509: a long list scrolls; it never squeezes the heading (and its sort control) down to the bar's height. */
+.lcars-drawer-content > .lcars-sect { flex-shrink: 0; }
 .lcars-drawer.is-folded .lcars-drawer-content { opacity: 0; transform: translateX(-18px); visibility: hidden; }
 .lcars-drawer-toggle.list-fold-toggle { align-self: flex-end; width: var(--bar-thin); height: var(--bar-thin); font-size: 14px; line-height: 20px; }
 .lcars-drawer-stack { position: absolute; left: 0; top: 0; bottom: 0; width: var(--bar-med); display: flex; flex-direction: column; gap: var(--gap); opacity: 0; transform: translateY(-12px); pointer-events: none; cursor: pointer; }
@@ -615,6 +617,7 @@ button.lcars-nb:hover:not(:disabled), a.lcars-nb:hover { filter: brightness(1.15
 /* US-0044 AC1: a long title shortens with an ellipsis (the whole name in its tooltip) instead of widening the view. */
 .lcars-df-top .lcars-seg-lab { flex-shrink: 0; }
 .lcars-df-top .lcars-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lcars-df--plain-title .lcars-df-top .lcars-title { text-transform: none; } /* US-1509 FR4.2: a file name keeps its case */
 .lcars-df-tag { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 8px; }
 .lcars-tagbox { height: var(--bar-large); padding: 0 12px; border: 1px solid var(--slate-5); background: var(--bg); color: var(--text-2); font-size: 18px; line-height: 40px; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
 .lcars-dotc { display: grid; grid-template-columns: repeat(3, 4px); gap: 3px; }
@@ -974,7 +977,8 @@ button.lcars-nb:hover:not(:disabled), a.lcars-nb:hover { filter: brightness(1.15
 }
 .intent-row::before { content: ''; position: absolute; left: -11px; top: 0; bottom: 0; width: var(--gap); background: var(--row-tab); }
 .intent-row:hover:not(:disabled) { background: var(--slate-2); }
-.intent-row.status-in-flight { --row-tab: var(--steel); }
+.intent-row.status-in-flight,
+.intent-row.status-live { --row-tab: var(--steel); } /* US-1509 FR5.1: a live free session, as an intent in flight */
 .intent-row.is-selected { --row-tab: var(--steel); background: var(--steel-deep); }
 .intent-row.is-selected .intent-slug { color: var(--white); }
 .intent-row.is-selected .intent-cost { color: var(--steel-light); }
@@ -1612,9 +1616,6 @@ a.md-link:hover { color: var(--steel-light); }
 .setup-done { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; border-left: var(--gap) solid var(--slate-5); flex-shrink: 0; }
 
 .features-view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: auto; }
-/* US-1507 FR2: Free flight fills only its own area, laid out like the intents view; drawer and detail scroll on their own. */
-.free-flight-view { flex: 1; min-height: 0; display: flex; gap: 16px; overflow: auto; }
-.free-flight-view > .content { overflow-y: auto; }
 .features-view > .project-body { flex: 1; min-height: 0; }
 .features-intro { margin: 0; font-size: 14px; }
 .features-epic { display: flex; flex-direction: column; gap: 12px; }
@@ -2098,7 +2099,8 @@ button.tool-row-path:hover { color: var(--steel-text); }
 .splash-line { display: flex; gap: var(--gap); width: 360px; height: 6px; }
 .splash-line span { flex: 1; background: var(--steel); transform-origin: left; animation: lcars-draw 600ms 200ms ease-out both; }
 .splash-line span + span { flex: 0 0 40px; background: var(--slate-3); animation: none; }
-.splash-bottom { height: 20px; margin-left: 186px; }
+/* The elbow's bottom arm, as the top bar is the cap's: flush with the curve's bottom edge, starting at the arm (US-1509). */
+.splash-bottom { height: 20px; margin: -20px 0 0 180px; }
 
 /* ---------- Motion (FR4.1–FR4.4, NFR2): only opacity, filter, box-shadow and transform animate; the
    sweep moves a background image. Never more than 3 flashes per second. ---------- */

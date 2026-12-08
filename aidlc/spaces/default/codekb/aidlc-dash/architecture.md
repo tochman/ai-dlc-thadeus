@@ -29,6 +29,8 @@ flowchart LR
     PV --> FV[FeaturesView]
     PV --> CV[ConfigView]
     PV --> PSV[ProjectSettingsView]
+  PV --> FFV[FreeFlightView]
+  FFV -->|window.bridge| PB
     CV --> MP[ModelPicker]
     PV --> UP[useProject]
     PV --> UF[useFeatures]
@@ -63,7 +65,7 @@ flowchart LR
   EX --> CLI[[aidlc, git, gh]]
 ```
 
-Text fallback: the views get their data through `useProject` (intents, detail, cost, models) and `useFeatures`. The Features view, the model picker and the project settings call the bridge directly. Every call goes through the preload bridge to the IPC Router. The router uses:
+Text fallback: the views get their data through `useProject` (intents, detail, cost, models) and `useFeatures`. The Features view, the Free flight view, the model picker and the project settings call the bridge directly. Every call goes through the preload bridge to the IPC Router. The router uses:
 - the Project Service, with the parsers and Project Access;
 - the Features Loader and the Git Reader;
 - Planning Sync, which records each release-list action in the Planning Record, runs it through the Releases Service (which writes with the File Editor Service) and commits and pushes with git and gh;
@@ -86,6 +88,28 @@ The PTY Manager and the agent channel are left out here (see `dependencies.md`).
 8. **Feature docs watch**: `syncFeaturesWatch` (`ipc.js:308`) watches the overview, each epic folder and `docs/releases/` with `watchFiles` (300 ms, max 800 ms). It only sends `features:changed`; nothing is recorded.
 9. **Agent progress** (US-0507, US-0214): see "Agent progress today".
 10. **Astrometrics** (US-0418 to US-0427): see "Astrometrics data path and frame loop".
+11. **Free flight** (US-1501 to US-1508): see "Free flight list and detail".
+
+### Free flight list and detail (US-1509 focused scan, read at `6ea7890`)
+
+**Data, in main.**
+- The hook journal writes `.thadeus/journal/<harness>-<sessionId>.jsonl` (US-1501).
+- The transcript backfill writes the same files, marked `rebuilt`, for sessions run outside the app (`journalBackfill.js`). It reads only the project's own `~/.claude/projects/<root>` folder and opencode's database. On an update it pushes `freeflight:changed`.
+- `freeflight:list` (`ipc.js:757-776`) does the following:
+  - reads the merged pull requests (`listMergedPulls`), the token totals (`tokenTotals`) and the titles (`.thadeus/sessions.json`);
+  - calls `listFreeSessions`, which reads only the bytes added since the last load (a per-root cache, saved as an index under `userData/free-flight/`);
+  - classifies each session's turns with `classifyTurns`, and keeps only sessions whose turns are all `free`;
+  - runs `git` once per session for the commits between the first and the last `HEAD`, and matches each commit to a pull request by `US-` id;
+  - takes the cost from the `free-<key>` bucket;
+  - returns `{sessions, sources}`, where `sources` are the coding tools whose outside sessions cannot be rebuilt.
+- A free turn's end credits that bucket (`ipc.js:633-647`, through `lastTurnFree`).
+
+**View, in the renderer.**
+- `ProjectView` mounts `FreeFlightView` directly in `.project-main` when `view === 'freeflight'` (`ProjectView.jsx:562`). It is not inside the kept-mounted `.project-mode`/`.project-body` that holds the intents view (`:531`, `:180`). So it remounts and reloads on every switch.
+- The view loads once, then again on `freeflight:changed`, and at most once a second on any `agent:activity` push of the project.
+- It sorts newest first and picks the first session until another is clicked.
+- It renders `ListDrawer` and `SessionRow`s on the left and `SessionDetail` in `.content` on the right.
+- Layout bounds: `.free-flight-view` is `flex:1; min-height:0; overflow:auto`, and the drawer content scrolls (`theme.css:1616`, `:582`). The terminal is its own grid area (`term`, `theme.css:1501`). An overlap was not reproduced in this scan.
 
 ### Astrometrics data path and frame loop (US-0428 focused scan, read at `eaa7f031`)
 
@@ -191,7 +215,42 @@ What does not depend on the framework:
 - The planning scheduler's results never reach the renderer except through `features:changed` on `reapplied || pushed`. A `planning:status` push would make the waiting count live (US-0608).
 - Astrometrics: push only while the view is open, or push deltas instead of the whole window; let an active-but-quiet agent settle the loop; keep the expensive static layers (marks, names, sphere bodies) in cached pictures. These are candidates only; US-0428 is to measure first (see `code-quality-assessment.md`).
 
+- Free flight: mount it as `.project-body` (drawer plus `.content`) like the intents view. Give the detail a `DiagonalFrame`. Cache the pull-request list and the per-session commits between reloads, instead of fetching both every second while a session writes (`code-quality-assessment.md`, "Brownfield Notes for US-1509").
+
 ## Interaction Diagrams
+
+### Free flight: list to detail (US-1509, read at `6ea7890`)
+
+```mermaid
+sequenceDiagram
+  participant AR as App arm (ArmBlock)
+  participant PV as ProjectView
+  participant FV as FreeFlightView
+  participant BR as window.bridge.freeFlight
+  participant IPC as IPC Router (freeflight:list)
+  participant FS as freeSessions.js
+  participant TK as turnKind.js
+  participant G as git / platform
+  AR->>PV: showView('freeflight')
+  PV->>FV: mount (projectId), outside .project-mode
+  FV->>BR: list(projectId)
+  BR->>IPC: freeflight:list
+  IPC->>G: listMergedPulls; tokenTotals; readTitles
+  IPC->>FS: listFreeSessions(root, ctx)
+  FS->>FS: readJournals (new bytes only, per-root cache)
+  FS->>TK: classifyTurns(lines) per session
+  TK-->>FS: turns; keep only all-free sessions
+  FS->>G: commitsBetween(firstHead, lastHead) per session
+  FS-->>IPC: sessions [{key, title, startMs, branch, turns, files, commits, cost, rebuilt, error}]
+  IPC-->>FV: {sessions, sources}
+  FV->>FV: newest first; chosen = selected or first
+  FV->>FV: ListDrawer + SessionRow (intent-row classes)
+  FV->>FV: SessionDetail (rename, turns, files, commits)
+  Note over FV: reload on freeflight:changed, and at most 1/s on agent:activity
+  FV->>BR: rename(projectId, key, title), then list again
+```
+
+Text fallback: the arm switches the project to Free flight, and `ProjectView` mounts the view fresh. The view asks main for the list. Main reads the pull requests, the token totals and the titles. It reads the journal (only new bytes), classifies each session's turns and keeps the all-free sessions. It runs git once per session for the commits and returns the sessions with the unavailable sources. The view sorts them newest first, shows them as intent-style rows in the drawer, and shows the chosen session's detail beside it. A rename writes `.thadeus/sessions.json` and reloads. A rebuilt session or any agent activity triggers a reload, at most once a second for activity.
 
 ### Astrometrics: activity to touches to IPC to PulseView to a frame (US-0428, read at `eaa7f031`)
 

@@ -10,6 +10,7 @@ import { JOURNAL_DIR } from './journal.js';
 import { commitsBetween } from './git.js';
 import { matchPull } from './teamActivity.js';
 import { classifyTurns } from '../shared/turnKind.js';
+import { shortPrompt } from '../shared/agentText.js';
 
 const TITLES_FILE = '.thadeus/sessions.json';
 const KEY = /^[a-z]+-[\w.-]+$/;
@@ -23,8 +24,9 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const caches = new Map();
 
 // US-0081 FR3.1: the saved index, one file per project under the app's own folder, never under the project root.
-// Version 2 stores summaries (loop-back 1); an older index is read whole once.
-const INDEX_VERSION = 2;
+// Version 2 stores summaries (loop-back 1); an older index is read whole once. Version 3 (US-1509) adds the written
+// paths and the turns' prompts.
+const INDEX_VERSION = 3;
 const READ_POOL = 4;
 const indexFile = (indexDir, root) => path.join(indexDir, `${createHash('sha1').update(root).digest('hex')}.json`);
 
@@ -42,7 +44,8 @@ async function cacheOf(root, indexDir) {
       if (saved?.version === INDEX_VERSION && isObject(saved.files)) {
         for (const [name, e] of Object.entries(saved.files)) {
           const ok = isObject(e) && Number.isFinite(e.ino) && Number.isFinite(e.mtimeMs) && Number.isInteger(e.size);
-          if (ok && isObject(e.summary) && Array.isArray(e.summary.turns) && Array.isArray(e.summary.files)) cache.set(name, e);
+          if (ok && isObject(e.summary) && Array.isArray(e.summary.turns) && Array.isArray(e.summary.files) && Array.isArray(e.summary.changed))
+            cache.set(name, e);
         }
       }
     } catch (err) {
@@ -105,9 +108,24 @@ async function readFrom(file, start, length) {
 // values. Every other line is counted in `lineCount`, not kept. A turn is its one line, or `[first, ask?, last]` once it
 // has more. Turns stay open, so a line appended later joins its turn. Plain data, so it round-trips through the index.
 const ASKING = new Set(['question', 'elicitation']); // the same set as turnKind.js; a new asking reason goes in both
-const RULE_FIELDS = ['name', 'turn', 'atMs', 'command', 'shard', 'reason']; // KEPT_FIELDS without path
+// US-1509 FR4.4: `prompt` rides on a turn's first line (a rebuilt session's shortened prompt), for the turn list only.
+const RULE_FIELDS = ['name', 'turn', 'atMs', 'command', 'shard', 'reason', 'prompt']; // KEPT_FIELDS without path, plus prompt
 const isAsk = (l) => l.name === 'waiting' && ASKING.has(l.reason);
-const newSummary = () => ({ lineCount: 0, maxTurn: null, turns: [], files: [], firstHead: null, lastHead: null, branch: null, startMs: null, rebuilt: false });
+// US-1509 FR4.3: a path a read tool touched is never "changed". Hook journals record only written paths; this guards
+// older lines and any adapter that records a read. Lower case, so opencode's `read` matches Claude Code's `Read`.
+const READ_TOOLS = new Set(['read', 'grep', 'glob', 'list', 'ls']);
+const newSummary = () => ({
+  lineCount: 0,
+  maxTurn: null,
+  turns: [],
+  files: [],
+  changed: [],
+  firstHead: null,
+  lastHead: null,
+  branch: null,
+  startMs: null,
+  rebuilt: false
+});
 
 function ruleLine(line) {
   const out = {};
@@ -119,7 +137,11 @@ function ruleLine(line) {
 function addLine(s, line) {
   s.lineCount++;
   if (line.rebuilt === true) s.rebuilt = true; // US-1504 FR6.2: a line the backfill wrote
-  if (typeof line.path === 'string' && !s.files.includes(line.path)) s.files.push(line.path);
+  if (typeof line.path === 'string') {
+    if (!s.files.includes(line.path)) s.files.push(line.path);
+    const read = typeof line.tool === 'string' && READ_TOOLS.has(line.tool.toLowerCase());
+    if (!read && !s.changed.includes(line.path)) s.changed.push(line.path); // US-1509 FR4.3
+  }
   const head = isObject(line.git) ? line.git.head : null;
   if (head) {
     s.firstHead ??= head;
@@ -189,7 +211,7 @@ export async function readJournals(root, { indexDir } = {}) {
     kept.add(name);
     const key = keyOf(name);
     const cut = key.indexOf('-');
-    const { lineCount, files: touched, firstHead, lastHead, branch, startMs, rebuilt } = entry.summary;
+    const { lineCount, files: touched, changed: written, firstHead, lastHead, branch, startMs, rebuilt } = entry.summary;
     out.push({
       key,
       harness: key.slice(0, cut),
@@ -197,6 +219,7 @@ export async function readJournals(root, { indexDir } = {}) {
       lines: summaryLines(entry.summary),
       lineCount,
       files: touched,
+      changedFiles: written, // US-1509 FR4.3
       firstHead,
       lastHead,
       branch,
@@ -289,6 +312,30 @@ export async function lastTurnFree(root, harness, sessionId, { auditTurns, activ
 }
 
 /**
+ * US-1509 FR6.4, FR8.2: one entry per turn, in turn order, as `{at, prompt, costUsd?}`: `at` its first line's time,
+ * `prompt` its shortened prompt (a rebuilt session's) or its slash command, else null. `costUsd` is the growth of the
+ * session's free bucket over the readings inside the turn (from its start to the next turn's start); a turn with no
+ * reading inside it has no cost, never a guess.
+ * ponytail: readings under 30 s apart are merged (tokenReadings.mergeReading), so of two turns ending within 30 s the
+ * first shows no cost and the second carries both. A per-turn reading in the token log is the upgrade.
+ */
+function turnListOf(lines, readings) {
+  const firsts = new Map();
+  for (const l of lines) if (l.turn != null && !firsts.has(l.turn)) firsts.set(l.turn, l);
+  const starts = [...firsts.values()];
+  const sorted = [...readings].filter((r) => Number.isFinite(r?.at) && Number.isFinite(r?.usd)).sort((a, b) => a.at - b.at);
+  return starts.map((l, i) => {
+    const at = Number.isFinite(l.atMs) ? l.atMs : null;
+    const entry = { at, prompt: shortPrompt(l.prompt) ?? (typeof l.command === 'string' ? l.command : null) };
+    if (at === null) return entry;
+    const next = starts.slice(i + 1).find((x) => Number.isFinite(x.atMs))?.atMs ?? Infinity;
+    const inside = sorted.filter((r) => r.at >= at && r.at < next).at(-1);
+    if (inside) entry.costUsd = inside.usd - (sorted.filter((r) => r.at < at).at(-1)?.usd ?? 0);
+    return entry;
+  });
+}
+
+/**
  * US-1503 FR1.1, FR2.2, FR3.1, FR4.1, FR5: the journal's sessions whose turns are all free (US-1507 FR8: one AI-DLC or
  * Spec Kit turn leaves the session out), as `{key, harness, sessionId, title, startMs, branch, turns, files, commits,
  * cost}`. `title` is the saved title or null (US-1507 NFR2: the view builds the default). `turns` is classifyTurns' result;
@@ -296,16 +343,29 @@ export async function lastTurnFree(root, harness, sessionId, { auditTurns, activ
  * pull request or null; `cost` the session's `free-<key>` token total in dollars, or null. `indexDir` goes to
  * readJournals (US-0081 FR3). US-1504 FR6.1, FR6.2, FR5.2: a rebuilt session goes through classifyTurns like any other
  * and carries `rebuilt: true`; `error` is its last failed rebuild from `errors` (`{[key]: message}`), else null.
+ * US-1509 FR4.3, FR4.4, FR6.4: `changedFiles` the written paths only (`files` stays for compatibility), `turnList` per
+ * turn (turnListOf) with its costs from `readingsOf(bucket)` (the `free-<key>` token log; none gives no turn costs),
+ * and `firstPrompt` the first turn's prompt or command, else null.
  */
-export async function listFreeSessions(root, { auditTurns, activeIntent, activeFeature, pulls, titles = {}, costs = {}, errors = {}, exec, indexDir } = {}) {
+export async function listFreeSessions(
+  root,
+  { auditTurns, activeIntent, activeFeature, pulls, titles = {}, costs = {}, errors = {}, exec, indexDir, readingsOf } = {}
+) {
   const out = [];
-  for (const { key, harness, sessionId, lines, files, firstHead, lastHead, branch, startMs, rebuilt } of await readJournals(root, { indexDir })) {
+  for (const { key, harness, sessionId, lines, files, changedFiles, firstHead, lastHead, branch, startMs, rebuilt } of await readJournals(root, { indexDir })) {
     const turns = classifyTurns(lines, { sessionId, auditTurns, activeIntent, activeFeature });
     if (turns.length === 0 || turns.some((t) => t.kind !== 'free')) continue;
     const commits = (await commitsBetween(root, firstHead, lastHead, { exec })).map((c) => ({
       ...c,
       pull: matchPull(pulls, c.subject.match(/US-\d+/gi) ?? [])
     }));
+    const readings = readingsOf
+      ? await Promise.resolve(readingsOf(`free-${key}`)).catch((err) => {
+          console.warn(`[free flight] no turn costs for ${key}: ${err.message}`);
+          return [];
+        })
+      : [];
+    const turnList = turnListOf(lines, Array.isArray(readings) ? readings : []);
     out.push({
       key,
       harness,
@@ -315,6 +375,9 @@ export async function listFreeSessions(root, { auditTurns, activeIntent, activeF
       branch,
       turns,
       files: [...files],
+      changedFiles: [...changedFiles],
+      turnList,
+      firstPrompt: turnList.find((x) => x.prompt)?.prompt ?? null,
       commits,
       cost: costs[`free-${key}`]?.usd ?? null,
       rebuilt,

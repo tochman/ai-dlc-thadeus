@@ -57,7 +57,18 @@ export async function reviews(api, p, number) {
  */
 export async function merged(api, p) {
   const main = (await api(repo(p)))?.mainbranch?.name;
-  return values(await api(`${repo(p)}/pullrequests?state=MERGED&pagelen=50`))
-    .filter((pr) => pr.destination?.branch?.name === main)
-    .map((pr) => ({ number: pr.id, createdAt: pr.created_on ?? null, mergedAt: pr.updated_on ?? null, changes: null }));
+  return (
+    values(await api(`${repo(p)}/pullrequests?state=MERGED&pagelen=50`))
+      .filter((pr) => pr.destination?.branch?.name === main)
+      // US-1509 FR6.3: title, branch and url too, so matchPull can link a commit to its pull request.
+      .map((pr) => ({
+        number: pr.id,
+        title: pr.title ?? '',
+        branch: pr.source?.branch?.name ?? null,
+        url: pr.links?.html?.href ?? null,
+        createdAt: pr.created_on ?? null,
+        mergedAt: pr.updated_on ?? null,
+        changes: null
+      }))
+  );
 }

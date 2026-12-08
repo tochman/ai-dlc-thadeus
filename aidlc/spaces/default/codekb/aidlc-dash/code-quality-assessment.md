@@ -2,6 +2,15 @@
 
 ## Tests
 
+### US-1509 Focused Scan Limits
+
+The scan listed the Free flight tests by name only:
+- `tests/renderer/FreeFlightView.test.jsx` (19 cases by grep);
+- `tests/main/freeSessions.test.js`, `turnKind.test.js`, `journalBackfill.test.js`, `journal*.test.js`;
+- `tests/e2e/freeFlight.spec.js`, `sessionJournal.spec.js`.
+
+It ran no tests, builds or the app, and rendered nothing. jsdom does no layout, so whether the list overlaps the terminal (US-1509 AC3) can only be shown in the built app, which must stay hidden (AC8, `THADEUS_PERF_HIDDEN` as in the Perf Runner).
+
 ### US-0428 Focused Scan Limits
 
 The scan listed the Astrometrics tests by name only: `tests/main/pulse.test.js`, `pulseObserver.test.js`, `agentAdaptersPulse.test.js`, `opencodeActivity.test.js`, `teamActivity.test.js`, `perfLib.test.js`; `tests/renderer/PulseView.test.jsx`, `pulseScene.test.jsx`. It ran no tests, builds, perf runs or the app. The renderer tests run in jsdom, which has no layout and no real canvas raster, so they can check what is drawn but never what it costs.
@@ -61,9 +70,30 @@ The scan inspected the `tests/main/` and `tests/renderer/` directory contents on
   - `ipc.js:563`: "an agent is running" is read from AI-DLC writes;
   - `fileWrite.js:95`: no fsync before rename;
   - EPIC-14 area (`90031e2`): `projectService.js:18` (unbounded caches), `tokenReadings.js:66` (no lock), `tokenHistory.js:100`, `:117`, `ipc.js:254` (`.git/HEAD` only at the root), `ResumeButton.jsx:12` (10-minute quiet rule);
+  - Free flight area (`6ea7890`): `FreeFlightView.jsx:158` (one reload a second), `freeSessions.js:20` (the cache never shrinks), `:167` (a pool of four reads), `:259` (titles written without a lock); `ipc.js` `startBackfill` (two windows, two backfills);
   - Astrometrics area (`eaa7f031`): `PulseView.jsx:201`, `:258`, `:311`; `pulse.js:208`; `watcher.js:117`; `scene.js` (many, for example `:347`, `:407`, `:733`, `:912`, `:1195`, `:1241`, `:1504`, `:1672`, `:1816`);
   - kept from earlier scans: `parsers/agentProgress.js:69`, `projectService.js:158`, `agentEvents.js:345-347`, `agentAdapters.js:320`, `settings.js` (200 roots), `modelChoice.js` (alias price).
 - `.thadeus/tokens/<intent>.json` is written into the project and shows as untracked (US-0609).
+
+## Brownfield Notes for US-1509 (Free flight, read at `6ea7890`)
+
+The design gaps, row by row, are in `component-inventory.md` ("Free flight vs the intents list"). These are the code facts behind them, and what a rebuild must keep.
+
+1. **Borrowed classes.** The detail uses `setup-actions`, `refresh-list`, `refresh-error`, `btn` and `btn-link` from the setup and Refresh panels, plus a bare `<input>` and `<a>` (`FreeFlightView.jsx:57-104`). The LCARS rules (`theme.css:1-30`) say pills are actions, blocks are navigation, and there are no boxed cards.
+2. **Turns carry nothing to show.** The list holds only sessions whose every turn is `free` (`freeSessions.js:304`), so the turn list repeats one "Free" chip. The summary keeps per turn only `name`, `turn`, `atMs`, `command`, `shard` and `reason` for its first, asking and last lines (`RULE_FIELDS`, `:108`). It has no per-turn files, tool counts or duration. A detail with "its turns" (AC5) needs a turn start and end time at most, from the kept `atMs`. More than that needs new summary fields, the index version raised, and the US-1501 privacy test kept.
+3. **Files include reads.** `addLine` adds every `path` (`:122`), and the hook journal writes paths for reads too. AC4 ("first changed file") needs a write mark per path, which neither the journal summary nor `compactLine` keeps.
+4. **Rebuilt sessions are thin.** Backfilled lines have no `path` and no `git` (`journalBackfill.js:65-150`). A rebuilt row has no files, branch or commits; only the time, the tool and the turns.
+5. **Reload cost.** Each `freeflight:list` fetches merged pull requests through the platform and runs one `git` per session (`ipc.js:759`, `freeSessions.js:305`). The view calls it up to once a second while any session of the project is active (`FreeFlightView.jsx:158-165`), and on every mount (it remounts on each switch).
+6. **Re-renders.** Rows are not memoised, and `newestFirst` makes a new array each render. The intents list memoises rows (US-0428 trace).
+7. **Keep.**
+   - Cost only from `free-<key>` (AC6); the total over the listed sessions only (US-1507 FR8).
+   - Titles in `.thadeus/sessions.json` (200 characters, trimmed).
+   - Files open in the app's editor (`useEditor().open`).
+   - The `free-flight-*` test ids, or update the tests first (TDD, AC8).
+   - Every text through `t()` in both locales, with no emojis or raw markdown (AC7, `i18nKeys.test.js`).
+   - No native `title=` (`noNativeTitle.test.jsx`).
+   - Status never shown by colour alone.
+   - Visual changes behind a switch until the rendered pictures are approved (story notes).
 
 ## Astrometrics Performance Notes (US-0428, read at `eaa7f031`)
 

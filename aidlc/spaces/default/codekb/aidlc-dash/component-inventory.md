@@ -2,7 +2,7 @@
 
 One heading per component; the heading text is the component's name in the Scope of Analysis block. Paths are repo-relative. The external packages are in `dependencies.md`.
 
-The `eaa7f031` run (US-0428, Astrometrics) read these components: Pulse Hub, Opencode Activity Mapper, Team Activity, PulseView, Pulse Scene and Perf Runner. The `90031e2` run (EPIC-14) re-read these components: Project Service, Project Access, Watcher, Settings Store, IPC Router (the project, cost, token, agents, setup, settings and pty parts), Preload Bridge, Setup Helper, Harness Detection, Token Readings, Token History, Questions Parser, Agent Progress Loader, Audit Parser, Intents Merger, State Parser, Pipeline Merger, Units Status, App Shell (the arm and view routing), ProjectView, ResumeButton, useProject, Terminal Control and Harness Table. The `39a3dbf` run (US-0608) read the planning components. The other entries are from earlier scans (`721e051`, `f46cb71`, `bbfb4c0`, `2b5d6a4`, `0ebb196`, `6ec3546`), or were only listed, which is marked.
+The `6ea7890` run (US-1509, Free flight) read these components: FreeFlightView, IntentList, IntentDetail, LCARS Primitives, ProjectView, App Shell (the arm only), Theme Stylesheet (the layout, drawer, row, Free flight and terminal rules), Free Sessions Reader, Transcript Backfill, Turn Classifier and IPC Router (the `freeflight:*` part only). The gap table "Free flight vs the intents list" is at the end of the renderer section. The `eaa7f031` run (US-0428, Astrometrics) read these components: Pulse Hub, Opencode Activity Mapper, Team Activity, PulseView, Pulse Scene and Perf Runner. The `90031e2` run (EPIC-14) re-read these components: Project Service, Project Access, Watcher, Settings Store, IPC Router (the project, cost, token, agents, setup, settings and pty parts), Preload Bridge, Setup Helper, Harness Detection, Token Readings, Token History, Questions Parser, Agent Progress Loader, Audit Parser, Intents Merger, State Parser, Pipeline Merger, Units Status, App Shell (the arm and view routing), ProjectView, ResumeButton, useProject, Terminal Control and Harness Table. The `39a3dbf` run (US-0608) read the planning components. The other entries are from earlier scans (`721e051`, `f46cb71`, `bbfb4c0`, `2b5d6a4`, `0ebb196`, `6ec3546`), or were only listed, which is marked.
 
 ## Main process (`src/main/`)
 
@@ -24,6 +24,7 @@ The `eaa7f031` run (US-0428, Astrometrics) read these components: Pulse Hub, Ope
   - `registerIpc` starts a 60 s `tick` over every open project.
 - `file:read` / `file:write` (`:1007-1009`) go straight to `readForEdit` / `writeFileSafe`; nothing is recorded.
 - Agent progress (`0ebb196`): `agents:progress`, `agentActivity:list`, the `agent:activity` push.
+- Free flight (read at `6ea7890`): `freeflight:list` (`:757-776`) reads the pulls, `tokenTotals` and the titles, then calls `listFreeSessions` with the turn context and the backfill errors, and returns `{sessions, sources}`. `freeflight:rename` (`:777`) calls `writeTitle`. `startBackfill` (`:692-706`) runs one backfill per open project and pushes `freeflight:changed`. A free turn's end credits `free-<harness>-<sessionId>` (`:633-647`).
 - Astrometrics wiring (skimmed at `eaa7f031`): `createPulseHub` with `watchProjectFiles` (polling on Linux) and a push to the project's sender (`:650-660`); `wirePulse` on the Agent Event Store (`:661`); `pulseHub.setActive` and a 10 s `refreshOpencodeActivity` interval on project open (`:1220-1224`), both stopped on close (`:1233-1235`); `pulse:list` (`:1532`).
 
 ### Pulse Hub
@@ -36,6 +37,17 @@ The `eaa7f031` run (US-0428, Astrometrics) read these components: Pulse Hub, Ope
 
 ### Opencode Activity Mapper
 - `src/main/opencodeActivity.js` (80 lines, US-0058, US-0061; read at `eaa7f031`): `opencodeActivityEvents(records, projectRoot)` maps opencode's stored sessions, messages (opencode 2 keeps tool calls in `content`) and parts to `agentStart`, `prompt`, `stop`, `toolStart` and `toolEnd` events with `pulsePaths`. Pure; parses JSON strings safely. Called on every 10 s refresh over the whole stored timeline; the Agent Event Store keeps only what is new.
+
+### Free Sessions Reader
+- `src/main/freeSessions.js` (325 lines; US-1503, US-0081, US-1504, US-1507, US-1508; read at `6ea7890`).
+  - `readJournals(root, {indexDir})`: every `.thadeus/journal/<harness>-<sessionId>.jsonl`, read four at a time. Only the bytes after the cached offset are read. Each file becomes a summary: per turn its first, asking and last lines with only the `RULE_FIELDS`; `files` (every `path`, reads included); first and last `HEAD`; `branch`; `startMs`; `rebuilt`. The cache is per root, in memory, and saved as `<userData>/free-flight/<sha1(root)>.json` (version 2).
+  - `listFreeSessions`: `classifyTurns` per session, keeping only all-free sessions; `commitsBetween` per session; `matchPull` by `US-` ids; the cost from `costs['free-<key>'].usd`. Shape in `api-documentation.md` section 11.
+  - `readTitles` / `writeTitle`: `.thadeus/sessions.json` (`writeAtomic`, no lock).
+  - `lastTurnFree`: used at turn end for the token bucket.
+  - `compactLine`.
+
+### Transcript Backfill
+- `src/main/journalBackfill.js` (413 lines, US-1504; read lines 1-153 and the exports at `6ea7890`): `transcriptDirOf`, `listTranscripts`, `linesOfTranscript` (Claude Code transcript to journal lines `prompt`/`stop`/`toolStart`/`toolEnd`/`agentStart`/`agentEnd`, each `rebuilt: true`, identifiers only), `planBackfill`, `journalKind`, `rebuildSession`, `createBackfill`, `linesOfOpencodeSession`, `opencodeSource`, `backfillSources`. Rebuilt lines carry no `path` and no `git`, so a rebuilt session shows no files, branch or commits.
 
 ### Project Service
 - `src/main/projectService.js` (433 lines at `90031e2`): every AI-DLC reader in one module. `detectProject` (`:49-58`; only `aidlc/spaces/` with a space counts), `listSpaces`, `loadIntentList` (cached per root and space), `summarizeIntent`, `inProgress(intent)`, `loadAuditEvents`, `workingAgents`, `inflightCount`, `loadHandoffInputs`, `loadPendingQuestions`, `loadCost`, `loadCrossMachineCost`, `loadVelocity`, `loadIntentDetail` (`PHASE_DIRS` for the artifacts); `LEDGER_PATH`, `INFLIGHT_PATH`, `intentsDir`, `assertName`. Nothing in it is framework-neutral except `assertName`.
@@ -254,6 +266,9 @@ The `eaa7f031` run (US-0428, Astrometrics) read these components: Pulse Hub, Ope
 ### Agent Activity Model
 - `src/shared/agentActivity.js` (US-0214): `reduceActivity`, `activityRows`. Pure; no agent text by construction.
 
+### Turn Classifier
+- `src/shared/turnKind.js` (99 lines, US-1502, US-1508; read at `6ea7890`): `TURN_RULES = ['command', 'audit', 'shard', 'carry', 'session', 'free']` and `classifyTurns(lines, {sessionId, activeIntent, activeFeature, auditTurns, shardIntent})`, which gives `[{turn, kind: aidlc|speckit|free, ref, rule}]`, the first matching rule per turn. Pure; used by main and by the turn tooltip keys `turnKind.rule.*`.
+
 ### Harness Table
 - `src/shared/harnesses.js` (112 lines): six harnesses with markers, CLI, `commands` and `perAgentModels`; only `claude` and `opencode` are `selectable` and have `commands: {aidlc: '/aidlc'}`. Helpers: `selectableHarness`, `setupHarness`, `defaultSetupHarness`, `resolveHarness`, `scopesDir`, `harnessCommand(entry, suffix)` (only `commands.aidlc`). The marker dirs also feed `fileWrite.js`'s engine-owned list.
 
@@ -317,7 +332,8 @@ The `eaa7f031` run (US-0428, Astrometrics) read these components: Pulse Hub, Ope
 - `App.jsx` (772 lines): project tabs, the left arm, settings, menu commands, dialogs.
   - Tabs hold `{projectId, root, name, detection}`, and `project:detected` replaces `detection`.
   - `ui[projectId]` holds `{view, configSection, featuresTab, teamSection}`; `meta[projectId]` holds `{showFeatures, intentCount, harness, delivery, busy, lastIntentChangeAt}`, reported by ProjectView.
-  - The arm (`:398-403`, `:588-665`): `offered` = features (docs), config, editor always; plans, cost, velocity, github only `isAidlc`. The first block is "Intents", or "Set up" when not AI-DLC. Configuration hides `AIDLC_SECTIONS` outside AI-DLC. The menu state carries `isAidlc`. Agent dialog wiring (`:222-298`): `receiveAgentEvents` opens the dialog on a fresh open event, `dialogEvents`/`popupEvents` feed it, `hasNewQuestion` closes it.
+  - The arm at `6ea7890` (`App.jsx:62-90`, `:656-735`): `ArmBlock` wraps `Block` (`selected` = current, `figure`, `strip`); `ArmSubtabs` is the indented sub-block group (`.arm-subtabs`, `size="sub"`, alternating `mid`/`dark` tones), used by Features, Configuration and GitHub. The default-view block carries the count `figure` (`liveCount`) and a `live` strip while an agent works. The Free flight block (`:702-705`, `arm-freeflight`) is a plain block with no figure, no strip and no sub-blocks; when Free flight is the default view (a project with "Neither"), it is the first block with the label `app.freeflight` and no count.
+  - The arm (`:398-403`, `:588-665`, as read at `90031e2`): `offered` = features (docs), config, editor always; plans, cost, velocity, github only `isAidlc`. The first block is "Intents", or "Set up" when not AI-DLC. Configuration hides `AIDLC_SECTIONS` outside AI-DLC. The menu state carries `isAidlc`. Agent dialog wiring (`:222-298`): `receiveAgentEvents` opens the dialog on a fresh open event, `dialogEvents`/`popupEvents` feed it, `hasNewQuestion` closes it.
 
 ### ProjectView
 - `ProjectView.jsx` (521 lines): one `TerminalProvider` per project, with `useProject` (inside `AidlcProject`) and `useFeatures`; the `view === '<id>'` branches.
@@ -325,6 +341,7 @@ The `eaa7f031` run (US-0428, Astrometrics) read these components: Pulse Hub, Ope
   - It repeats App's `offered` table (`:360`) and handles the terminal menu commands (`answer`, `handoff`, `type`, `restart`, show).
   - It resolves the agent harness and restarts the agent tab when `isAidlc` turns true (`SetupDone`).
   - `ConfigView` and `AddHarnessDialog` only show in AI-DLC.
+  - At `6ea7890` it is 709 lines. The intents view is `.project-mode` (kept mounted, hidden for `features`, `config`, `editor`, `pulse` and `freeflight`, `:531`) → `AidlcProject` → `.project-body` → `aside.intents-col` (`IntentList`) plus `section.content` (`IntentDetail`, else `<Frame><p class="muted">intents.pick</p></Frame>`) (`:180-238`). `FreeFlightView` mounts directly in `.project-main` when `view === 'freeflight'` (`:562`), so it remounts on every switch. Below the main area: `LatestMessageStrip` (not on `pulse`), then `TerminalPanel` (grid area `term`).
 
 ### TerminalContext
 - `TerminalContext.jsx`: the tab registry, `type`, `sequence`, `restart`, `anyBusy`, `answer`, `state`.
@@ -355,9 +372,31 @@ The `eaa7f031` run (US-0428, Astrometrics) read these components: Pulse Hub, Ope
 
 ### IntentList
 - `IntentList.jsx`: intents with search, filters, sort, cost and step dots.
+- Structure at `6ea7890` (394 lines). This is the reference Free flight must match:
+  - `ListDrawer viewId="intents" title count live controls={sort select} className="intent-drawer"`;
+  - inside it, `div.intent-list` holds, in order: `children` (the space select, the stale banner), `div.filters` (search `input[type=search]`, `select.lcars-select` for status and scope), `SelectBar` (`Pill`s), `ul.intent-rows[role=listbox]`, and the empty text `p.muted` (`intent-list-empty`).
+  - Each row is `li.lcars-e-rise` with `stagger(n)`, wrapped in a `Tooltip` (hover the date; focus all tips) around `button.intent-row.status-<status>[.is-selected][role=option]`. Inside:
+    - `span.intent-row-top`: `span.intent-slug`, `span.intent-badge` (active), `ParkedMark` (`span.intent-parked`), `RowCost` (`span.intent-cost`, "–" plus `cost.noEntry`);
+    - `span.intent-row-meta`: plan · `Changed` status on the left, `span.intent-steps` with `Dots small` and done/executed on the right;
+    - optional `span.intent-row-flags` with `.tag-warn` and `.tag-error`;
+    - for the selected row only, `ResumeButton` under the button.
+  - Rows are memoised (`memoByValue`). Sorting is `sortIntents` (date with open work first, cost, name). Filtering is `filterIntents`.
 
 ### IntentDetail
 - `IntentDetail.jsx`: the header, progress, request text, `TABS` and the readout column.
+- Structure at `6ea7890` (537 lines). This is the reference for the Free flight detail:
+  - `article.intent-detail[.is-entering]`, using `useEntrance('intent:<dir>')`.
+  - `DiagonalFrame` with these props:
+    - `className="intent-df"`, `title` = slug, `sub` = plan, `tag` = dir name;
+    - `corner` with a label and a value (stages done/executed), and a `footer`;
+    - `readouts` from `headReadouts`: blocks `{k, v, tone: steel|deep, strip: live|quiet}` for Cost, Model, Mode and Directive;
+    - `arm` = live `TokenView`, or an "Activity" `Block`.
+  - The body, in order:
+    - `header.intent-head`: `.intent-head-main` with `.lcars-chips` (`span.lcars-chip`, `lcars-chip--active` buttons, `lcars-chip--warn`), and `.intent-head-actions` (`RenameControl`: a quiet `Pill` that opens `form.intent-rename` with `label.field` > `input.lcars-input`, then `Pill` Save and quiet `Pill` Cancel; Archive; Plan change; Park and Resume);
+    - `.intent-progress` with `Dots`;
+    - the request text and the warning banners;
+    - `.detail-tabs[role=tablist]`, one `Block as=button role=tab` tile per tab (`selected`, `strip="live"`, `tone`, `index`, `className="lcars-tile"`);
+    - `TabIn` with `.detail-body`.
 
 ### Pipeline
 - `Pipeline.jsx`: phases and stage cards.
@@ -464,6 +503,49 @@ The `eaa7f031` run (US-0428, Astrometrics) read these components: Pulse Hub, Ope
 
 ### LCARS Primitives
 - `Lcars.jsx`, `AuctumMark.jsx`: `Bar`, `Frame`, `Hairlines`, `Dots`, `Readout`; the mark.
+- At `6ea7890` (625 lines) the exports are:
+  - `BARS`, `elbowRadii`, `Elbow`;
+  - `Pill` (actions: `lcars-pill`, with tone `primary`, `quiet`, `alert` or `notice`);
+  - `SegBar`, `Hairline`;
+  - `Block` (navigation and readout blocks: `lcars-nb`, with `tone`, `size` `sm`/`sub`, `strip` `live`/`alert`/`parked`/`done`/`quiet`, `selected` giving `is-sel`, `figure`, `index`);
+  - `ReadoutTable`, `Meter`, `SegMeter`;
+  - `SectionHeading` (`lcars-sect`);
+  - `ListDrawer` (`lcars-drawer`: the heading with `controls` and the fold toggle, and the folded stack with the count and the live segment; the state is kept per `viewId` by `useFold`);
+  - `stagger(n)`, `useEntrance(viewKey)` (puts `.is-entering` on a view root, full motion only), `useChanged`, `Changed`, `TabIn`;
+  - `DiagonalFrame` (`lcars-df`: title bar, `sub` segment, `tag`, `corner`, `footer`, arm `readouts` as `lcars-dblk` blocks plus `arm`, body);
+  - `RoundFrame`, `Bar`, `Frame` (`lcars-frame`), `Hairlines`;
+  - `progressStates`, `dotsLabel`, `Dots`, `Readout`.
+
+### FreeFlightView
+- `src/renderer/FreeFlightView.jsx` (225 lines, US-1503, US-1507, US-1504; read at `6ea7890`). Default export `FreeFlightView({projectId})`.
+  - Data: `bridge.freeFlight.list` on mount; a reload on `freeFlight.onChanged`, and at most once per `RELOAD_MS = 1000` on `agentActivity.onChanged` for the project. Errors show as `p.refresh-error`.
+  - Root: `section.free-flight-view` containing `aside.intents-col` > `ListDrawer viewId="freeflight" className="intent-drawer"` (controls: `span.lcars-sect-meta` with the total), then `section.content` > `SessionDetail`.
+  - `SessionRow`: `li.lcars-e-rise` with `stagger(n)` > `button.intent-row[.is-selected][role=option]` > `span.intent-row-top` (`span.intent-slug` holding the title or the start time to the second, `RebuiltBadge` as `span.lcars-chip`, `span.intent-cost`) and `span.intent-row-meta` (one span: date · tool · branch · "n free turns" · first file).
+  - `SessionDetail`: `div.free-flight-detail` > `div.setup-actions` (a bare `<input>`, `button.btn` Rename, the badge), an optional `p.refresh-error`, then three `h4.section-title` + `ul.refresh-list` blocks: turns (a `lcars-chip` with the kind, plus `code` ref, with the rule tooltip), files (`button.btn.btn-link` opens the editor), commits (`code` hash, subject, a bare `<a target=_blank>` `#n`).
+  - Test ids: `free-flight-view`, `-session`, `-open`, `-total`, `-detail`, `-title-input`, `-rename`, `-turn`, `-file`, `-commit`, `-rebuilt-badge`, `-rebuild-error`, `-source-unavailable`. Locale keys: `freeFlight.*`, `turnKind.rule.*`, `cost.*`.
+
+### Free flight vs the intents list (US-1509 gap table, read at `6ea7890`)
+
+What Free flight should reuse, and what it lacks today. All of it uses existing components, classes and tokens, with no new colours (EPIC-15 "Done").
+
+| Aspect | Intents (reference) | Free flight today | Gap |
+|---|---|---|---|
+| Mounting | `.project-mode` > `.project-body` (`aside.intents-col` + `section.content`), kept mounted | `section.free-flight-view` straight in `.project-main`, remounted per switch | not the same container, so state is lost and the layout rules differ (`theme.css:866` vs `:1616`) |
+| Entrance | `useEntrance` → `.is-entering`; rows `lcars-e-rise` + `stagger` | rows have `lcars-e-rise` + `stagger`, but nothing sets `.is-entering` | the rows never animate in |
+| List heading | `ListDrawer` + `controls` = sort `lcars-select`; `live` prop | `ListDrawer` + total text in `controls`; no `live` | no sort, no live segment while a session runs |
+| Filters | `div.filters`: search, status, scope | none | no search (title, branch, file), no harness or branch filter |
+| Row shape | `button.intent-row.status-*` (row-tab strip via `--row-tab`), `intent-slug`, `intent-badge`, `intent-parked`, `intent-cost`, meta split left/right with `intent-steps` + `Dots small` | `intent-row` with no status class; meta is one joined string; no right-hand readout | no live/done strip, no right-aligned turn count or dots, so rows look flat |
+| Row tooltips | `Tooltip` on the row with `focusText` (keyboard parity) | only the cost tooltip | no date or summary on hover or focus |
+| Telling rows apart (AC4) | slug | title, else start time; meta has `files[0]` and the turn count | `files[0]` may be a file that was only read (`freeSessions.js:122`); rebuilt sessions have no files |
+| Badges | `intent-badge` (filled steel) / `intent-parked` (outline) | "Rebuilt" as `lcars-chip` | use the row badge classes, not a chip |
+| Memo | `memoByValue(IntentRow)` | plain component | every reload (up to 1/s) re-renders every row |
+| Empty, loading | `p.muted` `intent-list-empty`; the detail shows `Frame` + `intents.pick` | `p.muted` when empty; nothing while loading; an empty `.content` when there is no session | no empty-detail frame, no loading state |
+| Detail frame | `DiagonalFrame` (title, sub, tag, corner, footer, readouts, arm) | none: a bare `div.free-flight-detail` | the biggest visual gap |
+| Detail head | `lcars-chips`, `RenameControl` (`Pill` → `form.intent-rename`, `lcars-input`) | `setup-actions` + bare `<input>` + `button.btn` | wrong controls for LCARS (pills are actions) |
+| Detail sections | `.detail-tabs` `Block` tiles + `TabIn` body; `ReadoutTable` for data | `h4.section-title` + `ul.refresh-list` (borrowed from Refresh) | no tiles, no readout tables |
+| Turns | n/a | one "Free" chip per turn (all turns are free) plus the rule tooltip | no information; per-turn time, tools or files are not in the summary |
+| Commits link | `StoryComments`: `a.lcars-pill.lcars-pill--quiet` | bare `<a>` | unstyled link |
+| Arm | the default block has the count `figure` + `live` strip; `ArmSubtabs` for sections | plain `arm-freeflight` block | no count, no live strip, no sub-blocks |
 
 ### Tooltip
 - `Tooltip.jsx`, `tooltipPlacement.js` (US-0414). `tests/renderer/noNativeTitle.test.jsx` forbids native `title=`.
@@ -485,6 +567,13 @@ The `eaa7f031` run (US-0428, Astrometrics) read these components: Pulse Hub, Ope
 
 ### Theme Stylesheet
 - `theme.css`: the LCARS tokens on `:root` and the component styles.
+- At `6ea7890` (2375 lines; only the relevant rules were read):
+  - The header comment (`:1-30`) holds the US-0417 LCARS rules: containment, gaps (`--gap` 6, `--gap-m` 12, `--gap-l` 18), the bar scale (`--bar-*`), titles, the colour rule (slate structure, steel live, white key value, coral alert, amber focus only), the shape rule (pills are actions, square blocks are navigation, a left strip carries state, no boxed cards) and the entrance.
+  - Palette (`:31-58`): `--bg`, `--slate-0..5`, `--steel-deep`, `--steel`, `--steel-mid`, `--steel-text`, `--steel-light`, `--steel-meta`, `--coral`, `--coral-soft`, `--amber`, `--white`, `--text`, `--text-2`, `--muted`, `--on-light`, `--alert`, `--go`, and their alpha forms. Anatomy: `--arm` 150, `--bar` 18.
+  - Layout: `.project-main` (grid area `main`, flex column), `.project-mode` (flex 1, `overflow:auto`), `.project-body` (flex row, gap 16), `.content` (flex 1, column). The drawer is `.lcars-drawer` (`--lw` 310, `overflow:hidden`), its content `.lcars-drawer-content` (`overflow:auto`), and the folded stack `.lcars-drawer-*`.
+  - Rows (`:953-1034`): `.intent-list`, `.filters`, `.intent-rows`, `.intent-row` (`--row-tab`, `::before` strip, hover `--slate-2`, selected `--steel-deep`, `.status-in-flight`), `.intent-row-top`, `.intent-slug` (19 px), `.intent-badge`, `.intent-parked`, `.intent-cost`, `.intent-row-meta` (12 px uppercase, `--muted`), `.intent-steps`, `.intent-row-flags`.
+  - Detail: `.intent-detail`, `.intent-head`, `.detail-tabs`, `.detail-body`. Free flight has only `.free-flight-view` and `.free-flight-view > .content` (`:1616-1617`).
+  - Terminal: `.terminal-panel` (grid area `term`, `clamp(180px, 24vh, 240px)` when open), `.terminal-foot` (the quick commands live here), `.lcars-select--bar`, `.terminal-footbar`.
 
 ## Build, CI and tests
 

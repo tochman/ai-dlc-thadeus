@@ -2509,35 +2509,30 @@
     "show": "Show the list",
     "showN": "Show the list ({n})"
   },
-  "turnKind": {
-    "rule": {
-      "command": "Decided by the command {command}",
-      "audit": "Decided by the AI-DLC audit log: the same session wrote to it during this turn",
-      "shard": "Decided by the audit log on this machine: it grew during this turn",
-      "carry": "Carried over: this prompt answers the question the previous turn asked",
-      "session": "Decided by the session: it ran a framework command",
-      "free": "No AI-DLC or Spec Kit sign: a free prompt"
-    }
-  },
   "freeFlight": {
     "title": "Free flight",
     "total": "Project total {usd}",
-    "freeTurns": "{n, plural, one {# free turn} other {# free turns}}",
-    "titleLabel": "Session title",
-    "rename": "Rename",
-    "turns": "Turns",
-    "files": "Files",
-    "commits": "Commits",
-    "kind": {
-      "aidlc": "AI-DLC",
-      "speckit": "Spec Kit",
-      "free": "Free"
-    },
     "empty": "No session with free turns yet.",
     "loadFailed": "Could not read the sessions: {reason}",
     "rebuilt": "Rebuilt",
     "rebuiltTitle": "Rebuilt from the coding tool's own history: the session ran outside the app or before free flight existed.",
     "rebuildError": "This session could not be rebuilt from its history; the last good one is shown: {reason}",
-    "sourceUnavailable": "{harness}: sessions run outside the app cannot be rebuilt. {reason, select, noReader {The app cannot read its local history.} other {{reason}}}"
+    "sourceUnavailable": "{harness}: sessions run outside the app cannot be rebuilt. {reason, select, noReader {The app cannot read its local history.} other {{reason}}}",
+    "loading": "Reading the sessions…",
+    "turnCount": "{n, plural, one {# turn} other {# turns}}",
+    "notRecorded": "Rebuilt from the coding tool's history: its files, branch and commits were not recorded.",
+    "searchLabel": "Search the sessions",
+    "searchPlaceholder": "Search title, branch or file",
+    "statusLabel": "Show sessions by state",
+    "status": { "all": "All states", "live": "Live", "done": "Finished" },
+    "sourceLabel": "Show sessions by source",
+    "source": { "all": "All sources", "rebuilt": "Rebuilt", "recorded": "Recorded" },
+    "readout": { "started": "Started", "duration": "Duration", "turns": "Turns", "cost": "Cost", "branch": "Branch", "none": "Not recorded" },
+    "tabs": { "turns": "Turns", "files": "Files", "commits": "Commits" },
+    "col": { "time": "Time", "prompt": "Prompt", "cost": "Cost", "commit": "Commit", "subject": "Subject", "pull": "Pull request" },
+    "renameHint": "At most 200 characters. Empty shows the session's default name again.",
+    "costNone": "No token readings for this session",
+    "noFiles": "The session changed no file.",
+    "noCommits": "No commit was made in the session."
   }
 }

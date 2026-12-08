@@ -382,7 +382,7 @@ describe('saved index (US-0081 FR3.1–FR3.4)', () => {
       const n = countReads();
       expect((await m.readJournals(root, { indexDir }))[0].lines).toHaveLength(2);
       expect(n.bytes).toBe(whole);
-      expect(JSON.parse(await fs.readFile(file, 'utf8'))).toMatchObject({ version: 2, files: { 'claude-s1.jsonl': { size: whole } } });
+      expect(JSON.parse(await fs.readFile(file, 'utf8'))).toMatchObject({ version: 3, files: { 'claude-s1.jsonl': { size: whole } } });
       vi.mocked(fs.open).mockRestore();
       vi.mocked(fs.readFile).mockRestore();
     }
@@ -616,5 +616,65 @@ describe('less file work (US-0081 loop-back 1, FR1.1, FR5, NFR3)', () => {
     await fs.appendFile(journalFile('claude-s1.jsonl'), turn(3, { command: '/aidlc go' }).map(jsonLine).join(''));
     expect(await lastTurnFree(root, 'claude', 's1', { indexDir })).toBe(false);
     expect(await fs.readFile(path.join(indexDir, file), 'utf8')).toBe(saved);
+  });
+});
+
+describe('session summary for the overhauled view (US-1509 FR4.3, FR4.4, FR6.4, FR7.1, FR8.2)', () => {
+  const rebuilt = (lines) => lines.map((l) => ({ ...l, rebuilt: true }));
+
+  it('FR4.3: changedFiles lists only written paths (Write, Edit, MultiEdit, opencode patch), never reads; files stays', async () => {
+    const extra = [
+      { name: 'toolStart', tool: 'Read', path: 'src/read.js' },
+      { name: 'toolStart', tool: 'Edit', path: 'src/edit.js' },
+      { name: 'toolStart', tool: 'Grep', path: 'src/grep.js' },
+      { name: 'toolStart', tool: 'Write', path: 'src/write.js' },
+      { name: 'toolStart', tool: 'MultiEdit', path: 'src/multi.js' },
+      { name: 'toolStart', tool: 'patch', path: 'src/patch.js' },
+      { name: 'toolStart', tool: 'read', path: 'src/oc-read.js' },
+      { name: 'toolStart', tool: 'Edit', path: 'src/edit.js' }
+    ];
+    await journal('claude-s1.jsonl', turn(1, { extra }));
+    const [s] = await listFreeSessions(root, { exec: fakeExec().exec });
+    expect(s.changedFiles).toEqual(['src/edit.js', 'src/write.js', 'src/multi.js', 'src/patch.js']);
+    expect(s.files).toContain('src/read.js'); // kept for compatibility
+  });
+
+  it('FR6.4, FR8.2: turnList has one entry per turn with its time, its prompt cleaned and shortened, and a cost only with a reading', async () => {
+    const long = 'word '.repeat(60);
+    const lines = rebuilt([...turn(1), ...turn(2), ...turn(3)]);
+    lines[0].prompt = '## **Fix** the `login` 🚀 form\nsecond line';
+    lines[2].prompt = long;
+    await journal('claude-s1.jsonl', lines);
+    const reading = (at, usd) => ({ at, input: 1, output: 1, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0, usd });
+    const readings = { 'free-claude-s1': [reading(at(9, 1) + 5000, 0.5), reading(at(9, 3) + 5000, 0.75)] };
+    const asked = [];
+    const readingsOf = async (bucket) => (asked.push(bucket), readings[bucket] ?? []);
+    const [s] = await listFreeSessions(root, { readingsOf, exec: fakeExec().exec });
+    expect(asked).toEqual(['free-claude-s1']);
+    expect(s.turnList).toHaveLength(3);
+    expect(s.turnList[0]).toEqual({ at: at(9, 1), prompt: 'Fix the login form', costUsd: 0.5 });
+    expect(s.turnList[1].prompt.length).toBeLessThanOrEqual(81);
+    expect(s.turnList[1].prompt.endsWith('…')).toBe(true);
+    expect('costUsd' in s.turnList[1]).toBe(false); // no reading inside the turn: no cost, never a guess
+    expect(s.turnList[2]).toEqual({ at: at(9, 3), prompt: null, costUsd: 0.25 });
+  });
+
+  it('FR4.4: firstPrompt is set for every session; a rebuilt one takes it from its transcript, a hook one its command or null', async () => {
+    const lines = rebuilt([...turn(1), ...turn(2)]);
+    lines[0].prompt = 'Refactor the login form';
+    await journal('claude-r1.jsonl', lines);
+    await journal('claude-h1.jsonl', turn(1, { command: '/review' }));
+    await journal('claude-h2.jsonl', turn(1));
+    const byKey = Object.fromEntries((await listFreeSessions(root, { exec: fakeExec().exec })).map((s) => [s.key, s]));
+    expect(byKey['claude-r1'].firstPrompt).toBe('Refactor the login form');
+    expect(byKey['claude-h1'].firstPrompt).toBe('/review');
+    expect(byKey['claude-h2'].firstPrompt).toBeNull();
+  });
+
+  it("FR7.1: a session's cost comes only from its free-<key> bucket", async () => {
+    await journal('claude-s1.jsonl', turn(1));
+    const costs = { 'claude-s1': { usd: 9 }, '261204-x': { usd: 4 }, 'free-claude-s1': { usd: 1.25 } };
+    const [s] = await listFreeSessions(root, { costs, exec: fakeExec().exec });
+    expect(s.cost).toBe(1.25);
   });
 });

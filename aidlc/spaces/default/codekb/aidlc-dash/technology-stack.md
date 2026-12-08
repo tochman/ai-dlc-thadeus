@@ -1,6 +1,6 @@
 # Technology Stack
 
-The versions are the ones locked in `package-lock.json` at `721e051`. This run (`39a3dbf`) re-read `package.json`: the ranges below still hold, and no dependency was added. The lock file was not re-read. The `eaa7f031` run (US-0428) did not re-read the dependency list; it only found the `perf` script.
+The versions are the ones locked in `package-lock.json` at `721e051`. This run (`39a3dbf`) re-read `package.json`: the ranges below still hold, and no dependency was added. The lock file was not re-read. The `eaa7f031` run (US-0428) did not re-read the dependency list; it only found the `perf` script. The `6ea7890` run (US-1509, Free flight) found no new library in its area. Free flight is plain React with the app's LCARS primitives, `react-i18next`, Node `fs` and `crypto`, and `git` through `commitsBetween`.
 
 ## Languages and Runtime
 

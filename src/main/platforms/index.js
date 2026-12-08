@@ -100,7 +100,10 @@ export async function listReviews(platform, number, deps = {}) {
   return run(platform, deps, (m, api) => m.reviews(api, platform, number));
 }
 
-/** US-1304 FR5.1, FR5.3: the merged pull requests into the default branch as {number, createdAt, mergedAt, changes|null}. */
+/**
+ * US-1304 FR5.1, FR5.3: the merged pull requests into the default branch as {number, createdAt, mergedAt, changes|null};
+ * US-1509 FR6.3: also {title, branch, url}, the fields matchPull reads.
+ */
 export async function listMergedPulls(platform, deps = {}) {
   return run(platform, deps, (m, api) => m.merged(api, platform));
 }

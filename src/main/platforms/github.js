@@ -61,15 +61,26 @@ export async function reviews(api, p, number) {
 // US-1304 FR5.1: merged pull requests with the reviews that asked for changes, in one GraphQL call.
 // ponytail: the last 50 updated merged pull requests (one page); page with `after` if a team merges more between looks.
 const MERGED =
-  'query($owner:String!,$name:String!){repository(owner:$owner,name:$name){defaultBranchRef{name} pullRequests(states:MERGED,first:50,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number createdAt mergedAt baseRefName reviews(states:CHANGES_REQUESTED){totalCount}}}}}';
+  'query($owner:String!,$name:String!){repository(owner:$owner,name:$name){defaultBranchRef{name} pullRequests(states:MERGED,first:50,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number title headRefName url createdAt mergedAt baseRefName reviews(states:CHANGES_REQUESTED){totalCount}}}}}';
 
-/** US-1304 FR5.1, FR5.3: the merged pull requests into the default branch as {number, createdAt, mergedAt, changes}. */
+/**
+ * US-1304 FR5.1, FR5.3: the merged pull requests into the default branch as {number, createdAt, mergedAt, changes};
+ * US-1509 FR6.3: with {title, branch, url} too, so matchPull can link a commit to its pull request (same one call).
+ */
 export async function merged(api, p) {
   const [owner, name] = p.path.split('/');
   const repository = (await api('graphql', ['-f', `query=${MERGED}`, '-f', `owner=${owner}`, '-f', `name=${name}`]))?.data?.repository;
   return asList(repository?.pullRequests?.nodes)
     .filter((pr) => pr.baseRefName === repository.defaultBranchRef?.name)
-    .map((pr) => ({ number: pr.number, createdAt: pr.createdAt ?? null, mergedAt: pr.mergedAt ?? null, changes: pr.reviews?.totalCount ?? 0 }));
+    .map((pr) => ({
+      number: pr.number,
+      title: pr.title ?? '',
+      branch: pr.headRefName ?? null,
+      url: pr.url ?? null,
+      createdAt: pr.createdAt ?? null,
+      mergedAt: pr.mergedAt ?? null,
+      changes: pr.reviews?.totalCount ?? 0
+    }));
 }
 
 /** US-1304 FR3.4: the releases with their prerelease mark. ponytail: one page of 50; page if older failures matter. */

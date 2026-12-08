@@ -60,7 +60,7 @@ Text fallback:
 ## Internal Dependencies (renderer)
 
 - `App.jsx` → `ProjectView`, `AgentDialog`, `LatestMessageStrip`, `SettingsView`, the dialogs.
-- `ProjectView` → `useProject`, `useFeatures`, `IntentList`, `IntentDetail`, `TerminalPanel`, `FeaturesView`, `ConfigView`, `ProjectSettingsView`, `CostRulesSection`, `PlansView`, `CostPanel`, `VelocityView`, `RefreshPanel`, `MachinesView`, `EditorPanel`.
+- `ProjectView` → `useProject`, `useFeatures`, `IntentList`, `IntentDetail`, `FreeFlightView`, `TerminalPanel`, `FeaturesView`, `ConfigView`, `ProjectSettingsView`, `CostRulesSection`, `PlansView`, `CostPanel`, `VelocityView`, `RefreshPanel`, `MachinesView`, `EditorPanel`.
 - `FeaturesView` → `parsers/releases.js` (`buildReleases`, `canDelete`, `newReleaseError`, `nextVersions`, `releaseOf`, `releaseOptions`), `StatusBadge`, `Tooltip`, and `window.bridge` directly for the release writes and the planning status.
 - `IntentDetail` → `Pipeline`, `Timeline`, `BoltDag`, `ArtifactReader`, `CostTab`, `VelocityView`, `StoryComments`, `ResumeButton`, `TokenView`, `TokenDetail` → `AgentProgress`.
 - `Lcars.jsx` → `Tooltip.jsx` → `tooltipPlacement.js`.
@@ -70,6 +70,21 @@ Text fallback:
 ## US-0428 Astrometrics Dependency Path (read at `eaa7f031`)
 
 Hook events and the 10 s opencode poll reach the Agent Event Store, whose `onTouch`/`onActivity` feed `wirePulse` → Pulse Hub; `watchProjectFiles` (chokidar plus `git check-ignore`) feeds `hub.fileChange`. The hub pushes `pulse:changed` through the project's `sender` to `window.bridge.pulse.onChanged` → `PulseView` → `scene.js`. `scripts/perf.mjs` cuts this path in main: it replaces `pulse:list` and sends its own `pulse:changed`, so the hub, the store and the observer are not on the measured path.
+
+## US-1509 Free Flight Dependency Path (read at `6ea7890`)
+
+- `FreeFlightView.jsx` → `Lcars.jsx` (`ListDrawer`, `stagger` only), `Tooltip.jsx`, `format.js` (`formatUsd`), `AgentHooksPreview.jsx` (`harnessLabel`), `editor/EditorContext.jsx` (`useEditor`), `shared/i18n.js` (`locale`), `window.bridge.freeFlight` and `window.bridge.agentActivity`. It does not import `DiagonalFrame`, `Block`, `Pill`, `Frame`, `useEntrance`, `TabIn`, `Changed` or `memoByValue`, which the intents view uses.
+- `ipc.js` `freeflight:list` → `freeSessions.js` (`listFreeSessions`, `readTitles`, `writeTitle`, `lastTurnFree`), `teamActivity`/platform (`listMergedPulls`), `tokenTotals`, `journalBackfill.js` (`backfillSources`, `createBackfill`, `opencodeSource`).
+- `freeSessions.js` → `fileWrite.js` (`writeAtomic`), `journal.js` (`JOURNAL_DIR`), `git.js` (`commitsBetween`), `teamActivity.js` (`matchPull`), `shared/turnKind.js` (`classifyTurns`).
+- `journalBackfill.js` → `contextSize.js` (`insideDir`), `journal.js`, `opencodeDb.js`.
+- `shared/turnKind.js` imports nothing.
+- There is no cycle.
+
+Blast radius for US-1509:
+- Likely changed: `FreeFlightView.jsx` (rebuilt), `ProjectView.jsx` (mounting), `App.jsx` (arm figure or strip), `theme.css` (only reuse, no new colours), both locale files.
+- Possibly changed: `freeSessions.js`, if rows need read/write marks or per-turn data. `ipc.js`, if the list caches pulls and commits.
+- Tests: `tests/renderer/FreeFlightView.test.jsx`, `tests/main/freeSessions.test.js`, `tests/e2e/freeFlight.spec.js`, `i18nKeys.test.js`, `noNativeTitle.test.jsx`.
+- Impact: medium, mostly the renderer.
 
 ## US-0807 Focused Dependency Path
 
@@ -89,7 +104,9 @@ Hook events and the 10 s opencode poll reach the Agent Event Store, whose `onTou
 | GitHub via `gh` | branch protection, pull request create and squash-merge | Planning Sync; Updater (fallback) |
 | GitHub, GitLab, Bitbucket | read pull requests and comments | Team Activity, `platforms/` |
 | Agent harness hooks | a file channel in userData | Agent Channel, Dialog Hook Script, Agent Adapters, Agent Event Store |
-| App data (`userData/`) | `settings.json`, `planning/*.json`, planning worktrees | Settings Store, Planning Record, Planning Sync |
+| App data (`userData/`) | `settings.json`, `planning/*.json`, planning worktrees, `free-flight/*.json` (journal index) | Settings Store, Planning Record, Planning Sync, Free Sessions Reader |
+| Session journal and titles (`.thadeus/journal/`, `.thadeus/sessions.json`) | read; titles written | Free Sessions Reader, Transcript Backfill |
+| Claude Code transcripts (`~/.claude/projects/<root>/`) and opencode's database | read | Transcript Backfill |
 
 ## EPIC-14 Blast Radius (read at `90031e2`)
 

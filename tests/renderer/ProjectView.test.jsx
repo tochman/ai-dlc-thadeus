@@ -80,7 +80,10 @@ beforeEach(() => {
       errors: []
     })),
     // US-1501: Configuration › project settings shows the journal section.
-    journal: { getSetting: vi.fn(async () => ({ share: false, retentionDays: 90 })), preview: vi.fn(), setSetting: vi.fn() }
+    journal: { getSetting: vi.fn(async () => ({ share: false, retentionDays: 90 })), preview: vi.fn(), setSetting: vi.fn() },
+    // US-1509 FR1.1: Free flight stays mounted (hidden) beside every view, like the intents view.
+    freeFlight: { list: vi.fn(async () => ({ sessions: [], sources: [] })), rename: vi.fn(), onChanged: vi.fn(() => () => {}) },
+    agentActivity: { list: vi.fn(async () => []), onChanged: vi.fn(() => () => {}) }
   };
 });
 afterEach(() => {

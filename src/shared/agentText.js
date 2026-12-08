@@ -72,5 +72,18 @@ export function cutGraphemes(s, n) {
   return parts.length <= n ? String(s) : `${parts.slice(0, n).join('')}…`;
 }
 
+/**
+ * US-1509 FR4.4, FR8.2: a prompt as one short plain label: its first line, unsafe characters, Markdown markers and
+ * emojis dropped, at most `n` grapheme clusters. Empty gives null.
+ */
+export function shortPrompt(s, n = 80) {
+  if (typeof s !== 'string') return null;
+  const text = dropEmoji(plainLine(firstLine(s)));
+  return text ? cutGraphemes(text, n) : null;
+}
+
+/** US-1509 FR8.2: emojis (with their joiners and variation selectors) dropped, whitespace runs one space, trimmed. */
+export const dropEmoji = (s) => stripUnsafe(String(s).replace(/\p{Extended_Pictographic}|️|‍/gu, ''));
+
 /** UTF-8 length in bytes. */
 export const utf8Bytes = (s) => new TextEncoder().encode(String(s)).length;

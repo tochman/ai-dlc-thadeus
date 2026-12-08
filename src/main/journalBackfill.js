@@ -8,6 +8,7 @@ import path from 'node:path';
 import { insideDir } from './contextSize.js';
 import { COMMAND, JOURNAL_DIR, SESSION_ID, assertPlainDir } from './journal.js';
 import { readOpencodeSessionRows, readOpencodeSessions } from './opencodeDb.js';
+import { shortPrompt } from '../shared/agentText.js';
 
 /** US-1504 NFR1: the project's Claude Code transcript folder: the root path with every non-alphanumeric character a `-`. */
 export const transcriptDirOf = (root, projectsDir) => path.join(projectsDir, path.resolve(root).replace(/[^a-zA-Z0-9]/g, '-'));
@@ -73,10 +74,11 @@ function lineBuilder(harness, sessionId) {
     line.rebuilt = true;
     out.push(line);
   };
-  const prompt = (atMs, command) => {
+  // US-1509 FR4.4: a turn without a slash command keeps its prompt, shortened (shortPrompt), so its row can tell it apart.
+  const prompt = (atMs, command, text) => {
     turn += 1;
     open = true;
-    emit(atMs, 'prompt', { command });
+    emit(atMs, 'prompt', { command, prompt: command ? null : shortPrompt(text) });
   };
   const end = (atMs) => {
     if (open) emit(atMs, 'stop');
@@ -98,7 +100,8 @@ function isPrompt(row) {
  * US-1504 FR1.1–FR1.3: a Claude Code transcript's text as journal lines: `prompt` (with its leading slash command) and
  * `stop` at each turn's edges, `toolStart`/`toolEnd` per tool call, `agentStart`/`agentEnd` per Agent (Task) call, each
  * with its turn number and `rebuilt: true`. Subagent (sidechain) lines are left out, as the hooks leave them out of the
- * main session. Only identifiers are copied, never prompt, input or message text. A broken line throws; a last line
+ * main session. Only identifiers are copied, never input or message text; US-1509 FR4.4: a prompt only as its first
+ * line, cleaned and shortened to 80 characters (the journal folder is git-ignored). A broken line throws; a last line
  * without its newline is still being written and is held back.
  */
 export function linesOfTranscript(text, { sessionId }) {
@@ -121,7 +124,7 @@ export function linesOfTranscript(text, { sessionId }) {
     const content = row.message?.content;
     if (isPrompt(row)) {
       end(lastAt);
-      prompt(atMs, commandOf(content));
+      prompt(atMs, commandOf(content), textOf(content));
     } else if (Array.isArray(content)) {
       for (const c of content) {
         if (row.type === 'assistant' && c?.type === 'tool_use') {
@@ -357,7 +360,7 @@ export function linesOfOpencodeSession({ rows, children = [] }, { sessionId }) {
     }
     const at = data?.time?.created;
     if (!Number.isFinite(at)) continue;
-    if (row.type === 'user') events.push({ atMs: at, name: 'prompt', command: commandOf(data.text) });
+    if (row.type === 'user') events.push({ atMs: at, name: 'prompt', command: commandOf(data.text), text: data.text });
     else if (row.type === 'idle') events.push({ atMs: at, name: 'stop' });
     else if (row.type === 'assistant' && Array.isArray(data.content)) {
       const done = Number.isFinite(data.time.completed) ? data.time.completed : at;
@@ -373,10 +376,10 @@ export function linesOfOpencodeSession({ rows, children = [] }, { sessionId }) {
   }
   events.sort((a, b) => a.atMs - b.atMs); // stable, so a row's own order holds within one instant
   const { out, emit, prompt, end } = lineBuilder('opencode', sessionId);
-  for (const { atMs, name, command, ...fields } of events) {
+  for (const { atMs, name, command, text, ...fields } of events) {
     if (name === 'prompt') {
       end(atMs);
-      prompt(atMs, command);
+      prompt(atMs, command, text);
     } else if (name === 'stop') end(atMs);
     else emit(atMs, name, fields);
   }
