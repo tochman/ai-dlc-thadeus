@@ -35,6 +35,7 @@ contextBridge.exposeInMainWorld('bridge', {
   // An intent's token readings by dir name (EPIC-02 US-0208); with a space, `{source, readings, wallMs, gap}`, rebuilt
   // from the transcripts for a finished intent without stored readings (US-0215 FR6).
   getTokenReadings: call('tokens:readings'),
+  getLargeReads: call('tokens:largeReads'), // US-0216 FR2.5
   getRework: call('intent:rework'), // US-1301 FR4: a project id, an intent folder name and a space
   getSavings: call('project:savings'), // US-1302 FR7: a project id and a space; `{hints, dismissed}`
   getAiShare: call('project:aiShare'), // US-1306 FR1/FR3: a project id and a space; `{off: true}` or `{prs}`

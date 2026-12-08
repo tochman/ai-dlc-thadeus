@@ -198,7 +198,8 @@ const m = vi.hoisted(() => {
       hasAgentSession: vi.fn(() => false),
       onTurn: vi.fn(async () => {}), // US-1503
       writeTitle: vi.fn(async () => {}), // US-1503
-      commitsBetween: vi.fn(async () => []) // US-1503
+      commitsBetween: vi.fn(async () => []), // US-1503
+      loadLargeReads: vi.fn(async () => ({ state: 'ok', rows: [] })) // US-0216
     }
   };
 });
@@ -316,6 +317,7 @@ vi.mock('../../src/main/git.js', () => ({
   userEmail: m.svc.userEmail,
   commitsBetween: m.svc.commitsBetween
 }));
+vi.mock('../../src/main/largeReads.js', () => ({ loadLargeReads: m.svc.loadLargeReads }));
 vi.mock('../../src/main/speckitTokens.js', () => ({ createSpeckitTokens: () => ({ onTurn: m.svc.onTurn }) }));
 vi.mock('../../src/main/freeSessions.js', async (importOriginal) => ({ ...(await importOriginal()), writeTitle: m.svc.writeTitle }));
 vi.mock('../../src/main/setup.js', () => ({ getSetupInfo: m.svc.getSetupInfo, runSetup: m.svc.runSetup }));
@@ -2419,6 +2421,49 @@ describe('archive and unarchive (US-0513)', () => {
     svc.loadIntentList.mockResolvedValue({ intents: [row('a', { status: 'archived', stateStatus: 'Archived', archivedFrom: 'Completed' })] });
     expect(await call('tokens:readings', {}, projectId, 'a', 'default')).toMatchObject({ source: 'none' });
     expect(svc.loadAuditEvents).toHaveBeenCalled(); // a finished one is, as a complete intent
+  });
+});
+
+// US-0216 FR3.1, NFR1, NFR3: the large-reads list, asked for when its section opens.
+describe('tokens:largeReads (US-0216)', () => {
+  const row = (dirName, over = {}) => ({ dirName, uuid: `uuid-${dirName}`, slug: dirName, status: 'complete', active: false, ...over });
+  beforeEach(() => {
+    svc.loadLargeReads.mockClear();
+    svc.loadIntentList.mockResolvedValue({ intents: [row('done'), row('live', { status: 'in-flight' })] });
+  });
+  afterAll(() => svc.loadIntentList.mockResolvedValue({ intents: [] }));
+
+  it('gives none for an intent the space does not list, and reads nothing', async () => {
+    const { projectId } = await openProject('/work/large-unknown');
+    expect(await call('tokens:largeReads', {}, projectId, '../etc', 'default')).toEqual({ state: 'none', rows: [] });
+    expect(svc.loadLargeReads).not.toHaveBeenCalled();
+  });
+
+  it('passes the root, uuid, ledger, events and whether it is live to the reader', async () => {
+    const { projectId } = await openProject('/work/large-known');
+    const ledger = { workflows: {} };
+    const events = [{ event: 'STAGE_STARTED', timeMs: 1 }];
+    svc.loadCost.mockResolvedValue({ available: true, ledger });
+    svc.loadAuditEvents.mockResolvedValue(events);
+    svc.loadLargeReads.mockResolvedValueOnce({ state: 'ok', rows: [{ path: '/a', shown: 'a', reads: 2, tokens: 10 }] });
+    expect(await call('tokens:largeReads', {}, projectId, 'done', 'default')).toEqual({
+      state: 'ok',
+      rows: [{ path: '/a', shown: 'a', reads: 2, tokens: 10 }]
+    });
+    expect(svc.loadLargeReads).toHaveBeenLastCalledWith(
+      expect.objectContaining({ root: '/work/large-known', dirName: 'done', uuid: 'uuid-done', ledger, events, live: false, projectsDir: expect.any(String) })
+    );
+    await call('tokens:largeReads', {}, projectId, 'live', 'default');
+    expect(svc.loadLargeReads).toHaveBeenLastCalledWith(expect.objectContaining({ dirName: 'live', live: true }));
+    svc.loadCost.mockResolvedValue({ available: false });
+    svc.loadAuditEvents.mockResolvedValue([]);
+  });
+
+  it('catches and logs a failed read, answering none', async () => {
+    const { projectId } = await openProject('/work/large-fail');
+    svc.loadLargeReads.mockRejectedValueOnce(new Error('disk gone'));
+    expect(await call('tokens:largeReads', {}, projectId, 'done', 'default')).toEqual({ state: 'none', rows: [] });
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('done'), 'disk gone');
   });
 });
 

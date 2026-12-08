@@ -2053,6 +2053,24 @@
       "outside": "{tokens} tokens utanför stegens tidsfönster",
       "other": "anrop som transkripten inte har, till exempel subagenter"
     },
+    "largeReads": {
+      "title": "Stora läsningar",
+      "show": "Visa",
+      "hide": "Dölj",
+      "loading": "Läser transkripten…",
+      "estimate": "Tokens är en uppskattning från filens storlek: byte delat med fyra, gånger antalet läsningar.",
+      "mainOnly": "Bara huvudsessionens läsningar räknas, inte subagenternas.",
+      "noTranscripts": "Inget av intentens transkript finns på den här datorn.",
+      "none": "Transkripten har ingen hel läsning av en fil över 350 rader.",
+      "col": {
+        "file": "Fil",
+        "reads": "Hela läsningar",
+        "tokens": "Uppskattade tokens"
+      },
+      "prev": "‹ Föregående",
+      "next": "Nästa ›",
+      "page": "sida {page} av {pages}"
+    },
     "figures": {
       "title": "Körningens siffror",
       "cost": "Uppskattad kostnad",

@@ -522,3 +522,95 @@ describe('agent progress (US-0507)', () => {
     await waitFor(() => expect(window.bridge.getAgentProgress).toHaveBeenCalledTimes(2));
   });
 });
+
+// US-0216 FR2.3–FR2.5, FR4, FR5.2, NFR3: the Large reads section, fetched only when opened, 20 rows per page.
+describe('large reads (US-0216)', () => {
+  const rowsOf = (n) => Array.from({ length: n }, (_, i) => ({ path: `/p/f${i}.js`, shown: `f${i}.js`, reads: 2, tokens: 1000 * (n - i) }));
+  async function renderWith(getLargeReads) {
+    const view = await renderDetail();
+    window.bridge.getLargeReads = getLargeReads;
+    return view;
+  }
+  const toggle = () => screen.getByTestId('large-reads-toggle');
+
+  it('fetches nothing until opened, says it is loading, then shows the rows with the estimate and main-session sentences', async () => {
+    let answer;
+    const get = vi.fn(() => new Promise((r) => (answer = r)));
+    await renderWith(get);
+    expect(get).not.toHaveBeenCalled();
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle());
+    expect(get).toHaveBeenCalledWith('p1', DIR, 'default');
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByTestId('large-reads-loading')).toBeTruthy();
+    await act(async () => answer({ state: 'ok', rows: rowsOf(2) }));
+    const rows = screen.getAllByTestId('large-reads-row');
+    expect(rows.map((r) => r.textContent)).toEqual([expect.stringContaining('f0.js'), expect.stringContaining('f1.js')]);
+    expect(rows[0].textContent).toContain('2');
+    expect(screen.getByTestId('large-reads-estimate')).toBeTruthy();
+    expect(screen.getByTestId('large-reads-main-only')).toBeTruthy();
+    expect(screen.queryByTestId('large-reads-loading')).toBeNull();
+  });
+
+  it('says so in one sentence when there are no transcripts or no large reads (FR4.1, FR4.2)', async () => {
+    await renderWith(vi.fn(async () => ({ state: 'noTranscripts', rows: [] })));
+    fireEvent.click(toggle());
+    await screen.findByTestId('large-reads-no-transcripts');
+    expect(screen.queryByTestId('large-reads-row')).toBeNull();
+    cleanup();
+    await renderWith(vi.fn(async () => ({ state: 'none', rows: [] })));
+    fireEvent.click(toggle());
+    await screen.findByTestId('large-reads-none');
+    expect(screen.queryByTestId('large-reads-row')).toBeNull();
+  });
+
+  it('pages 45 rows by 20, with previous and next disabled at the ends and the page number (FR2.4)', async () => {
+    await renderWith(vi.fn(async () => ({ state: 'ok', rows: rowsOf(45) })));
+    fireEvent.click(toggle());
+    await screen.findAllByTestId('large-reads-row');
+    const page = () => screen.getByTestId('large-reads-page').textContent;
+    expect(screen.getAllByTestId('large-reads-row')).toHaveLength(20);
+    expect(page()).toBe('sida 1 av 3');
+    expect(screen.getByTestId('large-reads-prev').disabled).toBe(true);
+    fireEvent.click(screen.getByTestId('large-reads-next'));
+    expect(page()).toBe('sida 2 av 3');
+    expect(screen.getAllByTestId('large-reads-row')[0].textContent).toContain('f20.js');
+    fireEvent.click(screen.getByTestId('large-reads-next'));
+    expect(screen.getAllByTestId('large-reads-row')).toHaveLength(5);
+    expect(screen.getByTestId('large-reads-next').disabled).toBe(true);
+    fireEvent.click(screen.getByTestId('large-reads-prev'));
+    expect(page()).toBe('sida 2 av 3');
+  });
+
+  it('shows the full path in the LCARS tooltip on focus of the file cell, not a native title (FR5.2, US-0414 FR2.1)', async () => {
+    await renderWith(vi.fn(async () => ({ state: 'ok', rows: rowsOf(1) })));
+    fireEvent.click(toggle());
+    const [row] = await screen.findAllByTestId('large-reads-row');
+    const cell = within(row).getByText('f0.js');
+    expect(cell.getAttribute('title')).toBeNull();
+    expect(cell.tabIndex).toBe(0);
+    fireEvent.focus(cell);
+    expect(screen.getByRole('tooltip').textContent).toBe('/p/f0.js');
+  });
+
+  it('fetches again when reopened, so a live intent shows new reads (FR3.2)', async () => {
+    const get = vi.fn(async () => ({ state: 'ok', rows: rowsOf(1) }));
+    await renderWith(get);
+    fireEvent.click(toggle());
+    await screen.findAllByTestId('large-reads-row');
+    fireEvent.click(toggle());
+    expect(screen.queryByTestId('large-reads-row')).toBeNull();
+    fireEvent.click(toggle());
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+  });
+
+  it('logs a rejected call and keeps the view working', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await renderWith(vi.fn(async () => Promise.reject(new Error('gone'))));
+    fireEvent.click(toggle());
+    await waitFor(() => expect(error).toHaveBeenCalledWith('tokens:largeReads', 'gone'));
+    expect(screen.getByTestId('token-detail')).toBeTruthy();
+    expect(screen.queryByTestId('large-reads-loading')).toBeNull();
+    error.mockRestore();
+  });
+});
