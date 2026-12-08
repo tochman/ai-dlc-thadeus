@@ -39,11 +39,16 @@ const LATER = {
   cost: null
 };
 
-let push;
-function setup({ sessions = [SESSION], open = vi.fn() } = {}) {
+let push, changed;
+function setup({ sessions = [SESSION], sources = [], open = vi.fn() } = {}) {
   push = null;
+  changed = null;
   window.bridge = {
-    freeFlight: { list: vi.fn(async () => ({ sessions })), rename: vi.fn(async () => {}) },
+    freeFlight: {
+      list: vi.fn(async () => ({ sessions, sources })),
+      rename: vi.fn(async () => {}),
+      onChanged: vi.fn((cb) => ((changed = cb), () => (changed = null)))
+    },
     agentActivity: { onChanged: vi.fn((cb) => ((push = cb), () => (push = null))) }
   };
   render(
@@ -227,5 +232,38 @@ describe('FreeFlightView details (US-1503)', () => {
     cleanup();
     render(<FreeFlightView projectId="p1" />);
     expect((await screen.findByRole('alert')).textContent).toBe(t('freeFlight.loadFailed', { reason: 'boom' }));
+  });
+});
+
+describe('rebuilt sessions (US-1504 FR6.2, FR5.2, FR7.2, FR2.2)', () => {
+  it('marks a rebuilt session in its row and in the detail, and only that one', async () => {
+    setup({
+      sessions: [
+        { ...SESSION, rebuilt: true },
+        { ...LATER, rebuilt: false }
+      ]
+    });
+    await screen.findAllByTestId('free-flight-open');
+    fireEvent.click(rows()[1]); // SESSION is the older one, second in the list
+    const badges = screen.getAllByTestId('free-flight-rebuilt-badge');
+    expect(badges).toHaveLength(2);
+    expect(badges.every((b) => b.textContent === t('freeFlight.rebuilt'))).toBe(true);
+    expect(within(rows()[0]).queryByTestId('free-flight-rebuilt-badge')).toBeNull();
+    expect(hoverTip(badges[0])).toContain(t('freeFlight.rebuiltTitle'));
+  });
+
+  it('shows the error of a session whose rebuild failed', async () => {
+    setup({ sessions: [{ ...SESSION, rebuilt: true, error: 'line 2 is not JSON' }] });
+    expect((await screen.findByTestId('free-flight-rebuild-error')).textContent).toBe(t('freeFlight.rebuildError', { reason: 'line 2 is not JSON' }));
+  });
+
+  it('names a coding tool whose sessions cannot be rebuilt, and reloads when a session was rebuilt', async () => {
+    setup({ sources: [{ harness: 'codex', available: false, reason: 'noReader' }] });
+    const line = await screen.findByTestId('free-flight-source-unavailable');
+    expect(line.textContent).toBe(t('freeFlight.sourceUnavailable', { harness: harnessLabel('codex'), reason: 'noReader' }));
+    expect(window.bridge.freeFlight.list).toHaveBeenCalledTimes(1);
+    act(() => changed({ projectId: 'other' }));
+    act(() => changed({ projectId: 'p1' }));
+    await waitFor(() => expect(window.bridge.freeFlight.list).toHaveBeenCalledTimes(2));
   });
 });

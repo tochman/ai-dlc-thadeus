@@ -1,0 +1,13 @@
+{"type":"file-history-snapshot","messageId":"m0","snapshot":{"trackedFileBackups":{}}}
+{"type":"user","sessionId":"plain","uuid":"u1","timestamp":"2026-12-01T10:00:00.000Z","message":{"role":"user","content":"Please refactor the login form SECRET-PROMPT-ALPHA"}}
+{"type":"assistant","sessionId":"plain","uuid":"a1","timestamp":"2026-12-01T10:00:02.000Z","message":{"role":"assistant","content":[{"type":"text","text":"Reading it first SECRET-MESSAGE-BRAVO"},{"type":"tool_use","id":"toolu_01","name":"Read","input":{"file_path":"/home/someone/SECRET-INPUT-CHARLIE.js"}}]}}
+{"type":"user","sessionId":"plain","uuid":"u2","timestamp":"2026-12-01T10:00:03.000Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_01","content":"SECRET-OUTPUT-DELTA"}]}}
+{"type":"assistant","sessionId":"plain","uuid":"a2","timestamp":"2026-12-01T10:00:05.000Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_02","name":"Task","input":{"description":"SECRET-TASK-ECHO","subagent_type":"Explore","prompt":"SECRET-SUBPROMPT-GOLF"}}]}}
+{"type":"user","sessionId":"plain","uuid":"s1","isSidechain":true,"timestamp":"2026-12-01T10:00:06.000Z","message":{"role":"user","content":"SECRET-SUBPROMPT-GOLF"}}
+{"type":"assistant","sessionId":"plain","uuid":"s2","isSidechain":true,"timestamp":"2026-12-01T10:00:07.000Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_side","name":"Grep","input":{"pattern":"SECRET-SIDE-HOTEL"}}]}}
+{"type":"user","sessionId":"plain","uuid":"u3","timestamp":"2026-12-01T10:00:20.000Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_02","content":[{"type":"text","text":"SECRET-RESULT-INDIA"}]}]}}
+{"type":"assistant","sessionId":"plain","uuid":"a3","timestamp":"2026-12-01T10:00:25.000Z","message":{"role":"assistant","content":[{"type":"text","text":"Done SECRET-MESSAGE-JULIETT"}]}}
+{"type":"user","sessionId":"plain","uuid":"u4","timestamp":"2026-12-01T10:05:00.000Z","message":{"role":"user","content":[{"type":"text","text":"Now fix the tests SECRET-PROMPT-KILO"}]}}
+{"type":"assistant","sessionId":"plain","uuid":"a4","timestamp":"2026-12-01T10:05:02.000Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_03","name":"Bash","input":{"command":"npm test SECRET-INPUT-LIMA"}}]}}
+{"type":"user","sessionId":"plain","uuid":"u5","timestamp":"2026-12-01T10:05:09.000Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_03","is_error":true,"content":"SECRET-OUTPUT-MIKE"}]}}
+{"type":"assistant","sessionId":"plain","uuid":"a5","timestamp":"2026-12-01T10:05:12.000Z","message":{"role":"assistant","content":[{"type":"text","text":"Fixed SECRET-MESSAGE-NOVEMBER"}]}}

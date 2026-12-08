@@ -7,7 +7,7 @@ The story says the app should rebuild sessions that were run outside the app, bu
 - C. Do both: scan on open and offer a manual refresh
 - D. Another trigger
 - X. Other (please specify)
-[Answer]:
+[Answer]: A
 
 ## Q2. [product] How much transcript history should the first scan include?
 This determines whether the first rebuild is complete or limited to recent sessions.
@@ -16,7 +16,7 @@ This determines whether the first rebuild is complete or limited to recent sessi
 - C. A user-selected date range
 - D. Another limit
 - X. Other (please specify)
-[Answer]:
+[Answer]: A
 
 ## Q3. [product] What should happen if a previously rebuilt transcript is changed or becomes unreadable?
 The release story requires updated transcripts to refresh the view, while preserving useful existing journal data on failures.
@@ -25,7 +25,7 @@ The release story requires updated transcripts to refresh the view, while preser
 - C. Keep the old session without surfacing the error
 - D. Another behavior
 - X. Other (please specify)
-[Answer]:
+[Answer]: A
 
 ## Q4. [product] Which transcript sources should this story support beyond Claude Code?
 The release story requires a spike for opencode and says unsupported history must be explained; other harness transcript formats are not specified.
@@ -34,4 +34,4 @@ The release story requires a spike for opencode and says unsupported history mus
 - C. Add another harness source in this story
 - D. Defer all non-Claude sources to a later story
 - X. Other (please specify)
-[Answer]:
+[Answer]: B

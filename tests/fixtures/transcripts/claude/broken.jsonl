@@ -1,0 +1,4 @@
+{"type":"user","sessionId":"broken","uuid":"u1","timestamp":"2026-12-04T07:00:00.000Z","message":{"role":"user","content":"A question SECRET-PROMPT-XRAY"}}
+{"type":"assistant","sessionId":"broken","uuid":"a1","timestamp":"2026-12-04T07:00:0
+{"type":"assistant","sessionId":"broken","uuid":"a2","timestamp":"2026-12-04T07:00:05.000Z","message":{"role":"assistant","content":[{"type":"text","text":"An answer"}]}}
+{"type":"user","sessionId":"broken","uuid":"u2","timestamp":"2026-12-04T07:01:00.000Z","message":{"role":"user","content":"Cut off SECRET

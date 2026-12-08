@@ -258,7 +258,9 @@ vi.mock('../../src/main/notify.js', () => ({ notifyQuestions: m.svc.notifyQuesti
 vi.mock('../../src/main/parsers/ledger.js', () => ({ agentName: m.svc.agentName, summarizeLedger: m.svc.summarizeLedger }));
 vi.mock('../../src/main/opencodeDb.js', () => ({
   readOpencodeMessages: m.svc.readOpencodeMessages,
-  readOpencodeActivityRecords: m.svc.readOpencodeActivityRecords
+  readOpencodeActivityRecords: m.svc.readOpencodeActivityRecords,
+  readOpencodeSessions: async () => [], // US-1504: the backfill's readers, never the real database
+  readOpencodeSessionRows: async () => []
 }));
 vi.mock('../../src/main/models.js', () => ({ getConfiguredModels: m.svc.getConfiguredModels }));
 vi.mock('../../src/main/modelRates.js', () => ({ loadRates: m.svc.loadRates }));
@@ -300,6 +302,11 @@ vi.mock('../../src/main/modelChoice.js', () => ({
 // US-0210: the real tracker and names; only running a profile is faked.
 vi.mock('../../src/main/modelProfiles.js', async (importOriginal) => ({ ...(await importOriginal()), runProfile: m.svc.runProfile }));
 vi.mock('../../src/main/updater.js', () => ({ createUpdater: () => m.updater }));
+// US-1504: the transcript backfill never reads this machine's ~/.claude/projects in these tests.
+vi.mock('../../src/main/journalBackfill.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  createBackfill: () => ({ start() {}, refresh() {}, close: async () => {}, errors: () => ({}) })
+}));
 vi.mock('../../src/main/git.js', () => ({
   fetchRemote: m.svc.fetchRemote,
   getGitStatus: m.svc.getGitStatus,

@@ -96,6 +96,7 @@ import { PLANNING_BRANCH_DEFAULT, PLANNING_PUSH_DEFAULT, getProjectSettings, get
 import { watchFiles, watchForAidlc, watchIntents, watchOpenFiles, watchProjectFiles } from './watcher.js';
 import { createPulseHub, wirePulse } from './pulse.js'; // US-0418
 import { createJournal } from './journal.js'; // US-1501
+import { backfillSources, createBackfill, opencodeSource } from './journalBackfill.js'; // US-1504
 import { prepareJournal, previewJournalShare, readJournalSetting, writeJournalSetting } from './projectFile.js'; // US-1501
 import { listTree, readForEdit, writeFileSafe } from './fileWrite.js';
 import { featureWatchPaths, loadFeatures, loadPlanningFeatures, loadStoryLinks } from './features.js';
@@ -683,6 +684,28 @@ function journalOf(root) {
 }
 
 /**
+ * US-1504 FR2, NFR2: one transcript backfill per open project, started next to the journal. Transcripts are read only
+ * under ~/.claude/projects (NFR1); `freeflight:changed` tells the project's window to reload its list. ponytail: two
+ * windows on the same root each run their own backfill; they write the same files, so share one per root if that shows.
+ */
+const backfills = new Map();
+function startBackfill(projectId, root) {
+  const backfill = createBackfill({
+    root,
+    projectsDir: CLAUDE_PROJECTS,
+    watch: watchFiles,
+    sources: [opencodeSource(root)], // FR7.2: the spike found opencode's history usable
+    prepare: () => prepareJournal(root),
+    onUpdate: () => {
+      const p = projects.get(projectId);
+      if (p && !p.sender.isDestroyed()) p.sender.send('freeflight:changed', { projectId });
+    }
+  });
+  backfills.set(projectId, backfill);
+  backfill.start();
+}
+
+/**
  * US-1502 FR4, FR4.1: the byte size of this clone's audit shard in the active intent, for the journal's turn edges.
  * Null when there is no project, space, active intent or clone id, or the shard cannot be read.
  */
@@ -743,9 +766,13 @@ const freeFlightHandlers = {
       pulls: pulls.ok ? pulls.value : [],
       titles,
       costs: byKey,
+      errors: backfills.get(projectId)?.errors() ?? {}, // US-1504 FR5.2
       indexDir: path.join(app.getPath('userData'), 'free-flight') // US-0081 FR3.2
     });
-    return { sessions }; // US-1507 FR8: the view sums the total over these sessions only
+    // US-1504 FR7.2, FR7.3: the project's coding tools whose sessions outside the app cannot be rebuilt, with the reason.
+    const installed = (await Promise.resolve(p.harnesses).catch(() => [])).filter((h) => h.installed).map((h) => h.id);
+    const sources = backfillSources(installed).filter((s) => !s.available);
+    return { sessions, sources }; // US-1507 FR8: the view sums the total over these sessions only
   },
   'freeflight:rename': async (_event, projectId, key, title) => writeTitle(project(projectId).root, key, title)
 };
@@ -1265,9 +1292,13 @@ const handlers = {
     refreshOpencodeActivity(projectId).catch((err) => console.warn(`[opencode] activity refresh failed for ${root}:`, err.message));
     opencodeActivityTimers.set(
       projectId,
-      setInterval(() => refreshOpencodeActivity(projectId).catch((err) => console.warn(`[opencode] activity refresh failed for ${root}:`, err.message)), 10_000)
+      setInterval(() => {
+        refreshOpencodeActivity(projectId).catch((err) => console.warn(`[opencode] activity refresh failed for ${root}:`, err.message));
+        backfills.get(projectId)?.refresh(); // US-1504 FR2.2, FR7.2: opencode's database has no file to watch; its sessions follow this tick
+      }, 10_000)
     );
     installer.openProject(projectId, root).catch((err) => console.error(`[agent-hooks] status failed for ${root}:`, err.code ?? err.message));
+    startBackfill(projectId, root); // US-1504 FR2.1: not awaited; the first pass runs on a deferred tick
     return { projectId, root, name: path.basename(root), detection };
   },
   'project:close': async (_event, projectId) => {
@@ -1281,6 +1312,8 @@ const handlers = {
     agentStore?.clearImportedActivity(projectId); // US-0058: persisted opencode rows are scoped to the open project
     if (!p.sender.isDestroyed()) p.sender.send('questions:changed', allQuestions()); // its questions leave the popup
     costRuns.drop(projectId);
+    await backfills.get(projectId)?.close(); // US-1504 NFR2: its watcher and any running pass stop with it
+    backfills.delete(projectId);
     if (![...projects.values()].some((o) => o.root === p.root)) clearAuditCache(p.root); // US-0428: another window may hold the same root
     await closeWatcher(p);
   },
@@ -2184,6 +2217,8 @@ export async function shutdown() {
   // US-1501 FR4: the last batch of every journal. ponytail: will-quit does not wait for this promise, so a write still
   // under way when the process exits can be lost (at most one flush interval, 1 s); hold the quit when that matters.
   await Promise.all([...journals.values()].map((j) => (j.close(), j.flushAll())));
+  await Promise.all([...backfills.values()].map((b) => b.close())); // US-1504: no rebuild runs on after quit
+  backfills.clear();
   await agent?.shutdown(); // every channel session closes before the ptys are killed (US-0506 RD5)
   killAllSessions();
   await Promise.all([...projects.values()].map(closeWatcher));

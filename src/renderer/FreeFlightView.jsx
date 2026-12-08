@@ -2,7 +2,9 @@
 // ListDrawer of LCARS rows (the intents list's row classes) with the chosen session's detail beside it. A row shows the
 // saved title or the start time to the second, the cost ("–" with the intents tooltip when none) and a meta line of date,
 // coding tool, branch, turn count and first file. The detail shows every turn's kind with the rule that decided it, the
-// files (opened in the app's editor) and the commits with their pull request.
+// files (opened in the app's editor) and the commits with their pull request. US-1504 FR6.2, FR5.2, FR7.2, FR2.2: a
+// session rebuilt from its transcript carries a "rebuilt" chip in its row and detail, a failed rebuild its error, a coding
+// tool whose sessions cannot be rebuilt a line with the reason, and the list reloads when a session was rebuilt.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { locale } from '../shared/i18n.js';
@@ -34,6 +36,18 @@ const metaOf = (t, s) =>
 
 const newestFirst = (sessions) => [...sessions].sort((a, b) => (b.startMs ?? 0) - (a.startMs ?? 0));
 
+/** US-1504 FR6.2: the "rebuilt" mark, an LCARS chip with its explanation on hover. */
+function RebuiltBadge() {
+  const { t } = useTranslation();
+  return (
+    <Tooltip text={t('freeFlight.rebuiltTitle')}>
+      <span className="lcars-chip" data-testid="free-flight-rebuilt-badge">
+        {t('freeFlight.rebuilt')}
+      </span>
+    </Tooltip>
+  );
+}
+
 function SessionDetail({ session, onRename }) {
   const { t } = useTranslation();
   const editor = useEditor();
@@ -45,7 +59,13 @@ function SessionDetail({ session, onRename }) {
         <button className="btn" disabled={!title.trim()} onClick={() => onRename(session.key, title.trim())} data-testid="free-flight-rename">
           {t('freeFlight.rename')}
         </button>
+        {session.rebuilt && <RebuiltBadge />}
       </div>
+      {session.error && (
+        <p className="refresh-error" role="alert" data-testid="free-flight-rebuild-error">
+          {t('freeFlight.rebuildError', { reason: session.error })}
+        </p>
+      )}
       <h4 className="section-title">{t('freeFlight.turns')}</h4>
       <ul className="refresh-list">
         {session.turns.map((turn) => (
@@ -100,6 +120,7 @@ function SessionRow({ session, n, selected, onSelect }) {
       >
         <span className="intent-row-top">
           <span className="intent-slug">{titleOf(session)}</span>
+          {session.rebuilt && <RebuiltBadge />}
           <Tooltip text={session.cost === null ? t('cost.noEntry') : t('cost.label')}>
             <span className="intent-cost">{formatUsd(session.cost)}</span>
           </Tooltip>
@@ -142,8 +163,13 @@ export default function FreeFlightView({ projectId }) {
         load();
       }, RELOAD_MS);
     });
+    // US-1504 FR2.2: a session rebuilt from its transcript shows without a restart.
+    const offRebuilt = window.bridge.freeFlight.onChanged?.((p) => {
+      if (p?.projectId === projectId) load();
+    });
     return () => {
       off?.();
+      offRebuilt?.();
       clearTimeout(timer.current);
       timer.current = null;
     };
@@ -180,6 +206,11 @@ export default function FreeFlightView({ projectId }) {
               </p>
             )}
             {data && sessions.length === 0 && <p className="muted">{t('freeFlight.empty')}</p>}
+            {(data?.sources ?? []).map((s) => (
+              <p key={s.harness} className="muted" data-testid="free-flight-source-unavailable">
+                {t('freeFlight.sourceUnavailable', { harness: harnessLabel(s.harness), reason: s.reason })}
+              </p>
+            ))}
             <ul className="intent-rows" role="listbox" aria-label={t('freeFlight.title')} tabIndex={-1}>
               {sessions.map((s, n) => (
                 <SessionRow key={s.key} n={n} session={s} selected={s.key === chosen?.key} onSelect={() => setSelected(s.key)} />
