@@ -3722,3 +3722,211 @@
 **Answer Mode**: guide (reused from requirements-analysis)
 
 ---
+
+## Session End
+**Timestamp**: 2026-12-08T07:18:31Z
+**Event**: SESSION_ENDED
+**Reason**: clear
+**Session**: 6ebd73fd-cfc6-4fb2-ac08-1793fa577536
+
+---
+
+## Session Start
+**Timestamp**: 2026-12-08T07:18:31Z
+**Event**: SESSION_STARTED
+**Source**: clear
+**Session**: ffa78901-7ce3-493f-a3c7-eaa1386935b0
+
+---
+
+## Session End
+**Timestamp**: 2026-12-08T07:18:34Z
+**Event**: SESSION_ENDED
+**Reason**: prompt_input_exit
+**Session**: ffa78901-7ce3-493f-a3c7-eaa1386935b0
+
+---
+
+## Session Start
+**Timestamp**: 2026-12-08T07:18:57Z
+**Event**: SESSION_STARTED
+**Source**: startup
+**Session**: 45d7d0e3-aeef-4ab6-8a9a-327fdc7fe5b7
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-08T07:19:02Z
+**Event**: HUMAN_TURN
+**Session**: 45d7d0e3-aeef-4ab6-8a9a-327fdc7fe5b7
+**Origin**: person
+**Source**: typed
+**Message Id**: cb42e539
+
+---
+
+## Session End
+**Timestamp**: 2026-12-08T07:19:14Z
+**Event**: SESSION_ENDED
+**Reason**: other
+**Session**: 45d7d0e3-aeef-4ab6-8a9a-327fdc7fe5b7
+
+---
+
+## Session Start
+**Timestamp**: 2026-12-08T07:19:32Z
+**Event**: SESSION_STARTED
+**Source**: startup
+**Session**: 9e6051ce-6ce0-4cc9-bf13-4cf577ade365
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-08T07:19:38Z
+**Event**: HUMAN_TURN
+**Session**: 9e6051ce-6ce0-4cc9-bf13-4cf577ade365
+**Origin**: person
+**Source**: typed
+**Reply**: command
+**Message Id**: f74d3059
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-08T07:20:25Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261207-astrometrics-profiling/operation/deployment-pipeline/deployment-pipeline-questions.md
+**Context**: operation > deployment-pipeline > deployment-pipeline-questions.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-08T07:20:29Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261207-astrometrics-profiling/operation/deployment-pipeline/cd-config.md
+**Context**: operation > deployment-pipeline > cd-config.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-08T07:20:32Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261207-astrometrics-profiling/operation/deployment-pipeline/deployment-strategy.md
+**Context**: operation > deployment-pipeline > deployment-strategy.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-08T07:20:34Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261207-astrometrics-profiling/operation/deployment-pipeline/rollback-runbook.md
+**Context**: operation > deployment-pipeline > rollback-runbook.md
+
+---
+
+## Stage Awaiting Approval
+**Timestamp**: 2026-12-08T07:20:39Z
+**Event**: STAGE_AWAITING_APPROVAL
+**Stage**: deployment-pipeline
+**Next Stage**: deployment-execution
+**Brief Digest**: none
+**Sensor State**: required-sections@aidlc/spaces/default/intents/261207-astrometrics-profiling/operation/deployment-pipeline/cd-config.md=not-run; required-sections@aidlc/spaces/default/intents/261207-astrometrics-profiling/operation/deployment-pipeline/deployment-strategy.md=not-run; required-sections@aidlc/spaces/default/intents/261207-astrometrics-profiling/operation/deployment-pipeline/rollback-runbook.md=not-run; required-sections@aidlc/spaces/default/intents/261207-astrometrics-profiling/operation/deployment-pipeline/deployment-pipeline-questions.md=not-run; upstream-coverage@aidlc/spaces/default/intents/261207-astrometrics-profiling/operation/deployment-pipeline/cd-config.md=not-run
+**Open Decisions**: 0
+**Question Id**: c9216b13
+**Question Type**: gate
+**Question Chat**: 9e6051ce-6ce0-4cc9-bf13-4cf577ade365
+**Question Shows**: sha256:08f8535f7432c6d90c6a901cdd4461f2e067d0ad18c53ff1165436a50612e4dd
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-08T07:27:59Z
+**Event**: HUMAN_TURN
+**Session**: 9e6051ce-6ce0-4cc9-bf13-4cf577ade365
+**Origin**: person
+**Source**: picker
+**Picked**: ["Approve"]
+**Message Id**: 3d3f9807
+**Open Questions**: c9216b13
+
+---
+
+## Question Replied
+**Timestamp**: 2026-12-08T07:28:00Z
+**Event**: QUESTION_REPLIED
+**Session**: 9e6051ce-6ce0-4cc9-bf13-4cf577ade365
+**Question**: Deployment Pipeline complete. How would you like to proceed?
+**Reply**: Approve
+**Options**: ["Approve","Request Changes"]
+
+---
+
+## Gate Approved
+**Timestamp**: 2026-12-08T07:28:04Z
+**Event**: GATE_APPROVED
+**Stage**: deployment-pipeline
+**User Input**: Approve
+**Person Reply**: Approve
+**Message Id**: 3d3f9807
+**Brief Digest**: none
+**Git Name**: tochman
+
+---
+
+## Stage Completion
+**Timestamp**: 2026-12-08T07:28:04Z
+**Event**: STAGE_COMPLETED
+**Stage**: deployment-pipeline
+**Validation Basis**: {"graphContract":"sha256:df6962deab365ec2f79f186c672b0f382b3fff1ebf396ae0771425695c8f11eb","inputs":[{"artifact":"ci-config","contentHash":"sha256:d86e58711967b90af7f0348c9ed8458b95302fe70dfa325ee281462c146dc170","instanceCount":1,"presentCount":0,"producer":"ci-pipeline","required":true,"structureHash":"sha256:b376da23c635586624d6ccc39734565ecba4f1439303ac11dd4720cf1f24e01a"},{"artifact":"cicd-pipeline","contentHash":"sha256:80840167d8996fc3dc38bf6d9d00eeb167d3aa95779203f32e065eee2d0b3994","instanceCount":1,"presentCount":0,"producer":"infrastructure-design","required":true,"structureHash":"sha256:33c7dabeea5730a4bb046861bb3951b2c7b4db4d3b4114219d32aeccc2855c83"},{"artifact":"infrastructure-specification","contentHash":"sha256:0c096c5e708223a8336b74da37b2b4ea6e1f1da9200457299eb1dd11b393352a","instanceCount":1,"presentCount":0,"producer":"infrastructure-design","required":true,"structureHash":"sha256:197a88235d8fcdcf140674bd58cdfdf6bebb584f9cd0af57d7d4aef70caad405"},{"artifact":"quality-gates","contentHash":"sha256:8abd10c9e7cfc121abc04c67d3c25ad1d98e499fbcf006f7a2fc21ca6fb0ff22","instanceCount":1,"presentCount":0,"producer":"ci-pipeline","required":true,"structureHash":"sha256:3e58b0c72e8f1689f18eac2f51bfcd85b18b57d34c34a2bde4f30926ee22aaf8"}],"outputs":[{"artifact":"cd-config","contentHash":"sha256:8147c49b599268b8db150e3cd0daec1fa7c02b1c554952dbd62af157361f2482","instanceCount":1,"presentCount":1,"producer":"deployment-pipeline","required":true,"structureHash":"sha256:80ba8b96c3bdd361e887027202d394762db66e6db8e56bc61488da3c62df132f"},{"artifact":"deployment-pipeline-questions","contentHash":"sha256:602a3a9db746eda09d4c71af3c93ba60c4734438fac8ced09e3c57792d6848c3","instanceCount":1,"presentCount":1,"producer":"deployment-pipeline","required":true,"structureHash":"sha256:aac6aed66ad87aa9c5c222bed18fc2873cd4f62f0574973bcfa1c9ae0b6c635e"},{"artifact":"deployment-strategy","contentHash":"sha256:aaefc75e1dd0365c654ef2b3a32fddb729a94bb9a8dd8be4cc033a277bfad9e6","instanceCount":1,"presentCount":1,"producer":"deployment-pipeline","required":true,"structureHash":"sha256:3882dc47ad0a859dd333dc03a5b4b3707eb753e8da6a7ee03ffe7e4627561642"},{"artifact":"rollback-runbook","contentHash":"sha256:7d3653b007dc250084a96ba920fc24ecf4a112bb1dd5d00949a6ff3dfb9e0965","instanceCount":1,"presentCount":1,"producer":"deployment-pipeline","required":true,"structureHash":"sha256:85bc43f51ea16838872deaa37bc73133abdb6ca2ad7a7c091b27996d4d982fd8"}],"projectType":"brownfield","schema":3}
+**Details**: Stage Deployment Pipeline approved by gate
+**Tokens In**: 28
+**Tokens Out**: 5142
+**Cache Read**: 1909252
+**Cache Write**: 127130
+**Cost USD**: 1.50
+**By Model**: opus-5-5=1.50
+**By Agent**: main=1.50
+**Tokens By Model**: opus-5-5=28/5.1k/1.9M/127.1k
+**Tokens By Agent**: main=28/5.1k/1.9M/127.1k
+
+---
+
+## Stage Start
+**Timestamp**: 2026-12-08T07:28:04Z
+**Event**: STAGE_STARTED
+**Stage**: deployment-execution
+**Agent**: aidlc-pipeline-deploy-agent
+**Answer Mode**: guide (reused from requirements-analysis)
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-08T07:28:50Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261207-astrometrics-profiling/operation/deployment-execution/deployment-execution-questions.md
+**Context**: operation > deployment-execution > deployment-execution-questions.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-08T07:28:53Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261207-astrometrics-profiling/operation/deployment-execution/smoke-test-results.md
+**Context**: operation > deployment-execution > smoke-test-results.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-08T07:28:55Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261207-astrometrics-profiling/operation/deployment-execution/health-check-report.md
+**Context**: operation > deployment-execution > health-check-report.md
+
+---
