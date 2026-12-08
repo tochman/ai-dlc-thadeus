@@ -205,8 +205,14 @@ function relativePath(value, cwd, root) {
 }
 
 // FR3.3: a word with a slash or a file extension, not a flag or a URL.
-// ponytail: a best guess on whitespace-split words; quoted paths with spaces and paths built in the shell are missed.
-const pathLike = (w) => !w.startsWith('-') && !w.includes('://') && (w.includes('/') || /\.[A-Za-z]\w*$/.test(w));
+// US-0091: no code characters, and without a slash a short lowercase extension on a stem longer than one character,
+// so `m.sphereLabel`, `g.map`, `x.ch+':'` and `f${i}.js` from `node -e "…"` are not paths. No known-extension list,
+// so `src/main` and `Makefile`-style paths with a slash still count.
+// ponytail: a best guess on whitespace-split words; quoted paths with spaces, paths built in the shell and member calls
+// shaped like files (`console.log`) are missed or kept.
+const CODE_CHARS = /[$(){}+'"`=;,…]/;
+const fileName = (w) => (/^(.*)\.[a-z][a-z0-9]{0,4}$/.exec(w)?.[1].length ?? 1) !== 1; // stem length; no match counts as 1
+const pathLike = (w) => !w.startsWith('-') && !w.includes('://') && !CODE_CHARS.test(w) && (w.includes('/') || fileName(w));
 
 /**
  * US-0418 FR3, FR5: the files a tool call touches, from its input. Read/Write/Edit/MultiEdit give their file, Grep and

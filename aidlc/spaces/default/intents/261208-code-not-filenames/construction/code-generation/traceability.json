@@ -1,0 +1,9 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": ["AC1", "AC2", "AC3"],
+  "coverage": [
+    { "id": "AC1", "status": "OK", "target": "tests/main/pulse.test.js" },
+    { "id": "AC2", "status": "OK", "target": "tests/main/pulse.test.js" },
+    { "id": "AC3", "status": "GAP", "target": "Full suite not run in Code Generation; Build and Test verifies it" }
+  ]
+}
