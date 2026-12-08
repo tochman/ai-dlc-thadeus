@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { promises as fs, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { USAGE_DIR, localClone, readSnapshots, snapshotOf, writeSnapshot } from '../../src/main/usageSnapshot.js';
+import { USAGE_DIR, isOwnSnapshotWrite, localClone, readSnapshots, snapshotOf, writeSnapshot } from '../../src/main/usageSnapshot.js';
 
 const ledger = JSON.parse(readFileSync(path.join(process.cwd(), 'tests/fixtures/ledger/usage-ledger.json'), 'utf8'));
 const CLONE = { host: 'hosta', cloneId: 'aaaaaaaaaaaa' };
@@ -73,6 +73,20 @@ describe('writeSnapshot and readSnapshots (US-0209 FR3.1, NFR3)', () => {
     expect(await writeSnapshot(root, snapshotOf(ledger, CLONE))).toBe(false);
     expect((await fs.stat(file)).mtimeMs).toBe(mtimeMs);
     await expect(writeSnapshot(root, { ...snap, host: '../evil' })).rejects.toThrow();
+  });
+
+  // US-0428: the usage watcher skips the app's own write, or each cost refresh would start the next one
+  it('knows its own snapshot write until the file is changed by someone else or removed (US-0428)', async () => {
+    const file = path.join(root, USAGE_DIR, 'hosta-aaaaaaaaaaaa.json');
+    expect(isOwnSnapshotWrite(file)).toBe(false); // never written by this app
+    await writeSnapshot(root, snapshotOf(ledger, CLONE));
+    expect(isOwnSnapshotWrite(file)).toBe(true);
+    await fs.writeFile(file, '{"pulled":"from another machine"}');
+    expect(isOwnSnapshotWrite(file)).toBe(false);
+    await writeSnapshot(root, snapshotOf(null, CLONE));
+    expect(isOwnSnapshotWrite(file)).toBe(true);
+    await fs.rm(file);
+    expect(isOwnSnapshotWrite(file)).toBe(false); // a stat error is not ours
   });
 
   it('reads every snapshot and skips a malformed or half-written one (NFR3)', async () => {

@@ -2,7 +2,7 @@
 // sprites when drawFrame is asked for `sprites`: a sphere's name and a resting file mark are painted once, with their
 // glow, into an offscreen canvas, and each frame only stamps that canvas. The look is the same picture, drawn once.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DEFAULT_TILT, buildScene, drawFrame, drawMarks, lcarsTheme, releaseSprites } from '../../src/renderer/pulse/scene.js';
+import { DEFAULT_TILT, boltPath, buildScene, drawFrame, drawMarks, lcarsTheme, releaseSprites, strokeBolt } from '../../src/renderer/pulse/scene.js';
 import { createRing } from '../../src/renderer/pulse/vendor/components/ring.js';
 import { frameGeometry } from '../../src/renderer/pulse/vendor/scene/geometry.js';
 import { createRandom } from '../../src/renderer/pulse/vendor/core/random.js';
@@ -112,6 +112,37 @@ describe('Astrometrics sprites (US-0428 FR3)', () => {
     const before = made.length;
     drawFrame(stubCtx(), sceneOf('reviewer'), ring, geo, theme, NOW + 80, { motion: true, tilt: DEFAULT_TILT, sprites: true });
     expect(made.slice(before).some((c) => c.calls.some((k) => k[0] === 'fillText'))).toBe(true); // the name, built again at once
+  });
+
+  it('releases the glow blob sprites, the cached file labels and the ring picture too, and builds them again after', () => {
+    releaseSprites(); // start from empty caches
+    const bolt = boltPath(9, [0, 0], [180, 60]);
+    const blobCtx = stubCtx();
+    blobCtx.globalAlpha = 1;
+    strokeBolt(blobCtx, bolt, '1,2,3', { core: 0.8, width: 3, glow: 16 }); // a colour no other test uses
+    const blobs = canvases.slice();
+    expect(blobs.length).toBeGreaterThan(0);
+    // file labels: measured once per path and band, then kept
+    const measured = [];
+    const frame = (t) => {
+      const ctx = stubCtx();
+      ctx.measureText = (s) => (measured.push(String(s)), { width: String(s).length * 5 });
+      drawFrame(ctx, scene, ring, geo, theme, NOW + t, { motion: false });
+    };
+    frame(0);
+    const ringCanvas = canvases.find((c, i) => made[i].calls.some((k) => k[0] === 'translate' && k[1] === k[2] && k[1] > 100));
+    expect(ringCanvas.width).toBeGreaterThan(0);
+    measured.length = 0;
+    frame(40);
+    const label = 'f0.js';
+    expect(measured).not.toContain(label); // a cache hit
+    releaseSprites();
+    expect(blobs.every((c) => c.width === 0)).toBe(true);
+    expect(ringCanvas.width).toBe(0);
+    const before = canvases.length;
+    frame(80);
+    expect(measured).toContain(label); // measured again
+    expect(canvases.length).toBeGreaterThan(before); // the ring painted again
   });
 
   describe('the effects layer at device scale 1 (US-0428 option 3)', () => {

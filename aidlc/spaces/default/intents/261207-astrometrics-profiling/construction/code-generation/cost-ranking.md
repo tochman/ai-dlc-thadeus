@@ -177,3 +177,22 @@ Renderer (briefly): JavaScript busy only 23%, mostly React dev-mode rendering (`
 4. `sameValue` (`memoByValue.js:10`): the fast path only proves "different", but memoised props are mostly equal, so both JSON strings are still built. Keep each value's JSON in a `WeakMap`, or reuse the previous object at the IPC receiver when its JSON is unchanged so the reference check answers. Small, about 6% of renderer JS.
 5. Halo strokes: merge the two halos in `glowStroke` (`scene.js:1704`) into one, a third fewer strokes everywhere; needs the visible check named in code-summary. Small.
 6. Next trace on a production build (React DEV is about 15% of renderer JS: `jsxDEV`, `logComponentRender`, `runWithFiberInDEV`).
+
+## After bolt root and clip fixes (2026-12-08 07:42 trace)
+
+`.traces/astrometrics-20261208-074630.json`, 0 s = 07:42:04 (app start). Agent window measured: 56-171 s (07:43:00-07:44:55). Dev build, JS samples on.
+
+| Measure (agent window) | 06:43 | 07:25 | 07:42 |
+|---|---|---|---|
+| Canvas frames/s | about 17 | about 16 | 19 (11-28 per 5 s; 29 idle) |
+| Gaps > 200 ms / worst / > 1 s | 15 / 251 ms / 0 | 16 / 276 ms / 1 | 11 / 310 ms / 0 |
+| GPU main busy | 94-100% | 93-100% | 95% |
+| `Deserializing` per canvas frame | about 45 ms | 45 ms | 39.5 ms (86 s of 115 s; 9 ms after the load) |
+| Longest `FinalizeFrame` | 130 ms | 13 ms | 29 ms |
+| Renderer busy / tasks > 100 ms | - / 5 | - / 3 | 23% / 2, up to 126 ms |
+
+Biggest remaining draw cost in renderer JS: `drawSphere` (`scene.js:1056`), 16% of non-idle samples, mostly `nameSprite` (`:1250`) and `sphereNet` (`:931`, called per frame at `:1106`); bolts (`strokeBolt`) are down to 7%. The GPU is still the limit: `Deserializing` is 75% of GPU main.
+
+The person's verdict: "better still, some slow lightning still but a world of difference from when we started".
+
+**Left for US-0429:** the GPU replay of canvas ops (39.5 ms per frame under load) still caps frames at about 19/s; next cut sphere ops (cache the sphere net per sphere instead of rebuilding it each frame), then the chokidar project watch on main.

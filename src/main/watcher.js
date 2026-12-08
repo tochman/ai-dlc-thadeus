@@ -129,7 +129,7 @@ const RESTART_GAP_MS = 10000;
  * the questions it left unanswered, each path falls back to its own git process (gitIgnores), so a check never throws.
  * ponytail: the cache is cleared whole at 5,000 paths, and like the start list it ignores a .gitignore edited later.
  */
-function createIgnoreChecker(root) {
+export function createIgnoreChecker(root) {
   const cache = new Map();
   const waiting = []; // {rel, resolve} in the order written to git
   let proc = null;
