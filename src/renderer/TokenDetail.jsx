@@ -415,6 +415,103 @@ function SplitCard({ projectId, id, rows, keepOrder = false, nameOf, hasEntry })
   );
 }
 
+const LARGE_READS_PAGE = 20; // US-0216 FR2.4 [assumption]: rows per page
+
+/**
+ * US-0216 FR2–FR5, NFR3: the large files the main session read in full. Fetched with `tokens:largeReads` only when the
+ * section opens, and again on each reopen (main keeps a finished intent's list, FR2.5, FR3.2); 20 rows per page.
+ */
+function LargeReads({ projectId, space, dirName }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [data, setData] = useState(null); // null while loading
+  const [page, setPage] = useState(0);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    let current = true;
+    setData(null);
+    setPage(0);
+    window.bridge.getLargeReads(projectId, dirName, space).then(
+      (res) => current && setData(res ?? { state: 'none', rows: [] }),
+      (err) => {
+        console.error('tokens:largeReads', err?.message ?? err);
+        if (current) setData({ state: 'error', rows: [] }); // the loading note goes; reopening tries again
+      }
+    );
+    return () => {
+      current = false;
+    };
+  }, [open, projectId, space, dirName]);
+
+  const rows = data?.rows ?? [];
+  const pages = Math.max(1, Math.ceil(rows.length / LARGE_READS_PAGE));
+  const note = (key, testId) => (
+    <p className="token-detail-note" data-testid={testId}>
+      {t(`tokenDetail.largeReads.${key}`)}
+    </p>
+  );
+  let body = null;
+  if (open && !data) body = note('loading', 'large-reads-loading');
+  else if (open && data.state === 'noTranscripts') body = note('noTranscripts', 'large-reads-no-transcripts');
+  else if (open && data.state === 'none') body = note('none', 'large-reads-none');
+  else if (open && rows.length) {
+    body = (
+      <>
+        {note('estimate', 'large-reads-estimate')}
+        {note('mainOnly', 'large-reads-main-only')}
+        <div className="token-detail-table-wrap">
+          <table className="token-detail-table lcars-rt">
+            <thead>
+              <tr>
+                <th scope="col">{t('tokenDetail.largeReads.col.file')}</th>
+                <th scope="col">{t('tokenDetail.largeReads.col.reads')}</th>
+                <th scope="col">{t('tokenDetail.largeReads.col.tokens')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.slice(page * LARGE_READS_PAGE, (page + 1) * LARGE_READS_PAGE).map((r) => (
+                <tr key={r.path} data-testid="large-reads-row">
+                  <Tooltip text={r.path} focusable>
+                    <td>{r.shown}</td>
+                  </Tooltip>
+                  <td>{r.reads}</td>
+                  <td>{formatTokens(r.tokens)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="lcars-chips">
+          <Pill tone="quiet" disabled={page === 0} onClick={() => setPage(page - 1)} data-testid="large-reads-prev">
+            {t('tokenDetail.largeReads.prev')}
+          </Pill>
+          <span className="token-detail-note" data-testid="large-reads-page">
+            {t('tokenDetail.largeReads.page', { page: page + 1, pages })}
+          </span>
+          <Pill tone="quiet" disabled={page >= pages - 1} onClick={() => setPage(page + 1)} data-testid="large-reads-next">
+            {t('tokenDetail.largeReads.next')}
+          </Pill>
+        </div>
+      </>
+    );
+  }
+  return (
+    <section className="token-detail-section" data-testid="large-reads">
+      <SectionHeading
+        as="h3"
+        title={t('tokenDetail.largeReads.title')}
+        controls={
+          <Pill tone="quiet" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="large-reads-toggle">
+            {t(open ? 'tokenDetail.largeReads.hide' : 'tokenDetail.largeReads.show')}
+          </Pill>
+        }
+      />
+      {body}
+    </section>
+  );
+}
+
 /** The stepped token rate in its readout block, tokens per minute between readings (FR3.2). */
 function RateLine({ readings, live, shown }) {
   const { t } = useTranslation();
@@ -579,6 +676,7 @@ export default function TokenDetail({ projectId, space = 'default', dirName, int
             <SplitCard projectId={projectId} id="agent" rows={intentCost?.byAgent} nameOf={agentName} hasEntry={!!intentCost} />
             <SplitCard projectId={projectId} id="model" rows={intentCost?.byModel} nameOf={shortModel} hasEntry={!!intentCost} />
           </div>
+          <LargeReads projectId={projectId} space={space} dirName={dirName} />
         </div>
       </DiagonalFrame>
     </div>

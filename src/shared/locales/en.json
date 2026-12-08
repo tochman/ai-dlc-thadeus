@@ -2053,6 +2053,24 @@
       "outside": "{tokens} tokens outside the stage windows",
       "other": "calls the transcripts do not hold, such as subagents"
     },
+    "largeReads": {
+      "title": "Large reads",
+      "show": "Show",
+      "hide": "Hide",
+      "loading": "Reading the transcripts…",
+      "estimate": "Tokens are an estimate from the file's size: bytes divided by four, times the number of reads.",
+      "mainOnly": "Only the main session's reads are counted, not subagents'.",
+      "noTranscripts": "None of this intent's transcripts is on this machine.",
+      "none": "The transcripts hold no full read of a file over 350 lines.",
+      "col": {
+        "file": "File",
+        "reads": "Full reads",
+        "tokens": "Estimated tokens"
+      },
+      "prev": "‹ Previous",
+      "next": "Next ›",
+      "page": "page {page} of {pages}"
+    },
     "figures": {
       "title": "Run figures",
       "cost": "Estimated cost",

@@ -27,6 +27,7 @@ import {
 import os from 'node:os';
 import { readTranscriptContext } from './contextSize.js';
 import { loadTokenHistory } from './tokenHistory.js';
+import { loadLargeReads } from './largeReads.js';
 import { loadRework } from './rework.js'; // US-1301
 import { loadSavings, sessionCalls, setDismissed } from './savings.js'; // US-1302
 import { HANDOFF_DEFAULTS, createHandoffController, parkRequest } from './sessionHandoff.js';
@@ -1426,6 +1427,21 @@ const handlers = {
     } catch (err) {
       console.error(`Kunde inte bygga tokenhistorik för ${dirName}:`, err.message); // NFR1: the view keeps the ledger figures
       return { source: 'none', readings: [], wallMs: null, gap: null };
+    }
+  },
+  // US-0216 FR3.1, NFR1, NFR3: the intent's large full reads, asked for when the token view's section opens. The intent
+  // is found in the space's list, never a typed path; a live one is read again on every call (FR3.2).
+  'tokens:largeReads': async (_event, projectId, dirName, space) => {
+    const p = project(projectId);
+    const intent = (await loadIntentList(p.root, space, [])).intents.find((i) => i.dirName === dirName);
+    if (!intent) return { state: 'none', rows: [] };
+    const live = intent.status === 'in-flight' || (isArchived(intent) && !isFinished(intent));
+    try {
+      const [cost, events] = await Promise.all([loadCost(p.root), loadAuditEvents(p.root, `${intentsDir(space)}/${dirName}`)]);
+      return await loadLargeReads({ root: p.root, dirName, uuid: intent.uuid, ledger: cost.ledger ?? null, events, projectsDir: CLAUDE_PROJECTS, live });
+    } catch (err) {
+      console.error(`Kunde inte läsa stora läsningar för ${dirName}:`, err.message);
+      return { state: 'none', rows: [] };
     }
   },
   // US-1301 FR4: an intent's rework, priced from its readings (a finished intent without stored readings is rebuilt from
