@@ -682,6 +682,31 @@ function glowDot(ctx, x, y, s, fresh, rgb) {
 }
 
 /**
+ * US-0428 (the 2026-12-08 06:43 trace: 77% of the GPU process replayed a new radial gradient per bolt blob, about 31 ms a
+ * frame): one soft glow blob of radius `r` at (x, y), brightness `a`, stamped from a cached sprite (a radial fade from the
+ * colour's pale tint to clear) instead of a new gradient fill. Sprites are keyed by colour and a power-of-two size bucket
+ * in device pixels (8 to 64), so a blob that flickers or a bolt that grows reuses one, and share GLOWS' LRU and its cap.
+ */
+function glowBlob(ctx, x, y, r, a, rgb) {
+  if (!(r > 0) || !(a > 0)) return;
+  const R = Math.min(64, 2 ** Math.max(3, Math.ceil(Math.log2(r * deviceScale(ctx)))));
+  const hit = remember(GLOWS, `blob|${rgb}|${R}`, GLOW_CAP, () => {
+    const canvas = offscreen(2 * R, 2 * R);
+    const off = canvas.getContext('2d');
+    off.fillStyle = radial(off, R, R, 0, R, R, R, [
+      [0, rgba(towardWhite(rgb, 0.3), 1)],
+      [1, rgba(rgb, 0)]
+    ]);
+    dot(off, [R, R], R);
+    return { canvas };
+  });
+  const alpha = ctx.globalAlpha;
+  ctx.globalAlpha = alpha * a;
+  ctx.drawImage(hit.canvas, x - r, y - r, 2 * r, 2 * r);
+  ctx.globalAlpha = alpha;
+}
+
+/**
  * US-0428: a bounded least-recently-used cache. A hit moves to the back; a miss builds and, past `cap`, drops the oldest
  * entry and frees its canvas. Nothing is kept per frame or per touch: the keys are what the picture depends on.
  */
@@ -708,7 +733,7 @@ const free = (entry) => entry?.canvas && (entry.canvas.width = entry.canvas.heig
  * size and when Astrometrics closes, so no sprite outlives the ring it was drawn for.
  */
 export function releaseSprites() {
-  for (const map of [GLOWS, NAMES_CACHE, RING_CACHE]) {
+  for (const map of [GLOWS, NAMES_CACHE, RING_CACHE, LABELS]) {
     map.forEach(free);
     map.clear();
   }
@@ -752,8 +777,15 @@ function stampEffects(ctx, fx, geo, ox, oy) {
 
 const colourOf = (x, themes) => (x.deleted || x.kind === 'delete' ? themes.base.accent : (themes.kinds?.[x.kind] ?? themes.base.ink));
 
-/** A file's shown name: its base name, or `path/` for a folder mark, cut with '…' when wider than `band`. */
-function fileLabel(ctx, f, band) {
+/**
+ * A file's shown name: its base name, or `path/` for a folder mark, cut with '…' when wider than `band`.
+ * US-0428 (the 06:43 trace: `measureText` per name per frame): kept by path, band and font in LABELS, a bounded LRU of
+ * LABEL_CAP strings emptied by releaseSprites.
+ */
+const LABELS = new Map();
+const LABEL_CAP = 512;
+const fileLabel = (ctx, f, band) => remember(LABELS, `${f.folder ? 1 : 0}|${f.path}|${Math.round(band)}|${ctx.font}`, LABEL_CAP, () => cutLabel(ctx, f, band));
+function cutLabel(ctx, f, band) {
   const label = cleanWord(f.folder ? `${f.path}/` : f.path.slice(f.path.lastIndexOf('/') + 1)); // US-0425 FR5
   if (ctx.measureText(label).width <= band) return label;
   // ponytail: a long name is cut to the band inside the ring; the hover tip shows it whole.
@@ -1706,8 +1738,9 @@ const dot = (ctx, p, r) => {
  * cloud of glow in its colour, jagged forks, a glowing coloured body and a thin white-hot core; then a dot at its tip and
  * its faint sparks, which shimmer SPARK_HZ times a second with `time` (seconds; hold it at 0 for reduced motion). No
  * alpha above the `core` given (<= 0.8).
- * ponytail: about 34 gradient blobs and a few haloed strokes per bolt, at most FLASH_CAP bolts; thin the blobs if a frame runs slow.
+ * ponytail: at most BLOBS_PER_BOLT stamped blobs plus its blooms and a few haloed strokes per bolt, at most FLASH_CAP bolts.
  */
+const BLOBS_PER_BOLT = 12;
 export function strokeBolt(
   ctx,
   bolt,
@@ -1728,17 +1761,17 @@ export function strokeBolt(
     return v - Math.floor(v);
   };
   const flick = (k) => 0.6 + 0.4 * Math.sin(TAU * GLOW_HZ * time + jit(k) * TAU);
+  // US-0428: at most BLOBS_PER_BOLT channel blobs, spread evenly; when thinned each is wider by the root of the spacing
+  // gained, so about the same light covers the channel.
+  const step = Math.max(2, Math.ceil((pts.length - 1) / BLOBS_PER_BOLT));
+  const widen = Math.sqrt(step / 2);
   const blobs = [];
-  for (let i = 1; i < pts.length; i += 2) blobs.push({ x: pts[i][0], y: pts[i][1], r: 0.5 + 1.6 * jit(i, 1) ** 2, a: 0.08 + 0.2 * jit(i, 2), k: i });
+  for (let i = 1; i < pts.length; i += step)
+    blobs.push({ x: pts[i][0], y: pts[i][1], r: (0.5 + 1.6 * jit(i, 1) ** 2) * widen, a: 0.08 + 0.2 * jit(i, 2), k: i });
   for (const [k, b] of (bolt.blooms ?? []).entries()) blobs.push({ ...b, a: 0.3, k: k + 400 });
   for (const b of blobs) {
     const r = glow * b.r * surge * (0.8 + 0.2 * flick(b.k));
-    const a = Math.min(FLASH_ALPHA, core * b.a * surge * flick(b.k + 1));
-    ctx.fillStyle = radial(ctx, b.x, b.y, 0, b.x, b.y, r, [
-      [0, rgba(towardWhite(rgb, 0.3), a)],
-      [1, rgba(rgb, 0)]
-    ]);
-    dot(ctx, [b.x, b.y], r);
+    glowBlob(ctx, b.x, b.y, r, Math.min(FLASH_ALPHA, core * b.a * surge * flick(b.k + 1)), rgb);
   }
   // The forks: thin jagged side channels, fainter than the main one.
   for (const fork of bolt.forks ?? []) {

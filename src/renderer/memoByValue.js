@@ -10,11 +10,26 @@ import { memo } from 'react';
 export function sameValue(a, b) {
   if (a === b) return true;
   if (typeof a === 'function' || typeof b === 'function') return false;
+  if (differsCheaply(a, b)) return false;
   try {
     return JSON.stringify(a) === JSON.stringify(b);
   } catch {
     return false;
   }
+}
+
+/**
+ * US-0428 (the 2026-12-08 06:43 trace: `sameValue` was 5% of renderer JS): proves two values different without JSON, from
+ * their type, array length, key count or a version key (`updatedAt`, `version`, `mtime`). It only ever answers "different";
+ * when it cannot tell, the deep compare decides.
+ */
+const VERSION_KEYS = ['updatedAt', 'version', 'mtime'];
+function differsCheaply(a, b) {
+  if (typeof a !== typeof b || a === null || b === null || typeof a !== 'object') return typeof a !== typeof b || a !== b;
+  if (Array.isArray(a) !== Array.isArray(b)) return true;
+  if (Array.isArray(a)) return a.length !== b.length;
+  if (Object.keys(a).length !== Object.keys(b).length) return true;
+  return VERSION_KEYS.some((k) => k in a && k in b && typeof a[k] !== 'object' && a[k] !== b[k]);
 }
 
 const sameProps = (a, b) => {

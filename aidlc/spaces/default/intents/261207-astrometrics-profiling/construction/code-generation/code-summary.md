@@ -57,3 +57,15 @@ From the 2026-12-08 trace (GPU about 100% busy, GPU memory 40 MB to 7-10 GB, 4-7
 - **Hidden-window perf** (`npm run perf -- --only astrometrics-heavy`, scale 2, median of 3): 9.6 ms median, p95 16.9 ms, 12.7 frames/s, GPU CPU 7.78%, 5.16 CPU ms/frame. That is within noise of before, as expected: the hidden window does not show GPU fill. A visible-window trace (`SharedContextState` memory, `FinalizeFrame`) is the real check.
 - **Not done:** the Graphite switch (not asked for). The struck mark's glow (`scene.js` about :640) and the sphere network glow (about :1169) still blur every frame; they were outside this change.
 - **Tests to update:** 10 tests in `tests/renderer/pulseScene.test.jsx` still check the old drawing: blurred bolt strokes, stroke counts, and the flat ring drawn straight onto the screen canvas. They fail until they are rewritten.
+
+## Draw-call and list fixes (2026-12-08, after the 06:43 trace)
+
+From the 06:43 trace (GPU process 77% replaying canvas ops). Approved by the person; no new tests (tests paused).
+
+- **Bolt glow stamped** (`scene.js` `glowBlob`, `strokeBolt`): each glow blob is a `drawImage` of a cached radial sprite, keyed by colour and a power-of-two size bucket (8 to 64 device px), in the existing `GLOWS` LRU (cap 128). At most 12 channel blobs per bolt (`BLOBS_PER_BOLT`), spread evenly and widened by the root of the spacing gained; the blooms stay.
+- **Labels cached** (`scene.js` `fileLabel`): the cut name is kept by path, folder flag, rounded band and font in `LABELS`, an LRU capped at 512, emptied by `releaseSprites()`.
+- **`sameValue` fast path** (`memoByValue.js` `differsCheaply`): different type, array length, key count or version key (`updatedAt`, `version`, `mtime`) answers "different" without JSON; anything else still goes to the JSON compare.
+- **Sampler** (`.traces/sample-load.sh`, git-ignored): RSS per group (main, gpu, renderer, other) appended as four CSV columns.
+- **Not done:** the three strokes per bolt path (two halos and a core) stay three; merging the halos changes the glow's falloff, which needs a visible check first.
+- **Hidden-window perf** (median of 3): 10.7 ms median, p95 24.2 ms, 11.6 frames/s, GPU CPU 7.83%, 5.52 CPU ms/frame; within noise of before, as the hidden window does not show the GPU replay cost. A visible-window trace is the real check.
+- **Tests to update:** `pulseScene.test.jsx` now has 12 failures (was 10): the two new ones count `drawImage` calls per frame, which now include the stamped blobs.

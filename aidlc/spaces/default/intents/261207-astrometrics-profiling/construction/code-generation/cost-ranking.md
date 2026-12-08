@@ -143,3 +143,37 @@ Renderer (briefly): JavaScript busy only 23%, mostly React dev-mode rendering (`
 4. `sameValue` (`memoByValue.js:10`): JSON-stringifies every prop on every render; compare a cheap version key (`updatedAt`/length) first. Small, about 5% of renderer JS.
 5. Cache `fileLabel` (`scene.js:756`) by path and band: it calls `measureText` per name per frame. Tiny, about 3%.
 6. Measure the next trace on a production build: React DEV logging (`logComponentRender`, `jsxDEV`) inflates renderer JS by about 10%.
+
+## After draw-call fixes (2026-12-08 07:25 trace)
+
+**Coverage.** `.traces/astrometrics-20261208-072929.json`, 0 s = about 07:25:13. The canvas drew from 75 s (07:26:28) to 195 s; the agent load ran 75-172 s, the app idled after. Data runs to 235 s (07:29:08); tracing stopped at 256 s. The 200 MB buffer (`DISCARD`) is exactly full with 7,360 chunks dropped, so it filled at about 235 s, not at 07:28:10. Dev build, JS samples on; the uncommitted `scene.js`/`memoByValue.js` edits were live (`glowBlob`, `differsCheaply` appear in the samples).
+
+| Measure (agent window) | 06:43 trace | 07:25 trace |
+|---|---|---|
+| Canvas frames/s | 14-23, about 17 (29 idle) | 13-20, about 16 (29 after the load) |
+| Frame gaps > 1 s / > 200 ms | 0 / 15, worst 251 ms | 1 (1.17 s, the view opening) / 16 more, worst 276 ms |
+| Longest `FinalizeFrame` | 130 ms | 13 ms |
+| Renderer tasks > 100 ms | 5 in 90 s, up to 181 ms | 3 in 97 s, up to 124 ms |
+| GPU main busy | 94-100% | 93-100% |
+| GPU `Deserializing` / `Flush` / `SwapBuffers` | 69 s / 7 s / 9.7 s (of 90 s) | 73.9 s / 9.3 s / 10.2 s (of 97 s) |
+| `Deserializing` per raster call / per canvas frame | about 31 ms / about 45 ms | 30.5 ms (p50 27, p90 72, max 200) / 45 ms |
+| `SharedContextState` peak | 300 MB, flat | 289 MB, flat; back to 28-50 MB after the view closed |
+| Renderer JS heap / listeners peak | 157 MB / 5,195 | 145 MB / 5,307 |
+| Main busy / tasks > 100 ms | 38%, 25, up to 195 ms | 40-55%, 25, up to 200 ms |
+| Chokidar share of main JS / `sameValue` share of renderer JS | 61% / 5.1% | 63% / 6.2% |
+
+**1. Frames.** No change from 06:43. The 16 gaps over 200 ms are the renderer idle (74%) waiting on the GPU; 85% of the gap time is GPU `Deserializing`, single calls up to 200 ms. `FinalizeFrame` itself never blocks now (13 ms max).
+
+**2. GPU: the stamping did not cut the cost.** `Deserializing` (replaying the canvas ops in the GPU process) is still 76% of GPU main, about 45 ms per frame. It tracks the bolts: per 2 s bin it correlates 0.5 with `strokeBolt`/`glowStroke` JS per frame, and with no bolts on screen it is 4-5 ms per frame (40-70 ms under load). The stamped blobs are now at most 12 per bolt, so the bulk is elsewhere in the bolt: the root is drawn segment by segment, each segment as two layers of `glowStroke` = 4 stroke ops, about 12 root segments = about 48 strokes per bolt (`scene.js:1799`), and every bolt is drawn under an `evenodd` clip made of a huge rect plus one arc per sphere (`scene.js:2100-2107`), so each of its ~90 ops is clipped by a complex path. The GPU process has no native stacks in the trace, so the split between op count and clip cost is inferred, not measured.
+
+**3. GPU memory.** Tracked GPU memory does not explain the 634 MB RSS after the load: `SharedContextState` falls to 28-50 MB, Skia stays 85 MB, `SharedImageStub` 173 MB (81 MB at start), about 290 MB tracked at the end against 530 MB at 190 s. The rest is memory freed by Chromium but not returned to macOS (Metal/IOSurface pools, allocator pages), which RSS still counts.
+
+**4. Main RSS drop at 07:28:10.** Not the buffer: the trace records for another minute. It matches the end of the agent load: main slices fall from about 8,000 to about 600 per 5 s at 07:28:13, and a memory-reducing major GC (`V8.GCFinalizeMCReduceMemory`, 168.7 s) plus two more major GCs ran from 07:28:02 to 07:28:08.
+
+**5. Ranked next fixes.**
+1. Root as one path per layer (`scene.js:1799`): draw the root in 2-3 width steps instead of per segment, about 48 → 12 strokes per bolt. Small. Then check the frame cost in one trace.
+2. Bolt clip (`scene.js:2100-2107`): add only the discs whose box meets the bolt's box, and skip `clip` when none does. Small; a one-trace A/B with the clip off shows how much it costs.
+3. Project watch on one recursive `fs.watch` (`watcher.js:231`, ponytail at `:199`): 63% of main JS and the 25 tasks over 100 ms. Medium (about a day).
+4. `sameValue` (`memoByValue.js:10`): the fast path only proves "different", but memoised props are mostly equal, so both JSON strings are still built. Keep each value's JSON in a `WeakMap`, or reuse the previous object at the IPC receiver when its JSON is unchanged so the reference check answers. Small, about 6% of renderer JS.
+5. Halo strokes: merge the two halos in `glowStroke` (`scene.js:1704`) into one, a third fewer strokes everywhere; needs the visible check named in code-summary. Small.
+6. Next trace on a production build (React DEV is about 15% of renderer JS: `jsxDEV`, `logComponentRender`, `runWithFiberInDEV`).
