@@ -2,18 +2,16 @@
 // NOT-READY review findings still standing, the pull request's change requests and unresolved threads, each with what
 // to do and an action that opens the right place. Then the pull request (found by the story number in its branch or
 // title) as a readout and its review threads, newest first, resolved ones folded. Approvals stay in Timeline.
+// US-0512 FR7, FR9, FR10: Fix this on a standing finding types the fix request into the agent tab, never submitted.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatTime, stageTitle } from './format.js';
 import { Pill, ReadoutTable, SectionHeading, useEntrance } from './Lcars.jsx';
+import Tooltip from './Tooltip.jsx';
+import { useAgentAvailability } from './useAgentAvailability.js';
+import { fixReviewLine, reviewPath } from '../shared/fixRequest.js';
 
 const errorText = (err) => String(err?.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
-
-/** US-1203: the file a finding's review is in, `<stage>/reviews/review-NN.md` among the intent's files, or null. */
-export function reviewFile(groups, stage, iteration) {
-  const tail = `/${stage}/reviews/review-${String(iteration ?? 1).padStart(2, '0')}.md`;
-  return (groups ?? []).flatMap((g) => g.files ?? []).find((f) => f.rel.endsWith(tail))?.rel ?? null;
-}
 
 function whereText(x, t) {
   if (!x.path) return t('team.review.conversation');
@@ -31,7 +29,34 @@ function OpenOn({ url, platform }) {
   );
 }
 
-function NeedRow({ need, data, files, onOpenFile }) {
+/** US-0512 FR7, FR7.1, FR9, FR10: Read the review (unavailable, with the reason, when the file is missing) and Fix this. */
+function FindingActions({ need, files, onOpenFile, agentIntent }) {
+  const { t } = useTranslation();
+  const agent = useAgentAvailability(agentIntent, { ownSession: true });
+  const path = reviewPath(files, need.stage, need.iteration, need.unit);
+  const fix = () => {
+    if (agent.missing ?? agent.working()) return;
+    agent.terminal.type('agent', fixReviewLine(agent.command, path, need.stage), { submit: false });
+  };
+  return (
+    <span className="review-row-actions">
+      <Tooltip text={path ? null : t('team.review.action.noReviewFile')}>
+        <Pill tone="primary" onClick={() => path && onOpenFile?.(path)} aria-disabled={!path}>
+          {t('team.review.action.readReview')}
+        </Pill>
+      </Tooltip>
+      {agent.terminal && agentIntent && (
+        <Tooltip text={agent.reason}>
+          <Pill tone="primary" onClick={fix} aria-disabled={!!agent.reason} data-testid="review-fix">
+            {t('team.review.action.fix')}
+          </Pill>
+        </Tooltip>
+      )}
+    </span>
+  );
+}
+
+function NeedRow({ need, data, files, onOpenFile, agentIntent }) {
   const { t } = useTranslation();
   const text = {
     question: () => t('team.review.needs.question', { text: need.text }),
@@ -48,11 +73,7 @@ function NeedRow({ need, data, files, onOpenFile }) {
     );
   }
   if (need.kind === 'finding') {
-    action = (
-      <Pill tone="primary" onClick={() => onOpenFile?.(reviewFile(files, need.stage, need.iteration))}>
-        {t('team.review.action.readReview')}
-      </Pill>
-    );
+    action = <FindingActions need={need} files={files} onOpenFile={onOpenFile} agentIntent={agentIntent} />;
   }
   return (
     <li className="review-row lcars-strip--alert lcars-e-rise" data-testid="review-needs-row" data-kind={need.kind}>
@@ -138,8 +159,8 @@ function PullSection({ data }) {
   );
 }
 
-/** @param {{projectId: string, space: string, dirName: string, files?: Array<object>, onOpenFile?: (rel: string|null) => void}} props */
-export default function StoryComments({ projectId, space, dirName, files, onOpenFile }) {
+/** @param {{projectId: string, space: string, dirName: string, files?: Array<object>, onOpenFile?: (rel: string|null) => void, agentIntent?: object|null}} props */
+export default function StoryComments({ projectId, space, dirName, files, onOpenFile, agentIntent }) {
   const { t } = useTranslation();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -184,7 +205,7 @@ export default function StoryComments({ projectId, space, dirName, files, onOpen
       ) : (
         <ul className="review-list">
           {data.needs.map((n, i) => (
-            <NeedRow key={`${n.kind}-${i}`} need={n} data={data} files={files} onOpenFile={onOpenFile} />
+            <NeedRow key={`${n.kind}-${i}`} need={n} data={data} files={files} onOpenFile={onOpenFile} agentIntent={agentIntent} />
           ))}
         </ul>
       )}

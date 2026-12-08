@@ -1,4 +1,4 @@
-import { app, BrowserWindow, shell } from 'electron';
+import { app, BrowserWindow, contentTracing, shell } from 'electron';
 import { join } from 'node:path';
 import { guardClose, noteQuitting, registerIpc, shutdown, startAidlcCheck, startUpdateCheck } from './ipc.js';
 import { applyMenu } from './menu.js';
@@ -6,6 +6,7 @@ import { getSettings, setSettings } from './settings.js';
 import { setToolPaths } from './tools.js';
 import { setLanguageFromSettings } from './i18n.js';
 import { APP_NAME } from '../shared/appName.js';
+import { quitAfterTrace, startTraceIfAsked } from './profileTrace.js';
 
 // The folder is still called aidlc-dash so settings and open projects survive renames (US-0406 FR4.1).
 // US-0608 FR9: the end-to-end tests set THADEUS_E2E_USER_DATA to a temp folder, whose settings open a temp project.
@@ -38,7 +39,21 @@ const timing = process.env.THADEUS_TIMING === '1';
 const iconPath = app.isPackaged ? join(process.resourcesPath, 'icon.png') : join(app.getAppPath(), 'build/icon.png');
 
 // Pure, so the fullscreen rules are testable (US-0404 F-01). `timing` adds the renderer flag (US-0506 OD1).
-export function windowOptions(settings, platform, { timing: timed = false } = {}) {
+// US-0427 FR3.1: `hidden` (THADEUS_PERF_HIDDEN=1, set by scripts/perf.mjs) never shows the window or takes focus,
+// yet it paints and draws at full rate, so the perf runner measures the real frames off screen.
+export function windowOptions(settings, platform, { timing: timed = false, hidden = false } = {}) {
+  if (hidden) {
+    const rest = windowOptions({ ...settings, fullscreen: false }, platform, { timing: timed }); // a saved full screen would show it
+    return {
+      ...rest,
+      show: false,
+      paintWhenInitiallyHidden: true,
+      width: 1500,
+      height: 950,
+      useContentSize: true,
+      webPreferences: { ...rest.webPreferences, backgroundThrottling: false }
+    };
+  }
   return {
     ...(platform === 'linux' ? { icon: iconPath } : {}),
     width: 1440,
@@ -64,7 +79,9 @@ export function windowOptions(settings, platform, { timing: timed = false } = {}
 
 async function createWindow() {
   const settings = await getSettings(); // never rejects; falls back to the defaults
-  const win = new BrowserWindow(windowOptions(settings, process.platform, { timing }));
+  const hidden = process.env.THADEUS_PERF_HIDDEN === '1';
+  if (hidden) app.dock?.hide(); // macOS: no Dock icon, and the app never becomes the active one
+  const win = new BrowserWindow(windowOptions(settings, process.platform, { timing, hidden }));
 
   // The renderer never navigates away or opens new windows; external links go to the OS browser.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -101,6 +118,8 @@ async function createWindow() {
 
 app.whenReady().then(async () => {
   if (!primary) return; // a second instance is quitting: no IPC, no channel, no window (K5)
+  // US-0428 FR1: THADEUS_TRACE=1 records a trace from here until quit; off by default, contentTracing untouched then
+  if (startTraceIfAsked(process.env, () => contentTracing)) quitAfterTrace(app);
   const settings = await getSettings(); // never rejects; falls back to the defaults
   setLanguageFromSettings(settings); // before the first menu and window (EPIC-07 FR4.2)
   setToolPaths(settings.toolPaths); // a chosen aidlc path applies from the first command (US-0405 FR2.4)

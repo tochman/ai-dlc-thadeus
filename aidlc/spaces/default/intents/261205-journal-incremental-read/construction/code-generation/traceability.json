@@ -1,0 +1,23 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": ["FR1.1", "FR1.2", "FR1.3", "FR2.1", "FR2.2", "FR2.3", "FR3.1", "FR3.2", "FR3.3", "FR3.4", "FR4.1", "FR5.1", "FR5.2", "NFR1", "NFR2", "NFR3", "NFR4"],
+  "coverage": [
+    { "id": "FR1.1", "status": "OK", "target": "src/main/freeSessions.js" },
+    { "id": "FR1.2", "status": "OK", "target": "src/main/freeSessions.js" },
+    { "id": "FR1.3", "status": "OK", "target": "src/main/freeSessions.js" },
+    { "id": "FR2.1", "status": "OK", "target": "src/main/freeSessions.js", "note": "Loop-back 1: the cache keeps a per-session summary (rule lines per turn, running list values)." },
+    { "id": "FR2.2", "status": "OK", "target": "tests/main/freeSessions.test.js" },
+    { "id": "FR2.3", "status": "OK", "target": "src/main/freeSessions.js" },
+    { "id": "FR3.1", "status": "OK", "target": "src/main/freeSessions.js" },
+    { "id": "FR3.2", "status": "OK", "target": "src/main/ipc.js" },
+    { "id": "FR3.3", "status": "OK", "target": "src/main/freeSessions.js" },
+    { "id": "FR3.4", "status": "OK", "target": "src/main/freeSessions.js" },
+    { "id": "FR4.1", "status": "OK", "target": "src/main/freeSessions.js" },
+    { "id": "FR5.1", "status": "OK", "target": "src/main/freeSessions.js", "note": "Met through the shared cache, as the plan decided, not through a separate record from the journal writer." },
+    { "id": "FR5.2", "status": "OK", "target": "src/main/freeSessions.js", "note": "The saved index gives the offset after a restart, so no 256 KB tail read is needed." },
+    { "id": "NFR1", "status": "OK", "target": "tests/main/freeSessions.test.js" },
+    { "id": "NFR2", "status": "NOT-MET", "target": "construction/code-generation/code-summary.md", "note": "Loop-back 1 measured 79.4 MB (Step 11: 113.1 MB) against a target under 50 MB (baseline 65.1 MB). The perf fixture has one line per turn." },
+    { "id": "NFR3", "status": "NOT-MET", "target": "tests/main/freeSessions.test.js", "note": "Loop-back 1: one readFile for a whole read, no index write at a turn end. Step 17: the 200-session timing test failed in 1 of 2 full-suite runs (2393 ms); the IPC test passed in both." },
+    { "id": "NFR4", "status": "OK", "target": "src/main/freeSessions.js" }
+  ]
+}

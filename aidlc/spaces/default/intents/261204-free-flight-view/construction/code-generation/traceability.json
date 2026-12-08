@@ -1,0 +1,110 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": [
+    "FR1.1",
+    "FR1.2",
+    "FR1.3",
+    "FR2.1",
+    "FR2.2",
+    "FR3.1",
+    "FR3.2",
+    "FR4.1",
+    "FR4.2",
+    "FR5",
+    "FR6",
+    "FR7.1",
+    "FR7.2",
+    "FR8",
+    "NFR1",
+    "NFR2",
+    "NFR3"
+  ],
+  "deferred_ids": [],
+  "coverage": [
+    {
+      "id": "FR1.1",
+      "status": "OK",
+      "target": "src/main/freeSessions.js"
+    },
+    {
+      "id": "FR1.2",
+      "status": "OK",
+      "target": "src/main/freeSessions.js"
+    },
+    {
+      "id": "FR1.3",
+      "status": "OK",
+      "target": "src/main/freeSessions.js"
+    },
+    {
+      "id": "FR2.1",
+      "status": "OK",
+      "target": "src/main/journal.js"
+    },
+    {
+      "id": "FR2.2",
+      "status": "OK",
+      "target": "src/main/journal.js"
+    },
+    {
+      "id": "FR3.1",
+      "status": "OK",
+      "target": "src/main/git.js"
+    },
+    {
+      "id": "FR3.2",
+      "status": "OK",
+      "target": "src/main/git.js"
+    },
+    {
+      "id": "FR4.1",
+      "status": "OK",
+      "target": "src/main/speckitTokens.js"
+    },
+    {
+      "id": "FR4.2",
+      "status": "OK",
+      "target": "src/main/speckitTokens.js"
+    },
+    {
+      "id": "FR5",
+      "status": "OK",
+      "target": "src/main/freeSessions.js"
+    },
+    {
+      "id": "FR6",
+      "status": "OK",
+      "target": "src/renderer/FreeFlightView.jsx"
+    },
+    {
+      "id": "FR7.1",
+      "status": "OK",
+      "target": "src/main/projectFile.js"
+    },
+    {
+      "id": "FR7.2",
+      "status": "OK",
+      "target": "src/main/projectFile.js"
+    },
+    {
+      "id": "FR8",
+      "status": "OK",
+      "target": "src/renderer/FreeFlightView.jsx"
+    },
+    {
+      "id": "NFR1",
+      "status": "OK",
+      "target": "src/main/journal.js"
+    },
+    {
+      "id": "NFR2",
+      "status": "OK",
+      "target": "src/main/freeSessions.js"
+    },
+    {
+      "id": "NFR3",
+      "status": "OK",
+      "target": "tests/e2e/freeFlight.spec.js"
+    }
+  ]
+}

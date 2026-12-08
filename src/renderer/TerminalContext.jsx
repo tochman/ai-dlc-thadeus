@@ -193,13 +193,19 @@ export function TerminalProvider({ children, askingIntents = [] }) {
       },
       /**
        * US-0213 FR3.2, NFR4: a handoff choice, typed into the event's own agent tab through its write (so it counts as
-       * input, like any key) once main says the agent is idle. Resolves { ok } or { ok: false, reason }.
+       * input, like any key) once main says the agent is idle. Resolves { ok } or { ok: false, reason, detail? }.
+       * US-0085 FR2.3: a missing tab is `noTab`, and a write to a tab that went away throws, so it is reported, not dropped.
        */
       sendHandoff: async (ev, choice, { onWaiting } = {}) => {
         const bridge = window.bridge?.handoff;
-        const s = sessions.current[ev?.tabId];
-        if (!bridge || !s) return { ok: false, reason: 'noCommands' };
-        return sendHandoffLines({ bridge, eventId: ev.eventId, choice, write: (text) => sessions.current[ev.tabId]?.write(text), onWaiting });
+        if (!bridge) return { ok: false, reason: 'noCommands' };
+        if (!sessions.current[ev?.tabId]) return { ok: false, reason: 'noTab' };
+        const write = (text) => {
+          const s = sessions.current[ev.tabId];
+          if (!s) throw new Error(noTabText(ev.tabId));
+          s.write(text);
+        };
+        return sendHandoffLines({ bridge, eventId: ev.eventId, choice, write, onWaiting });
       },
       sequence: async (tab, steps) => {
         const key = resolve(tab);

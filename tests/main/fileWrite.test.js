@@ -221,7 +221,8 @@ describe('writeAtomic (US-0506 u4 RD33)', () => {
   // US-1411 NFR1 adds speckitArchive.js: only .thadeus/archived/<folder>.json, for a folder main finds listed, its own folders plain.
   // US-1302 NFR1 adds savings.js: one fixed file, .thadeus/savings-dismissed.json, its folder resolved in the root.
   // US-1303 NFR1 adds storyLinks.js: one fixed file, .thadeus/story-links.json, its folder resolved in the root.
-  it('is imported only by fileWrite.js, agentHooks.js, tokenReadings.js, usageSnapshot.js, credentials.js, costRules.js, planningRecord.js, planningSync.js, projectFile.js, thadeusSync.js, intentNames.js, speckitTokens.js, speckitArchive.js, savings.js and storyLinks.js (SD36)', () => {
+  // US-1306 FR7 adds aiShare.js: one fixed file, .thadeus/ai-share.json, its folder resolved in the root.
+  it('is imported only by fileWrite.js, freeSessions.js, agentHooks.js, tokenReadings.js, usageSnapshot.js, credentials.js, costRules.js, planningRecord.js, planningSync.js, projectFile.js, thadeusSync.js, intentNames.js, speckitTokens.js, speckitArchive.js, savings.js, storyLinks.js and aiShare.js (SD36)', () => {
     const src = path.resolve(__dirname, '../../src');
     const users = readdirSync(src, { recursive: true })
       .filter((f) => /\.jsx?$/.test(f))
@@ -230,9 +231,11 @@ describe('writeAtomic (US-0506 u4 RD33)', () => {
       .sort();
     expect(users).toEqual([
       'main/agentHooks.js',
+      'main/aiShare.js',
       'main/costRules.js',
       'main/credentials.js',
       'main/fileWrite.js',
+      'main/freeSessions.js',
       'main/intentNames.js',
       'main/planningRecord.js',
       'main/planningSync.js',

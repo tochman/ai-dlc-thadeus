@@ -2,14 +2,16 @@
 // file paths through projectAccess, so nothing outside an opened root is reachable.
 import { BrowserWindow, app, dialog, ipcMain, net, shell } from 'electron';
 import { randomUUID } from 'node:crypto';
+import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { openRoot, readText, resolveInRoot } from './projectAccess.js';
+import { listDir, openRoot, readText, resolveInRoot } from './projectAccess.js';
 import {
   INFLIGHT_PATH,
   LEDGER_PATH,
   assertName,
   detectProject,
   inProgress,
+  clearAuditCache,
   intentsDir,
   listSpaces,
   loadAuditEvents,
@@ -25,9 +27,10 @@ import {
 import os from 'node:os';
 import { readTranscriptContext } from './contextSize.js';
 import { loadTokenHistory } from './tokenHistory.js';
+import { loadLargeReads } from './largeReads.js';
 import { loadRework } from './rework.js'; // US-1301
 import { loadSavings, sessionCalls, setDismissed } from './savings.js'; // US-1302
-import { HANDOFF_DEFAULTS, createHandoffController } from './sessionHandoff.js';
+import { HANDOFF_DEFAULTS, createHandoffController, parkRequest } from './sessionHandoff.js';
 import { loadAgentProgress, loadSpeckitProgress } from './agentProgress.js';
 import { notifyEvent, notifyQuestions } from './notify.js';
 import { agentName, summarizeLedger } from './parsers/ledger.js';
@@ -36,9 +39,11 @@ import { readOpencodeActivityRecords, readOpencodeMessages } from './opencodeDb.
 import { opencodeActivityEvents } from './opencodeActivity.js';
 import { getConfiguredModels } from './models.js';
 import { loadRates } from './modelRates.js';
-import { readReadings, readingOf, recordReading } from './tokenReadings.js';
+import { readReadings, readingOf, recordReading, tokenTotals } from './tokenReadings.js';
+import { lastTurnFree, listFreeSessions, readTitles, writeTitle } from './freeSessions.js'; // US-1503
+import { createAuditTurns } from './auditTurns.js'; // US-1508 FR1.1
 import { createSpeckitTokens } from './speckitTokens.js';
-import { USAGE_DIR, snapshotOf, writeSnapshot } from './usageSnapshot.js';
+import { USAGE_DIR, localClone, snapshotOf, writeSnapshot } from './usageSnapshot.js';
 import { CONFIG_WATCH_PATHS, checkHarness, getAidlcConfig } from './aidlcConfig.js';
 import { applyPlanEdit, deletePlan, listPlans, planDesignGraph, planStages, previewPlanEdit, savePlan } from './plans.js';
 import { apply as applyConfigChange, applyGuardLock, preview as previewConfigChange, previewGuardLock } from './aidlcWrite.js';
@@ -54,11 +59,13 @@ import {
   getRemoteChanges,
   listConflicts,
   listReleaseTags,
+  mergedPrLog,
   originUrl,
   predictConflicts,
   remoteStoryBranches,
   showRemoteFile,
-  storyMarkerHistory
+  storyMarkerHistory,
+  userEmail
 } from './git.js';
 import { detectPlatform } from './platforms/detect.js';
 import { listComments, listMergedPulls, listPulls, listReleases, listReviews } from './platforms/index.js';
@@ -88,10 +95,14 @@ import { harnessResumeCommand, selectableHarness, setupHarness } from '../shared
 import { PLANNING_BRANCH_DEFAULT, PLANNING_PUSH_DEFAULT, getProjectSettings, getSettings, setProjectSettings, setSettings, settingsNow } from './settings.js';
 import { watchFiles, watchForAidlc, watchIntents, watchOpenFiles, watchProjectFiles } from './watcher.js';
 import { createPulseHub, wirePulse } from './pulse.js'; // US-0418
+import { createJournal } from './journal.js'; // US-1501
+import { prepareJournal, previewJournalShare, readJournalSetting, writeJournalSetting } from './projectFile.js'; // US-1501
 import { listTree, readForEdit, writeFileSafe } from './fileWrite.js';
 import { featureWatchPaths, loadFeatures, loadPlanningFeatures, loadStoryLinks } from './features.js';
 import { loadDelivered, setHandLink } from './storyLinks.js'; // US-1303
-import { SPECKIT_WATCH_PATHS, listedFeatures, loadSpeckitFeatures } from './speckitFeatures.js';
+import { loadAiShare, parseMergedPrs } from './aiShare.js'; // US-1306
+import { intentRows } from './parsers/teamInsights.js'; // US-1307
+import { SPECKIT_WATCH_PATHS, activeFeature, listedFeatures, loadSpeckitFeatures } from './speckitFeatures.js';
 import { addMark, markFile, removeMark } from './speckitArchive.js'; // US-1411
 import { loadSpeckitRules } from './speckitRules.js'; // US-1404
 import { applyHookEdit, previewHookEdit } from './speckitHooksEdit.js'; // US-0906
@@ -119,6 +130,7 @@ import { currentLanguage, setLanguageFromSettings } from './i18n.js';
 import { t } from '../shared/i18n.js';
 import { APP_REPO_URL } from '../shared/appName.js';
 import { HEALTH_IDS, installFor } from '../shared/installCommands.js';
+import { coalesced } from './coalesced.js';
 
 // US-0213 FR1.1, US-0215 FR2.1: Claude Code transcripts are read only under this folder.
 const CLAUDE_PROJECTS = path.join(os.homedir(), '.claude', 'projects');
@@ -142,7 +154,7 @@ async function refreshOpencodeActivity(projectId) {
   if (!p || !agentStore) return;
   const records = await readOpencodeActivityRecords(p.root);
   if (projects.get(projectId) !== p || !agentStore) return;
-  for (const activity of opencodeActivityEvents(records, p.root)) agentStore.ingestActivity({ projectId, ...activity });
+  agentStore.ingestActivities(projectId, opencodeActivityEvents(records, p.root)); // US-0079 FR3: only what is new
 }
 
 // The app updater (EPIC-04 US-0407); download progress reaches every window as `update:state`.
@@ -363,8 +375,15 @@ function watchConfig(projectId) {
     p.configWatcher = watchFiles({
       root: p.root,
       paths: [...CONFIG_WATCH_PATHS, INFLIGHT_PATH], // the inflight file changes "Arbetar nu"
-      onChange: () => {
-        if (!p.sender.isDestroyed()) p.sender.send('config:changed', { projectId });
+      onChange: (list = []) => {
+        if (p.sender.isDestroyed()) return;
+        p.sender.send('config:changed', { projectId });
+        // US-0907 FR3, FR4.2: a changed plan file is the composed plan (or the RECOMPOSED confirmation) arriving.
+        // ponytail: any plan file write counts, a hand edit too; switch to a composer event when AI-DLC emits one.
+        const paths = list.filter((path) => /(^|\/)scopes\//.test(path));
+        if (!paths.length) return;
+        p.sender.send('plan:composed', { projectId, paths });
+        p.sender.send('plan:recomposed', { projectId, paths });
       },
       onError: (err) => console.error(`Bevakning av AI-DLC-konfigurationen misslyckades för ${p.root}:`, err)
     });
@@ -532,6 +551,7 @@ let agent = null;
 let installer = null;
 let handoff = null; // US-0213
 let agentStore = null;
+let agentChannel = null; // US-0087: to find a working agent's tab
 let pulseHub = null; // US-0418
 
 /** BR7.15: the harnesses a project uses: its folder markers, or an agent tab of it opened in this app run. */
@@ -555,6 +575,7 @@ function agentWiring() {
   const userData = app.getPath('userData');
   const timing = createTimingLog({ dir: path.join(userData, 'logs'), on: process.env.THADEUS_TIMING === '1' });
   const channel = createAgentChannel({ root: path.join(userData, 'agent-channel') });
+  agentChannel = channel;
   const questionsOf = (projectId) => projects.get(projectId)?.questions ?? [];
   const store = createAgentEventStore({
     channel,
@@ -596,22 +617,33 @@ function agentWiring() {
       const p = projects.get(projectId);
       return p?.space ? loadHandoffInputs(p.root, p.space) : [];
     },
-    writeInstruction: (sessionId, text) => channel.writeInstruction(sessionId, text)
+    writeInstruction: (sessionId, text) => channel.writeInstruction(sessionId, text),
+    expectSession: (sessionId, on) => channel.expectSession(sessionId, on) // US-0085 FR2.5
   });
   store.onSignal((note) => handoff.onSignal(note));
   // US-1409 BR1.1: a turn end of a Spec Kit project credits its feature's token log (cursor in user data, NFR3.5);
-  // an AI-DLC project keeps its ledger readings untouched.
+  // an AI-DLC project keeps its ledger readings untouched. US-1503 FR4.1: a free turn, in any project, credits the
+  // session's own `free-<harness>-<sessionId>` bucket instead.
   const speckitTokens = createSpeckitTokens({
     userDataDir: userData,
     projectsDir: CLAUDE_PROJECTS,
     ratesOf: async (root) => (await costRates(root))?.rates ?? {}
   });
-  store.onSignal((note) => {
+  store.onSignal(async (note) => {
     const p = projects.get(note.projectId);
-    if (p?.framework !== 'speckit') return;
     const transcriptPath = note.kind === 'reply' ? note.parsed.signals?.transcriptPath : null;
     const usage = note.kind === 'usage' ? note.parsed.usage : null;
-    if (transcriptPath || usage) speckitTokens.onTurn({ root: p.root, harness: note.harness, sessionId: note.sessionId, transcriptPath, usage });
+    if (!p || !(transcriptPath || usage)) return;
+    try {
+      // US-1508 FR4.1: the turn end classifies with the same context as the list, audit turns included.
+      await journalOf(p.root)?.flushAll();
+      const free = await lastTurnFree(p.root, note.harness, note.sessionId, { ...(await turnContext(p)), indexDir: path.join(userData, 'free-flight') }); // US-0081 FR3.2
+      const bucket = free ? `free-${note.harness}-${note.sessionId}` : p.framework === 'speckit' ? undefined : null;
+      // A null bucket only moves the transcript cursor, so a later free turn is not credited with this turn's tokens.
+      await speckitTokens.onTurn({ root: p.root, harness: note.harness, sessionId: note.sessionId, transcriptPath, usage, bucket });
+    } catch (err) {
+      console.warn(`[free flight] turn end not credited: ${err.message}`);
+    }
   });
   // US-0214 FR2.3: the activity rows of a project, pushed to every window within 2 s of a change.
   store.onActivity((change) => {
@@ -619,14 +651,56 @@ function agentWiring() {
   });
   // US-0418 FR3, FR4: the Pulse view's touches per project, one batched push per 2 s to the project's window.
   pulseHub = createPulseHub({
-    watch: (root, onChange) => watchProjectFiles(root, onChange, (err) => console.warn(`[pulse] watch failed for ${root}:`, err.code ?? err.message)),
+    // US-0077 FR2, NFR1: Linux polls (inotify is not recursive and runs out of watches); macOS keeps FSEvents.
+    watch: (root, onChange) =>
+      watchProjectFiles(root, onChange, (err) => console.warn(`[pulse] watch failed for ${root}:`, err.code ?? err.message), {
+        usePolling: process.platform === 'linux'
+      }),
     push: (projectId, snapshot) => {
       const p = projects.get(projectId);
       if (p && !p.sender.isDestroyed()) p.sender.send('pulse:changed', { projectId, snapshot });
     }
   });
   wirePulse({ events: store, hub: pulseHub, rootOf: (projectId) => projects.get(projectId)?.root ?? null });
+  // US-1501 FR1: every parsed event goes to its project's journal; an event of an unknown project is not written.
+  store.onEvent((ev) => journalOf(projects.get(ev.projectId)?.root)?.record(ev));
   return agent;
+}
+
+/** US-1501 FR1, FR6: one journal per project root, made on its first event; old journals are pruned once at that point. */
+const journals = new Map();
+function journalOf(root) {
+  if (!root) return null;
+  let journal = journals.get(root);
+  if (!journal) {
+    journal = createJournal({ root, prepare: () => prepareJournal(root), shardSize: () => auditShardSize(root) });
+    journals.set(root, journal);
+    readJournalSetting(root)
+      .then((setting) => journal.prune(setting))
+      .catch((err) => console.warn(`[journal] prune failed for ${root}:`, err.message));
+  }
+  return journal;
+}
+
+/**
+ * US-1502 FR4, FR4.1: the byte size of this clone's audit shard in the active intent, for the journal's turn edges.
+ * Null when there is no project, space, active intent or clone id, or the shard cannot be read.
+ */
+async function auditShardSize(root) {
+  try {
+    const p = [...projects.values()].find((x) => x.root === root);
+    const intent = p && (await activeIntent(p));
+    if (!intent) return null;
+    const dir = `${intentsDir(p.space)}/${intent.dirName}/audit`;
+    const clone = await localClone(
+      root,
+      (await listDir(root, dir)).map((e) => e.name)
+    );
+    if (!clone) return null;
+    return (await fs.stat(await resolveInRoot(root, `${dir}/${clone.host}-${clone.cloneId}.md`))).size;
+  } catch {
+    return null;
+  }
 }
 
 /** US-0213 NFR4: the handoff page's calls; the renderer names an event id and one fixed choice only. */
@@ -647,6 +721,46 @@ const handoffHandlers = {
   'handoff:waiting': async (_event, id, on) => agentStore?.setHandoff(handoffId(id), on === true ? 'waiting' : 'shown'),
   'handoff:sent': async (_event, id, choice) => handoff?.sent(handoffId(id), handoffChoice(choice))
 };
+
+// The Journal section (US-1501 FR8, FR7.2): the renderer names a project id only; main resolves its root.
+const journalHandlers = {
+  'journal:get-setting': async (_event, projectId) => readJournalSetting(project(projectId).root),
+  'journal:preview': async (_event, projectId, share) => previewJournalShare(project(projectId).root, share === true),
+  'journal:set-setting': async (_event, projectId, setting) => writeJournalSetting(project(projectId).root, setting)
+};
+
+// The Free flight view (US-1503 FR1, FR4, FR5): the renderer names a project id; main reads the journal under its root.
+const freeFlightHandlers = {
+  'freeflight:list': async (_event, projectId) => {
+    const p = project(projectId);
+    const [pulls, { byKey }, titles] = await Promise.all([
+      platformOf(p).then((platform) => asValue(() => listMergedPulls(platform, PLATFORM_DEPS))),
+      tokenTotals(p.root),
+      readTitles(p.root)
+    ]);
+    const sessions = await listFreeSessions(p.root, {
+      ...(await turnContext(p)),
+      pulls: pulls.ok ? pulls.value : [],
+      titles,
+      costs: byKey,
+      indexDir: path.join(app.getPath('userData'), 'free-flight') // US-0081 FR3.2
+    });
+    return { sessions }; // US-1507 FR8: the view sums the total over these sessions only
+  },
+  'freeflight:rename': async (_event, projectId, key, title) => writeTitle(project(projectId).root, key, title)
+};
+
+// US-1508 FR1.2: one audit-turn reader for the app, so each shard is reread only when it changed.
+const auditTurns = createAuditTurns();
+
+/** US-1503 FR1.1, US-1508 FR1.1: the active intent, Spec Kit feature and audit turns, so turns that belong to them are not free. Never throws. */
+async function turnContext(p) {
+  return {
+    activeIntent: (await activeIntent(p))?.dirName,
+    activeFeature: await activeFeature(p.root).catch(() => null),
+    auditTurns: await auditTurns.read(p.root, p.space).catch(() => [])
+  };
+}
 
 // Model profile switch (US-0210). Per project a tracker over the intent list; the intents open when the space is
 // first watched are its baseline and never ask (FR2.4). The renderer shows the question and answers with its harness.
@@ -885,6 +999,31 @@ async function planningAction(projectId, action, hashes) {
 // Archive and unarchive (US-0513). One run at a time per project folder, whichever window started it (FR4.4).
 const archiving = new Set(); // roots with a run going on
 const WORKING_STATES = new Set(['working', 'tool', 'writing', 'thinking']); // agentActivity.js: a chat at work now
+const agentBusy = (projectId) => (agentStore?.activity(projectId) ?? []).some((r) => WORKING_STATES.has(r.state));
+
+/**
+ * US-0087 AC2: a park marker alone does not stop a working agent; its tab also gets the US-0039 park request, so it
+ * stops at its next step boundary. ponytail: typed into every working agent tab of the project, as one project runs one
+ * AI-DLC workflow at a time; pick the tab by intent if two tabs ever work on different intents.
+ */
+function askWorkingAgentsToPark(projectId) {
+  for (const row of agentStore?.activity(projectId) ?? []) {
+    const text = WORKING_STATES.has(row.state) && parkRequest(row.harness);
+    const ptyId = text && agentChannel?.ptyOf(row.sessionId);
+    if (!ptyId) continue;
+    try {
+      writeSession(ptyId, `${text}\r`);
+    } catch (err) {
+      console.warn('[park] park request not typed:', err.message);
+    }
+  }
+}
+
+/** US-0087 AC3, AC5: every intent re-read with a fresh `aidlc engine status`, for park and unpark to decide on. */
+async function freshIntents(p) {
+  p.parkStatus = await readParkStatus(p.root);
+  return withParkStatus(await loadIntentList(p.root, p.space), p.parkStatus).intents;
+}
 
 /**
  * US-0513 FR1.4, FR1.5: why `dirName` cannot be archived now, from what main itself sees (agent tabs, waiting
@@ -896,7 +1035,7 @@ async function archiveBlock(projectId, p, space, dirName) {
   if (!intent?.active || intent.status !== 'in-flight') return null;
   const running = hasAgentSession(projectId);
   const code = workBlock({
-    busy: (agentStore?.activity(projectId) ?? []).some((r) => WORKING_STATES.has(r.state)),
+    busy: agentBusy(projectId),
     asking: running && (p.questions ?? []).some((q) => !startedWith.has(q.id)),
     running,
     activeIntent: intent,
@@ -1019,6 +1158,69 @@ async function teamComments(p, space, dirName) {
   return { ...storyComments({ stories }, matched, detail.events, questions), stories, platform: pulls.platform, error };
 }
 
+/** US-1306 FR3: the AI share per merged PR, each story with the start of every intent delivering it. */
+async function aiSharePrs(p, space) {
+  const { intents } = space ? await loadIntentList(p.root, String(space), []) : { intents: [] };
+  const present = intents.filter((i) => !i.missingOnDisk);
+  const { stories } = await loadDelivered(
+    p.root,
+    space,
+    present.map((i) => i.dirName)
+  );
+  const storyStarts = {};
+  for (const i of present) {
+    if (!Number.isFinite(i.createdMs)) continue;
+    for (const id of stories?.[i.dirName] ?? []) (storyStarts[id] ??= []).push(i.createdMs);
+  }
+  return loadAiShare({
+    root: p.root,
+    projectsDir: CLAUDE_PROJECTS,
+    storyStarts,
+    loadOpencode: async () => ({ records: await readOpencodeActivityRecords(p.root), messages: await readOpencodeMessages(p.root) })
+  });
+}
+
+const COST_GAP_MS = 3000;
+
+/** The cost summary behind `project:cost`; see costRuns. */
+async function computeCost(projectId, space) {
+  const p = project(projectId);
+  const cost = await loadCost(p.root);
+  const { intents } = await loadIntentList(p.root, space, []); // cached list; only new folders are read
+  const { ledger = null, ...rest } = cost;
+  const rates = await costRates(p.root);
+  // US-0209: every machine's cost (ledger, audit shard rows, snapshots); a fresh clone without a ledger still has one (FR1.4).
+  // US-0058 FR1: opencode's own usage on this machine, which no ledger records.
+  const messages = await readOpencodeMessages(p.root);
+  const { summary, local, opencode = {} } = await loadCrossMachineCost(p.root, space, intents, ledger, rates?.rates ?? null, messages);
+  if (!summary) return cost;
+  // US-0209 FR3.1: this machine's snapshot, written only when it changed; never awaited, like the readings below.
+  // ponytail: the snapshot stays ledger-only, so another clone does not see this machine's opencode usage yet.
+  if (ledger && local) writeSnapshot(p.root, snapshotOf(ledger, local)).catch((err) => console.error('Kunde inte spara kostnadssnapshot:', err.message));
+  if (ledger || Object.keys(opencode).length) {
+    // A reading per running intent for the token detail view, from this machine's ledger and opencode only (US-0208 FR2,
+    // NFR2; US-0209 assumption; US-0058 FR1).
+    const workflows = { ...ledger?.workflows };
+    for (const [k, node] of Object.entries(opencode)) workflows[k] = addTree(workflows[k], node);
+    const own = summarizeLedger(
+      { ...ledger, workflows },
+      intents.map((i) => ({ ...i, uuid: i.uuid ?? `dir:${i.dirName}` }))
+    );
+    const now = Date.now();
+    for (const i of intents) {
+      const reading = i.status === 'in-flight' ? readingOf(own.perIntent[i.dirName], now) : null;
+      if (reading) recordReading(p.root, i.dirName, reading).catch((err) => console.error(`Kunde inte spara tokenavläsning för ${i.dirName}:`, err.message));
+    }
+  }
+  const kept = { ...rest };
+  delete kept.reason; // no ledger but audit rows: the cost is available
+  const shown = rates ? { sources: rates.sources, notes: rates.notes, asOf: rates.asOf } : null;
+  return { ...kept, available: true, ...summary, rates: shown };
+}
+
+// US-0428: the cost refresh is coalesced; agents writing audits and ledgers asked for it about once a second.
+const costRuns = coalesced(computeCost, COST_GAP_MS);
+
 const handlers = {
   'project:pick': async (event) => {
     const { defaultProjectFolder } = await getSettings();
@@ -1059,6 +1261,7 @@ const handlers = {
     watchThadeusFiles(projectId); // US-0609 FR3.1
     // US-0506 u4 PD31: the hooks status is computed after the first render and pushed as agent-hooks:changed.
     agentWiring();
+    pulseHub.setActive(projectId, root); // US-0077 FR1, FR5: Pulse observes the open project, not only an agent's turn
     refreshOpencodeActivity(projectId).catch((err) => console.warn(`[opencode] activity refresh failed for ${root}:`, err.message));
     opencodeActivityTimers.set(
       projectId,
@@ -1077,6 +1280,8 @@ const handlers = {
     killProjectSessions(projectId);
     agentStore?.clearImportedActivity(projectId); // US-0058: persisted opencode rows are scoped to the open project
     if (!p.sender.isDestroyed()) p.sender.send('questions:changed', allQuestions()); // its questions leave the popup
+    costRuns.drop(projectId);
+    if (![...projects.values()].some((o) => o.root === p.root)) clearAuditCache(p.root); // US-0428: another window may hold the same root
     await closeWatcher(p);
   },
   // Waiting questions of the open projects (US-0505 FR1.4); with no project open the list is empty (NFR2).
@@ -1095,13 +1300,16 @@ const handlers = {
   // US-0510 FR4.2, FR4.3: park the active intent, or unpark one (switching to it first); the list reloads on project:changed.
   'intents:park': async (_event, projectId) => {
     const p = project(projectId);
+    // US-0087 AC5: a fresh read, so a second click on an intent that is already parked writes no second event.
+    if ((await freshIntents(p)).find((i) => i.active)?.parked) return { ok: false, error: t('intents.parkAlready') };
     const res = await park(p.root);
+    if (res.ok) askWorkingAgentsToPark(projectId);
     await refreshParkStatus(projectId);
     return res;
   },
   'intents:unpark': async (_event, projectId, dirName, destinationHarness, reportedSourceHarness) => {
     const p = project(projectId);
-    const { intents } = await loadIntentList(p.root, p.space, []);
+    const intents = await freshIntents(p); // US-0087 AC3: never a cached list without the park status
     const known = intents.filter((i) => !i.missingOnDisk).map((i) => i.dirName);
     const activeIntent = intents.find((i) => i.active) ?? null;
     const destination = selectableHarness(destinationHarness);
@@ -1114,6 +1322,9 @@ const handlers = {
       (activeIntent?.status === 'in-flight' && !activeIntent.parked && Date.now() - (activeIntent.activityAt ?? 0) < ELSEWHERE_MS)
     );
     const target = intents.find((i) => i.dirName === dirName);
+    // US-0087 AC3, AC5: an unknown name still reaches unpark's own check, which throws (NFR4).
+    if (target && target.parked !== true) return { ok: false, error: t('intents.unpark.notParked'), switched: false };
+    if (agentBusy(projectId)) return { ok: false, error: t('intents.unpark.agentWorking'), switched: false };
     const res = await unpark(p.root, dirName, {
       activeDirName: activeIntent?.dirName ?? null,
       known,
@@ -1199,40 +1410,7 @@ const handlers = {
     });
     return { ...velocity, delivery: { ...delivery, missing } };
   },
-  'project:cost': async (_event, projectId, space) => {
-    const p = project(projectId);
-    const cost = await loadCost(p.root);
-    const { intents } = await loadIntentList(p.root, space, []); // cached list; only new folders are read
-    const { ledger = null, ...rest } = cost;
-    const rates = await costRates(p.root);
-    // US-0209: every machine's cost (ledger, audit shard rows, snapshots); a fresh clone without a ledger still has one (FR1.4).
-    // US-0058 FR1: opencode's own usage on this machine, which no ledger records.
-    const messages = await readOpencodeMessages(p.root);
-    const { summary, local, opencode = {} } = await loadCrossMachineCost(p.root, space, intents, ledger, rates?.rates ?? null, messages);
-    if (!summary) return cost;
-    // US-0209 FR3.1: this machine's snapshot, written only when it changed; never awaited, like the readings below.
-    // ponytail: the snapshot stays ledger-only, so another clone does not see this machine's opencode usage yet.
-    if (ledger && local) writeSnapshot(p.root, snapshotOf(ledger, local)).catch((err) => console.error('Kunde inte spara kostnadssnapshot:', err.message));
-    if (ledger || Object.keys(opencode).length) {
-      // A reading per running intent for the token detail view, from this machine's ledger and opencode only (US-0208 FR2,
-      // NFR2; US-0209 assumption; US-0058 FR1).
-      const workflows = { ...ledger?.workflows };
-      for (const [k, node] of Object.entries(opencode)) workflows[k] = addTree(workflows[k], node);
-      const own = summarizeLedger(
-        { ...ledger, workflows },
-        intents.map((i) => ({ ...i, uuid: i.uuid ?? `dir:${i.dirName}` }))
-      );
-      const now = Date.now();
-      for (const i of intents) {
-        const reading = i.status === 'in-flight' ? readingOf(own.perIntent[i.dirName], now) : null;
-        if (reading) recordReading(p.root, i.dirName, reading).catch((err) => console.error(`Kunde inte spara tokenavläsning för ${i.dirName}:`, err.message));
-      }
-    }
-    const kept = { ...rest };
-    delete kept.reason; // no ledger but audit rows: the cost is available
-    const shown = rates ? { sources: rates.sources, notes: rates.notes, asOf: rates.asOf } : null;
-    return { ...kept, available: true, ...summary, rates: shown };
-  },
+  'project:cost': (_event, projectId, space) => costRuns.call(projectId, space),
   // The stored readings of one intent (US-0208 FR2.1); readReadings checks the dir name before it becomes a path.
   // US-0215 FR6: with a space, `{source, readings, wallMs, gap}`; a finished intent without readings is rebuilt from its
   // transcripts (read only under ~/.claude/projects). A live or unknown intent keeps its recorded readings only.
@@ -1249,6 +1427,21 @@ const handlers = {
     } catch (err) {
       console.error(`Kunde inte bygga tokenhistorik för ${dirName}:`, err.message); // NFR1: the view keeps the ledger figures
       return { source: 'none', readings: [], wallMs: null, gap: null };
+    }
+  },
+  // US-0216 FR3.1, NFR1, NFR3: the intent's large full reads, asked for when the token view's section opens. The intent
+  // is found in the space's list, never a typed path; a live one is read again on every call (FR3.2).
+  'tokens:largeReads': async (_event, projectId, dirName, space) => {
+    const p = project(projectId);
+    const intent = (await loadIntentList(p.root, space, [])).intents.find((i) => i.dirName === dirName);
+    if (!intent) return { state: 'none', rows: [] };
+    const live = intent.status === 'in-flight' || (isArchived(intent) && !isFinished(intent));
+    try {
+      const [cost, events] = await Promise.all([loadCost(p.root), loadAuditEvents(p.root, `${intentsDir(space)}/${dirName}`)]);
+      return await loadLargeReads({ root: p.root, dirName, uuid: intent.uuid, ledger: cost.ledger ?? null, events, projectsDir: CLAUDE_PROJECTS, live });
+    } catch (err) {
+      console.error(`Kunde inte läsa stora läsningar för ${dirName}:`, err.message);
+      return { state: 'none', rows: [] };
     }
   },
   // US-1301 FR4: an intent's rework, priced from its readings (a finished intent without stored readings is rebuilt from
@@ -1270,6 +1463,36 @@ const handlers = {
   // US-1302 FR1–FR7, NFR4: the project's savings hints and dismissed ids, asked for when the Savings section shows, never
   // during the overview load. Read only (NFR1).
   // ponytail: the audits are read again here, beside loadCrossMachineCost's own read, as intent:rework does.
+  // US-1306 FR1/FR3: the AI share per merged PR. Off unless the project opted in, and then nothing is read (NFR2).
+  // The renderer rolls the PRs up per story, epic, release and week; here each story gets the start of every intent delivering it.
+  'project:aiShare': async (_event, projectId, space) => {
+    const p = project(projectId);
+    if ((await getProjectSettings(p.root)).aiShare !== true) return { off: true };
+    return aiSharePrs(p, space);
+  },
+  // US-1307 FR1–FR4: one row per intent (machines, author, cost, rework, models, scope, hint count) with this clone's
+  // e-mail and the per-person opt-in; the renderer groups them. Read only: the loaders of velocity, savings and AI share.
+  // With AI share off the authors come from the git log alone, so no PR is measured and no cache is written.
+  // ponytail: the savings hints are computed whole (transcripts included) only to count them; a count-only path if it shows.
+  'project:teamInsights': async (event, projectId, space) => {
+    const p = project(projectId);
+    const settings = await getProjectSettings(p.root);
+    const { intents } = await loadIntentList(p.root, space, []);
+    const [cost, rates] = await Promise.all([loadCost(p.root), costRates(p.root)]);
+    const { summary } = await loadCrossMachineCost(p.root, space, intents, cost.ledger ?? null, rates?.rates ?? null, await readOpencodeMessages(p.root));
+    const [{ stories }, share, savings, me] = await Promise.all([
+      loadDelivered(
+        p.root,
+        space,
+        intents.filter((i) => !i.missingOnDisk).map((i) => i.dirName)
+      ),
+      settings.aiShare === true ? aiSharePrs(p, space) : mergedPrLog(p.root).then((log) => ({ prs: parseMergedPrs(log) })),
+      handlers['project:savings'](event, projectId, space),
+      userEmail(p.root)
+    ]);
+    const rows = intentRows({ intents, perIntent: summary?.perIntent ?? {}, stories: stories ?? {}, prs: share.prs ?? [], hints: savings.hints });
+    return { rows, me, perPerson: settings.teamPerPerson === true };
+  },
   'project:savings': async (_event, projectId, space) => {
     const p = project(projectId);
     const { intents } = await loadIntentList(p.root, space, []);
@@ -1815,6 +2038,7 @@ const handlers = {
   'features:pushPlanning': async (_event, projectId) => {
     project(projectId);
     await planning.pushNow(projectId);
+    await thadeusSyncer.pushNow(projectId); // US-0069 FR1: the app files go too, without waiting for idle or the interval
     return planningStatus(projectId);
   },
   // US-0608 FR5.3: "Use mine" or "Keep theirs" for a conflicting change; an id and a fixed word, checked in planningSync.
@@ -1875,7 +2099,8 @@ const handlers = {
       planningBranch: partial?.planningBranch, // the docs branch for a protected main (US-0607 FR3.3)
       ratesPath: partial?.ratesPath, // the project's rate table (US-0211 FR1.2)
       handoff: partial?.handoff, // the session handoff (US-0213 FR6.1), checked in settings.js
-      agentCommands: partial?.agentCommands // the agent command per harness (US-0806 FR1.3), checked in settings.js
+      agentCommands: partial?.agentCommands, // the agent command per harness (US-0806 FR1.3), checked in settings.js
+      aiShare: partial?.aiShare // the AI share opt-in (US-1306 FR1), checked in settings.js
     });
     await syncFeaturesWatch(projectId);
     sendFeaturesChanged(projectId, p); // the open view reloads with the new setting
@@ -1935,7 +2160,14 @@ export function registerIpc() {
   planningTimer.unref?.();
   const { handlers: agentHandlers, listeners } = agentWiring();
   for (const [channel, listener] of Object.entries(listeners)) ipcMain.on(channel, listener); // timing only (OD1)
-  for (const [channel, handler] of Object.entries({ ...handlers, ...agentHandlers, ...hooksHandlers(installer), ...handoffHandlers })) {
+  for (const [channel, handler] of Object.entries({
+    ...handlers,
+    ...agentHandlers,
+    ...hooksHandlers(installer),
+    ...handoffHandlers,
+    ...journalHandlers,
+    ...freeFlightHandlers
+  })) {
     ipcMain.handle(channel, async (...args) => {
       try {
         return await handler(...args);
@@ -1949,6 +2181,9 @@ export function registerIpc() {
 
 export async function shutdown() {
   clearInterval(planningTimer);
+  // US-1501 FR4: the last batch of every journal. ponytail: will-quit does not wait for this promise, so a write still
+  // under way when the process exits can be lost (at most one flush interval, 1 s); hold the quit when that matters.
+  await Promise.all([...journals.values()].map((j) => (j.close(), j.flushAll())));
   await agent?.shutdown(); // every channel session closes before the ptys are killed (US-0506 RD5)
   killAllSessions();
   await Promise.all([...projects.values()].map(closeWatcher));

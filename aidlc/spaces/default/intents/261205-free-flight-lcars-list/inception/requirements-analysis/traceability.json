@@ -1,0 +1,15 @@
+{
+  "stage": "requirements-analysis",
+  "source": "docs/features/epic-15-free-flight.md#US-1507",
+  "requirements": [
+    { "id": "FR1", "source": "US-1507 AC7 (LCARS list like intents, added 2026-12-05), Q1" },
+    { "id": "FR2", "source": "US-1507 AC1" },
+    { "id": "FR3", "source": "US-1507 AC2" },
+    { "id": "FR4", "source": "US-1507 AC4, Q2" },
+    { "id": "FR5", "source": "US-1507 AC3" },
+    { "id": "FR6", "source": "US-1507 AC5, Q3" },
+    { "id": "FR7", "source": "US-1507 AC8" },
+    { "id": "NFR1", "source": "existing Free flight actions (US-1503)" },
+    { "id": "NFR2", "source": "scope: renderer-only change" }
+  ]
+}

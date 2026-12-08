@@ -1,6 +1,6 @@
 // US-0418 FR2, FR7, FR9; US-0420 FR3–FR4: Pulse store with session attribution.
 import { describe, expect, it } from 'vitest';
-import { createPulseHub, createPulseStore, FADE_MS, GROUP_LIMIT, HISTORY_MS, pulsePaths, UNATTRIBUTED, wirePulse } from '../../src/main/pulse.js';
+import { createPulseHub, createPulseStore, FADE_MS, GROUP_LIMIT, HISTORY_MS, pulsePaths, TOUCH_LIMIT, UNATTRIBUTED, wirePulse } from '../../src/main/pulse.js';
 
 const T0 = 1_000_000;
 const dev = { id: 's1', label: 'Main', group: 'Main' };
@@ -17,9 +17,13 @@ describe('createPulseStore', () => {
 
   it('credits a touch with no agent to Unattributed, which is always on the ring (FR2.3)', () => {
     const store = createPulseStore();
-    expect(store.snapshot(T0).agents).toEqual([{ id: UNATTRIBUTED, label: null, group: null, harness: null, intentId: null, active: false, count: 0 }]);
+    expect(store.snapshot(T0).agents).toEqual([
+      { id: UNATTRIBUTED, label: null, name: null, group: null, harness: null, intentId: null, active: false, count: 0 }
+    ]);
     store.add({ agent: null, path: 'b.md', kind: 'write', at: T0 });
-    expect(store.snapshot(T0).agents).toEqual([{ id: UNATTRIBUTED, label: null, group: null, harness: null, intentId: null, active: false, count: 1 }]);
+    expect(store.snapshot(T0).agents).toEqual([
+      { id: UNATTRIBUTED, label: null, name: null, group: null, harness: null, intentId: null, active: false, count: 1 }
+    ]);
   });
 
   it('fades a file mark over 10 minutes with no action on it (FR7.1)', () => {
@@ -42,6 +46,31 @@ describe('createPulseStore', () => {
     store.add({ agent: dev, path: 'a.js', kind: 'read', at: T0 });
     store.add({ agent: dev, path: 'b.js', kind: 'read', at: T0 + HISTORY_MS + 1 });
     expect(store.snapshot(T0 + HISTORY_MS + 1).touches.map((t) => t.path)).toEqual(['b.js']);
+  });
+
+  it('keeps at most TOUCH_LIMIT touches, the newest, inside the 15 minutes (US-0427 FR3.7)', () => {
+    const store = createPulseStore();
+    for (let i = 0; i < TOUCH_LIMIT + 50; i++) store.add({ agent: dev, path: `f${i}.js`, kind: 'read', at: T0 + i });
+    const { touches } = store.snapshot(T0 + TOUCH_LIMIT + 50);
+    expect(touches).toHaveLength(TOUCH_LIMIT);
+    expect(touches[0].path).toBe('f50.js');
+    expect(touches.at(-1).path).toBe(`f${TOUCH_LIMIT + 49}.js`);
+  });
+
+  it('still drops touches older than 15 minutes when under the count cap (US-0427 FR3.7)', () => {
+    const store = createPulseStore();
+    store.add({ agent: dev, path: 'old.js', kind: 'read', at: T0 });
+    store.add({ agent: dev, path: 'new.js', kind: 'read', at: T0 + 10 });
+    expect(store.snapshot(T0 + HISTORY_MS + 5).touches.map((t) => t.path)).toEqual(['new.js']);
+  });
+
+  it('counts an agent from the capped touches only (US-0427 FR3.7)', () => {
+    const store = createPulseStore();
+    store.add({ agent: { id: 'old' }, path: 'a.js', kind: 'read', at: T0 });
+    for (let i = 1; i <= TOUCH_LIMIT; i++) store.add({ agent: dev, path: 'b.js', kind: 'read', at: T0 + i });
+    const snap = store.snapshot(T0 + TOUCH_LIMIT);
+    expect(snap.agents.find((a) => a.id === 's1').count).toBe(TOUCH_LIMIT);
+    expect(snap.agents.find((a) => a.id === 'old')).toBeUndefined();
   });
 
   it('preserves session intent and harness for each touch and each file attribution', () => {
@@ -91,7 +120,7 @@ describe('createPulseStore', () => {
   it('shows working agents as active and refuses an unknown action (FR2.2)', () => {
     const store = createPulseStore();
     store.setAgents([dev]);
-    expect(store.snapshot(T0).agents[0]).toEqual({ ...dev, harness: null, intentId: null, active: true, count: 0 });
+    expect(store.snapshot(T0).agents[0]).toEqual({ ...dev, name: null, harness: null, intentId: null, active: true, count: 0 });
     store.setAgents([]);
     expect(store.snapshot(T0).agents.map((a) => a.id)).toEqual([UNATTRIBUTED]);
     expect(() => store.add({ agent: dev, path: 'a.js', kind: 'rename', at: T0 })).toThrow(/kind/);
@@ -133,7 +162,7 @@ describe('wirePulse', () => {
         'touch',
         {
           projectId: 'p1',
-          agent: { id: 'agent:s1:a7', label: 'Explore', group: 's1', harness: null, intentId: null },
+          agent: { id: 'agent:s1:a7', label: 'Explore', name: 'Explore · a7', group: 's1', harness: null, intentId: null },
           tool: 'Read',
           toolId: 't1',
           paths,
@@ -145,7 +174,7 @@ describe('wirePulse', () => {
         'touch',
         {
           projectId: 'p1',
-          agent: { id: 'main:s1', label: null, group: 's1', harness: null, intentId: null },
+          agent: { id: 'main:s1', label: null, name: null, group: 's1', harness: null, intentId: null },
           tool: 'Read',
           toolId: 't1',
           paths: null,
@@ -156,7 +185,7 @@ describe('wirePulse', () => {
     ]);
   });
 
-  it('sets the working agents and runs the observer only while one works (FR2.2, FR4.2, NFR6)', () => {
+  it('US-0077 FR1, FR5: sets the working agents and keeps the observer running while the project is open, idle or not', () => {
     const events = fakeEvents();
     const hub = fakeHub();
     wirePulse({ events, hub, rootOf: (id) => (id === 'p1' ? '/p' : null) });
@@ -171,25 +200,52 @@ describe('wirePulse', () => {
         'setAgents',
         'p1',
         [
-          { id: 'main:s1', label: null, group: 's1', harness: null, intentId: null },
-          { id: 'agent:s1:a7', label: 'Explore', group: 's1', harness: null, intentId: null }
+          { id: 'main:s1', label: null, name: null, group: 's1', harness: null, intentId: null },
+          { id: 'agent:s1:a7', label: 'Explore', name: 'Explore · a7', group: 's1', harness: null, intentId: null }
         ]
       ],
       ['setActive', 'p1', '/p'],
       ['setAgents', 'p1', []],
-      ['setActive', 'p1', null]
+      ['setActive', 'p1', '/p']
     ]);
   });
 
-  it('a waiting chat holds its segment but does not keep the observer running (FR4.2)', () => {
+  it('US-0077 FR1: a waiting chat holds its segment and the observer keeps running', () => {
     const events = fakeEvents();
     const hub = fakeHub();
     wirePulse({ events, hub, rootOf: () => '/p' });
     events.activity({ projectId: 'p1', rows: [row({ state: 'waiting' })] });
     expect(hub.calls).toEqual([
-      ['setAgents', 'p1', [{ id: 'main:s1', label: null, group: 's1', harness: null, intentId: null }]],
-      ['setActive', 'p1', null]
+      ['setAgents', 'p1', [{ id: 'main:s1', label: null, name: null, group: 's1', harness: null, intentId: null }]],
+      ['setActive', 'p1', '/p']
     ]);
+  });
+
+  it('US-0426 FR4.2, FR4.3: names a child agent by its type and short id, by its harness with no type, the main chat not at all', () => {
+    const events = fakeEvents();
+    const hub = fakeHub();
+    wirePulse({ events, hub, rootOf: () => '/p' });
+    const base = { projectId: 'p1', sessionId: 's1', name: 'toolStart', tool: 'Read', toolId: 't1', paths: null, atMs: T0 };
+    events.touch({ ...base, agentId: 'a3f9c2d1', agentType: 'general', harness: 'claude' });
+    events.touch({ ...base, agentId: 'ses_x9y8z7w6', agentType: null, harness: 'opencode' });
+    events.touch({ ...base, agentId: 'q1', agentType: null, harness: null });
+    events.touch({ ...base, agentId: null, agentType: null, harness: 'claude' });
+    expect(hub.calls.map(([, x]) => x.agent.name)).toEqual(['general · a3f9', 'opencode · x9y8', 'agent · q1', null]);
+  });
+
+  it('US-0426 FR4.2: the working agents carry the same name as their touches', () => {
+    const events = fakeEvents();
+    const hub = fakeHub();
+    wirePulse({ events, hub, rootOf: () => '/p' });
+    events.activity({ projectId: 'p1', rows: [row({ key: 'agent:s1:a7b6', agentId: 'a7b6c5', agentType: 'Explore', harness: 'claude' })] });
+    expect(hub.calls[0][2][0]).toMatchObject({ id: 'agent:s1:a7b6c5', name: 'Explore · a7b6', harness: 'claude' });
+  });
+
+  it('US-0426 FR4.2: the store keeps an agent’s name in its snapshot', () => {
+    const store = createPulseStore();
+    store.setAgents([{ id: 'agent:s1:a7', name: 'Explore · a7', harness: 'claude' }]);
+    store.add({ agent: { id: 'agent:s1:b8', name: 'general · b8', harness: 'opencode' }, path: 'a.js', kind: 'read', at: T0 });
+    expect(store.snapshot(T0).agents.map((a) => a.name)).toEqual(['Explore · a7', 'general · b8', null]);
   });
 
   it('ignores a project that is no longer open and unsubscribes on stop', () => {
@@ -232,5 +288,28 @@ describe('pulsePaths for opencode patch (US-0061)', () => {
       { path: 'src/old.js', kind: 'write' },
       { path: 'src/gone.js', kind: 'write' }
     ]);
+  });
+});
+
+describe('pulsePaths for shell commands (US-0091)', () => {
+  it('AC1: code fragments in a command give no file marks', () => {
+    const command = 'node -e "m.sphereLabel; g.map(x=>x.ch+\':\'); n.edges.length; d${i; `f${i}.js`"';
+    expect(pulsePaths('Bash', { command }, '/project', '/project')).toBeNull();
+  });
+
+  it('AC2: real paths in a command still give marks', () => {
+    const command = 'cat src/main/pulse.js; ls src/main && node scripts/perf.mjs | vim README.md';
+    expect(pulsePaths('Bash', { command }, '/project', '/project')).toEqual([
+      { path: 'src/main/pulse.js', kind: 'read' },
+      { path: 'src/main', kind: 'read' },
+      { path: 'scripts/perf.mjs', kind: 'read' },
+      { path: 'README.md', kind: 'read' }
+    ]);
+  });
+
+  it('AC2: Read, Edit and Write keep their file marks', () => {
+    expect(pulsePaths('Read', { file_path: '/project/g.map' }, '/project', '/project')).toEqual([{ path: 'g.map', kind: 'read' }]);
+    expect(pulsePaths('Edit', { file_path: 'src/main/pulse.js' }, '/project', '/project')).toEqual([{ path: 'src/main/pulse.js', kind: 'write' }]);
+    expect(pulsePaths('Write', { file_path: 'docs/a.md' }, '/project', '/project')).toEqual([{ path: 'docs/a.md', kind: 'write' }]);
   });
 });

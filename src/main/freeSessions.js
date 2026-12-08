@@ -1,0 +1,320 @@
+// US-1503: free flight. Reads the session journal (US-1501) back, one file per session, and keeps the session titles
+// in `.thadeus/sessions.json`. US-0081 FR1–FR5: reads only the journal bytes added since the last load, keeps a short
+// summary per session in a per-root cache, and the list saves that cache as an index under the app's own folder for the
+// next start.
+import { createHash } from 'node:crypto';
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import { writeAtomic } from './fileWrite.js';
+import { JOURNAL_DIR } from './journal.js';
+import { commitsBetween } from './git.js';
+import { matchPull } from './teamActivity.js';
+import { classifyTurns } from '../shared/turnKind.js';
+
+const TITLES_FILE = '.thadeus/sessions.json';
+const KEY = /^[a-z]+-[\w.-]+$/;
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+// US-0081 FR1, FR4.1, NFR2: per project root, per journal file `{ino, mtimeMs, size, summary}`, where `size` is the byte
+// offset after the last complete line read and `summary` the session summary (see addLine). It lives until the app quits.
+// ponytail: the cache never shrinks while the app runs; its ceiling is one summary per journal file of every project
+// opened: up to three small rule lines per turn plus the touched paths, so a journal of one-line turns still keeps one
+// line per turn. Dropping a root's entry when its project closes is the upgrade; a per-turn tuple if turns run to millions.
+const caches = new Map();
+
+// US-0081 FR3.1: the saved index, one file per project under the app's own folder, never under the project root.
+// Version 2 stores summaries (loop-back 1); an older index is read whole once.
+const INDEX_VERSION = 2;
+const READ_POOL = 4;
+const indexFile = (indexDir, root) => path.join(indexDir, `${createHash('sha1').update(root).digest('hex')}.json`);
+
+/**
+ * US-0081 FR3.2, FR3.3: a root's cache, from memory, else from its saved index in `indexDir`. A missing, broken or
+ * other-version index gives an empty cache, so the journal is read whole; a broken one is logged.
+ */
+async function cacheOf(root, indexDir) {
+  let cache = caches.get(root);
+  if (cache) return cache;
+  cache = new Map();
+  if (indexDir) {
+    try {
+      const saved = JSON.parse(await fs.readFile(indexFile(indexDir, root), 'utf8'));
+      if (saved?.version === INDEX_VERSION && isObject(saved.files)) {
+        for (const [name, e] of Object.entries(saved.files)) {
+          const ok = isObject(e) && Number.isFinite(e.ino) && Number.isFinite(e.mtimeMs) && Number.isInteger(e.size);
+          if (ok && isObject(e.summary) && Array.isArray(e.summary.turns) && Array.isArray(e.summary.files)) cache.set(name, e);
+        }
+      }
+    } catch (err) {
+      if (err.code !== 'ENOENT') console.warn(`[free flight] index unreadable, reading the journal whole: ${err.message}`);
+    }
+  }
+  caches.set(root, cache);
+  return cache;
+}
+
+/** US-0081 FR3.1, FR3.4: writes a root's cache as its index; only the list calls it. A failure is logged; the result stands. */
+async function saveIndex(root, indexDir, cache) {
+  try {
+    await fs.mkdir(indexDir, { recursive: true });
+    await writeAtomic(indexFile(indexDir, root), JSON.stringify({ version: INDEX_VERSION, files: Object.fromEntries(cache) }));
+  } catch (err) {
+    console.warn(`[free flight] index not saved: ${err.message}`);
+  }
+}
+
+/**
+ * US-0081 FR1.1–FR1.3: one journal file brought up to date from its cached entry. Unchanged gives the same entry, with
+ * no read; grown reads only the bytes after `size`; shorter, replaced (new inode) or rewritten is read whole again.
+ * A whole read is one readFile (loop-back 1). A last line without a newline is held back until it is complete. Throws
+ * when the file is missing or unreadable.
+ */
+async function refresh(file, name, prev) {
+  const st = await fs.stat(file);
+  if (!st.isFile()) throw new Error('not a file');
+  if (prev && prev.ino === st.ino && prev.size === st.size && prev.mtimeMs === st.mtimeMs) return prev;
+  const grown = prev?.ino === st.ino && st.size > prev.size;
+  const start = grown ? prev.size : 0;
+  const buf = grown ? await readFrom(file, start, st.size - start) : await fs.readFile(file);
+  const end = buf.lastIndexOf(0x0a) + 1;
+  const summary = grown ? prev.summary : newSummary();
+  for (const line of parseLines(buf.subarray(0, end).toString('utf8'), name)) addLine(summary, line);
+  return { ino: st.ino, mtimeMs: st.mtimeMs, size: start + end, summary };
+}
+
+/** The bytes of `file` from `start`, at most `length` of them. */
+async function readFrom(file, start, length) {
+  const fh = await fs.open(file, 'r');
+  try {
+    const buf = Buffer.alloc(length);
+    let got = 0;
+    while (got < length) {
+      const { bytesRead } = await fh.read(buf, got, length - got, start + got);
+      if (!bytesRead) break;
+      got += bytesRead;
+    }
+    return buf.subarray(0, got);
+  } finally {
+    await fh.close();
+  }
+}
+
+// US-0081 loop-back 1, NFR2: the summary of one session. Per turn, in the order turns first appear, only the lines a rule
+// in src/shared/turnKind.js reads: the first (command, atMs, shard), the first asking `waiting` line (byCarry) and the
+// last (atMs, shard). A kept line holds only the fields those rules read (RULE_FIELDS); git and path live in the running
+// values. Every other line is counted in `lineCount`, not kept. A turn is its one line, or `[first, ask?, last]` once it
+// has more. Turns stay open, so a line appended later joins its turn. Plain data, so it round-trips through the index.
+const ASKING = new Set(['question', 'elicitation']); // the same set as turnKind.js; a new asking reason goes in both
+const RULE_FIELDS = ['name', 'turn', 'atMs', 'command', 'shard', 'reason']; // KEPT_FIELDS without path
+const isAsk = (l) => l.name === 'waiting' && ASKING.has(l.reason);
+const newSummary = () => ({ lineCount: 0, maxTurn: null, turns: [], files: [], firstHead: null, lastHead: null, branch: null, startMs: null });
+
+function ruleLine(line) {
+  const out = {};
+  for (const k of RULE_FIELDS) if (line[k] != null) out[k] = line[k];
+  return out;
+}
+
+/** US-0081 loop-back 1: adds one journal line to a summary, in place. */
+function addLine(s, line) {
+  s.lineCount++;
+  if (typeof line.path === 'string' && !s.files.includes(line.path)) s.files.push(line.path);
+  const head = isObject(line.git) ? line.git.head : null;
+  if (head) {
+    s.firstHead ??= head;
+    s.lastHead = head;
+  }
+  if (s.branch === null && isObject(line.git) && line.git.branch) s.branch = line.git.branch;
+  if (s.startMs === null && Number.isFinite(line.atMs)) s.startMs = line.atMs;
+  if (line.turn == null) return;
+  const l = ruleLine(line);
+  // A turn number above every one seen is a new turn, with no search; journals count turns up.
+  const isNew = typeof line.turn === 'number' && (s.maxTurn === null || line.turn > s.maxTurn);
+  if (isNew) s.maxTurn = line.turn;
+  const at = isNew ? -1 : s.turns.findLastIndex((t) => (Array.isArray(t) ? t[0] : t).turn === line.turn);
+  if (at === -1) return void s.turns.push(l);
+  const t = s.turns[at];
+  if (!Array.isArray(t)) s.turns[at] = [t, l];
+  else if (t.length === 2 && isAsk(t[1]) && !isAsk(t[0]))
+    t.push(l); // keep the asking line, add a last
+  else t[t.length - 1] = l;
+}
+
+/** US-0081 loop-back 1: a summary's kept lines, turn by turn, for classifyTurns. */
+const summaryLines = (s) => s.turns.flat();
+
+/**
+ * US-1503 FR1.3, US-0081 FR1: every `<harness>-<sessionId>.jsonl` in the journal as
+ * `{key, harness, sessionId, lines, lineCount, files, firstHead, lastHead, branch, startMs}`, sorted by key. `lines` are
+ * the summary's compact lines (FR2.1, loop-back 1), the rest the summary's counts and running values. Only bytes added
+ * since the last load are read. An unreadable file or a broken line is skipped with a log line; the rest still show. No
+ * journal gives []. With `indexDir`, the cache is saved there after a load that read something, and loaded from there
+ * after a restart (FR3); without it nothing is saved.
+ */
+export async function readJournals(root, { indexDir } = {}) {
+  const dir = path.join(root, JOURNAL_DIR);
+  let names;
+  try {
+    names = await fs.readdir(dir);
+  } catch (err) {
+    if (err.code !== 'ENOENT') console.warn(`[free flight] journal unreadable: ${err.message}`);
+    return [];
+  }
+  const cache = await cacheOf(root, indexDir);
+  const keyOf = (n) => n.slice(0, -'.jsonl'.length);
+  const files = names.filter((n) => n.endsWith('.jsonl') && KEY.test(keyOf(n)) && !keyOf(n).includes('..')).sort();
+  // ponytail: READ_POOL files at a time, so the file waits overlap (NFR3) while only a few files' text is in memory at
+  // once (NFR2). Tune the number if either figure moves.
+  const entries = new Array(files.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < files.length) {
+      const i = next++;
+      entries[i] = await refresh(path.join(dir, files[i]), files[i], cache.get(files[i])).catch((err) => {
+        console.warn(`[free flight] skipped ${files[i]}: ${err.message}`);
+        return null;
+      });
+    }
+  };
+  await Promise.all(Array.from({ length: READ_POOL }, worker));
+  const kept = new Set();
+  let changed = false;
+  const out = [];
+  for (const [i, name] of files.entries()) {
+    const entry = entries[i];
+    if (!entry) continue;
+    if (entry !== cache.get(name)) changed = true;
+    cache.set(name, entry);
+    kept.add(name);
+    const key = keyOf(name);
+    const cut = key.indexOf('-');
+    const { lineCount, files: touched, firstHead, lastHead, branch, startMs } = entry.summary;
+    out.push({
+      key,
+      harness: key.slice(0, cut),
+      sessionId: key.slice(cut + 1),
+      lines: summaryLines(entry.summary),
+      lineCount,
+      files: touched,
+      firstHead,
+      lastHead,
+      branch,
+      startMs
+    });
+  }
+  for (const name of [...cache.keys()]) {
+    if (kept.has(name)) continue;
+    cache.delete(name); // FR1.3: a deleted or unreadable file drops its session
+    changed = true;
+  }
+  if (changed && indexDir) await saveIndex(root, indexDir, cache);
+  return out;
+}
+
+/** The journal objects of one file's text, one at a time (NFR2); a broken line is skipped with a log line. */
+function* parseLines(text, name) {
+  for (const raw of text.split('\n')) {
+    if (!raw) continue;
+    let line;
+    try {
+      line = JSON.parse(raw);
+    } catch {
+      console.warn(`[free flight] skipped a broken line in ${name}`);
+      continue;
+    }
+    if (isObject(line)) yield line;
+  }
+}
+
+// US-0081 FR2.1: the line fields kept in memory. Tied to src/shared/turnKind.js (groupTurns and its RULES read name,
+// turn, atMs, command, shard, reason) and to listFreeSessions below (path, git.head, git.branch). A rule that reads a
+// new field adds it here and in RULE_FIELDS, which the session summary keeps (loop-back 1).
+const KEPT_FIELDS = ['name', 'turn', 'atMs', 'command', 'shard', 'reason', 'path'];
+
+/** US-0081 FR2.1: a journal line with only the fields Free flight reads; the rest, such as a long tool output, is dropped. */
+export function compactLine(line) {
+  const out = {};
+  for (const k of KEPT_FIELDS) if (line[k] !== undefined) out[k] = line[k];
+  if (isObject(line.git)) out.git = { head: line.git.head, branch: line.git.branch };
+  return out;
+}
+
+/** US-1503 FR5: the saved titles `{[key]: title}`; a missing or broken file gives {}. */
+export async function readTitles(root) {
+  try {
+    const titles = JSON.parse(await fs.readFile(path.join(root, TITLES_FILE), 'utf8'));
+    return isObject(titles) ? Object.fromEntries(Object.entries(titles).filter(([, v]) => typeof v === 'string')) : {};
+  } catch (err) {
+    if (err.code !== 'ENOENT') console.warn(`[free flight] ${TITLES_FILE} unreadable, no titles: ${err.message}`);
+    return {};
+  }
+}
+
+/** US-1503 FR5: saves a session's title (trimmed); an empty one removes it. A bad key or a non-string title throws. */
+export async function writeTitle(root, key, title) {
+  if (typeof key !== 'string' || !KEY.test(key) || key.includes('..')) throw new Error(`bad session key: ${key}`);
+  if (typeof title !== 'string') throw new Error('a title is text');
+  // ponytail: read-modify-write without a lock; two renames at the same instant keep one. Queue per root if that bites.
+  const titles = await readTitles(root);
+  const text = title.trim().slice(0, 200);
+  if (text) titles[key] = text;
+  else delete titles[key];
+  await fs.mkdir(path.join(root, '.thadeus'), { recursive: true });
+  await writeAtomic(path.join(root, TITLES_FILE), JSON.stringify(titles, null, 2) + '\n');
+}
+
+/**
+ * US-1503 FR4.1, US-0081 FR5, US-1508 FR4.1: whether the last turn in one session's journal is free, so its turn end goes to the free
+ * token log. Reads through the same cache as readJournals, so only the bytes the turn added are read; with `indexDir`
+ * the index is loaded after a restart. It never writes the index (loop-back 1): only the list saves it, so a turn end
+ * does no more file work than the read. No journal for the session gives false.
+ */
+export async function lastTurnFree(root, harness, sessionId, { auditTurns, activeIntent, activeFeature, indexDir } = {}) {
+  const name = `${harness}-${sessionId}.jsonl`;
+  if (!KEY.test(name.slice(0, -'.jsonl'.length)) || name.includes('..')) return false;
+  const cache = await cacheOf(root, indexDir);
+  const prev = cache.get(name);
+  let entry;
+  try {
+    entry = await refresh(path.join(root, JOURNAL_DIR, name), name, prev);
+  } catch (err) {
+    if (err.code !== 'ENOENT') console.warn(`[free flight] ${name} unreadable: ${err.message}`);
+    cache.delete(name);
+    return false;
+  }
+  cache.set(name, entry);
+  return classifyTurns(summaryLines(entry.summary), { sessionId, auditTurns, activeIntent, activeFeature }).at(-1)?.kind === 'free'; // US-1508 FR4.1
+}
+
+/**
+ * US-1503 FR1.1, FR2.2, FR3.1, FR4.1, FR5: the journal's sessions whose turns are all free (US-1507 FR8: one AI-DLC or
+ * Spec Kit turn leaves the session out), as `{key, harness, sessionId, title, startMs, branch, turns, files, commits,
+ * cost}`. `title` is the saved title or null (US-1507 NFR2: the view builds the default). `turns` is classifyTurns' result;
+ * `files` the paths touched, first touch first; `commits` those between the first and last HEAD, each with its matched
+ * pull request or null; `cost` the session's `free-<key>` token total in dollars, or null. `indexDir` goes to
+ * readJournals (US-0081 FR3).
+ */
+export async function listFreeSessions(root, { auditTurns, activeIntent, activeFeature, pulls, titles = {}, costs = {}, exec, indexDir } = {}) {
+  const out = [];
+  for (const { key, harness, sessionId, lines, files, firstHead, lastHead, branch, startMs } of await readJournals(root, { indexDir })) {
+    const turns = classifyTurns(lines, { sessionId, auditTurns, activeIntent, activeFeature });
+    if (turns.length === 0 || turns.some((t) => t.kind !== 'free')) continue;
+    const commits = (await commitsBetween(root, firstHead, lastHead, { exec })).map((c) => ({
+      ...c,
+      pull: matchPull(pulls, c.subject.match(/US-\d+/gi) ?? [])
+    }));
+    out.push({
+      key,
+      harness,
+      sessionId,
+      title: titles[key] ?? null,
+      startMs,
+      branch,
+      turns,
+      files: [...files],
+      commits,
+      cost: costs[`free-${key}`]?.usd ?? null
+    });
+  }
+  return out;
+}

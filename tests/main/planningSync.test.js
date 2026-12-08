@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { promises as fs, chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { loadFeatures } from '../../src/main/features.js';
+import { loadFeatures, loadPlanningFeatures } from '../../src/main/features.js';
 import { addAction, addContent, readRecord, setProtectedMain } from '../../src/main/planningRecord.js';
 import {
   createScheduler,
@@ -332,6 +332,15 @@ describe('every planning change is kept until it is on the target (US-0608)', ()
     expect({ epic: read(EPIC), branch: run(clone, 'rev-parse', '--abbrev-ref', 'HEAD') }).toEqual({ epic: own, branch: 'feat/US-0101' });
   });
 
+  it('US-0067 AC1: on a branch with no story, a changed epic is not recorded and stays in the tree for its own pull request', async () => {
+    storyBranch('docs/x');
+    const edited = EPIC_TEXT.replace('**US-0102: Second story** 📋 Planned', '**US-0102: Second story** 🚧 In progress');
+    write(EPIC, edited);
+    await recordTree(ctx);
+    expect(read(EPIC)).toBe(edited);
+    expect((await readRecord(userData, clone)).actions).toEqual([]);
+  });
+
   it('FR4.1: after a discard, a stash, a restart and a branch switch, the next cycle applies every waiting change again', async () => {
     hook(path.join(clone, '.git'), 'pre-commit', 'exit 1'); // nothing commits, so every change keeps waiting
     await setRelease('US-0101', 'v1.0.0');
@@ -462,11 +471,84 @@ describe('where the planning is read from, and stale queued changes (US-0036)', 
     expect(await runCycle(ctx)).toMatchObject({ conflicts: 1, pending: 1 });
   });
 
+  // US-0068: a change already marked a conflict is checked again on every cycle, block by block.
+  const first = (text) => text.replace('**US-0101: First story** 📋 Planned', '**US-0101: First story** 🚧 In progress');
+  const conflictEntry = (content) => addContent(userData, clone, { file: EPIC, baseHash: sha(`${EPIC_TEXT}base\n`), content, state: 'conflict' });
+
+  it('US-0068 AC1: a conflict whose changed blocks are all older copies on origin/main is dropped', async () => {
+    storyBranch('fix/US-9001');
+    await moveMain(EPIC, first(newer));
+    run(clone, 'fetch', '-q');
+    // US-0101 as main has it, US-0102 as main had it: the whole file is on no commit, each changed block is.
+    await conflictEntry(first(EPIC_TEXT));
+    expect(await runCycle(ctx)).toMatchObject({ conflicts: 0, pending: 0 });
+  });
+
+  it('US-0068 AC2: a conflict whose block main changed after it was queued is dropped', async () => {
+    storyBranch('fix/US-9001');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() - 60_000);
+    await conflictEntry(`${EPIC_TEXT}- mine\n`);
+    vi.useRealTimers();
+    await moveMain(EPIC, newer);
+    run(clone, 'fetch', '-q');
+    expect(await runCycle(ctx)).toMatchObject({ conflicts: 0, pending: 0 });
+  });
+
+  it('US-0068 AC3: a conflict with a block that is new stays a conflict', async () => {
+    storyBranch('fix/US-9001');
+    await moveMain(EPIC, newer);
+    run(clone, 'fetch', '-q');
+    await conflictEntry(`${EPIC_TEXT}- mine\n`);
+    expect(await runCycle(ctx)).toMatchObject({ conflicts: 1, pending: 1 });
+  });
+
   it('AC2.1.3: a cycle whose fetch moves origin/main says so with `moved`', async () => {
     storyBranch('fix/US-9001');
     await setRelease('US-0101', 'v1.0.0');
     await moveMain('src.txt', 'changed on main\n');
     expect(await runCycle(ctx)).toMatchObject({ pushed: true, moved: true });
+  });
+});
+
+// US-0059 FR1: off the target a release action waits in a worktree for its commit and push; the release list shows it
+// at once, over what the ref has, and drops it once the ref's file has moved on.
+describe('a release action on a story branch shows at once (US-0059 FR1)', () => {
+  beforeEach(() => setup());
+  const statusOf = async (id) => (await loadPlanningFeatures(ctx)).epics[0].parsed.stories.find((s) => s.id === id).statusText;
+  const versions = async () => (await loadPlanningFeatures(ctx)).plans.map((p) => p.version);
+
+  it('FR1.1: a pick shows in the release list, and the story branch is untouched (FR1.3)', async () => {
+    storyBranch();
+    await setRelease('US-0101', 'v1.0.0');
+    expect(await statusOf('US-0101')).toBe('Planned, for v1.0.0');
+    expect(status()).toBe('');
+  });
+
+  it('FR1.1: two picks in the window both show', async () => {
+    storyBranch();
+    await setRelease('US-0101', 'v1.0.0');
+    await setRelease('US-0102', 'v1.0.0');
+    expect([await statusOf('US-0101'), await statusOf('US-0102')]).toEqual(['Planned, for v1.0.0', 'Planned, for v1.0.0']);
+  });
+
+  it('FR1.2: a take-out, a plan create and a plan remove show too', async () => {
+    storyBranch();
+    await setRelease('US-0101', 'v1.0.0');
+    await setRelease('US-0101', null);
+    expect(await statusOf('US-0101')).toBe('Planned');
+    await planAction(ctx, { kind: 'createRelease', version: 'v2.0.0' });
+    expect(await versions()).toEqual(['v1.0.0', 'v2.0.0']);
+    await planAction(ctx, { kind: 'deleteRelease', version: 'v2.0.0' });
+    expect(await versions()).toEqual(['v1.0.0']);
+  });
+
+  it("FR1.1: the preview goes once the ref's file has changed", async () => {
+    storyBranch();
+    await setRelease('US-0101', 'v1.0.0');
+    await moveMain(EPIC, EPIC_TEXT.replace('**US-0102: Second story** 📋 Planned', '**US-0102: Second story** 📋 Planned, for v0.2.13'));
+    run(clone, 'fetch', '-q');
+    expect([await statusOf('US-0101'), await statusOf('US-0102')]).toEqual(['Planned', 'Planned, for v0.2.13']);
   });
 });
 
@@ -749,6 +831,13 @@ describe('subjectOf (US-0033 AC2, AC4)', () => {
     expect(subjectOf([{ kind: 'setRelease', version: 'v1.0.0', storyIds: ids(6) }])).toBe(
       'docs: plan US-1401, US-1402, US-1403, US-1404, US-1405 and 1 more for v1.0.0'
     );
+  });
+
+  it('names a story once when several waiting actions name it (US-0059 FR2.1)', () => {
+    const pick = { kind: 'setRelease', version: 'v0.3.32', storyIds: ['US-0058'] };
+    expect(subjectOf([pick, pick])).toBe('docs: plan US-0058 for v0.3.32');
+    const out = { kind: 'setRelease', version: null, storyIds: ['US-0058'] };
+    expect(subjectOf([out, out])).toBe('docs: take US-0058 out of their release');
   });
 
   it('names nothing when no story can be told', () => {

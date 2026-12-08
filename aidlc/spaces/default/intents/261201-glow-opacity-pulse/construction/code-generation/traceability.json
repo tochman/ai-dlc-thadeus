@@ -1,0 +1,16 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": ["AC1", "AC2", "AC3", "AC4"],
+  "coverage": [
+    { "id": "AC1", "status": "OK", "target": "src/renderer/theme.css" },
+    { "id": "AC2", "status": "OK", "target": "src/renderer/theme.css" },
+    { "id": "AC3", "status": "OK", "target": "tests/e2e/motion.spec.js" },
+    { "id": "AC4", "status": "OK", "target": "tests/main/theme.test.js" }
+  ],
+  "links": [
+    { "req": "AC1", "code": "src/renderer/theme.css (lcars-pulse, ::after glows)", "test": "tests/main/theme.test.js (endless glows run on the compositor)" },
+    { "req": "AC2", "code": "src/renderer/theme.css (global animation: none covers ::after)", "test": "tests/main/theme.test.js (busy glow keeps block edges aligned, update-run reduced motion)" },
+    { "req": "AC3", "code": "src/renderer/theme.css", "test": "tests/e2e/motion.spec.js (US-0050 (b) CPU 6×)" },
+    { "req": "AC4", "code": "tests/main/theme.test.js", "test": "tests/main/theme.test.js (endless glows run on the compositor)" }
+  ]
+}

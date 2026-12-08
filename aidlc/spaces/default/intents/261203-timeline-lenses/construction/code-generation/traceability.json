@@ -1,0 +1,126 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": [
+    "FR1.1",
+    "FR1.2",
+    "FR1.3",
+    "FR1.4",
+    "FR1.5",
+    "FR2.1",
+    "FR2.2",
+    "FR2.3",
+    "FR2.4",
+    "FR3.1",
+    "FR3.2",
+    "FR3.3",
+    "FR4.1",
+    "FR4.2",
+    "NFR1",
+    "NFR2",
+    "NFR3"
+  ],
+  "coverage": [
+    {
+      "id": "FR1.1",
+      "status": "OK",
+      "target": "src/shared/eventGroups.js",
+      "note": "src/shared/eventGroups.js groupEvents; tests/main/eventGroups.test.js"
+    },
+    {
+      "id": "FR1.2",
+      "status": "OK",
+      "target": "src/shared/eventGroups.js",
+      "note": "src/shared/eventGroups.js gate group; eventGroups.test.js gate approved/rejected/open"
+    },
+    {
+      "id": "FR1.3",
+      "status": "OK",
+      "target": "src/shared/eventGroups.js",
+      "note": "src/shared/eventGroups.js review group; eventGroups.test.js review run split by gate"
+    },
+    {
+      "id": "FR1.4",
+      "status": "OK",
+      "target": "src/shared/eventGroups.js",
+      "note": "src/shared/eventGroups.js jump group; eventGroups.test.js invalidated count and missing field"
+    },
+    {
+      "id": "FR1.5",
+      "status": "OK",
+      "target": "src/shared/eventGroups.js",
+      "note": "src/shared/eventGroups.js; eventGroups.test.js same result twice"
+    },
+    {
+      "id": "FR2.1",
+      "status": "OK",
+      "target": "src/renderer/Timeline.jsx",
+      "note": "src/renderer/Timeline.jsx lens switch; Timeline.test.jsx three buttons, Timeline default"
+    },
+    {
+      "id": "FR2.2",
+      "status": "OK",
+      "target": "src/renderer/Timeline.jsx",
+      "note": "src/renderer/Timeline.jsx timeline lens; existing Timeline.test.jsx tests"
+    },
+    {
+      "id": "FR2.3",
+      "status": "OK",
+      "target": "src/renderer/Timeline.jsx",
+      "note": "src/renderer/Timeline.jsx compact rows; Timeline.test.jsx compact group rows expand"
+    },
+    {
+      "id": "FR2.4",
+      "status": "OK",
+      "target": "src/renderer/Timeline.jsx",
+      "note": "src/renderer/Timeline.jsx full lens and in-group gutter; theme.css; Timeline.test.jsx full lens"
+    },
+    {
+      "id": "FR3.1",
+      "status": "OK",
+      "target": "src/renderer/Timeline.jsx",
+      "note": "src/renderer/Timeline.jsx; Timeline.test.jsx filters kept across lens changes"
+    },
+    {
+      "id": "FR3.2",
+      "status": "OK",
+      "target": "src/renderer/Timeline.jsx",
+      "note": "src/renderer/Timeline.jsx scroll anchor resolves to the holding row (no dedicated jsdom test)"
+    },
+    {
+      "id": "FR3.3",
+      "status": "OK",
+      "target": "src/main/settings.js",
+      "note": "src/main/settings.js sanitize; src/renderer/Timeline.jsx; settings.test.js and Timeline.test.jsx saved lens and failed read"
+    },
+    {
+      "id": "FR4.1",
+      "status": "OK",
+      "target": "src/shared/locales/en.json",
+      "note": "src/shared/locales/en.json, sv.json intents.timeline.lens/group; theme.css; i18nKeys.test.js"
+    },
+    {
+      "id": "FR4.2",
+      "status": "OK",
+      "target": "src/renderer/Timeline.jsx",
+      "note": "src/renderer/Timeline.jsx focusKey; Timeline.test.jsx focusKey in Compact opens the group"
+    },
+    {
+      "id": "NFR1",
+      "status": "OK",
+      "target": "tests/main/eventGroups.test.js",
+      "note": "eventGroups.test.js timing on 261119-spec-kit-framework audit; useMemo in Timeline.jsx"
+    },
+    {
+      "id": "NFR2",
+      "status": "OK",
+      "target": "src/renderer/Timeline.jsx",
+      "note": "no new dependency; single useVirtualizer in Timeline.jsx"
+    },
+    {
+      "id": "NFR3",
+      "status": "OK",
+      "target": "tests/renderer/Timeline.test.jsx",
+      "note": "tests listed above; ESLint and Prettier clean; 80% coverage checked in Build and Test"
+    }
+  ]
+}

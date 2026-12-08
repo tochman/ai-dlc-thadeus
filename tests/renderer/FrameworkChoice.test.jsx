@@ -90,6 +90,18 @@ describe('FrameworkChoice (US-1406)', () => {
     await waitFor(() => expect(window.bridge.chooseFramework).toHaveBeenCalledWith('p1', 'aidlc'));
   });
 
+  it('US-1503 FR7: the third option, Neither, saves none with no setup', async () => {
+    stubBridge({ scan: scanOf([false, false], [false, false]) });
+    view();
+    const none = await screen.findByTestId('framework-choice-option-none');
+    expect(none.textContent).toContain(t('frameworkChoice.none'));
+    fireEvent.click(none);
+    expect(pressed('none')).toBe('true');
+    fireEvent.click(screen.getByTestId('framework-choice-confirm'));
+    await waitFor(() => expect(window.bridge.chooseFramework).toHaveBeenCalledWith('p1', 'none'));
+    expect(screen.queryByTestId('framework-choice-back')).toBeNull();
+  });
+
   it('Confirm is disabled while saving, so a double click sends one call (NFR7.2)', async () => {
     let done;
     stubBridge({ choose: () => new Promise((r) => (done = r)) });

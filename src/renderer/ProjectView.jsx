@@ -9,15 +9,13 @@ import IntentDetail from './IntentDetail.jsx';
 import CostPanel from './CostPanel.jsx';
 import RefreshPanel from './RefreshPanel.jsx';
 import MachinesView from './MachinesView.jsx';
-import VelocityView from './VelocityView.jsx';
-import PulseView from './PulseView.jsx';
+import FreeFlightView from './FreeFlightView.jsx'; // US-1503
 import SetupAidlc from './SetupAidlc.jsx';
 import TerminalPanel from './TerminalPanel.jsx';
 import LatestMessageStrip from './LatestMessageStrip.jsx'; // US-0506 u3
 import AgentHooksStrip from './AgentHooksStrip.jsx'; // US-0506 u4
 import FeaturesView from './FeaturesView.jsx';
 import ConfigView from './ConfigView.jsx';
-import PlansView from './PlansView.jsx';
 import ProjectSettingsView, { AIDLC_SECTIONS, confirmHarnessSwitch } from './ProjectSettingsView.jsx';
 import SpeckitShell from './SpeckitShell.jsx'; // US-1401
 import FrameworkChoice from './FrameworkChoice.jsx'; // US-1406
@@ -35,6 +33,10 @@ import { useProject } from './useProject.js';
 import { useFeatures } from './useFeatures.js';
 import { harnessCommand, resolveHarness, selectableHarness } from '../shared/harnesses.js';
 import { isArchived } from '../shared/intentArchive.js'; // US-0513
+import { lazyView } from './LazyView.jsx'; // US-0082
+const VelocityView = lazyView(() => import('./VelocityView.jsx')); // US-0082 FR1.1
+const PulseView = lazyView(() => import('./PulseView.jsx')); // US-0082 FR1.1
+const PlansView = lazyView(() => import('./PlansView.jsx')); // US-0082 FR1.1
 
 const AIDLC_TABS = ['settings', 'plans']; // US-0905: the sub-views of Configuration › AI-DLC
 
@@ -161,7 +163,7 @@ function AidlcProject({
           delivered={delivered}
         />
       )}
-      {view === 'velocity' && <VelocityView projectId={projectId} space={p.space} />}
+      {view === 'velocity' && <VelocityView projectId={projectId} space={p.space} onAiShareSettings={() => onView?.('config', { configSection: 'docs' })} />}
       {/* Kept mounted, so the fetched status and changes survive a switch to another view. */}
       <div hidden={view !== 'github' || teamSection === 'machines'} className={teamIn || undefined}>
         <RefreshPanel
@@ -315,7 +317,7 @@ function ProjectContent({
   featuresTab = 'epics',
   onView,
   onMeta,
-  terminalCommand,
+  terminalCommands = [],
   focusIntentRequest,
   editRequest,
   onOpenReply,
@@ -365,7 +367,7 @@ function ProjectContent({
     if (terminalCommand.action === 'handoff') {
       terminal
         .sendHandoff(terminalCommand.event, terminalCommand.choice, { onWaiting: terminalCommand.onWaiting })
-        .then(terminalCommand.reply, (err) => terminalCommand.reply?.({ ok: false, reason: err.message }));
+        .then(terminalCommand.reply, (err) => terminalCommand.reply?.({ ok: false, reason: 'error', detail: err.message })); // US-0085 FR2.3
       return;
     }
     // An AI-DLC update from Settings › Tools: typed into the shell tab for the person's Enter (US-0504 FR1.3, FR2.3).
@@ -377,7 +379,15 @@ function ProjectContent({
     if (terminalCommand.action === 'restart') terminal.restart(terminal.view.active);
     else terminal.show(terminalCommand.action);
   });
-  useEffect(() => runTerminalCommand(terminalCommand), [terminalCommand]); // once per command, not when the terminal state changes
+  // US-0085 FR2.4: every queued command newer than the last one run, once each; commands from before this view mounted are skipped.
+  const lastSeq = useRef(terminalCommands.at(-1)?.seq ?? 0);
+  useEffect(() => {
+    for (const c of terminalCommands)
+      if (c.seq > lastSeq.current) {
+        lastSeq.current = c.seq;
+        runTerminalCommand(c);
+      }
+  }, [terminalCommands]); // once per command, not when the terminal state changes
   // US-1401 FR1.2: the framework and the shared views table decide what shows (AC1.1.5).
   const { framework, defaultView } = project.detection;
   const onAidlc = framework === 'aidlc';
@@ -459,7 +469,8 @@ function ProjectContent({
   // One view at a time: Features needs the feature docs, the rest the framework; otherwise its default view shows
   // (US-0901 FR1.1, US-1401 R-01). Configuration holds the project's own settings for every project, and the AI-DLC
   // configuration in an AI-DLC one (US-0012).
-  const view = chosenView === 'pulse' || shownViews(project.detection.views, showFeatures).includes(chosenView) ? chosenView : defaultView; // US-0418 FR1.1
+  const view =
+    ['pulse', 'freeflight'].includes(chosenView) || shownViews(project.detection.views, showFeatures).includes(chosenView) ? chosenView : defaultView; // US-0418 FR1.1
   const configSection = sectionsFor(framework).includes(section) ? section : 'docs';
   const aidlcShown = view === 'config' && configSection === 'aidlc';
   // US-0905: Configuration › AI-DLC has two sub-views, its settings and the plans.
@@ -517,7 +528,7 @@ function ProjectContent({
           )}
           {justSetUp && <SetupDone onClose={() => setJustSetUp(false)} onFeatureDocs={featureDocsChoice ? setupDocs : undefined} />}
           {/* Kept mounted while Features or Configuration is shown, so the intents view keeps its state (FR2.1). */}
-          <div className="project-mode" hidden={['features', 'config', 'editor', 'pulse'].includes(view)}>
+          <div className="project-mode" hidden={['features', 'config', 'editor', 'pulse', 'freeflight'].includes(view)}>
             {framework === 'speckit' && <SpeckitShell projectId={project.projectId} onMeta={onMeta} />}
             {onAidlc && (
               <AidlcProject
@@ -547,6 +558,8 @@ function ProjectContent({
           </div>
           {/* US-0418 FR1.1: Pulse is every framework's, so it sits beside the framework's own views. */}
           {view === 'pulse' && <PulseView projectId={project.projectId} intents={intentOptions} onBack={() => onView?.('intents')} />}
+          {/* US-1503 FR7.1: Free flight, every framework's too, and the default of a project with "Neither". */}
+          {view === 'freeflight' && <FreeFlightView projectId={project.projectId} />}
           {view === 'features' && (
             <FeaturesView
               projectId={project.projectId}
@@ -561,6 +574,7 @@ function ProjectContent({
               cost={onAidlc ? cost : null}
               delivered={delivered}
               space={onAidlc ? project.detection.activeSpace : null}
+              onAiShareSettings={() => onView?.('config', { configSection: 'docs' })}
             />
           )}
           <ProfileSwitchDialog
@@ -663,7 +677,7 @@ export default function ProjectView({
   featuresTab,
   onView,
   onMeta,
-  terminalCommand,
+  terminalCommands = [],
   focusIntentRequest,
   editRequest,
   askingIntents,
@@ -683,7 +697,7 @@ export default function ProjectView({
         featuresTab={featuresTab}
         onView={onView}
         onMeta={onMeta}
-        terminalCommand={terminalCommand}
+        terminalCommands={terminalCommands}
         focusIntentRequest={focusIntentRequest}
         editRequest={editRequest}
         onOpenReply={onOpenReply}

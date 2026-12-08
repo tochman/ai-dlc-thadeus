@@ -199,3 +199,33 @@ describe('honest agent progress (US-0030)', () => {
     expect(within(quiet).getByTestId('agent-progress-seen').textContent).toBe('sågs för 55 s sedan');
   });
 });
+
+describe('Agent progress timer (US-0083)', () => {
+  let visibility = 'visible';
+  afterEach(() => {
+    vi.useRealTimers();
+    visibility = 'visible';
+    delete document.visibilityState;
+  });
+
+  it('runs no timer when every shown row has ended in an error, and draws nothing new over 5 s (FR1.1)', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    setup({ activity: [row('main:s1', { state: 'error', error: 'rate_limit' }), row('main:s2', { sessionId: 's2', state: 'idle' })] });
+    await show();
+    const before = screen.getAllByTestId('agent-progress-main').map((r) => r.textContent);
+    expect(vi.getTimerCount()).toBe(0);
+    act(() => vi.advanceTimersByTime(5000));
+    expect(screen.getAllByTestId('agent-progress-main').map((r) => r.textContent)).toEqual(before);
+  });
+
+  it('ticks while a row is open, and stops while the window is hidden (FR1.1, FR2)', async () => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    setup({ activity: [row('main:s1', { state: 'tool', tool: 'Bash' })] });
+    await show();
+    expect(vi.getTimerCount()).toBe(1);
+    visibility = 'hidden';
+    act(() => document.dispatchEvent(new Event('visibilitychange')));
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});

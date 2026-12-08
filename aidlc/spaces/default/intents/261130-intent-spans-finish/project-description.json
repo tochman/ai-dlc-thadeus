@@ -1,0 +1,1 @@
+"Build US-0309 (Intent spans: finish what v0.3.35 left out) from docs/features/epic-03-audit-timeline.md, for v0.3.36. The acceptance criteria of US-0304 apply unchanged: gate wait, question and park spans in buildSpans, the span fixtures, timeShare, stateAt, and the performance and coverage targets."

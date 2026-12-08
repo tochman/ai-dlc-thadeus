@@ -15,6 +15,7 @@ import {
   readActiveSpace
 } from '../../src/main/projectService.js';
 import { viewsFor } from '../../src/shared/frameworkViews.js';
+import { isFinished } from '../../src/shared/intentArchive.js';
 import { t } from '../../src/shared/i18n.js';
 
 const FIXTURES = path.resolve(__dirname, '../fixtures');
@@ -107,6 +108,11 @@ describe('projectService.detectProject', () => {
   it('US-1406 BR4.1: a saved aidlc is followed with its active space (FR1.2)', async () => {
     const res = await detectProject(await fixture({ spaces: ['team'], speckit: true, saved: { version: 1, framework: 'aidlc' } }));
     expect(res).toMatchObject({ framework: 'aidlc', source: 'file', reason: null, isAidlc: true, activeSpace: 'team', spaces: ['team'] });
+  });
+
+  it('US-1503 FR7: a saved none is followed with the Free flight views, even with a framework folder present', async () => {
+    const res = await detectProject(await fixture({ spaces: ['default'], saved: { version: 1, framework: 'none' } }));
+    expect(res).toMatchObject({ framework: 'none', source: 'file', reason: null, defaultView: 'freeflight', isAidlc: false, activeSpace: null });
   });
 
   it('US-1408 BR1.4: an unusable file with an empty aidlc/spaces/ gives no framework and today’s reason', async () => {
@@ -239,6 +245,18 @@ describe('projectService archived intents (US-0513)', () => {
     expect((await byName(root))['261120-a']).toMatchObject({ status: 'in-flight', parked: true, parkedStage: 'code-generation' });
   });
 
+  it('US-0087 AC4: an intent whose state file says Completed is finished and carries no parked mark, even if intents.json still says in-flight', async () => {
+    const audit = event('2026-11-20T08:00:00Z', 'WORKFLOW_PARKED', { Stage: 'build-and-test' });
+    const root = await projectWith({
+      '261120-done': { row: 'in-flight', state: 'Completed', audit },
+      '261120-open': { row: 'in-flight', state: 'Running', audit }
+    });
+    const list = await byName(root);
+    expect(isFinished(list['261120-done'])).toBe(true);
+    expect(list['261120-done'].parked).toBe(false);
+    expect(list['261120-open'].parked).toBe(true);
+  });
+
   it('no question and no handoff from an archived intent waits (AC1.2.4)', async () => {
     for (const r of [
       { row: 'archived', state: 'Archived', from: 'Running' },
@@ -324,6 +342,8 @@ describe('projectService parked intents (US-0510)', () => {
     for (const [dirName, text] of Object.entries(audits)) {
       await fs.mkdir(path.join(tmp, 'aidlc/spaces/default/intents', dirName, 'audit'), { recursive: true });
       await fs.writeFile(path.join(tmp, 'aidlc/spaces/default/intents', dirName, 'audit/host-1.md'), `# Audit\n\n${text}`);
+      // US-0060 FR3.1: a folder with no row in intents.json is an intent only when it holds aidlc-state.md.
+      await fs.writeFile(path.join(tmp, 'aidlc/spaces/default/intents', dirName, 'aidlc-state.md'), '# AI-DLC State\n');
     }
     return openRoot(tmp);
   }

@@ -1,8 +1,9 @@
 // US-0418 FR4, NFR6: the project file observer and the hub that credits its changes to agents.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { promises as fs } from 'node:fs';
+import fsSync, { promises as fs } from 'node:fs';
 import path from 'node:path';
+import chokidar from 'chokidar';
 import { watchProjectFiles } from '../../src/main/watcher.js';
 import { createPulseHub, UNATTRIBUTED } from '../../src/main/pulse.js';
 
@@ -62,7 +63,143 @@ describe('watchProjectFiles', { retry: 2 }, () => {
     await watcher.close();
     await expect(watcher.ready).resolves.toBeUndefined();
   });
+
+  it('US-0077 FR2, NFR2: polls every second when asked, and still reports writes and deletes', async () => {
+    const spy = vi.spyOn(chokidar, 'watch');
+    const seen = [];
+    watcher = watchProjectFiles(TMP, (c) => seen.push(c), undefined, { usePolling: true });
+    await watcher.ready;
+    expect(spy).toHaveBeenCalledWith(path.resolve(TMP), expect.objectContaining({ usePolling: true, interval: 1000 }));
+    spy.mockRestore();
+    await fs.writeFile(path.join(TMP, 'src', 'p.js'), 'p');
+    await fs.rm(path.join(TMP, 'old.txt'));
+    await wait(2500);
+    expect(seen).toContainEqual({ path: 'src/p.js', kind: 'write' });
+    expect(seen).toContainEqual({ path: 'old.txt', kind: 'delete' });
+  });
+
+  it('US-0077 NFR1: chokidar does not poll unless asked', async () => {
+    const restore = onPlatform('linux');
+    const spy = vi.spyOn(chokidar, 'watch');
+    watcher = watchProjectFiles(TMP, () => {});
+    await watcher.ready;
+    expect(spy.mock.calls.at(-1)[1].usePolling).toBeFalsy();
+    spy.mockRestore();
+    restore();
+  });
+
+  it('US-0077 FR2: skips git-ignored files while polling too', async () => {
+    const seen = [];
+    watcher = watchProjectFiles(TMP, (c) => seen.push(c), undefined, { usePolling: true });
+    await watcher.ready;
+    await fs.writeFile(path.join(TMP, 'dist', 'd.js'), 'd');
+    await fs.writeFile(path.join(TMP, 'node_modules', 'm.js'), 'm');
+    await fs.writeFile(path.join(TMP, 'kept.md'), 'k');
+    await wait(2500);
+    expect(seen.map((c) => c.path)).toContain('kept.md');
+    expect(seen.filter((c) => c.path !== 'kept.md')).toEqual([]);
+  });
+
+  // US-0429 FR2.2, NFR5: on macOS one recursive fs.watch (one FSEvents stream) replaces chokidar's handle per folder.
+  describe('on macOS', () => {
+    let restore;
+    beforeEach(() => (restore = onPlatform('darwin')));
+    afterEach(() => restore());
+
+    it('uses one recursive fs.watch on the root and no chokidar', async () => {
+      const chok = vi.spyOn(chokidar, 'watch');
+      // A stand-in watcher: on Linux, Node emulates a recursive fs.watch with one fs.watch per file and folder
+      // (internal/fs/recursive_watch calls require('fs').watch), and a plain spy would count those too.
+      const fake = { on: () => fake, close: () => {} };
+      const watch = vi.spyOn(fsSync, 'watch').mockReturnValue(fake);
+      watcher = watchProjectFiles(TMP, () => {});
+      await watcher.ready;
+      expect(watch).toHaveBeenCalledTimes(1);
+      expect(watch).toHaveBeenCalledWith(path.resolve(TMP), expect.objectContaining({ recursive: true }));
+      expect(chok).not.toHaveBeenCalled();
+      chok.mockRestore();
+      watch.mockRestore();
+    });
+
+    it('maps a change to write and a removal to delete', async () => {
+      const seen = [];
+      watcher = watchProjectFiles(TMP, (c) => seen.push(c));
+      await watcher.ready;
+      await fs.writeFile(path.join(TMP, 'src', 'a.js'), 'a');
+      await fs.rm(path.join(TMP, 'old.txt'));
+      await wait(500);
+      expect(seen).toContainEqual({ path: 'src/a.js', kind: 'write' });
+      expect(seen).toContainEqual({ path: 'old.txt', kind: 'delete' });
+    });
+
+    it('skips .git, node_modules, out, dist, .traces and git-ignored paths, and reports no folders', async () => {
+      await fs.mkdir(path.join(TMP, 'out'), { recursive: true });
+      await fs.mkdir(path.join(TMP, '.traces'), { recursive: true });
+      const seen = [];
+      watcher = watchProjectFiles(TMP, (c) => seen.push(c));
+      await watcher.ready;
+      await fs.writeFile(path.join(TMP, 'node_modules', 'm.js'), 'm');
+      await fs.writeFile(path.join(TMP, 'dist', 'd.js'), 'd');
+      await fs.writeFile(path.join(TMP, 'out', 'o.js'), 'o');
+      await fs.writeFile(path.join(TMP, '.traces', 't.json'), 't');
+      await fs.writeFile(path.join(TMP, 'run.log'), 'l');
+      await fs.writeFile(path.join(TMP, '.git', 'x'), 'g');
+      await fs.mkdir(path.join(TMP, 'newdir'));
+      await fs.writeFile(path.join(TMP, 'kept.md'), 'k');
+      await wait(500);
+      expect(seen.map((c) => c.path)).toContain('kept.md');
+      expect(seen.filter((c) => c.path !== 'kept.md')).toEqual([]);
+    });
+
+    it('stops reporting after close()', async () => {
+      const seen = [];
+      watcher = watchProjectFiles(TMP, (c) => seen.push(c));
+      await watcher.ready;
+      await watcher.close();
+      await fs.writeFile(path.join(TMP, 'late.md'), 'l');
+      await wait(400);
+      expect(seen).toEqual([]);
+    });
+
+    it('logs a watcher error and keeps running', async () => {
+      const errors = [];
+      const seen = [];
+      const real = fsSync.watch;
+      let native;
+      const spy = vi.spyOn(fsSync, 'watch').mockImplementation((...args) => (native = real.apply(fsSync, args)));
+      watcher = watchProjectFiles(
+        TMP,
+        (c) => seen.push(c),
+        (e) => errors.push(e)
+      );
+      await watcher.ready;
+      spy.mockRestore();
+      native.emit('error', new Error('EMFILE'));
+      expect(errors.map((e) => e.message)).toEqual(['EMFILE']);
+      await fs.writeFile(path.join(TMP, 'after.md'), 'a');
+      await wait(500);
+      expect(seen.map((c) => c.path)).toContain('after.md');
+    });
+
+    it('logs a watch that cannot start (a missing root) without throwing', async () => {
+      const errors = [];
+      watcher = watchProjectFiles(
+        path.join(TMP, 'missing'),
+        () => {},
+        (e) => errors.push(e)
+      );
+      await watcher.ready;
+      expect(errors).toHaveLength(1);
+      await expect(watcher.close()).resolves.toBeUndefined();
+    });
+  });
 });
+
+function onPlatform(name) {
+  const real = Object.getOwnPropertyDescriptor(process, 'platform');
+  Object.defineProperty(process, 'platform', { ...real, value: name });
+  return () => Object.defineProperty(process, 'platform', real);
+}
 
 describe('createPulseHub', () => {
   const dev = { id: 'main:s1', label: null, group: 's1' };

@@ -5,15 +5,19 @@ import path from 'node:path';
 import { openRoot } from '../../src/main/projectAccess.js';
 import {
   behindCount,
+  catFileBatch,
   changedFiles,
+  commitsBetween,
   getGitStatus,
   getRemoteChanges,
   listReleaseTags,
+  mergedPrLog,
   originUrl,
   predictConflicts,
   remoteStoryBranches,
   showRemoteFile,
-  storyMarkerHistory
+  storyMarkerHistory,
+  userEmail
 } from '../../src/main/git.js';
 
 const PROJECT = path.resolve(__dirname, '../fixtures/project');
@@ -32,6 +36,30 @@ function fakeExec(responses) {
 }
 
 const REPO = { 'rev-parse --is-inside-work-tree': 'true\n', 'rev-parse --abbrev-ref HEAD': 'feature/x\n' };
+
+describe('commitsBetween (US-1503 FR3, FR3.2)', () => {
+  it('lists the commits of a..b as {hash, subject}', async () => {
+    const { exec } = fakeExec({ 'log --format=%H%x09%s aaa..bbb': 'c1\tfeat: one\nc2\tfix: two\tthree\n' });
+    expect(await commitsBetween(PROJECT, 'aaa', 'bbb', { exec })).toEqual([
+      { hash: 'c1', subject: 'feat: one' },
+      { hash: 'c2', subject: 'fix: two\tthree' }
+    ]);
+  });
+
+  it('runs no git when the HEAD did not change or a side is missing', async () => {
+    const { exec, calls } = fakeExec({});
+    expect(await commitsBetween(PROJECT, 'aaa', 'aaa', { exec })).toEqual([]);
+    expect(await commitsBetween(PROJECT, null, 'bbb', { exec })).toEqual([]);
+    expect(await commitsBetween(PROJECT, 'aaa', undefined, { exec })).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+
+  it('gives [] when git fails or a head looks like an option', async () => {
+    const { exec } = fakeExec({});
+    expect(await commitsBetween(PROJECT, 'aaa', 'bbb', { exec })).toEqual([]);
+    expect(await commitsBetween(PROJECT, '--output=x', 'bbb', { exec })).toEqual([]);
+  });
+});
 
 describe('getGitStatus', () => {
   it('reports branch, upstream, ahead/behind and uncommitted files split into aidlc/ and other (FR3.5, FR3.1)', async () => {
@@ -157,6 +185,40 @@ describe('storyMarkerHistory (US-0303 FR2.4, NFR4)', () => {
     await expect(storyMarkerHistory('/repo', '../outside', { exec })).rejects.toThrow();
     await expect(storyMarkerHistory('/repo', '/etc', { exec })).rejects.toThrow();
     expect(calls.filter((c) => c.file === 'git')).toHaveLength(0);
+  });
+});
+
+describe('userEmail (US-1307 FR2.1)', () => {
+  it("gives this clone's git e-mail, trimmed, and null when none is set or git fails", async () => {
+    expect(await userEmail('/repo', { exec: fakeExec({ 'config user.email': 'anna@x.se\n' }).exec })).toBe('anna@x.se');
+    expect(await userEmail('/repo', { exec: fakeExec({ 'config user.email': '\n' }).exec })).toBeNull();
+    expect(await userEmail('/repo', { exec: fakeExec({}).exec })).toBeNull();
+  });
+});
+
+describe('mergedPrLog and catFileBatch (US-1306 FR2, FR4)', () => {
+  const LOG = 'log main --first-parent --numstat --format=%x00%H%x09%cI%x09%ae%x09%an%x09%s'; // US-1307 FR1.2: author e-mail and name
+  it('reads the first-parent history of main with numstat in one fixed command, without a shell', async () => {
+    const { exec, calls } = fakeExec({ [LOG]: '\0abc\t2026-12-01T10:00:00+01:00\tfeat(US-1306): x (#9)\n' });
+    expect(await mergedPrLog('/repo', { exec })).toBe('\0abc\t2026-12-01T10:00:00+01:00\tfeat(US-1306): x (#9)\n');
+    const gitCalls = calls.filter((c) => c.file === 'git');
+    expect(gitCalls).toHaveLength(1);
+    expect(gitCalls[0].opts).toMatchObject({ cwd: '/repo' });
+    expect(gitCalls[0].opts.shell).toBeUndefined();
+  });
+
+  it('sends the blob names on stdin to one cat-file --batch process', async () => {
+    const { exec, calls } = fakeExec({ 'cat-file --batch': 'oid blob 2\nhi\n' });
+    expect(await catFileBatch('/repo', ['abc:src/a.js'], { exec })).toBe('oid blob 2\nhi\n');
+    expect(calls.find((c) => c.file === 'git').opts.input).toBe('abc:src/a.js\n');
+  });
+
+  it('gives null when git fails, and refuses a blob name with a line break', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    expect(await mergedPrLog('/repo', { exec: fakeExec({}).exec })).toBeNull();
+    expect(await catFileBatch('/repo', ['abc:a'], { exec: fakeExec({}).exec })).toBeNull();
+    expect(await catFileBatch('/repo', [], { exec: fakeExec({}).exec })).toBe('');
+    await expect(catFileBatch('/repo', ['abc:a\nHEAD:b'], { exec: fakeExec({}).exec })).rejects.toThrow();
   });
 });
 

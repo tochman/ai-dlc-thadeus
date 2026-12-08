@@ -12,6 +12,7 @@ T.H.A.D.E.U.S. (package `thadeus`, repository `aidlc-dash`) is a desktop "bridge
 | Audit timeline | A virtualised, filtered timeline of audit events with live highlighting; project velocity (US-0303, `VelocityView.jsx`) | EPIC-03 |
 | Cost and tokens | Cost per stage, agent and model from the usage ledger and the audit shards of every machine; live token meters; a token detail view with Agent progress (US-0507, US-0214); the THADEUS cost rule pack (US-0212) | EPIC-02, EPIC-05 |
 | Branding and desktop | The LCARS look, menu, About, splash, settings, the in-app updater, one shared tooltip | EPIC-04 |
+| Astrometrics (Pulse) | A live canvas instrument: which agent read, wrote or deleted which project file in the last 15 minutes, agents as spheres, files on a ring, lightning from agent to file (US-0418 to US-0427) | EPIC-04 |
 | Workflow control | Resume, Refresh from GitHub, AI-DLC setup, a questions popup, agent dialogs, the AI-DLC update check | EPIC-05 |
 | Feature docs | Epics and stories from `docs/FEATURES.md`, release markers, a Releases tab, and release planning that is committed and pushed by the app (US-0606, US-0607) | EPIC-06 |
 | Languages | Swedish and English through `t()` with ICU | EPIC-07 |
@@ -30,10 +31,19 @@ T.H.A.D.E.U.S. (package `thadeus`, repository `aidlc-dash`) is a desktop "bridge
 - **The LCARS look everywhere**, new views and dialogs included (project rule, 2026-11-16).
 - **No agent text in an activity row** (US-0214 NFR2), except the deliberate US-0030 fields.
 - **Release planning never disturbs the work** (US-0606): on a branch other than the target, the app commits in a temporary worktree on its own branch `dash/planning`, never in the checkout.
+- **Astrometrics keeps no file content** (US-0418 FR5): only project-relative paths, one `outside` mark for anything outside the project, in memory for 15 minutes and at most 5,000 touches.
 
-## Active Intent (EPIC-14, US-1401–US-1410)
+## US-0428: Astrometrics profiling (current intent)
 
-The intent is `spec-kit-framework` (classic, for v0.3.0). It lets a project follow GitHub Spec Kit instead of AI-DLC, never both. Spec Kit is the `specify` CLI plus `/speckit-*` slash commands, with its files in `.specify/` and `specs/<feature>/`. The person wants:
+The person reports that Astrometrics slows the app, and earlier passes (US-0083, US-0427 and the sixth pass) cut drawing work without finding the real cause. This intent profiles the running app to find it. The focused scan (`eaa7f031`) read the view, its scene code, the main-process Pulse hub, the opencode activity mapper and the perf runner. The likely costs and the blind spots of `scripts/perf.mjs` are in `code-quality-assessment.md` ("Astrometrics Performance Notes"); the data path is in `architecture.md` ("Astrometrics data path and frame loop").
+
+## US-0807: Cross-harness resume and handoff (previous intent)
+
+The app's existing resume surface includes parked-intent state and a stage-aware label. The renderer routes resume through the currently active agent terminal and its harness command; main exposes park/unpark IPC operations. The scanned UI does not itself establish or display which harness parked or resumed an intent. See `architecture.md` and `api-documentation.md` for the bounded code path. This finding is based on the focused US-0807 scan, not a full re-verification of the product.
+
+## Active Intent at `90031e2` (EPIC-14, US-1401–US-1410)
+
+The intent was `spec-kit-framework` (classic, for v0.3.0). It lets a project follow GitHub Spec Kit instead of AI-DLC, never both. Spec Kit is the `specify` CLI plus `/speckit-*` slash commands, with its files in `.specify/` and `specs/<feature>/`. The person wanted:
 - one value, `framework: 'aidlc' | 'speckit'`, that decides the left arm's view set (US-1401);
 - a Spec Kit feature list with each feature's flow and tasks (US-1402);
 - the next `/speckit-*` command offered and typed into the agent terminal (US-1403);
@@ -42,11 +52,7 @@ The intent is `spec-kit-framework` (classic, for v0.3.0). It lets a project foll
 - detection and a framework choice on first open (US-1406), switching later (US-1407), and the choice kept in the repository (US-1408);
 - a token log per feature (US-1409), and waiting questions and agent progress in a Spec Kit project (US-1410).
 
-The shared shell stays the same for both frameworks: the terminal, dialogs and hooks, the editor, git, the Features view and project settings. Today every AI-DLC assumption hangs on one boolean, `detection.isAidlc`. Where it is read and what a switch must touch is in `architecture.md` ("Where AI-DLC is assumed today") and `code-quality-assessment.md` ("Brownfield Notes for EPIC-14").
-
-## US-0807: Cross-harness resume and handoff (current intent)
-
-The app's existing resume surface includes parked-intent state and a stage-aware label. The renderer routes resume through the currently active agent terminal and its harness command; main exposes park/unpark IPC operations. The scanned UI does not itself establish or display which harness parked or resumed an intent. See `architecture.md` and `api-documentation.md` for the bounded code path. This finding is based on the focused US-0807 scan, not a full re-verification of the product.
+The shared shell stays the same for both frameworks: the terminal, dialogs and hooks, the editor, git, the Features view and project settings. At `90031e2` every AI-DLC assumption hung on one boolean, `detection.isAidlc`. Where it is read and what a switch must touch is in `architecture.md` ("Where AI-DLC is assumed today") and `code-quality-assessment.md` ("Brownfield Notes for EPIC-14").
 
 ## Previous Intents
 

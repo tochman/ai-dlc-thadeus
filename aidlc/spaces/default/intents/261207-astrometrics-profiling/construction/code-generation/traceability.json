@@ -1,0 +1,224 @@
+{
+  "stage": "code-generation",
+  "story": "US-0428",
+  "requirements": {
+    "FR1.1": {
+      "files": [
+        "src/main/profileTrace.js",
+        "src/main/index.js"
+      ],
+      "code": [
+        "startTraceIfAsked"
+      ],
+      "tests": [
+        "tests/main/profileTrace.test.js"
+      ]
+    },
+    "FR1.2": {
+      "files": [
+        "src/main/profileTrace.js",
+        ".gitignore"
+      ],
+      "code": [
+        "stopTrace"
+      ],
+      "tests": [
+        "tests/main/profileTrace.test.js"
+      ]
+    },
+    "FR1.3": {
+      "files": [
+        "src/main/profileTrace.js"
+      ],
+      "code": [
+        "startTraceIfAsked"
+      ],
+      "tests": [
+        "tests/main/profileTrace.test.js: categories"
+      ]
+    },
+    "FR1.4": {
+      "files": [
+        "src/main/profileTrace.js"
+      ],
+      "code": [
+        "startTraceIfAsked",
+        "stopTrace"
+      ],
+      "tests": [
+        "tests/main/profileTrace.test.js: failures logged, never thrown"
+      ]
+    },
+    "FR2": {
+      "files": [
+        "aidlc/spaces/default/intents/261207-astrometrics-profiling/construction/code-generation/cost-ranking.md"
+      ],
+      "code": [],
+      "tests": []
+    },
+    "FR3": {
+      "files": [
+        "src/renderer/pulse/scene.js",
+        "src/renderer/PulseView.jsx"
+      ],
+      "code": [
+        "glowDot",
+        "nameSprite",
+        "paintName",
+        "remember",
+        "releaseSprites",
+        "effectsLayer",
+        "stampEffects",
+        "drawFrame (sprites, lowFx)"
+      ],
+      "tests": [
+        "tests/renderer/pulseSprites.test.jsx",
+        "tests/renderer/PulseView.test.jsx: frees the sprite caches"
+      ]
+    },
+    "FR4": {
+      "files": [
+        "scripts/perf.mjs"
+      ],
+      "code": [
+        "QUIET",
+        "astrometrics-quiet"
+      ],
+      "tests": []
+    },
+    "FR4.1": {
+      "files": [
+        "scripts/perf-lib.mjs",
+        "scripts/perf.mjs"
+      ],
+      "code": [
+        "screenAndGpuCpu"
+      ],
+      "tests": [
+        "tests/main/perfLib.test.js"
+      ]
+    },
+    "FR5": {
+      "files": [
+        "src/renderer/PulseView.jsx",
+        "src/renderer/pulse/scene.js"
+      ],
+      "code": [
+        "IDLE_MS",
+        "tick",
+        "wakeRef"
+      ],
+      "tests": [
+        "tests/renderer/PulseView.test.jsx: stops the loop after IDLE_MS (FR5), picks up again on a new snapshot (FR5)"
+      ]
+    },
+    "NFR1": {
+      "files": [
+        "aidlc/spaces/default/intents/261207-astrometrics-profiling/construction/code-generation/cost-ranking.md"
+      ],
+      "code": [],
+      "tests": []
+    },
+    "NFR2": {
+      "files": [
+        "aidlc/spaces/default/intents/261207-astrometrics-profiling/construction/code-generation/cost-ranking.md"
+      ],
+      "code": [],
+      "tests": []
+    },
+    "NFR3": {
+      "files": [
+        "scripts/perf.mjs"
+      ],
+      "code": [
+        "measurePulse"
+      ],
+      "tests": []
+    },
+    "NFR4": {
+      "files": [],
+      "code": [],
+      "tests": [
+        "npx vitest run tests/ --coverage",
+        "eslint",
+        "prettier --check"
+      ]
+    }
+  },
+  "upstream_ids": [
+    "FR1.1",
+    "FR1.2",
+    "FR1.3",
+    "FR1.4",
+    "FR2",
+    "FR3",
+    "FR4.1",
+    "FR5",
+    "NFR1",
+    "NFR2",
+    "NFR3",
+    "NFR4"
+  ],
+  "coverage": [
+    {
+      "id": "FR1.1",
+      "status": "OK",
+      "target": "src/main/profileTrace.js"
+    },
+    {
+      "id": "FR1.2",
+      "status": "OK",
+      "target": "src/main/profileTrace.js"
+    },
+    {
+      "id": "FR1.3",
+      "status": "OK",
+      "target": "src/main/profileTrace.js"
+    },
+    {
+      "id": "FR1.4",
+      "status": "OK",
+      "target": "src/main/profileTrace.js"
+    },
+    {
+      "id": "FR2",
+      "status": "OK",
+      "target": "aidlc/spaces/default/intents/261207-astrometrics-profiling/construction/code-generation/cost-ranking.md"
+    },
+    {
+      "id": "FR3",
+      "status": "OK",
+      "target": "src/renderer/pulse/scene.js"
+    },
+    {
+      "id": "FR4.1",
+      "status": "OK",
+      "target": "scripts/perf-lib.mjs"
+    },
+    {
+      "id": "FR5",
+      "status": "OK",
+      "target": "src/renderer/PulseView.jsx"
+    },
+    {
+      "id": "NFR1",
+      "status": "OK",
+      "target": "scripts/perf.mjs"
+    },
+    {
+      "id": "NFR2",
+      "status": "OK",
+      "target": "aidlc/spaces/default/intents/261207-astrometrics-profiling/construction/code-generation/cost-ranking.md"
+    },
+    {
+      "id": "NFR3",
+      "status": "OK",
+      "target": "scripts/perf.mjs"
+    },
+    {
+      "id": "NFR4",
+      "status": "OK",
+      "target": "tests/renderer/pulseScene.test.jsx"
+    }
+  ]
+}

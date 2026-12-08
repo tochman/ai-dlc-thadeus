@@ -105,7 +105,10 @@ export default function App() {
   const [meta, setMeta] = useState({}); // projectId -> {showFeatures, intentCount, harness}, reported by ProjectView
   const [branch, setBranch] = useState(null);
   const [fullscreen, setFullscreen] = useState(false); // the window's real mode, from main (US-0404 FR1.2)
-  const [terminalCommand, setTerminalCommand] = useState(null); // {seq, action, projectId} from the Terminal menu
+  // US-0085 FR2.4: a queue, not one slot, so a command sent before the previous one ran is not lost.
+  // ponytail: keeps the last 20; more than 20 commands within one render would drop the oldest.
+  const [terminalCommands, setTerminalCommands] = useState([]); // [{seq, action, projectId, ...}]
+  const queueTerminal = (cmd) => setTerminalCommands((list) => [...list.slice(-19), { ...cmd, seq: (list.at(-1)?.seq ?? 0) + 1 }]);
   const [docs, setDocs] = useState(null); // {name, content} of the docs/README.md shown from Hjälp
   const [editRequest, setEditRequest] = useState(null); // {seq, projectId, rel}: "Redigera" in the docs dialog (US-1001)
   const [alertSettings, setAlertSettings] = useState({}); // {questionAlerts, replyAlerts, notificationSound} as saved (US-0505, US-0506 u5)
@@ -345,13 +348,11 @@ export default function App() {
   function answerInAgent(q) {
     closePopup();
     setActiveId(q.projectId);
-    setTerminalCommand((c) => ({ seq: (c?.seq ?? 0) + 1, action: 'agent', projectId: q.projectId }));
+    queueTerminal({ action: 'agent', projectId: q.projectId });
   }
   /** US-0213 FR3.2: a handoff choice goes to the event's own agent tab without switching views. Resolves { ok, reason? }. */
   function sendHandoff(event, choice, { onWaiting } = {}) {
-    return new Promise((reply) =>
-      setTerminalCommand((c) => ({ seq: (c?.seq ?? 0) + 1, action: 'handoff', projectId: event.projectId, event, choice, onWaiting, reply }))
-    );
+    return new Promise((reply) => queueTerminal({ action: 'handoff', projectId: event.projectId, event, choice, onWaiting, reply }));
   }
   function openParkedIntent(_event, intent) {
     const projectId = _event.projectId;
@@ -363,9 +364,7 @@ export default function App() {
   }
   /** The popup's answer: `text` goes to that project's agent tab without switching views. Resolves {ok, error}. */
   function sendAnswer(q, answer) {
-    return new Promise((reply) =>
-      setTerminalCommand((c) => ({ seq: (c?.seq ?? 0) + 1, action: 'answer', projectId: q.projectId, question: q, answer, reply }))
-    );
+    return new Promise((reply) => queueTerminal({ action: 'answer', projectId: q.projectId, question: q, answer, reply }));
   }
   async function saveAlertSettings(partial) {
     setAlertSettings((s) => ({ ...s, ...partial }));
@@ -442,10 +441,11 @@ export default function App() {
   // One view at a time. Features needs the feature docs (US-0901 FR1.1); a view not offered falls back to the default (R-01).
   const views = shownViews(active?.detection.views, showFeatures);
   // US-0418 FR1.1: Pulse watches every open project, whatever its framework, so it sits outside the views table.
-  const offers = (id) => (id === 'pulse' && active !== null) || views.includes(id);
+  // US-1503 FR7.1: so does Free flight; a project with "Neither" has it as its default view.
+  const offers = (id) => (['pulse', 'freeflight'].includes(id) && active !== null) || views.includes(id);
   const defaultView = active?.detection.defaultView ?? 'intents';
   const view = offers(activeUi.view) ? activeUi.view : defaultView;
-  const firstLabel = { intents: t('app.intents'), specs: t('app.specs') }[defaultView] ?? t('app.setup');
+  const firstLabel = { intents: t('app.intents'), specs: t('app.specs'), freeflight: t('app.freeflight') }[defaultView] ?? t('app.setup');
   // A project with no framework yet shows AI-DLC's views disabled, as before US-1401; a Spec Kit one does not show them.
   const armShows = (id) => offers(id) || framework === null;
   const viewLabel =
@@ -456,6 +456,7 @@ export default function App() {
       cost: t('app.cost'),
       velocity: t('app.velocity'),
       pulse: t('app.pulse'),
+      freeflight: t('app.freeflight'),
       github: t('app.github')
     }[view] ?? firstLabel;
 
@@ -488,13 +489,13 @@ export default function App() {
     setUiOf(projectId, { view: 'config', configSection: 'docs' });
   }
   function runTerminal(action) {
-    if (active) setTerminalCommand((c) => ({ seq: (c?.seq ?? 0) + 1, action, projectId: active.projectId }));
+    if (active) queueTerminal({ action, projectId: active.projectId });
   }
   /** US-0504 FR1.3, FR2.3: Settings closes so the person sees the command in the active project's shell tab and presses Enter. */
   function typeInActiveShell(text) {
     if (!active || !text) return;
     setSettingsView(false);
-    setTerminalCommand((c) => ({ seq: (c?.seq ?? 0) + 1, action: 'type', text, projectId: active.projectId }));
+    queueTerminal({ action: 'type', text, projectId: active.projectId });
   }
   /** The project's docs/README.md when it has one, else AI-DLC's web page (FR2.1 Hjälp, Q2). */
   async function openDocs() {
@@ -698,6 +699,11 @@ export default function App() {
             <ArmBlock current={!settingsView && view === 'pulse'} onClick={() => showView('pulse')} data-testid="arm-pulse">
               {t('app.pulse')}
             </ArmBlock>
+            {defaultView !== 'freeflight' && (
+              <ArmBlock current={!settingsView && view === 'freeflight'} onClick={() => showView('freeflight')} data-testid="arm-freeflight">
+                {t('app.freeflight')}
+              </ArmBlock>
+            )}
             {armShows('cost') && (
               <ArmBlock current={!settingsView && view === 'cost'} disabled={!offers('cost')} onClick={() => showView('cost')} data-testid="arm-cost">
                 {t('app.cost')}
@@ -814,14 +820,14 @@ export default function App() {
               <ProjectView
                 project={tab}
                 visible={!settingsView && tab.projectId === activeId}
-                view={tabUi.view}
+                view={ui[tab.projectId]?.view ?? tab.detection?.defaultView ?? tabUi.view} // US-1503 FR7.1: no chosen view opens the framework's own
                 section={tabUi.configSection}
                 aidlcTab={tabUi.aidlcTab}
                 teamSection={tabUi.teamSection}
                 featuresTab={tabUi.featuresTab}
                 onView={(v, extra) => setUiOf(tab.projectId, { view: v, ...extra })}
                 onMeta={reportMeta}
-                terminalCommand={terminalCommand}
+                terminalCommands={terminalCommands}
                 focusIntentRequest={focusIntentRequest}
                 editRequest={editRequest}
                 onOpenReply={openReply}

@@ -1,13 +1,15 @@
 // Loads AI-DLC data for one project root. All reads go through projectAccess.
 // A broken file only affects its own intent; the last good result is returned instead (NFR2, FR7.4).
-import { exists, listDir, newestMtime, readJsonSafe, readText } from './projectAccess.js';
+import { promises as fs } from 'node:fs';
+import { exists, listDir, newestMtime, readJsonSafe, readText, resolveInRoot } from './projectAccess.js';
 import { mergeIntents } from './parsers/intents.js';
 import { readIntentNames } from './intentNames.js';
 import { parseState } from './parsers/state.js';
 import { parseRuntimeGraph } from './parsers/runtimeGraph.js';
-import { mergeAudits, categoryOf } from './parsers/audit.js';
+import { categoryOf, mergeParsed, parseAudit, parseAuditFrom, splitFinished } from './parsers/audit.js';
+import { buildSpans } from './parsers/spans.js';
 import { mergePipeline } from './parsers/pipeline.js';
-import { unitStatuses } from './parsers/units.js';
+import { unitDetails, unitStatuses } from './parsers/units.js';
 import { pendingQuestions } from './questions.js';
 import { agentName, summarizeLedger } from './parsers/ledger.js';
 import { addTree, mergeIntentCosts, shardCosts } from './parsers/auditCost.js';
@@ -19,7 +21,7 @@ import { t } from '../shared/i18n.js';
 import { isArchived, isFinished } from '../shared/intentArchive.js';
 import { viewFields } from '../shared/frameworkViews.js';
 import { PROJECT_FILE, readProjectFile } from './projectFile.js';
-import { readReadings } from './tokenReadings.js';
+import { readReadings, tokenTotals } from './tokenReadings.js';
 import { overviewRework } from './rework.js'; // US-1301
 import { qualityOf } from './parsers/quality.js'; // US-1305
 
@@ -70,6 +72,7 @@ export async function foundFrameworks(root) {
 function pickFramework(found, read) {
   if (!read.ok && read.reason === 'missing') return { framework: null, source: 'ask' }; // no saved choice: the choice screen
   const saved = read.ok ? read.value.framework : null;
+  if (saved === 'none') return { framework: 'none', source: 'file' }; // US-1503 FR7: Neither needs no folder
   if (found[saved] === true) return { framework: saved, source: 'file' };
   if (found.aidlc) return { framework: 'aidlc', source: 'detected' };
   if (found.speckit) return { framework: 'speckit', source: 'detected' };
@@ -122,7 +125,7 @@ async function summarizeIntent(root, space, dirName) {
   const parked = parkedFromAudit(events);
   return {
     parked: parked.parked,
-    parkedStage: parked.stage,
+    parkedStage: state?.parkedStage ?? parked.stage, // US-0087 AC3: the state file's own field first
     parkedAt: parked.at,
     latestHarnessSwitch: latestHarnessSwitch(events), // US-0807 FR5: latest audit record is also the one-line status.
     stateScope: state?.scope ?? null,
@@ -154,9 +157,15 @@ export async function loadIntentList(root, space, onlyDirs) {
   const active = (await readTextOrNull(root, `${dir}/active-intent`))?.trim() ?? null;
   const names = await readIntentNames(root); // US-0508 FR1.6: read on every load, so a rename shows on the next reload
 
+  // US-0060 FR3.1: a folder with no row and no state file holds only git-ignored files; one stat per such folder.
+  const indexed = new Set(Array.isArray(index) ? index.map((e) => e?.dirName) : []);
+  const unindexed = diskDirs.filter((d) => !indexed.has(d));
+  const stated = await Promise.all(unindexed.map((d) => exists(root, `${dir}/${d}/aidlc-state.md`)));
+  const withState = new Set(unindexed.filter((_, i) => stated[i]));
+
   const summaries = new Map(prev?.summaries ?? []);
   const intents = await Promise.all(
-    mergeIntents(index, diskDirs, active, names).map(async (intent) => {
+    mergeIntents(index, diskDirs, active, names, withState).map(async (intent) => {
       let extra = summaries.get(intent.dirName);
       const reread = !extra || !Array.isArray(onlyDirs) || onlyDirs.includes(intent.dirName);
       if (reread && !intent.missingOnDisk) {
@@ -171,7 +180,9 @@ export async function loadIntentList(root, space, onlyDirs) {
       const row = { ...intent, ...extra, scope: extra?.stateScope ?? intent.scope ?? null };
       // US-0513 FR1.6, FR3.1: the one place that says archived, so every reader of `status` and `active` follows. An
       // archived intent is never active (also when active-intent still names it) and not parked while it is archived.
-      return isArchived(row) ? { ...row, status: 'archived', active: false, parked: false } : row;
+      // US-0087 AC4: a finished intent (also by its state file alone) is never parked; a leftover mark is dropped.
+      if (isArchived(row)) return { ...row, status: 'archived', active: false, parked: false };
+      return isFinished(row) ? { ...row, parked: false } : row;
     })
   );
   listCache.set(key, { index, summaries });
@@ -201,11 +212,69 @@ async function listArtifacts(root, base) {
   return [...groups].map(([dir, files]) => ({ dir, files }));
 }
 
+// US-0428: parsed audit shards per project root, intent folder and file name, so a cost refresh parses only what was
+// appended since the last one. One entry per shard; dropped when the shard disappears or the project closes.
+// ponytail: "only grew" is judged by size; a shard rewritten to a larger size with a changed start would be misread
+// until it changes again. AI-DLC only appends, and a shrink or same-size change re-parses fully.
+const auditCache = new Map();
+
+/** US-0428: drops a project's parsed audit shards (on project close). */
+export function clearAuditCache(root) {
+  auditCache.delete(root);
+}
+
+async function readRange(abs, from, to) {
+  const fh = await fs.open(abs, 'r');
+  try {
+    const buf = Buffer.alloc(to - from);
+    const { bytesRead } = await fh.read(buf, 0, buf.length, from);
+    return buf.toString('utf8', 0, bytesRead);
+  } finally {
+    await fh.close();
+  }
+}
+
+/** One shard's parsed events (parseAudit's shape), from the cache when it did not change, its tail when it grew. */
+async function cachedShard(root, base, name, files) {
+  const rel = `${base}/audit/${name}`;
+  try {
+    const abs = await resolveInRoot(root, rel);
+    const { mtimeMs, size } = await fs.stat(abs);
+    const old = files.get(name);
+    if (old && old.mtimeMs === mtimeMs && old.size === size) return old.events;
+    let done, cutByte, tail;
+    if (old && size > old.size) {
+      tail = await readRange(abs, old.cutByte, size);
+      ({ done, cutByte } = old);
+    } else {
+      tail = await fs.readFile(abs, 'utf8');
+      done = [];
+      cutByte = 0;
+    }
+    const parts = splitFinished(tail);
+    done = done.concat(parseAuditFrom(parts.head, name, done.length));
+    cutByte += Buffer.byteLength(parts.head);
+    const events = done.concat(parseAuditFrom(parts.tail, name, done.length));
+    files.set(name, { mtimeMs, size, done, cutByte, events });
+    return events;
+  } catch (err) {
+    files.delete(name);
+    console.warn(`[audit cache] ${rel}: ${err.message}; parsed in full`);
+    return parseAudit(await readText(root, rel), name);
+  }
+}
+
 /** An intent's audit events in time order with their category; a missing audit folder gives []. */
 export async function loadAuditEvents(root, base) {
-  const files = (await listDir(root, `${base}/audit`)).filter((e) => !e.isDir && e.name.endsWith('.md'));
-  const texts = await Promise.all(files.map(async (f) => ({ source: f.name, text: await readText(root, `${base}/audit/${f.name}`) })));
-  return mergeAudits(texts).map((e) => ({ ...e, category: categoryOf(e.event, e.title) }));
+  const names = (await listDir(root, `${base}/audit`)).filter((e) => !e.isDir && e.name.endsWith('.md')).map((e) => e.name);
+  if (!auditCache.has(root)) auditCache.set(root, new Map());
+  const intents = auditCache.get(root);
+  if (!intents.has(base)) intents.set(base, new Map());
+  const files = intents.get(base);
+  for (const name of files.keys()) if (!names.includes(name)) files.delete(name);
+  if (!names.length) intents.delete(base);
+  const lists = await Promise.all(names.map((name) => cachedShard(root, base, name, files)));
+  return mergeParsed(lists).map((e) => ({ ...e, category: categoryOf(e.event, e.title) }));
 }
 
 /**
@@ -217,23 +286,12 @@ export async function loadAuditEvents(root, base) {
  * @returns {Array<{agent: string, name: string, startedMs: number, stage: string|null}>}
  */
 export function workingAgents(events) {
-  // ponytail: one open dispatch per agent type and stage, so parallel same-type agents in one stage show as one; Unit builds have their own rows.
-  let open = []; // dispatches not yet completed, oldest first
-  let stage = null;
-  for (const e of events) {
-    if (e.category === 'stage' && e.fields?.Stage) stage = e.fields.Stage;
-    if (e.event === 'STAGE_COMPLETED') open = open.filter((d) => d.stage !== e.fields?.Stage);
-    const agent = e.fields?.['Agent Type'];
-    if (!agent || agent === 'unknown') continue;
-    if (e.event === 'SUBAGENT_DISPATCHED') {
-      open = open.filter((d) => d.agent !== agent || d.stage !== stage);
-      open.push({ agent, name: agentName(agent), startedMs: e.timeMs, stage });
-    } else if (e.event === 'SUBAGENT_COMPLETED') {
-      const i = open.findIndex((d) => d.agent === agent);
-      if (i !== -1) open.splice(i, 1);
-    }
-  }
-  return open.sort((a, b) => b.startedMs - a.startedMs);
+  // Rewritten on top of buildSpans (US-0304 FR2): open agent spans, newest first.
+  const spans = buildSpans(events);
+  return spans
+    .filter((s) => s.kind === 'agent' && s.open)
+    .map((s) => ({ agent: s.agent, name: agentName(s.agent), startedMs: s.startMs, stage: s.stage }))
+    .sort((a, b) => b.startedMs - a.startedMs);
 }
 
 /** How many agents run now: the entries of AI-DLC's inflight file, 0 when it is missing or broken. */
@@ -315,6 +373,10 @@ async function buildDetail(root, space, dirName, prev) {
   }
   const directiveRes = await readJsonSafe(root, `${base}/.aidlc-engine/active-directive.json`);
   const events = await loadAuditEvents(root, base);
+  const files = await listArtifacts(root, base);
+  const spans = buildSpans(events);
+  // US-0306 FR1, FR3, FR4: per-unit details for the live unit graph; no readings means no cost, never an error.
+  const unitInfo = graph?.boltDag ? unitDetails(graph.boltDag, events, spans, files, await readReadings(root, dirName).catch(() => [])) : null;
 
   return {
     dirName,
@@ -325,18 +387,26 @@ async function buildDetail(root, space, dirName, prev) {
     pipeline: mergePipeline(state, graph),
     events,
     units: graph?.boltDag ? unitStatuses(graph.boltDag, events) : null,
+    unitInfo,
     directive: directiveRes.ok ? directiveRes.value : (prev?.directive ?? null),
-    files: await listArtifacts(root, base),
-    warnings
+    files,
+    warnings,
+    spans
   };
 }
 
 /**
  * Reads AI-DLC's usage ledger (read-only, root-confined). Never throws: a missing or broken
  * ledger only hides the cost views (FR1.5, NFR3); a half-written one keeps the last good value (FR5.3).
- * @returns {Promise<{available: true, ledger: object, stale?: boolean, warning?: string} | {available: false, reason: string}>}
+ * US-1503 FR4.2: `tokens` adds the token logs' totals (`tokenTotals`), the free sessions' among them.
+ * ponytail: reads every token log on each call; cache by folder mtime if a project keeps hundreds.
+ * @returns {Promise<({available: true, ledger: object, stale?: boolean, warning?: string} | {available: false, reason: string}) & {tokens: object}>}
  */
 export async function loadCost(root) {
+  return { ...(await loadLedger(root)), tokens: await tokenTotals(root) };
+}
+
+async function loadLedger(root) {
   const res = await readJsonSafe(root, LEDGER_PATH);
   const valid = res.ok && res.value && typeof res.value === 'object' && !Array.isArray(res.value);
   if (valid) {

@@ -45,6 +45,7 @@
   --steel-mid: #2f6f9f; /* cache write 5 m in the token detail (US-0208) */
   --steel-text: #7cc0ea;
   --steel-light: #a9d6f2;
+  --waterfall-wait: var(--coral);
   --steel-meta: #a9b9cf; /* meta text on --steel-deep */
   --coral: #ee6c56;
   --coral-soft: #f2a389;
@@ -55,6 +56,7 @@
   --muted: #9aa3b8;
   --on-light: #000000;
   --alert: #ff3b3b; /* glowing red for a question left unanswered (US-0505 FR2.5); AA on --bg and with --on-light */
+  --go: #6fd08c; /* LCARS green for a stage the composer added (US-0907 FR3.1) */
 
   /* The same tokens with alpha, for glows, the light sweep and the dialog backdrop. */
   --steel-a0: rgba(79, 163, 217, 0);
@@ -376,14 +378,14 @@ button.lcars-chip:hover { border-color: var(--steel-text); color: var(--steel-li
 .lcars-dots { display: inline-flex; gap: var(--gap); align-items: center; flex-wrap: wrap; }
 .lcars-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
 .lcars-dot--done { background: var(--slate-5); }
-.lcars-dot--current { background: var(--steel); animation: lcars-dot 2.4s ease-in-out infinite; }
+.lcars-dot--current { background: var(--steel); }
 .lcars-dot--attn { background: var(--coral); }
 .lcars-dot--todo { border: 1px solid var(--slate-4); }
 .lcars-dot--skip { border: 1px dashed var(--slate-2); }
 .lcars-dots--sm { gap: 3px; }
 .lcars-dots--sm .lcars-dot { width: 6px; height: 6px; }
 .lcars-dots--sm .lcars-dot--todo { border-color: var(--slate-3); }
-.lcars-live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--steel); animation: lcars-dot 2.4s ease-in-out infinite; }
+.lcars-live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--steel); }
 
 /* Hairlines: 2 px, in groups, always aria-hidden (FR2.4). */
 .lcars-hairlines { display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; }
@@ -691,8 +693,19 @@ button.lcars-nb:hover:not(:disabled), a.lcars-nb:hover { filter: brightness(1.15
 .lcars-kv dd.is-mono { font-family: var(--font-mono); font-size: 13px; letter-spacing: 0; }
 
 /* Effects. Static versions under Dämpad and Av follow at the end of the file. */
-.is-breathing { animation: lcars-breathe 2.4s ease-in-out infinite; }
-.is-attn { animation: lcars-attn 1.6s ease-in-out infinite; }
+/* US-0071 FR1: an endless glow fades a fixed peak shadow on ::after. Opacity runs on the compositor; an animated
+   box-shadow repaints every frame and dropped frames on a slow Mac. The element keeps the resting shadow. */
+.is-breathing, .is-attn, .lcars-dot--current, .lcars-live-dot, .update-dialog-run, .question-popup.is-overdue .question-popup-head { position: relative; }
+.is-breathing, :root[data-motion='full'] .update-dialog-run { box-shadow: inset 0 0 0 1px var(--steel-a55), 0 0 8px var(--steel-a25); }
+.is-breathing::after, .is-attn::after, .lcars-dot--current::after, .lcars-live-dot::after,
+:root[data-motion='full'] .update-dialog-run::after, .question-popup.is-overdue .question-popup-head::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; animation: lcars-pulse 2.4s ease-in-out infinite;
+}
+.is-breathing::after, :root[data-motion='full'] .update-dialog-run::after { box-shadow: inset 0 0 0 1px var(--steel-text-a95), 0 0 22px var(--steel-a60); }
+:root[data-motion='full'] .update-dialog-run::after { animation-duration: 1.4s; }
+.is-attn::after { box-shadow: 0 0 0 2px var(--coral-a90), 0 0 18px var(--coral-a45); animation-duration: 1.6s; }
+.lcars-dot--current::after, .lcars-live-dot::after { box-shadow: 0 0 0 4px var(--steel-a25); }
+.question-popup.is-overdue .question-popup-head::after { box-shadow: 0 0 0 2px var(--alert-a90), 0 0 24px var(--alert-a45); animation-duration: 1.2s; animation-delay: 1.2s; }
 
 /* ---------- App shell: outer frame (FR2.1) ---------- */
 .app {
@@ -1338,6 +1351,13 @@ button.lcars-nb:hover:not(:disabled), a.lcars-nb:hover { filter: brightness(1.15
 .cat-unit { --cat: var(--slate-3); }
 .cat-error { --cat: var(--coral); } .cat-error .cat-tag { color: var(--coral); }
 .cat-guard .cat-tag, .cat-other .cat-tag { color: var(--muted); }
+/* US-0307 FR2, FR4: the lens switch, Compact group rows and the Full gutter on grouped events. */
+.timeline-lenses { display: inline-flex; gap: var(--gap); }
+.event.group { --cat: var(--coral-soft); }
+.group-row .event-title { color: var(--text); }
+.group-events { list-style: none; margin: 0; padding: 4px 0 4px var(--gap); background: var(--slate-2); display: flex; flex-direction: column; gap: 2px; }
+.group-events .event { position: static; }
+.event.in-group .event-row { box-shadow: inset 4px 0 0 var(--steel); }
 .event.is-new { --cat: var(--steel); }
 .event.is-new .event-row {
   background-image: linear-gradient(90deg, transparent 0, var(--steel-text-a35) 50%, transparent 100%);
@@ -1358,6 +1378,36 @@ button.lcars-nb:hover:not(:disabled), a.lcars-nb:hover { filter: brightness(1.15
 .dag-meta { fill: var(--muted); font: 400 12px var(--font-head); letter-spacing: 0.04em; text-transform: uppercase; }
 .dag-node.unit-done .dag-name, .dag-node.unit-done .dag-meta, .dag-node.unit-running .dag-name, .dag-node.unit-running .dag-meta { fill: var(--on-light); }
 .dag-node.unit-running .dag-name { font-weight: 600; }
+.dag-node { cursor: pointer; outline: none; }
+.dag-node:focus-visible rect, .dag-node.is-open rect { stroke: var(--amber); stroke-width: 3; }
+/* US-0306 FR1.3: a unit at its gate waits on the person: a coral frame. FR1.4: failed is coral filled. */
+.dag-node.unit-gate rect { fill: var(--slate-1); stroke: var(--coral); stroke-width: 3; }
+.dag-node.unit-failed rect { fill: var(--coral); stroke: none; }
+.dag-node.unit-failed .dag-name, .dag-node.unit-failed .dag-meta { fill: var(--on-light); }
+/* US-0306 FR2.1: a one-time light running along the edge when work is handed on. */
+.dag-edge-pulse { stroke: var(--steel); stroke-width: 2.5; stroke-dasharray: 12 8; animation: dag-edge-pulse 1.2s ease-out 1; }
+@keyframes dag-edge-pulse { from { stroke-dashoffset: 60; } to { stroke-dashoffset: 0; } }
+.dag-rework path { fill: none; stroke: var(--coral); stroke-width: 1.5; }
+.dag-rework-count { fill: var(--coral); font: 600 13px var(--font-head); }
+.dag-svg { display: block; touch-action: none; cursor: grab; }
+.dag-tools { display: flex; gap: var(--gap, 4px); margin-bottom: 8px; }
+.dag-tools button { padding: 2px 14px; border: 0; border-radius: 0 999px 999px 0; background: var(--slate-3); color: var(--on-light); font: 400 13px var(--font-head); letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; }
+.dag-tools button:first-child { border-radius: 999px 0 0 999px; }
+.dag-tools button:hover, .dag-tools button:focus-visible { background: var(--steel); }
+.dag-stage { position: relative; }
+/* US-0306 FR5.2: the minimap in the bottom right corner, the visible area as an amber frame. */
+.dag-minimap { position: absolute; right: 8px; bottom: 8px; width: 160px; height: 90px; background: var(--slate-1); border-left: 6px solid var(--slate-3); pointer-events: none; }
+.dag-minimap-node { fill: var(--slate-4); }
+.dag-minimap-view { fill: none; stroke: var(--steel-light); stroke-width: 12; }
+/* US-0306 FR4: the side panel, an LCARS card with a steel elbow on its left. */
+.bolt-dag:has(.dag-panel) { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; align-items: start; }
+.bolt-dag:has(.dag-panel) .dag-tools { grid-column: 1 / -1; }
+.dag-panel { padding: 8px 12px; background: var(--slate-1); border-left: 12px solid var(--steel); border-top-left-radius: 18px; }
+.dag-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.dag-panel h3 { margin: 0; font: 400 18px var(--font-head); letter-spacing: 0.02em; }
+.dag-panel h4 { margin: 10px 0 2px; color: var(--text-2); font: 400 12px var(--font-head); letter-spacing: 0.04em; text-transform: uppercase; }
+.dag-panel ul { list-style: none; margin: 0; padding: 0; }
+.dag-panel p { margin: 0; }
 
 /* Artifact reader: file tree and Markdown. Prose uses a reading font; the frame keeps Antonio. */
 .artifact-reader { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -1562,6 +1612,9 @@ a.md-link:hover { color: var(--steel-light); }
 .setup-done { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; border-left: var(--gap) solid var(--slate-5); flex-shrink: 0; }
 
 .features-view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: auto; }
+/* US-1507 FR2: Free flight fills only its own area, laid out like the intents view; drawer and detail scroll on their own. */
+.free-flight-view { flex: 1; min-height: 0; display: flex; gap: 16px; overflow: auto; }
+.free-flight-view > .content { overflow-y: auto; }
 .features-view > .project-body { flex: 1; min-height: 0; }
 .features-intro { margin: 0; font-size: 14px; }
 .features-epic { display: flex; flex-direction: column; gap: 12px; }
@@ -1726,7 +1779,6 @@ dialog.lcars-dlg::backdrop { background: var(--backdrop); }
 .update-dialog-err code { display: block; margin-top: 6px; padding: 8px 10px; background: var(--slate-1); border-left: var(--gap) solid var(--slate-4); white-space: pre-wrap; }
 .update-dialog .lcars-segmeter { height: 16px; }
 .update-dialog input[type='password'] { flex: 1 1 200px; max-width: 280px; border-left-color: var(--slate-4); }
-:root[data-motion='full'] .update-dialog-run { animation: lcars-breathe 1.4s ease-in-out infinite; }
 
 /* US-0417: Configuration in the round frame. The sections inside lose their card: each one's head is a section heading
    (the first is already the frame's title), fields are dark bars, actions are pills, choices are square blocks, tables
@@ -1851,7 +1903,7 @@ dialog.lcars-dlg::backdrop { background: var(--backdrop); }
 .question-popup-foot { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--slate-2); }
 .question-popup-pager, .question-popup-actions { display: flex; gap: 10px; align-items: center; color: var(--text-2); }
 .question-popup.is-overdue { border-left-color: var(--alert); border-top-color: var(--alert); border-bottom-color: var(--coral); }
-.question-popup.is-overdue .question-popup-head { background: var(--alert); animation: lcars-alert 1.2s ease-in-out 1.2s infinite; }
+.question-popup.is-overdue .question-popup-head { background: var(--alert); }
 .question-popup.is-overdue .question-popup-choice { border-left-color: var(--alert); }
 .lcars-radio-group .lcars-block:has(input:focus-visible) { outline: 2px solid var(--amber); outline-offset: 2px; }
 
@@ -2050,19 +2102,7 @@ button.tool-row-path:hover { color: var(--steel-text); }
 
 /* ---------- Motion (FR4.1–FR4.4, NFR2): only opacity, filter, box-shadow and transform animate; the
    sweep moves a background image. Never more than 3 flashes per second. ---------- */
-@keyframes lcars-breathe {
-  /* The 1px ring is inset so a busy block keeps its edges aligned with its neighbours; only the soft glow spreads. */
-  0%, 100% { box-shadow: inset 0 0 0 1px var(--steel-a55), 0 0 8px var(--steel-a25); }
-  50% { box-shadow: inset 0 0 0 1px var(--steel-text-a95), 0 0 22px var(--steel-a60); }
-}
-@keyframes lcars-attn {
-  0%, 100% { box-shadow: 0 0 0 0 var(--coral-a0); }
-  50% { box-shadow: 0 0 0 2px var(--coral-a90), 0 0 18px var(--coral-a45); }
-}
-@keyframes lcars-dot {
-  0%, 100% { box-shadow: 0 0 0 0 var(--steel-a0); }
-  50% { box-shadow: 0 0 0 4px var(--steel-a25); }
-}
+@keyframes lcars-pulse { 50% { opacity: 1; } } /* US-0071 */
 @keyframes lcars-sweep { from { background-position: -240px 0; } to { background-position: 1400px 0; } }
 @keyframes lcars-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes lcars-appear { from { opacity: 0; } to { opacity: 1; } }
@@ -2070,10 +2110,6 @@ button.tool-row-path:hover { color: var(--steel-text); }
 @keyframes lcars-glow {
   0%, 100% { filter: drop-shadow(0 0 0 var(--amber-a0)); }
   50% { filter: drop-shadow(0 0 18px var(--amber-a45)); }
-}
-@keyframes lcars-alert {
-  0%, 100% { box-shadow: 0 0 0 0 var(--alert-a0); }
-  50% { box-shadow: 0 0 0 2px var(--alert-a90), 0 0 24px var(--alert-a45); }
 }
 @keyframes lcars-glow-steel {
   0%, 100% { filter: drop-shadow(0 0 0 var(--steel-a0)); }
@@ -2118,6 +2154,8 @@ button.tool-row-path:hover { color: var(--steel-text); }
    data-motion from the saved choice, or Dämpad under prefers-reduced-motion (FR4.2). */
 :root[data-motion='reduced'] *, :root[data-motion='reduced'] *::before, :root[data-motion='reduced'] *::after { animation: none !important; }
 :root[data-motion='off'] *, :root[data-motion='off'] *::before, :root[data-motion='off'] *::after { animation: none !important; transition: none !important; }
+/* US-0429 FR2.1: paused, not removed, while the window is hidden or minimised (pauseWhenHidden.js); they go on where they were */
+:root[data-hidden] *, :root[data-hidden] *::before, :root[data-hidden] *::after { animation-play-state: paused !important; }
 :root:is([data-motion='reduced'], [data-motion='off']) .is-breathing { box-shadow: inset 0 0 0 1px var(--steel-a55), 0 0 12px var(--steel-a25); }
 :root:is([data-motion='reduced'], [data-motion='off']) .is-attn { box-shadow: 0 0 0 2px var(--coral-a90); }
 :root:is([data-motion='reduced'], [data-motion='off']) .update-dialog-run { box-shadow: inset 0 0 0 1px var(--steel-a55), 0 0 12px var(--steel-a25); } /* US-0050 item 11 */
@@ -2125,6 +2163,7 @@ button.tool-row-path:hover { color: var(--steel-text); }
 :root:is([data-motion='reduced'], [data-motion='off']) .lcars-live-dot { box-shadow: 0 0 0 3px var(--steel-a25); }
 :root:is([data-motion='reduced'], [data-motion='off']) .splash-mark { filter: drop-shadow(0 0 12px var(--amber-a45)); }
 :root:is([data-motion='reduced'], [data-motion='off']) .dag-node.unit-running { filter: drop-shadow(0 0 6px var(--steel-a60)); }
+:root:is([data-motion='reduced'], [data-motion='off']) .dag-edge-pulse { stroke-dasharray: none; } /* US-0306 FR2.2: lit, not moving */
 /* An unanswered question: Full pulses, Dämpad glows statically, Av is red without glow (US-0505 FR2.5). */
 :root[data-motion='reduced'] .question-popup.is-overdue .question-popup-head { box-shadow: 0 0 0 2px var(--alert-a90), 0 0 16px var(--alert-a45); }
 .settings-frame .settings-group { border-top: 0; padding-top: 0; } /* the frame's bar already heads it (US-0012) */
@@ -2154,28 +2193,32 @@ button.tool-row-path:hover { color: var(--steel-text); }
 .pulse-back { flex: none; min-width: 96px; height: 32px; padding: 0 18px 3px; border: 0; border-radius: 16px 0 0 16px; background: var(--steel-deep); color: var(--text); font-family: var(--font-head); font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase; }
 .pulse-back:hover { background: var(--steel); color: var(--bg); }
 .pulse-chips { align-items: center; }
-.pulse-controls { display: flex; justify-content: flex-end; margin: 4px 0 8px; }
+/* US-0073: the focus select lies over the stage's top-right corner, so the canvas reaches up to the frame line.
+   US-0425 FR8: the zoom pills stack under the select in the same column, so a taller select never covers them. */
+.pulse-controls { position: absolute; top: 8px; right: 8px; z-index: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .pulse-controls .field { display: flex; align-items: center; gap: 10px; margin: 0; }
 .pulse-controls .field-label { color: var(--steel-text); font: 12px var(--font-head); letter-spacing: 0.08em; text-transform: uppercase; }
 .pulse-controls .lcars-select { min-width: 220px; }
-.pulse-harness-legend { display: flex; flex-wrap: nowrap; gap: 8px; margin: 10px 0 0; overflow: hidden; } /* US-0063 FR7: one line, so a narrow window keeps the ring's size */
-.pulse-harness { flex: none; }
-.pulse-harness { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px 4px 4px; border-left: 3px solid var(--steel); background: var(--slate-2); color: var(--text); font: 11px var(--font-head); letter-spacing: 0.05em; text-transform: uppercase; }
-.pulse-harness i { min-width: 32px; padding: 3px 4px; background: var(--steel-deep); color: var(--steel-light); font-style: normal; text-align: center; }
-.pulse-harness--claude { border-color: var(--slate-5); }
-.pulse-harness--claude i { background: var(--slate-5); color: var(--bg); }
-.pulse-harness--opencode { border-color: var(--steel); }
-.pulse-harness--opencode i { background: var(--steel); color: var(--bg); }
-.pulse-harness--codex { border-color: var(--coral); }
-.pulse-harness--codex i { background: var(--coral); color: var(--bg); }
-.pulse-harness--kiro { border-color: var(--slate-4); }
-.pulse-harness--kiro i { background: var(--slate-4); color: var(--bg); }
-.pulse-harness--cursor { border-color: var(--coral-soft); }
-.pulse-harness--cursor i { background: var(--coral-soft); color: var(--bg); }
-.pulse-harness--copilot { border-color: var(--slate-5); }
-.pulse-harness--copilot i { background: var(--slate-5); color: var(--bg); }
-.pulse-harness--unknown { border-color: var(--slate-4); }
-.pulse-harness--unknown i { background: var(--slate-4); color: var(--bg); }
+/* US-0424 FR3.1: the legend, the bars and the key are LCARS arm blocks in the elbow, under the readouts, like .lcars-dblk:
+   a slate fill, a 4 px colour strip and the title on the block's top-left. No stage overlay, so the ring keeps the whole stage. */
+.pulse-hud { position: relative; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding: 4px 8px 6px 14px; background: var(--slate-2); color: var(--text-2); font: 11px var(--font-head); letter-spacing: 0.05em; text-transform: uppercase; text-align: right; }
+.pulse-hud::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; }
+.pulse-hud--tools::before { background: var(--coral-soft); }
+.pulse-hud--activity::before { background: var(--steel-text); }
+.pulse-hud-title { align-self: flex-start; font-size: 12px; letter-spacing: 0.06em; }
+.pulse-hud--tools .pulse-hud-title { color: var(--coral-soft); }
+.pulse-hud--activity .pulse-hud-title { color: var(--steel-text); }
+.pulse-hud ul { display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.pulse-harness { display: flex; gap: 8px; color: var(--slate-5); }
+.pulse-harness i { min-width: 28px; font-style: normal; color: var(--slate-4); }
+.pulse-harness--claude i, .pulse-harness--copilot i { color: var(--slate-5); }
+.pulse-harness--opencode i { color: var(--steel); }
+.pulse-harness--codex i { color: var(--coral); }
+.pulse-harness--cursor i { color: var(--coral-soft); }
+.pulse-hud--activity .pulse-bars { width: 100%; height: 28px; margin: 0; }
+.pulse-hud-key { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 10px; color: var(--muted); }
+/* US-0423 FR7, US-0424 FR3.2: a narrow stage shows tags only; the names stay for screen readers and in the title. */
+.pulse-hud--compact .pulse-hud-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* US-0419: the quiet ring gets an LCARS standby panel. US-0063 FR5: it sits in the stage's top-left corner, clear of the ring. */
 .pulse-stage { position: relative; }
 .pulse-empty { position: absolute; left: 12px; top: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: min(300px, calc(100% - 24px)); padding: 12px 16px 14px; background: color-mix(in srgb, var(--slate-2) 94%, transparent); border-left: 4px solid var(--steel-deep); box-shadow: 0 12px 36px var(--bg); }
@@ -2184,15 +2227,10 @@ button.tool-row-path:hover { color: var(--steel-text); }
 .pulse-empty-title { margin: 2px 0 0; font-family: var(--font-head); font-size: 18px; letter-spacing: 0.04em; color: var(--steel-light); }
 .pulse-empty-text { margin: 0; color: var(--text-2); }
 .pulse-empty-hint { margin: 0; font-size: 13px; color: var(--muted); }
-/* US-0419: the fifteen-minute bars are a footer strip, with the action colours named. US-0063 FR6: it lies over the stage's bottom. */
-.pulse-foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 8px 12px 8px 10px; background: var(--slate-2); border-left: 4px solid var(--steel-deep); }
-.pulse-foot-label { flex: none; padding-left: 10px; font-family: var(--font-head); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--steel-text); }
-.pulse-foot .pulse-bars { flex: 1 1 220px; min-width: 0; margin: 0; }
-.pulse-legend { flex: none; display: flex; align-items: center; gap: 12px; font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
-.pulse-key { display: inline-block; width: 9px; height: 9px; margin-right: 5px; vertical-align: middle; }
-.pulse-key--read { background: var(--steel-text); }
-.pulse-key--write { background: var(--text); }
-.pulse-key--delete { background: var(--coral); }
+.pulse-key { display: inline-block; width: 8px; height: 8px; margin-right: 5px; vertical-align: middle; border: 1px solid; box-sizing: border-box; }
+.pulse-key--read { border-color: var(--steel-text); }
+.pulse-key--write { border-color: var(--amber); } /* US-0426 glow pass: writes glow amber, like the tendrils */
+.pulse-key--delete { border-color: var(--coral); }
 .pulse-view .lcars-df-in { --df-top: 104px; min-height: 420px; }
 /* US-0063 FR10: a short window gets the narrow frame's layout (the arm as a row above the stage), so the frame never
    grows past the foot bar. Mirrors the @container (max-width: 560px) rules above. */
@@ -2200,14 +2238,19 @@ button.tool-row-path:hover { color: var(--steel-text); }
 .pulse-view--short .lcars-df-corner, .pulse-view--short .lcars-df-low, .pulse-view--short .lcars-df-hl-left, .pulse-view--short .lcars-df-hl-in { display: none; }
 .pulse-view--short .lcars-df-top, .pulse-view--short .lcars-df-hl-o, .pulse-view--short .lcars-df-hl-i, .pulse-view--short .lcars-df-bot { left: 0; }
 .pulse-view--short .lcars-df-arm { float: none; width: auto; display: flex; flex-wrap: wrap; margin: 0 0 16px; }
-.pulse-view--short .lcars-df-arm .lcars-dblk { flex: 1 1 110px; min-height: 48px; }
+.pulse-view--short .lcars-df-arm .lcars-dblk, .pulse-view--short .lcars-df-arm .pulse-hud { flex: 1 1 110px; min-height: 48px; }
 .pulse-view--short .lcars-df-arm-close { display: none; }
 @media (max-width: 1400px) { .pulse-view .lcars-df-top .lcars-seg-lab, .pulse-view .lcars-df-top .lcars-seg-lab + .lcars-sseg { display: none; } }
 .pulse-stage { height: 62vh; min-height: 160px; } /* PulseView sets the height to fit the view */
-.pulse-canvas { display: block; width: 100%; height: 100%; background: var(--bg); cursor: crosshair; }
+.pulse-canvas { display: block; width: 100%; height: 100%; cursor: crosshair; } /* US-0426: no background, so the LCARS elbow it overlaps stays whole */
+.pulse-canvas.is-pannable { cursor: grab; } /* US-0421 FR1.3 */
+.pulse-canvas.is-pannable:active { cursor: grabbing; }
+.pulse-zoom { display: flex; gap: 4px; align-items: center; } /* US-0421 FR1.2, US-0425 FR8: placed by .pulse-controls */
+.pulse-zoom-btn { min-width: 40px; justify-content: center; }
+.pulse-zoom-level { min-width: 64px; padding: 4px 8px; background: var(--bg); color: var(--steel-text); font-variant-numeric: tabular-nums; text-align: right; }
 .pulse-bars { display: block; }
 .pulse-bars rect.is-read { fill: var(--steel-text); }
-.pulse-bars rect.is-write { fill: var(--text); }
+.pulse-bars rect.is-write { fill: var(--amber); }
 .pulse-bars rect.is-delete { fill: var(--coral); }
 .velocity-chart-average { fill: none; stroke: var(--white); stroke-width: 1.5; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; } /* US-0417: coral is alert only */
 .velocity-legend { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
@@ -2217,6 +2260,9 @@ button.tool-row-path:hover { color: var(--steel-text); }
 .velocity-key--average { height: 2px; background: var(--white); }
 .velocity-sources { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .velocity-sources code { overflow-wrap: anywhere; }
+/* US-1307 FR5: team insights reuse the Week | Month pill row and cost table; Good patterns is a steel-edged panel. */
+.velocity-team { display: flex; flex-direction: column; gap: 8px; }
+.velocity-patterns { display: flex; flex-direction: column; gap: 4px; padding-left: 10px; border-left: 6px solid var(--steel); border-radius: 0 0 0 8px; }
 /* US-1203: the Review tab: readout rows with a state strip at the left edge, the action pill at the right. */
 .story-comments { display: flex; flex-direction: column; gap: 10px; }
 .review-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -2296,4 +2342,34 @@ a.lcars-pill { text-decoration: none; }
 .plan-designer-hook-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--gap-m); align-items: end; margin-top: var(--gap-m); }
 .plan-designer-preview pre { max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 720px) { .plan-designer-layout { grid-template-columns: 1fr; } .plan-designer-stage { flex-wrap: wrap; } }
+/* US-0907 FR1, FR3.1, FR4.1, NFR1: command bar, Before/After marking (also named by text tags via the toggle), dashed stages awaiting RECOMPOSED. */
+.plan-designer-command { display: flex; flex-direction: column; gap: var(--gap); margin-bottom: var(--gap-m); }
+.plan-designer-stage.mark-added { border-left-color: var(--go); }
+.plan-designer-stage.mark-removed { border-left-color: var(--alert); }
+.plan-designer-stage.mark-changed { border-left-color: var(--amber); }
+.plan-designer.is-animated .plan-designer-stage[class*='mark-'] { animation: plan-designer-arrive .4s ease-out; }
+.plan-designer-stage.is-skipped { border: 2px dashed var(--coral); border-left-width: 6px; }
+@keyframes plan-designer-arrive { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .plan-designer *, .plan-designer *::before, .plan-designer *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+/* US-0310 FR6: open bars grow smoothly, unless the person asked for less motion. */
+@media (prefers-reduced-motion: no-preference) { .waterfall [data-testid='waterfall-bar'] { transition: width 0.2s ease; } }
+/* US-0308 FR1-FR7: Bridge replay. Scrubber with marker ticks, controls, readouts, stage cards and the question ghost. */
+.replay { display: flex; flex-direction: column; gap: var(--gap-m); }
+.replay-track { position: relative; padding: var(--gap) 0; }
+.replay-scrubber { width: 100%; accent-color: var(--steel); }
+.replay-scrubber:focus-visible { outline: 2px solid var(--steel-light); outline-offset: 2px; }
+.replay-marker { position: absolute; top: 0; width: 2px; height: 8px; background: var(--slate-5); pointer-events: none; transform: translateX(-1px); }
+.replay-marker--gate { background: var(--waterfall-wait); }
+.replay-marker--question { background: var(--steel-light); }
+.replay-marker--park { background: var(--slate-3); }
+.replay-controls, .replay-speeds, .replay-readouts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); }
+.replay .lcars-pill[aria-pressed='true'] { background: var(--steel); color: var(--slate-1); }
+.replay-stages { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--gap); margin: 0; padding: 0; list-style: none; }
+.replay-stage { display: flex; justify-content: space-between; gap: var(--gap); padding: var(--gap); background: var(--slate-1); border-left: 6px solid var(--slate-3); }
+.replay-stage--in-progress { border-left-color: var(--steel); }
+.replay-stage--done { border-left-color: var(--slate-5); }
+.replay-stage-status { color: var(--text-2); }
+.replay-ghost { padding: var(--gap-m); background: var(--slate-1); border-left: 6px solid var(--steel-light); opacity: 0.85; }
+.replay-ghost-text, .replay-ghost-reply { margin: 0; }
+.replay-ghost-reply { color: var(--steel-text); }
+@media (prefers-reduced-motion: no-preference) { .replay-stage { transition: border-color 0.2s ease; } }

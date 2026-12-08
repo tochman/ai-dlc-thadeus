@@ -12,6 +12,7 @@
 // texts, a tool call's description (`detail`) and the Agent tool's task (`task`, with `taskType`).
 //
 // US-0418 FR3.1, FR5: a tool start also carries `paths`, the project-relative files it touches (pulse.js pulsePaths).
+// US-1503 FR2, FR2.1: and `path`, the first of them it writes, for the journal; a path outside the root never gets there.
 import { cleanLine, cutGraphemes, stripUnsafe, visibleText } from '../shared/agentText.js';
 import { t } from '../shared/i18n.js';
 import { opencodeContext } from './contextSize.js';
@@ -248,7 +249,8 @@ function opencodeSignal(kind, body) {
   const p = parseJson(body);
   if (p === undefined || !isObject(p)) return { ok: false, reason: 'not JSON' };
   const d = isObject(p.data) ? p.data : isObject(p.properties) ? p.properties : {};
-  if (kind === 'session') return { ok: true, kind, source: 'startup' }; // the plugin reports main sessions only
+  // The plugin reports main sessions only. US-0085 FR2.5: the one a handoff started (thadeusHandoff) is a clear.
+  if (kind === 'session') return { ok: true, kind, source: p.thadeusHandoff === true ? 'clear' : 'startup' };
   if (kind === 'status') return { ok: true, kind, busy: isObject(d.status) && d.status.type !== 'idle' };
   if (kind === 'usage') {
     // US-1409 BR1.3, NFR6.1: the session's running token totals and cost, for the Spec Kit token log; absent without tokens.
@@ -301,13 +303,23 @@ function agentLine(value, cwd) {
   return line ? cutGraphemes(line, MAX_AGENT_TEXT - 1) : null;
 }
 
+/** US-1503 FR2: the first project-relative file a tool writes, for the journal; pulsePaths already hides outside paths. */
+const writtenPath = (paths) => paths?.find((e) => e.kind === 'write' && e.path)?.path;
+
 /** US-0030 FR2.1, FR4.1: a tool start with its description; the Agent tool's is also the task of the agent it starts. */
 function claudeToolStart(p) {
   const input = isObject(p.tool_input) ? p.tool_input : {};
   const detail = agentLine(input.description, p.cwd);
   const paths = pulsePaths(p.tool_name, input, p.cwd, p.cwd); // US-0418 FR3.1: Claude Code's cwd is the project
-  const fields = { name: 'toolStart', tool: ident(p.tool_name), toolId: ident(p.tool_use_id), detail, paths };
+  const fields = { name: 'toolStart', tool: ident(p.tool_name), toolId: ident(p.tool_use_id), detail, paths, path: writtenPath(paths) };
   return AGENT_TOOLS.has(p.tool_name) ? { ...fields, task: detail, taskType: ident(input.subagent_type) } : fields;
+}
+
+/** US-1501 FR2.1: a prompt's leading slash command, first word only; the rest of the prompt is never read. */
+const SLASH_COMMAND = /^\/[\w:.-]{1,64}$/;
+function slashCommand(prompt) {
+  const word = typeof prompt === 'string' ? prompt.trimStart().split(/\s/, 1)[0] : '';
+  return SLASH_COMMAND.test(word) ? word : null;
 }
 
 /** Claude Code's activity hooks, by hook_event_name. A subagent's own events carry agent_id and agent_type. */
@@ -317,7 +329,7 @@ const CLAUDE_ACTIVITY = {
   PostToolUseFailure: (p) => ({ name: 'toolEnd', toolId: ident(p.tool_use_id) }),
   SubagentStart: () => ({ name: 'agentStart' }),
   SubagentStop: () => ({ name: 'agentEnd' }),
-  UserPromptSubmit: () => ({ name: 'prompt' }),
+  UserPromptSubmit: (p) => ({ name: 'prompt', command: slashCommand(p.prompt) }),
   MessageDisplay: (p) => ({ name: 'text', final: p.final === true }),
   StopFailure: (p) => ({ name: 'error', error: errorType(p.error) }),
   PermissionRequest: () => ({ name: 'waiting', reason: 'permission' }),
@@ -337,12 +349,10 @@ function claudeActivity(body) {
 
 /** opencode V2 activity events, by type; `final` for the text and reasoning streams comes from the type's last part. */
 const OPENCODE_ACTIVITY = {
-  'session.tool.input.started': (d) => ({
-    name: 'toolStart',
-    tool: ident(d.tool ?? d.name),
-    toolId: ident(d.callID ?? d.toolCallID ?? d.id),
-    paths: pulsePaths(d.tool ?? d.name, d.input ?? d.args, d.cwd ?? null, d.cwd ?? null) // US-0418 FR6.1
-  }),
+  'session.tool.input.started': (d) => {
+    const paths = pulsePaths(d.tool ?? d.name, d.input ?? d.args, d.cwd ?? null, d.cwd ?? null); // US-0418 FR6.1
+    return { name: 'toolStart', tool: ident(d.tool ?? d.name), toolId: ident(d.callID ?? d.toolCallID ?? d.id), paths, path: writtenPath(paths) };
+  },
   'session.tool.success': (d) => ({ name: 'toolEnd', toolId: ident(d.callID ?? d.toolCallID ?? d.id) }),
   'session.tool.failed': (d) => ({ name: 'toolEnd', toolId: ident(d.callID ?? d.toolCallID ?? d.id) }),
   'session.status': (d) => ({ name: isObject(d.status) && d.status.type === 'idle' ? 'idle' : 'busy' }),

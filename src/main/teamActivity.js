@@ -144,6 +144,7 @@ function standingFindings(events) {
       kind: 'finding',
       stage: e.fields.Stage ?? null,
       iteration: Number(e.fields.Iteration) || null,
+      unit: e.fields.Unit ?? undefined, // US-0512 FR7: the review file sits under the unit's folder
       author: e.fields.Reviewer ?? null,
       time: iso(e.timeMs)
     }));

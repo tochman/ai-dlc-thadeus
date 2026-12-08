@@ -1,8 +1,8 @@
 // US-1406 FR4 (contract C4): the first-open choice screen's scan and its one write. The scan only reads (BR4.7, NFR3.1):
 // the folder checks are detection's own (`foundFrameworks`), and the tool lookups start nothing (NFR4.1). The only
-// write is U2's `writeProjectFile`, after the person confirmed.
+// write is U2's `writeProjectFile`, after the person confirmed. US-1503 FR7: `none` (free flight) is a fourth answer.
 import { readLoginPath } from './exec.js';
-import { FRAMEWORKS, writeProjectFile } from './projectFile.js';
+import { FRAMEWORKS, SAVED_FRAMEWORKS, writeProjectFile } from './projectFile.js';
 import { foundFrameworks } from './projectService.js';
 import { locateTool } from './tools.js';
 import { t } from '../shared/i18n.js';
@@ -38,9 +38,10 @@ const SETUP = { aidlc: 'setupAidlc', speckit: 'setupSpeckit' };
  * @returns {Promise<{ok: true, file: string|null, next: 'none'|'setupAidlc'|'setupSpeckit'}>}
  */
 export async function chooseFramework(root, framework) {
-  if (!FRAMEWORKS.includes(framework)) throw new Error(t('projectFile.errors.invalidFramework'));
-  const found = await foundFrameworks(root);
-  if (!found[framework]) return { ok: true, file: null, next: SETUP[framework] };
+  if (!SAVED_FRAMEWORKS.includes(framework)) throw new Error(t('projectFile.errors.invalidFramework'));
+  // US-1503 FR7: `none` has no folder to find and no setup; it is saved straight away.
+  const found = framework === 'none' ? null : await foundFrameworks(root);
+  if (found && !found[framework]) return { ok: true, file: null, next: SETUP[framework] };
   const res = await writeProjectFile(root, framework);
   if (!res.ok) throw new Error(res.error.message);
   return { ok: true, file: res.file, next: 'none' };

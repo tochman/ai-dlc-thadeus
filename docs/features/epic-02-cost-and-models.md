@@ -6,9 +6,9 @@
 
 > Make the price and the "brains" of AI-DLC work visible. For every intent, stage and agent the console shows what the run cost (tokens and USD) and which model did the work, next to which model each agent is *configured* to use. The goal is that the user can answer "what did this feature cost?", "where does the money go?" and "is the reviewer really running on the cheaper model?" without leaving the app. Read-only, like everything else.
 
-**Stories:** US-0201, US-0202, US-0203, US-0204, US-0205, US-0206, US-0207, US-0208, US-0209, US-0210, US-0211, US-0212, US-0213, US-0214, US-0215
+**Stories:** US-0201, US-0202, US-0203, US-0204, US-0205, US-0206, US-0207, US-0208, US-0209, US-0210, US-0211, US-0212, US-0213, US-0214, US-0215, US-0216, US-0217
 
-**Status (2026-11-19):** ✅ US-0201–US-0205 and US-0207 released (v0.2.0–v0.2.4; CSV export in US-0203 deferred). ➡️ US-0206 moved to US-0904. ✅ US-0208 released in v0.2.7. ✅ US-0209 released in v0.2.8. ✅ US-0212 released in v0.2.9. ✅ US-0210 released in v0.2.9. ✅ US-0211 released in v0.2.9. ✅ US-0213 released in v0.2.9. ✅ US-0214 released in v0.2.9. ✅ US-0215 released in v0.2.10. Each story names its release.
+**Status (2026-12-08):** ✅ US-0201–US-0205 and US-0207 released (v0.2.0–v0.2.4; CSV export in US-0203 deferred). ➡️ US-0206 moved to US-0904. ✅ US-0208 released in v0.2.7. ✅ US-0209 released in v0.2.8. ✅ US-0212 released in v0.2.9. ✅ US-0210 released in v0.2.9. ✅ US-0211 released in v0.2.9. ✅ US-0213 released in v0.2.9. ✅ US-0214 released in v0.2.9. ✅ US-0215 released in v0.2.10. ✅ US-0216 released in v0.4.4. 📋 US-0217 planned. Each story names its release.
 
 ---
 
@@ -33,6 +33,8 @@ The key format of `workflows` was confirmed during requirements analysis (see ab
 - [x] Tokens are always shown next to USD, since tokens are the measured fact and USD is derived
 
 ---
+
+**Done for every story here:** "in the LCARS look" means the view uses the existing LCARS components and palette variables, with no new colours or one-off styles. "Through `t()` in Swedish and English" means every user-facing text has a key in both `sv.json` and `en.json`, checked by `tests/main/i18nKeys.test.js`.
 
 ## User Stories
 
@@ -228,14 +230,14 @@ The key format of `workflows` was confirmed during requirements analysis (see ab
 - **Acceptance Criteria:**
   - [x] Claude Code: a THADEUS `Stop` entry reports the context size of the last request (input + cache read + cache write, from the transcript) and never blocks the stop. opencode: the THADEUS plugin reports the same from the message's token usage. Both install, update and remove through the US-0506 preview.
   - [x] The dialog opens at three moments: the context passes the threshold (default 150k tokens); a stage is completed (`STAGE_COMPLETED` in the audit); AI-DLC waits at a gate. It shows the context size and what one turn costs at that size.
-  - [ ] It offers: **Compact** (sends `/compact` with an AI-DLC instruction), **Fresh session** (sends `/clear`, then `/aidlc`), **Not now**. At a gate, Fresh session says that AI-DLC will show the gate again in the new session.
-  - [ ] The compact instruction keeps the current intent, stage and Unit, the open decisions and the files left to change, and drops file contents and test output. In Claude Code a THADEUS `PreCompact` entry prints the same instruction, so an automatic compaction uses it too.
+  - [x] It offers: **Compact** (sends `/compact` with an AI-DLC instruction), **Fresh session** (sends `/clear`, then `/aidlc`), **Not now**. At a gate, Fresh session says that AI-DLC will show the gate again in the new session.
+  - [x] The compact instruction keeps the current intent, stage and Unit, the open decisions and the files left to change, and drops file contents and test output. In Claude Code a THADEUS `PreCompact` entry prints the same instruction, so an automatic compaction uses it too.
   - [x] The app sends a command only when the agent is idle: no tool or dispatched agent is running, no question or permission is waiting, and the person is not typing. Otherwise the choice waits until it is idle.
   - [x] Per project the person sets the threshold and turns each of the three moments on or off. "Not now" for the threshold asks again only after another 50k tokens.
   - [x] Claude Code: the app can also start `claude` with `CLAUDE_CODE_AUTO_COMPACT_WINDOW` set to the threshold, so Claude Code compacts earlier by itself. Off by default; nothing is written for it.
   - [x] The console shows each action with the context size before and after.
   - [x] Nothing in `aidlc/` and no AI-DLC hook entry is written.
-  - [ ] Every text goes through `t()` in Swedish and English, in the LCARS interface.
+  - [x] Every text goes through `t()` in Swedish and English, in the LCARS interface.
 - **Notes:** To be checked in the first design stage: that `/aidlc` in a fresh session shows a waiting gate again and accepts the approval (AI-DLC's human-presence guard), and how a gate is recognised (a waiting question in the US-0506 channel, or the state file). Autonomous Construction rarely goes idle, because AI-DLC's `continue-workflow` `Stop` hook keeps it going, so there only the threshold moment may apply. An "automatic" mode without a dialog can come later, once the dialog has shown which answers people pick.
 - **Implementation (Code Generation, 2026-11-17):** Claude Code gets four new THADEUS entries through the US-0506 preview: `SessionStart` (`session`), `Notification` (`notify`), `PreCompact` (`precompact`, prints the instruction the app wrote into the session folder) and `PostCompact` (`postcompact`). Every report-only entry (`answered`, `reply`, `session`, `notify`, `postcompact`) is `"async": true`; `question`, `permission` and `PreCompact` stay synchronous. An install from v0.2.8 reads as out of date and updates through the preview. The size comes from the transcript the `Stop` payload names (`src/main/contextSize.js`); `background_tasks` at a stop means not idle. opencode: the plugin reports `session.created` (main chat only), `session.status`, `session.idle` (fallback), `session.usage.updated` and `session.compaction.ended`, and adds the instruction through `ctx.session.hook('compaction')` when it exists. Decisions live in `src/main/sessionHandoff.js`; the page is `HandoffPage` in `AgentDialog.jsx`, typed through `sendHandoff` in `terminalControl.js`; settings in Configuration › Agent.
 - **Build and Test (2026-11-17, intent `261117-session-handoff-dialog`):** 1796/1796 tests, 92.19% lines. Fresh session sends `/aidlc --resume` (decided at requirements). Three criteria stay open until the manual checks in the running app, owed before the v0.2.9 tag: Fresh session shows a waiting gate again (OQ1), the PreCompact instruction reaches the compaction, and the LCARS look by eye. Real opencode 2.1.4 events are checked by hand too.
@@ -305,3 +307,37 @@ The key format of `workflows` was confirmed during requirements analysis (see ab
 - **Done (2026-11-18, ultra-express workflow `261118-finished-token-history`, branch `feat/US-0215`):** `src/main/tokenHistory.js` rebuilds the history from the transcripts, counting each model call once and only inside the intent's stage windows, and keeps it in memory. `tokens:readings` answers `{ source, readings, wallMs, gap }`. The token view shows a figures strip, a note on where the history came from, and a line explaining any difference from the ledger. 1913/1913 tests pass, 92.27% line coverage. The criterion on agreeing with the ledger is left open: when a rebuilt total is *higher* than the ledger's (seen for `261113-cost-and-models`, probably a session shared with another intent running at the same time), the view shows the difference but gives no reason. The person accepted this gap at Build and Test.
 - **Notes:** Decided 2026-11-17: a rebuilt history is not saved as readings in `.thadeus/tokens/`; the transcripts stay the source, and nothing is written for a past intent. Decided 2026-11-17: comparing several intents side by side is a later story, not part of this one. Transcripts are local to the machine that ran the work: a teammate's intent has the ledger totals only (see US-0209).
 - **Dependencies:** US-0208, US-0209
+
+**US-0216: See which large files the agents read again and again** ✅ Released in v0.4.4 (intent `261208-large-reads`)
+- As a **developer paying for AI-DLC runs**, in order to **know whether large file reads waste tokens before anything is changed to stop them**, I would like **the token view to show which large files the agents read in full, how often, and roughly what those reads cost**.
+- **Epic:** EPIC-02
+- **Priority:** Medium
+- **Complexity:** Medium
+- **Background:** Suggested 2026-12-03 after looking at Spotify's `portal-ai-plugins` (its `shunt` plugin blocks full reads of files over 350 lines and sends them to a cheaper model, and reports 82–94% fewer tokens in Claude's context). That plugin only works with Spotify Portal, so we do not adopt it. The idea is still worth checking, but against our own data first: cache reads of long contexts are already the largest part of this repo's cost.
+- **Acceptance Criteria:**
+  - [x] **Given** an intent with transcripts on this machine, **when** I open its token view, **then** a "Large reads" list shows each file read in full that has more lines than a threshold (default 350), with how many times it was read and its estimated tokens: the file's size in bytes divided by 4, times the number of full reads.
+  - [x] Reads that use an offset or a limit are not counted as full reads.
+  - [x] The threshold is fixed at 350 lines in this story; making it a setting is left to US-0217.
+  - [x] The list is sorted by estimated tokens, the largest first, and says in one sentence that the tokens are an estimate from the file's size.
+  - [x] **Given** no transcripts on this machine, **then** the list says so in one sentence. It never shows an empty list as if no large reads happened.
+  - [x] Reading writes nothing in `aidlc/` or `.thadeus/`.
+  - [x] Every text goes through `t()` in Swedish and English, in the LCARS look.
+- **Notes:** Read from the same transcripts as US-0215. The result decides whether US-0217 is worth building. Decided 2026-12-08: the list covers live and finished intents, shows 20 rows per page and is loaded only when its section is opened; only the main session's reads are counted, so "by which agents" is dropped from this story and left as later work together with subagent reads; line count and size come from the read in the transcript. For US-0217: the 350-line threshold is the constant `LARGE_LINES` in `src/main/largeReads.js`.
+- **Dependencies:** US-0215
+
+**US-0217: Opt-in guard against large full-file reads** 📋 Planned
+- As a **developer paying for AI-DLC runs**, in order to **stop the agents from reading large files in full when only part of them is needed**, I would like **an optional hook, switched on in Configuration, that turns away full reads of large files and points the agent to a targeted read or a cheaper helper agent**.
+- **Epic:** EPIC-02
+- **Priority:** Low
+- **Complexity:** Medium
+- **Background:** The pattern of Spotify's `shunt` plugin (see US-0216), without its Spotify Portal dependency. Claude Code's built-in `Explore` helper agent already reads on a cheaper model, so no new service is needed.
+- **Acceptance Criteria:**
+  - [ ] The guard is off by default. It is switched on, and its line threshold set, per project in Configuration, and installs through the US-0506 preview beside AI-DLC's hook entries, which are never changed.
+  - [ ] **Given** the guard is on, **when** an agent reads a file in full that has more lines than the threshold, **then** the read is turned away with a reason that names a targeted read (offset or limit) or a cheaper helper agent.
+  - [ ] Reads with an offset or a limit, files under the threshold, and files that do not exist always pass.
+  - [ ] **Given** the guard itself fails (it crashes, times out or cannot read the file), **then** the read passes, so the guard can never stop an agent's work.
+  - [ ] Files AI-DLC's engine must read whole (its stage files, `aidlc-state.md`, audit shards and everything under `.claude/`) always pass, so the guard never changes how AI-DLC works.
+  - [ ] The token view shows how many reads the guard turned away, so its effect can be compared with US-0216's figures.
+  - [ ] Every text goes through `t()` in Swedish and English, in the LCARS look.
+- **Notes:** Build only if US-0216 shows that repeated large reads cost enough to matter. Out of scope: opencode. Claude Code only; an opencode guard through its plugin is a later story if this one pays off.
+- **Dependencies:** US-0216, US-0213 (the app's hook channel)

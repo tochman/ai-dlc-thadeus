@@ -1,0 +1,8 @@
+{
+  "story": "US-0072",
+  "requirements": [
+    { "id": "AC1", "text": "On the CI Mac runner the CPU 6× frame check logs its median p95 and does not fail the build.", "code": ["tests/e2e/frameStats.js", "tests/e2e/motion.spec.js"], "tests": ["tests/main/frameStats.test.js"] },
+    { "id": "AC2", "text": "CPU 6× still fails above 20 ms on Linux CI and locally.", "code": ["tests/e2e/frameStats.js", "tests/e2e/motion.spec.js"], "tests": ["tests/main/frameStats.test.js", "tests/e2e/motion.spec.js"] },
+    { "id": "AC3", "text": "CPU 1× keeps the 20 ms limit everywhere.", "code": ["tests/e2e/frameStats.js", "tests/e2e/motion.spec.js"], "tests": ["tests/main/frameStats.test.js", "tests/e2e/motion.spec.js"] }
+  ]
+}

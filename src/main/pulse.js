@@ -1,9 +1,11 @@
 // US-0418 FR2, FR7, FR9; US-0420 FR3–FR4: Pulse activity with session context. Which agent read, wrote or deleted which project file, for 15 minutes, in
-// memory only. Paths are project-relative; a path outside the project is one `outside` mark with no path (FR5).
+// memory only (US-0427 FR3.7: and at most TOUCH_LIMIT touches). Paths are project-relative; a path outside the project is one `outside` mark with no path (FR5).
 import path from 'node:path';
 
 export const HISTORY_MS = 15 * 60_000; // FR9.2
 export const FADE_MS = 10 * 60_000; // FR7.1
+/** US-0427 FR3.7: at most this many touches are kept, the newest, as a backstop to the 15-minute window. */
+export const TOUCH_LIMIT = 5000;
 export const GROUP_LIMIT = 200; // FR7.2, sized for NFR1 (500 files must stay smooth; past 200 marks they merge by folder)
 export const UNATTRIBUTED = 'unattributed'; // FR2.3
 const KINDS = new Set(['read', 'write', 'delete']);
@@ -13,17 +15,20 @@ const OUTSIDE = '\0outside';
 export function createPulseStore() {
   let touches = []; // { agent, path?, outside?, kind, at }, oldest first
   const files = new Map(); // key -> { path?, outside?, kind, lastAt, deleted, agents: Set }
-  const known = new Map(); // agent id -> { label, group }
+  const known = new Map(); // agent id -> { label, name, group, harness, intentId }
   let working = [];
+  // US-0426 FR4.2: one agent record, whichever harness sent it.
+  const record = (a) => ({ label: a.label ?? null, name: a.name ?? null, group: a.group ?? null, harness: a.harness ?? null, intentId: a.intentId ?? null });
 
   return {
     add({ agent, path: rel, outside, kind, at }) {
       if (!KINDS.has(kind)) throw new Error(`pulse: unknown kind ${kind}`);
       const id = agent?.id ?? UNATTRIBUTED;
-      if (agent) known.set(id, { label: agent.label ?? null, group: agent.group ?? null, harness: agent.harness ?? null, intentId: agent.intentId ?? null });
+      if (agent) known.set(id, record(agent));
       const where = outside ? { outside: true } : { path: rel };
       touches = touches.filter((t) => t.at > at - HISTORY_MS);
       touches.push({ agent: id, harness: agent?.harness ?? null, intentId: agent?.intentId ?? null, ...where, kind, at });
+      if (touches.length > TOUCH_LIMIT) touches = touches.slice(-TOUCH_LIMIT); // US-0427 FR3.7
       const key = outside ? OUTSIDE : rel;
       const prev = files.get(key);
       files.delete(key); // re-added last, so the newest touch is last
@@ -32,15 +37,15 @@ export function createPulseStore() {
     },
     /** FR2.2: the agents working now; they hold a segment even before their first touch. */
     setAgents(list) {
-      working = list.map((a) => ({ id: a.id, label: a.label ?? null, group: a.group ?? null, harness: a.harness ?? null, intentId: a.intentId ?? null }));
-      for (const a of working) known.set(a.id, { label: a.label, group: a.group, harness: a.harness, intentId: a.intentId });
+      working = list.map((a) => ({ id: a.id, ...record(a) }));
+      for (const { id, ...a } of working) known.set(id, a);
     },
     snapshot(at) {
-      const recent = touches.filter((t) => t.at > at - HISTORY_MS);
+      const recent = touches.filter((t) => t.at > at - HISTORY_MS).slice(-TOUCH_LIMIT); // US-0427 FR3.7: the newest at most
       const count = (id) => recent.reduce((n, t) => n + (t.agent === id), 0);
       const ids = [...new Set([...working.map((a) => a.id), ...recent.map((t) => t.agent)])].filter((id) => id !== UNATTRIBUTED);
       const agents = ids.map((id) => ({ id, ...known.get(id), active: working.some((a) => a.id === id), count: count(id) }));
-      agents.push({ id: UNATTRIBUTED, label: null, group: null, harness: null, intentId: null, active: false, count: count(UNATTRIBUTED) });
+      agents.push({ id: UNATTRIBUTED, ...record({}), active: false, count: count(UNATTRIBUTED) });
       const marks = [];
       for (const f of files.values()) {
         const weight = 1 - (at - f.lastAt) / FADE_MS;
@@ -103,7 +108,7 @@ export function createPulseHub({ watch, push, intervalMs = PUSH_MS, now = Date.n
       of(projectId).store.setAgents(agents);
       changed(projectId);
     },
-    /** FR4.2, NFR6: the observer runs while the project has an active agent, intent or Spec Kit flow (root), else not. */
+    /** FR4.2, NFR6, US-0077 FR1: the observer runs while `root` names the open project, and stops on null. */
     setActive(projectId, root) {
       const p = of(projectId);
       if (p.root === root) return;
@@ -138,10 +143,17 @@ export function createPulseHub({ watch, push, intervalMs = PUSH_MS, now = Date.n
   return hub;
 }
 
-const WORKING = new Set(['working', 'tool', 'writing', 'thinking']); // the same states as ipc.js WORKING_STATES
+/**
+ * US-0426 FR4.3: a child agent's shown name. Neither harness sends a human-readable one (spike, code-summary.md), so it
+ * is the agent type, else the harness, plus the first 4 characters of the agent's id. OpenCode ids start with a time-ordered
+ * `ses_`, which is dropped first. Never prompt or task text.
+ */
+const agentName = (agentId, agentType, harness) => `${agentType ?? harness ?? 'agent'} · ${String(agentId).replace(/^ses_/, '').slice(0, 4)}`;
+
 const agentOf = ({ sessionId, agentId, agentType, harness, intentId }) => ({
   id: agentId ? `agent:${sessionId}:${agentId}` : `main:${sessionId}`,
   label: agentType ?? null,
+  name: agentId ? agentName(agentId, agentType, harness) : null,
   group: sessionId,
   harness: harness ?? null,
   intentId: intentId ?? null
@@ -150,8 +162,8 @@ const agentOf = ({ sessionId, agentId, agentType, harness, intentId }) => ({
 /**
  * US-0418 FR3.1, FR2.2, FR4.2: feeds the hook store's touches and activity rows into the hub. `rootOf(projectId)` is the
  * open project's root, null once it is closed. Returns the unsubscribe.
- * ponytail: the observer runs while an agent works; an open intent or Spec Kit flow alone does not start it. Add that
- * when a change made outside an agent turn needs to show.
+ * US-0077 FR1, FR5: the observer runs while the project is open, idle agents or not, so a change made outside an agent
+ * turn (an external editor, a terminal) still shows.
  */
 export function wirePulse({ events, hub, rootOf }) {
   const offs = [
@@ -165,7 +177,7 @@ export function wirePulse({ events, hub, rootOf }) {
       if (!root) return;
       const live = rows.filter((r) => !r.stale && r.state !== 'idle');
       hub.setAgents(projectId, live.map(agentOf));
-      hub.setActive(projectId, live.some((r) => WORKING.has(r.state)) ? root : null);
+      hub.setActive(projectId, root);
     })
   ];
   return () => offs.forEach((off) => off());
@@ -193,8 +205,14 @@ function relativePath(value, cwd, root) {
 }
 
 // FR3.3: a word with a slash or a file extension, not a flag or a URL.
-// ponytail: a best guess on whitespace-split words; quoted paths with spaces and paths built in the shell are missed.
-const pathLike = (w) => !w.startsWith('-') && !w.includes('://') && (w.includes('/') || /\.[A-Za-z]\w*$/.test(w));
+// US-0091: no code characters, and without a slash a short lowercase extension on a stem longer than one character,
+// so `m.sphereLabel`, `g.map`, `x.ch+':'` and `f${i}.js` from `node -e "…"` are not paths. No known-extension list,
+// so `src/main` and `Makefile`-style paths with a slash still count.
+// ponytail: a best guess on whitespace-split words; quoted paths with spaces, paths built in the shell and member calls
+// shaped like files (`console.log`) are missed or kept.
+const CODE_CHARS = /[$(){}+'"`=;,…]/;
+const fileName = (w) => (/^(.*)\.[a-z][a-z0-9]{0,4}$/.exec(w)?.[1].length ?? 1) !== 1; // stem length; no match counts as 1
+const pathLike = (w) => !w.startsWith('-') && !w.includes('://') && !CODE_CHARS.test(w) && (w.includes('/') || fileName(w));
 
 /**
  * US-0418 FR3, FR5: the files a tool call touches, from its input. Read/Write/Edit/MultiEdit give their file, Grep and

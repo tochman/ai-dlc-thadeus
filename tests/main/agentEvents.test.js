@@ -6,6 +6,7 @@ import path from 'node:path';
 import { createAgentEventStore } from '../../src/main/agentEvents.js';
 import { adapters } from '../../src/main/agentAdapters.js';
 import { t } from '../../src/shared/i18n.js';
+import { GONE_MS } from '../../src/shared/agentActivity.js';
 
 const FIX = path.resolve(__dirname, '../fixtures/agent-events');
 const body = (harness, name) => readFileSync(path.join(FIX, harness, `${name}.json`));
@@ -115,6 +116,35 @@ describe('order and lifecycle', () => {
     expect(touches).toHaveLength(1);
   });
 
+  // US-0079 FR3: more events than the dedupe set holds used to come back as new on every 10 s refresh.
+  it('takes a refreshed batch larger than the dedupe set in once, not again on the next refresh', () => {
+    const touches = [];
+    store.onTouch((touch) => touches.push(touch));
+    const now = Date.now();
+    const batch = Array.from({ length: 25000 }, (_, i) => ({
+      sessionId: 'oc1',
+      harness: 'opencode',
+      atMs: now - 25000 + i,
+      name: i % 2 ? 'toolEnd' : 'toolStart', // start/end pairs, as opencode writes them; 25,000 open tools is quadratic
+      tool: 'read',
+      toolId: `call-${i >> 1}`
+    }));
+    store.ingestActivities('p1', batch);
+    expect(touches).toHaveLength(25000);
+    store.ingestActivities('p1', batch);
+    expect(touches).toHaveLength(25000);
+    store.ingestActivities('p1', [...batch, { ...batch[0], name: 'toolStart', toolId: 'call-new', atMs: now + 1 }]);
+    expect(touches).toHaveLength(25001);
+  });
+
+  it('takes a project’s batch in again after the project closed and reopened (US-0079 FR3)', () => {
+    const item = { sessionId: 'oc1', harness: 'opencode', atMs: Date.now(), name: 'toolStart', tool: 'read', toolId: 'call-1' };
+    store.ingestActivities('p1', [item]);
+    store.clearImportedActivity('p1');
+    store.ingestActivities('p1', [item]);
+    expect(store.activity('p1')).toMatchObject([{ sessionId: 'oc1', state: 'tool' }]);
+  });
+
   it('clears imported opencode activity and deduplication state when its project closes', () => {
     const item = { projectId: 'p1', sessionId: 'oc1', harness: 'opencode', atMs: Date.now(), name: 'toolStart', tool: 'read', toolId: 'call-1' };
     store.ingestActivity(item);
@@ -124,6 +154,26 @@ describe('order and lifecycle', () => {
     expect(store.activity('p1')).toEqual([]);
     store.ingestActivity(item);
     expect(store.activity('p1')).toMatchObject([{ sessionId: 'oc1', harness: 'opencode', state: 'tool', tool: 'read' }]);
+  });
+
+  // US-0064 AC1, AC4: an imported opencode session whose last event is GONE_MS old or older has no row.
+  it('leaves out an imported opencode session whose last event is GONE_MS old', () => {
+    store.ingestActivity({ projectId: 'p1', sessionId: 'oc1', harness: 'opencode', atMs: Date.now() - GONE_MS, name: 'idle' });
+    expect(store.activity('p1')).toEqual([]);
+  });
+
+  // US-0064 AC2: an imported session with an event inside GONE_MS keeps its main row.
+  it('keeps the main row of an imported opencode session with an event inside GONE_MS', () => {
+    store.ingestActivity({ projectId: 'p1', sessionId: 'oc1', harness: 'opencode', atMs: Date.now() - GONE_MS + 1000, name: 'idle' });
+    expect(store.activity('p1')).toMatchObject([{ sessionId: 'oc1', harness: 'opencode', kind: 'main' }]);
+  });
+
+  // US-0064 AC3: a main chat in an open agent tab keeps its row however long it is idle.
+  it('keeps the main row of a session started from an agent tab past GONE_MS', () => {
+    start('oc1', { harness: 'opencode' });
+    store.ingestActivity({ projectId: 'p1', sessionId: 'oc1', harness: 'opencode', atMs: Date.now(), name: 'idle' });
+    vi.advanceTimersByTime(GONE_MS * 2);
+    expect(store.activity('p1')).toMatchObject([{ sessionId: 'oc1', kind: 'main', state: 'idle' }]);
   });
 
   it('lists events from three sessions by arrival, then tab, then seq, never by name (NFR5.9, BR2.1, SCD2)', () => {

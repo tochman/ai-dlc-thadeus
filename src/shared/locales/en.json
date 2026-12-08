@@ -22,7 +22,9 @@
     "unitStatus": {
       "pending": "Waiting",
       "running": "In progress",
-      "done": "Done"
+      "done": "Done",
+      "gate": "At gate",
+      "failed": "Failed"
     },
     "category": {
       "stage": "Stage",
@@ -156,6 +158,7 @@
     "cost": "Cost",
     "velocity": "Velocity",
     "pulse": "Astrometrics",
+    "freeflight": "Free flight",
     "github": "Version control",
     "settings": "Settings",
     "config": "Configuration",
@@ -224,6 +227,13 @@
     "active": "Active",
     "parked": "Parked at {stage}",
     "park": "Park",
+    "parkAlready": "The intent is already parked.",
+    "parkFailed": "Park did not go through, and AI-DLC gave no reason.",
+    "unpark": {
+      "notParked": "The intent is not parked.",
+      "agentWorking": "An agent is still working. Wait until it stops, then resume.",
+      "failed": "Unpark did not go through, and AI-DLC gave no reason."
+    },
     "rename": {
       "open": "Rename",
       "label": "Display name",
@@ -330,11 +340,14 @@
       "cost": "Cost",
       "velocity": "Velocity",
       "comments": "Review",
-      "files": "Files"
+      "files": "Files",
+      "waterfall": "Waterfall",
+      "replay": "Replay"
     },
     "tabsLabel": "Intent views",
     "mode": {
       "live": "Live",
+      "parked": "Parked",
       "complete": "Done",
       "archived": "Archived"
     },
@@ -372,7 +385,8 @@
       "notParked": "The intent is not parked and cannot be handed off to another harness.",
       "noCommand": "The selected harness has no usable AI-DLC command. The intent remains parked.",
       "sourceWorking": "The source harness is still working. Park and finish work there before switching.",
-      "handoffStatus": "Switched from {source} to {destination}"
+      "handoffStatus": "Switched from {source} to {destination}",
+      "parkRunning": "Park or unpark is running — wait until it is done"
     },
     "files": {
       "label": "Artifacts",
@@ -383,9 +397,25 @@
     "units": {
       "empty": "This intent has no bolt DAG. It only exists once Units Generation has split the work into units.",
       "label": "Unit dependencies per batch",
-      "unknownKind": "unknown kind"
+      "unknownKind": "unknown kind",
+      "none": "None yet",
+      "nodeLabel": "{name}: {state}, {work}",
+      "panelLabel": "Details for {name}",
+      "close": "Close",
+      "stages": "Stages",
+      "artifacts": "Artifacts",
+      "reviews": "Reviews",
+      "cost": "Cost",
+      "costValue": "{usd} · {tokens} tokens",
+      "costEstimate": "{usd} · {tokens} tokens (estimate, shared with parallel units)",
+      "reworkJump": "{from} → {to} at {time}",
+      "tools": "Graph view",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "fit": "Fit"
     },
     "timeline": {
+      "fix": "Fix this",
       "eventLabel": "Event {pos} of {total}: {type}, {time}",
       "eventLabelNew": "Event {pos} of {total}, new: {type}, {time}",
       "untyped": "no type",
@@ -403,7 +433,61 @@
       "jumpStageOption": "To stage start…",
       "newCount": "{n, plural, one {# new event} other {# new events}}",
       "none": "No audit events were found in audit/.",
-      "listLabel": "Audit events"
+      "listLabel": "Audit events",
+      "lens": {
+        "label": "View",
+        "compact": "Compact",
+        "timeline": "Timeline",
+        "full": "Full"
+      },
+      "group": {
+        "kind": {
+          "gate": "Gate",
+          "review": "Review",
+          "jump": "Jump"
+        },
+        "gate": "{stage}: waited {wait}, {outcome}",
+        "open": "waiting",
+        "approved": "approved",
+        "rejected": "rejected",
+        "review": "{stage}{unit, select, none {} other { / {unit}}}: {verdicts}",
+        "jump": "{direction} {source} → {target}, {n, plural, one {# artifact invalidated} other {# artifacts invalidated}}"
+      }
+    },
+    "replay": {
+      "label": "Bridge replay",
+      "scrubber": "Replay position",
+      "play": "Play",
+      "pause": "Pause",
+      "speedsLabel": "Speed",
+      "speed": "{n}×",
+      "skip": "Skip idle",
+      "skipped": "+{n} min",
+      "live": "Return to live",
+      "clock": "Time",
+      "elapsed": "Elapsed",
+      "current": "Stage",
+      "none": "None",
+      "stages": "Stages at the playhead",
+      "ghost": "Question",
+      "noReply": "No reply yet",
+      "empty": "No timeline data to replay yet"
+    },
+    "waterfall": {
+      "empty": "No timeline data yet",
+      "waitingForApproval": "Waiting for approval {n} min",
+      "totalDuration": "Total duration {value}",
+      "waitingShare": "Waiting share {value}",
+      "costTrack": "Cost track",
+      "pauseFolded": "Pause {value} (folded)",
+      "expand": "Expand",
+      "collapse": "Collapse",
+      "header": "Waterfall",
+      "working": "Working {value}",
+      "waiting": "Waiting {value}",
+      "parked": "Parked {value}",
+      "attempt": "{name} (attempt {n})",
+      "jump": "Jump"
     }
   },
   "pipeline": {
@@ -421,7 +505,20 @@
     "noStageFiles": "No files for this stage.",
     "noStages": "aidlc-state.md is missing or has no stages yet.",
     "noGraph": "Timings are kept only on the machine that ran the work. Status comes from aidlc-state.md.",
-    "skipped": "{list} {n, plural, one {stage is} other {stages are}} not included"
+    "skipped": "{list} {n, plural, one {stage is} other {stages are}} not included",
+    "goBack": {
+      "label": "Go back here",
+      "title": "Go back to {stage}",
+      "unit": "Unit",
+      "everyUnit": "Every unit",
+      "instruction": "What should be done differently?",
+      "previewTitle": "Later files that may be redone",
+      "expectation": "This is the app's expectation from the folders, not AI-DLC's decision. AI-DLC decides what it redoes.",
+      "previewNone": "No later files yet.",
+      "line": "Typed into the agent tab, not sent: press Enter there to go back",
+      "confirm": "Type the line",
+      "notice": "AI-DLC went back to {stage} and marked these files as out of date:"
+    }
   },
   "pulse": {
     "open": "Astrometrics ›",
@@ -450,6 +547,12 @@
     "idle": "Idle",
     "window": "Last 15 minutes",
     "agents": "{n, plural, one {# agent} other {# agents}}",
+    "tools": "Tools",
+    "kindShort": {
+      "read": "R",
+      "write": "W",
+      "delete": "D"
+    },
     "kind": {
       "read": "read",
       "write": "write",
@@ -459,6 +562,13 @@
       "rate": "Last minute",
       "files": "Files",
       "busiest": "Busiest"
+    },
+    "zoom": {
+      "group": "Zoom",
+      "in": "Zoom in",
+      "out": "Zoom out",
+      "reset": "Reset zoom",
+      "level": "{pct} %"
     }
   },
   "velocity": {
@@ -559,6 +669,34 @@
       "notRecovered": "not recovered yet",
       "withoutFaultIn": "{n, plural, one {# fix story has} other {# fix stories have}} no Fault in line and {n, plural, one {does} other {do}} not count.",
       "sources": "Sources: feature docs and audit (lead time), git tags (releases), GitHub releases and EPIC-00 fix stories (failures), pull requests."
+    },
+    "group": {
+      "title": "Team insights",
+      "label": "Group by",
+      "team": "Team",
+      "machine": "Machine",
+      "me": "Me",
+      "person": "Person",
+      "noMachine": "No machine recorded",
+      "notMerged": "Not merged yet",
+      "noMine": "None of the intents is yours yet: no merged pull request carries your e-mail.",
+      "noEmail": "Your e-mail is not known: git has no user.email in this clone.",
+      "intents": "Intents",
+      "cost": "Cost",
+      "rework": "Rework share",
+      "perStory": "Cost per story",
+      "hints": "Savings hints",
+      "aiShare": "AI share"
+    },
+    "patterns": {
+      "title": "Good patterns",
+      "intro": "From the {n} finished intents with the lowest rework share or cost per story.",
+      "models": "Models: {list}",
+      "scopes": "Scopes: {list}",
+      "item": "{name} ({count})",
+      "notEnough": "Not enough data yet: good patterns need at least three finished intents with a cost.",
+      "rulesOn": "The cost rule pack is on in this project.",
+      "rulesOff": "The cost rule pack is off in this project."
     }
   },
   "cost": {
@@ -699,6 +837,9 @@
         "handoff": "Session handoff"
       }
     },
+    "estimate": {
+      "tip": "Estimated price: the model is not in the rate table, so a similar model's rate is used."
+    },
     "reprice": {
       "pair": "recorded {recorded} · at current prices {current}",
       "tip": "At current prices: {current}",
@@ -706,7 +847,8 @@
       "source": {
         "project": "the project file",
         "app": "the app table",
-        "aidlc": "the AI-DLC table"
+        "aidlc": "the AI-DLC table",
+        "estimate": "estimate"
       },
       "notes": {
         "overrideMissing": "The rates file {path} does not exist and is skipped.",
@@ -821,6 +963,8 @@
       "action": {
         "answer": "Answer in the file",
         "readReview": "Read the review",
+        "fix": "Fix this",
+        "noReviewFile": "The review file is not among the stage's files",
         "open": "Open on {platform}"
       },
       "pullTitle": "Pull request",
@@ -961,6 +1105,30 @@
       "unlink": "Remove link",
       "failed": "The link could not be saved: {error}"
     }
+  },
+  "aiShare": {
+    "label": "AI share",
+    "badge": "AI {share} %",
+    "share": "{share} % of the lines were written by an agent",
+    "noShare": "No share: no PR has evidence of agent work to count",
+    "lines": "Agent {agent} · by hand {hand} · mixed {mixed} lines",
+    "prLines": "agent {agent} · by hand {hand} · mixed {mixed}",
+    "noEvidence": "{n, plural, one {# PR has no evidence and is not counted} other {# PRs have no evidence and are not counted}}",
+    "prNoEvidence": "no evidence",
+    "method": "File-level estimate, from session transcripts",
+    "off": "The AI share is off for this project.",
+    "openSettings": "Turn it on in the settings",
+    "prs": "Merged PRs",
+    "title": "AI share",
+    "total": "Share of the lines",
+    "prShare": "PRs with agent work",
+    "week": "Week",
+    "weekShare": "Share",
+    "tools": "Agent lines by tool and model",
+    "tool": "Tool",
+    "model": "Model",
+    "linesColumn": "Lines",
+    "notReadYet": "{harness}: not read yet"
   },
   "features": {
     "source": {
@@ -1127,6 +1295,8 @@
     "timeout": "specify init did not finish within 120 s. The project stays as it was in the app."
   },
   "frameworkChoice": {
+    "none": "Neither",
+    "noneDescription": "Free flight: follow the sessions without a framework",
     "title": "Choose the project's framework",
     "intro": "The app follows one framework per project. Nothing is written in the project before you confirm.",
     "scanning": "Looking at the project…",
@@ -1357,6 +1527,10 @@
       "title": "Project settings",
       "titleFor": "Project settings: {name}",
       "featureDocsLegend": "Feature docs",
+      "aiShareLabel": "Show the AI share of delivered code",
+      "aiShareHelp": "Reads the Claude Code and opencode session transcripts on this computer and the git history. Nothing is sent anywhere.",
+      "teamPerPersonLabel": "Show figures per person",
+      "teamPerPersonHelp": "Adds Person to Group by in Velocity, by the author of each merged pull request. Off by default: only turn it on if the team agrees.",
       "deliveryLegend": "How the project ships",
       "planningBranchLabel": "Branch for planning when main is protected",
       "planningBranchHelp": "Release planning is pushed here and merged into main through a pull request.",
@@ -1388,6 +1562,17 @@
         "onStage": "Ask when a stage is done",
         "onGate": "Ask when AI-DLC waits at a gate",
         "autoCompactWindow": "Let Claude Code compact by itself at the threshold (CLAUDE_CODE_AUTO_COMPACT_WINDOW, for new agent tabs)",
+        "saved": "Saved."
+      },
+      "journal": {
+        "title": "Session journal",
+        "share": "Share the journal",
+        "shareHelp": "The journal in .thadeus/journal/ becomes visible to git and can be committed with the project.",
+        "retention": "Keep journals (days)",
+        "invalid": "Enter a whole number from 1 to {max}.",
+        "previewRemove": "{file} is removed, so the journal files become visible to git.",
+        "previewAdd": "{file} is put back, so git ignores the journal files again.",
+        "confirm": "Save anyway",
         "saved": "Saved."
       },
       "noDocs": "The project has no feature docs yet.",
@@ -1457,6 +1642,11 @@
     "selectedPlugins": "Selected",
     "missing": "AI-DLC's command-line tool aidlc was not found: {error}",
     "failed": "The AI-DLC configuration could not be read: {error}"
+  },
+  "lazyView": {
+    "loading": "Loading the view…",
+    "failed": "The view could not be loaded.",
+    "retry": "Try again"
   },
   "editor": {
     "empty": "No file is open. Pick a file in the tree, or Edit in the reader or the Features view.",
@@ -1531,6 +1721,15 @@
     "off": "Off",
     "locked": "Required",
     "defaults": "Plan defaults",
+    "commandLabel": "Describe the plan you want",
+    "commandPlaceholder": "e.g. a quick fix with tests only",
+    "compose": "Compose",
+    "showingAfter": "Showing after: show before",
+    "showingBefore": "Showing before: show after",
+    "mark-added": "Added",
+    "mark-removed": "Removed",
+    "mark-changed": "Changed",
+    "awaitingRecompose": "Skip sent, waiting for AI-DLC",
     "addStage": "Add stage",
     "removeStage": "Remove",
     "preview": "Preview changes",
@@ -1571,11 +1770,18 @@
     "help": "When an intent starts on a critical plan, the app offers to switch to the critical profile. When the last critical intent ends, it switches back to the economy profile.",
     "loading": "Reading plans and models…",
     "active": "Active profile: {profile}",
-    "profile": { "critical": "critical", "economy": "economy", "none": "not set" },
+    "profile": {
+      "critical": "critical",
+      "economy": "economy",
+      "none": "not set"
+    },
     "plansLegend": "Critical plans",
     "critical": "Critical",
     "noPlans": "No plans found.",
-    "kindLegend": { "critical": "Critical profile", "economy": "Economy profile" },
+    "kindLegend": {
+      "critical": "Critical profile",
+      "economy": "Economy profile"
+    },
     "from": "AI-DLC saved profile (effort per group)",
     "fromNone": "None",
     "saveAsHint": "No saved AI-DLC profile yet. Save one with: aidlc config models --save-as <name>",
@@ -1597,7 +1803,11 @@
     "help": "A short block of rules that makes each intent cheaper. The app writes only between its markers in project.md and phases/construction.md of every space, and rebuilds AI-DLC afterwards.",
     "loading": "Reading the cost rules…",
     "spacesTitle": "Spaces written to",
-    "state": { "present": "Present", "absent": "Absent", "broken": "Broken" },
+    "state": {
+      "present": "Present",
+      "absent": "Absent",
+      "broken": "Broken"
+    },
     "problem": {
       "missing": "the file is missing",
       "onlyStart": "only the start marker is there",
@@ -1606,7 +1816,10 @@
       "twice": "the markers are there more than once"
     },
     "modeLegend": "Cost rules",
-    "mode": { "on": "On", "off": "Off" },
+    "mode": {
+      "on": "On",
+      "off": "Off"
+    },
     "linesFor": "Rules in {file} (one per line)",
     "missingTitle": "New rules in the pack that the block lacks",
     "addMissing": "Add them",
@@ -1750,16 +1963,22 @@
     "manual": "To install it yourself, run this in a terminal:",
     "title": "T.H.A.D.E.U.S. {version} is available",
     "noNotes": "This release has no release notes.",
-    "now": "Update now",
+    "download": "Download update",
+    "installUpdate": "Install update",
+    "installHint": "Installing may ask for your password.",
+    "downloadedTitle": "Downloaded, ready to install",
+    "readyText": "Installed. Restart to use the new version.",
+    "cancelled": "The installation was cancelled. The running version is unchanged.",
+    "noPrivileges": "The app may not gain administrator rights (setuid is blocked for its process), so no password can help here. Install it from a terminal outside the app.",
     "later": "Later",
     "skip": "Skip this version",
     "downloading": "Downloading…",
     "downloadingPct": "Downloading… {pct} %",
     "installing": "Installing…",
     "kept": "Installed. The downloaded package is kept at",
-    "relaunch": "Restart now",
+    "relaunch": "Restart into the new version",
     "upToDate": "You have the latest version.",
-    "confirmRestart": "An agent tab is working. Updating restarts the app and ends its terminal sessions. Update anyway?",
+    "confirmRestart": "An agent tab is working. Restarting ends its terminal sessions. Restart anyway?",
     "dialogTitle": "Update",
     "show": "Show",
     "checking": "Checking for an update",
@@ -1833,6 +2052,24 @@
       "missing": "{n, plural, one {# session is not on this machine} other {# sessions are not on this machine}}",
       "outside": "{tokens} tokens outside the stage windows",
       "other": "calls the transcripts do not hold, such as subagents"
+    },
+    "largeReads": {
+      "title": "Large reads",
+      "show": "Show",
+      "hide": "Hide",
+      "loading": "Reading the transcripts…",
+      "estimate": "Tokens are an estimate from the file's size: bytes divided by four, times the number of reads.",
+      "mainOnly": "Only the main session's reads are counted, not subagents'.",
+      "noTranscripts": "None of this intent's transcripts is on this machine.",
+      "none": "The transcripts hold no full read of a file over 350 lines.",
+      "col": {
+        "file": "File",
+        "reads": "Full reads",
+        "tokens": "Estimated tokens"
+      },
+      "prev": "‹ Previous",
+      "next": "Next ›",
+      "page": "page {page} of {pages}"
     },
     "figures": {
       "title": "Run figures",
@@ -2098,10 +2335,15 @@
       "gateNote": "AI-DLC shows the gate again in the new session.",
       "waiting": "Waiting until the agent is idle…",
       "parkSent": "AI-DLC was asked to park at its next safe point. Your choice goes once the agent stops…",
+      "starting": "Starting…",
+      "retry": "Try again",
       "failed": {
         "notReady": "The new session did not start. Type /aidlc --resume in the terminal.",
         "notIdle": "The agent never went idle. Nothing was sent.",
-        "noCommands": "This tool has no commands for this."
+        "noCommands": "This tool has no commands for this.",
+        "noTab": "The agent's terminal tab is not open. Nothing was sent.",
+        "writeFailed": "Could not type into the terminal: {cause}",
+        "error": "The choice could not be sent: {cause}"
       }
     },
     "errors": {
@@ -2228,7 +2470,9 @@
       "invalidFramework": "Only AI-DLC or Spec Kit can be saved as the project's framework.",
       "newerVersion": "{file} was written by a newer version of the app (version {version}) and is not changed.",
       "newerVersionUnknown": "{file} was written by a newer version of the app and is not changed.",
-      "writeFailed": "{file} could not be written: {reason}"
+      "writeFailed": "{file} could not be written: {reason}",
+      "invalidJournal": "The journal setting needs sharing on or off and a retention of 1 to 3650 days.",
+      "noProjectFile": "Choose the project's framework first: the journal setting is kept in {file}."
     }
   },
   "framework": {
@@ -2264,5 +2508,32 @@
     "hide": "Fold the list away",
     "show": "Show the list",
     "showN": "Show the list ({n})"
+  },
+  "turnKind": {
+    "rule": {
+      "command": "Decided by the command {command}",
+      "audit": "Decided by the AI-DLC audit log: the same session wrote to it during this turn",
+      "shard": "Decided by the audit log on this machine: it grew during this turn",
+      "carry": "Carried over: this prompt answers the question the previous turn asked",
+      "session": "Decided by the session: it ran a framework command",
+      "free": "No AI-DLC or Spec Kit sign: a free prompt"
+    }
+  },
+  "freeFlight": {
+    "title": "Free flight",
+    "total": "Project total {usd}",
+    "freeTurns": "{n, plural, one {# free turn} other {# free turns}}",
+    "titleLabel": "Session title",
+    "rename": "Rename",
+    "turns": "Turns",
+    "files": "Files",
+    "commits": "Commits",
+    "kind": {
+      "aidlc": "AI-DLC",
+      "speckit": "Spec Kit",
+      "free": "Free"
+    },
+    "empty": "No session with free turns yet.",
+    "loadFailed": "Could not read the sessions: {reason}"
   }
 }

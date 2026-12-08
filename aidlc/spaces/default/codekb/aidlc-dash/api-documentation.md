@@ -1,6 +1,6 @@
 # API Documentation
 
-The app has no network API. Its surfaces are listed below. The EPIC-14 contracts (detection, settings, token log, terminal commands) are in section 8.
+The app has no network API. Its surfaces are listed below. The EPIC-14 contracts (detection, settings, token log, terminal commands) are in section 8; the Astrometrics contracts are in section 10.
 
 ## 1. Preload Bridge (`window.bridge`, `src/preload/index.js`)
 
@@ -10,6 +10,7 @@ Every member is named; no generic `invoke` or `send` is exposed. The groups:
 |---|---|
 | Project | `pickProject`, `openProject`, `closeProject`, `getSpaces`, `getIntents(projectId, space, onlyDirs)`, `getIntent(projectId, space, dirName)`, `getCost`, `getVelocity`, `getTokenReadings`, `getAgentProgress(projectId, dirName)`, `getModels`, `detectHarnesses`, `onProjectChanged`, `onProjectDetected`, `onWatchError` |
 | Agent activity (US-0214) | `agentActivity.list(projectId)`, `agentActivity.onChanged(fn)` |
+| Astrometrics (US-0418) | `pulse.list(projectId)`, `pulse.onChanged(fn)` (`:132`) |
 | Files and editor | `readFileForEdit` (`file:read`), `writeFile` (`file:write`, hash-checked), `watchOpenFiles`, `listTree`, `onFileChanged`, `revealInFinder`, `openInEditor`, `pathForFile` |
 | Terminal | `ptySpawn`, `ptyWrite`, `ptyResize`, `ptyKill`, `onPtyData`, `onPtyExit` |
 | Git (read-only) | `getGitStatus`, `gitFetch`, `getRemoteChanges`, `showRemoteFile`, `getConflicts`, `onGitHeadChanged` |
@@ -40,6 +41,7 @@ Push channels (main to renderer):
 | `features:changed` | `{projectId}` | the docs watcher fires; after every successful planning action; after a cycle that re-applied or pushed; after `projectSettings:set`; after `planningStatus` re-applied |
 | `git:headChanged` | `{projectId}` | `.git/HEAD` changes |
 | `agent:activity` | `{projectId, rows}` | 250 ms after an accepted hook event of the project, and 30 s after its last one |
+| `pulse:changed` | `{projectId, snapshot}` (section 10) | at most every 2 s after a touch, a file change or an activity change of an open project, whether or not Astrometrics is shown |
 | `pty:data`, `pty:exit`, `agent-events:*`, `agent-hooks:changed`, `update:state`, `menu:command` | various | terminal, dialogs, updater, menu |
 
 ### Models channels (US-0904; kept, not re-verified)
@@ -76,6 +78,7 @@ Push channels (main to renderer):
   - `rev-parse --verify`, `rev-list --count`, `check-ref-format --branch`;
   - `fetch --quiet --prune origin`, `rebase`/`rebase --abort`;
   - `push --quiet origin HEAD:refs/heads/<target>`, `merge --ff-only`, `branch -D dash/planning`.
+  - The Astrometrics file observer (`watcher.js`) runs `git ls-files -oi --exclude-standard --directory` once at start and `git check-ignore -q -- <rel>` once per changed file.
 - **`gh`** (the saved path or `gh`, 30 s): `api repos/{owner}/{repo}/branches/main/protection`, `pr create --base main --head <docs branch>`, `pr merge <branch> --squash`; and the updater's release lookup (fallback).
 
 ## 4. AI-DLC Files Read (contracts the app depends on; not re-read)
@@ -174,3 +177,31 @@ Invalid actions are dropped on read; an unreadable file reads as empty (and warn
 - The renderer bridge exposes `unparkIntent(projectId, dirName)`. `ResumeButton` awaits it for a parked intent and types no command on failure; after success it types the AI-DLC command selected from the active terminal's harness entry.
 - The project service derives parked status and `parkedStage` from audit events, and merges these fields into intent rows. The scanned contract does not identify an audit field or channel for parked/resumed harness attribution; this bounded scan makes no claim about other modules.
 - The agent dialog selects and labels harness-specific hook events, while audit fallback questions use the project's running harness. This interaction dialog contract is separate from intent resume.
+
+## 10. Astrometrics Contracts (US-0428 focused scan, read at `eaa7f031`)
+
+### `pulse:list` and `pulse:changed`
+
+- `pulse:list(projectId)` (`ipc.js:1532`) returns `hub.list(projectId)`, a fresh snapshot (an empty store's when the project has none), or null before the hub exists.
+- `pulse:changed {projectId, snapshot}` is pushed by the hub's batch timer (`PUSH_MS = 2000`) to the project's sender.
+- `snapshot = {agents, files, touches}`:
+  - `agents[]`: `{id, label, name, group, harness, intentId, active, count}`; `id` is `main:<sessionId>`, `agent:<sessionId>:<agentId>` or `unattributed` (always last).
+  - `files[]`: `{path | outside, kind, lastAt, deleted, agents[], weight (0..1 over 10 min)}`; past `GROUP_LIMIT = 200` marks one per folder, `{path: <dir>, folder: true, count, …}`.
+  - `touches[]`: `{agent, harness, intentId, path | outside, kind: read|write|delete, at}`, oldest first, the last 15 min, at most `TOUCH_LIMIT = 5000`.
+- No content, tool input or absolute path is sent (US-0418 FR5). `pulsePaths` gives at most `MAX_PATHS = 20` paths per tool call, each cut to 256 characters.
+
+### Hub inputs (`createPulseHub`)
+
+- `touch({projectId, agent, tool, toolId, paths, phase, at})`: a start adds one touch per path; a write tool holds its paths until 2 s after its end; a shell tool marks the session as running a shell.
+- `fileChange(projectId, {path, kind})`: dropped while a write tool holds the path, else one touch per running shell's agent (or `unattributed`).
+- `setAgents(projectId, agents)` and `setActive(projectId, root | null)` (starts or stops the file observer).
+
+### opencode timeline mapping
+
+`opencodeActivityEvents({sessions, parts, messages}, projectRoot)` gives time-sorted events `{sessionId, harness: 'opencode', agentType, agentId?, ref?, atMs, name: agentStart|prompt|stop|toolStart|toolEnd, tool?, toolId?, paths?}`. Only finished (`completed`/`error`) tool calls are mapped; a child session becomes an agent of its parent.
+
+### `scripts/perf.mjs` (US-0080, US-0427)
+
+- `npm run perf` builds and runs three launches (`PERF_RUNS`), measuring startup, memory per view, idle CPU (60 s), then the LIGHT Astrometrics scenario (10 s), and compares with `docs/perf/baseline.md` (`--write-baseline` writes it).
+- `--only astrometrics-heavy` runs only the HEAVY scenario (15 s, with synthetic pointer input); `--scale=<n>` sets the device scale (default 2); `PERF_SHOT=<png>` saves a screenshot.
+- Figures: `pulseFrames`, `pulseFps`, `rafFps`, `pulseFrameMs` (median), `pulseFrameP95Ms`, `pulseFrameMaxMs`, `pulseRendererCpu`, `pulseCpuMsPerFrame`. What they can and cannot show is in `code-quality-assessment.md`.

@@ -1,0 +1,1 @@
+"US-0057: the frame-timing check in the built-app tests measures three runs and compares their median p95 with the 20 ms limit"

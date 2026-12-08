@@ -4,6 +4,8 @@
 // US-1201 AC-2, AC-3 add remote get-url, for-each-ref and merge-tree --write-tree, which writes objects but never the
 // working tree, the index or a ref.
 // US-0606/US-0607 add the release planning helpers at the end (worktree, push), which never touch the person's checkout.
+// US-1306 adds `log main --first-parent --numstat` and `cat-file --batch`, which only read.
+// US-1503 adds `log --format=%H%x09%s a..b` for a free session's commits.
 import { runFixed } from './exec.js';
 import { readJsonSafe } from './projectAccess.js';
 import { t } from '../shared/i18n.js';
@@ -178,6 +180,68 @@ export async function storyMarkerHistory(root, featuresDir, { exec } = {}) {
     return await runFixed('git', args, { cwd: root, exec, maxBuffer: HISTORY_MAX_BUFFER });
   } catch (err) {
     console.info('git log gick inte, storyhistoriken saknas:', err.message);
+    return null;
+  }
+}
+
+/**
+ * US-1306 FR2: the first-parent history of local `main` with numstat, one commit per NUL-led block, for parseMergedPrs.
+ * US-1307 FR1.2: each head carries the author's e-mail and name before the subject.
+ * One fixed git command, no shell, no network. Failing git gives null and a log line.
+ * @returns {Promise<string|null>}
+ */
+export async function mergedPrLog(root, { exec } = {}) {
+  try {
+    const args = ['log', 'main', '--first-parent', '--numstat', '--format=%x00%H%x09%cI%x09%ae%x09%an%x09%s'];
+    return await runFixed('git', args, { cwd: root, exec, maxBuffer: HISTORY_MAX_BUFFER });
+  } catch (err) {
+    console.info('git log över main gick inte, AI-andelen saknar PR:er:', err.message);
+    return null;
+  }
+}
+
+/**
+ * US-1503 FR3, FR3.2: the commits made between two HEADs, `[{hash, subject}]`. No git runs when the HEAD did not change
+ * or a side is missing; failing git or a head that looks like an option gives [] and a log line.
+ */
+export async function commitsBetween(root, from, to, { exec } = {}) {
+  if (!from || !to || from === to) return [];
+  try {
+    const out = await git(root, ['log', '--format=%H%x09%s', `${safeArg(from, 'ref')}..${safeArg(to, 'ref')}`], exec);
+    return String(out)
+      .split('\n')
+      .filter(Boolean)
+      .map((l) => {
+        const [hash, ...subject] = l.split('\t');
+        return { hash, subject: subject.join('\t') };
+      });
+  } catch (err) {
+    console.info(`[free flight] no commits for ${from}..${to}: ${err.message}`);
+    return [];
+  }
+}
+
+/** US-1307 FR2.1: this clone's `git config user.email` for "Me"; none set, or failing git, gives null. */
+export async function userEmail(root, { exec } = {}) {
+  try {
+    return (await runFixed('git', ['config', 'user.email'], { cwd: root, exec })).trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * US-1306 FR4, NFR3: the `<sha>:<path>` blobs in one `git cat-file --batch` process, names on stdin. A name with a line
+ * break would split into two requests, so it is refused. No names gives '' without git; failing git gives null.
+ * @returns {Promise<string|null>}
+ */
+export async function catFileBatch(root, specs, { exec } = {}) {
+  if (specs.some((s) => typeof s !== 'string' || /[\0\n\r]/.test(s))) throw new Error(t('errors.invalidValue', { what: 'blob', value: String(specs) }));
+  if (!specs.length) return '';
+  try {
+    return await runFixed('git', ['cat-file', '--batch'], { cwd: root, exec, input: `${specs.join('\n')}\n`, maxBuffer: HISTORY_MAX_BUFFER });
+  } catch (err) {
+    console.info('git cat-file gick inte, AI-andelen saknar filinnehåll:', err.message);
     return null;
   }
 }

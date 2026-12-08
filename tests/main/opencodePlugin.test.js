@@ -333,6 +333,32 @@ describe('opencode plugin: session handoff reports (US-0213)', () => {
     expect(read(f)).toEqual({ kind: 'session', body: { id: 'e1', type: 'session.created', data: { info: { id: 'ses_main' } } } });
   });
 
+  // US-0085 FR2.5: only the session the handoff started counts as its new session; the app marks it with handoff-new.
+  it('the first main session after the app wrote handoff-new carries thadeusHandoff and takes the marker; others do not (FR2.5)', async () => {
+    await load();
+    fire('session.created', { info: { id: 'ses_other' } });
+    const [other] = await waitFor(() => evts().length === 1 && evts());
+    expect(read(other).body.thadeusHandoff).toBeUndefined();
+    rmSync(path.join(dir, 'events', other));
+
+    writeFileSync(path.join(dir, 'handoff-new'), '');
+    fire('session.created', { info: { id: 'ses_child', parentID: 'ses_main' } }); // a child never takes the marker
+    const [child] = await waitFor(() => evts().length === 1 && evts());
+    expect(read(child).kind).toBe('activity');
+    expect(existsSync(path.join(dir, 'handoff-new'))).toBe(true);
+    rmSync(path.join(dir, 'events', child));
+
+    fire('session.created', { info: { id: 'ses_new' } });
+    const [made] = await waitFor(() => evts().length === 1 && evts());
+    expect(read(made)).toMatchObject({ kind: 'session', body: { thadeusHandoff: true, data: { info: { id: 'ses_new' } } } });
+    expect(existsSync(path.join(dir, 'handoff-new'))).toBe(false);
+    rmSync(path.join(dir, 'events', made));
+
+    fire('session.created', { info: { id: 'ses_later' } });
+    const [later] = await waitFor(() => evts().length === 1 && evts());
+    expect(read(later).body.thadeusHandoff).toBeUndefined();
+  });
+
   it('session.usage.updated reports kind usage with the token object, from data or properties (FR1.2)', async () => {
     await load();
     fire('session.usage.updated', { sessionID: 'ses_main', tokens: USAGE }, 'properties');

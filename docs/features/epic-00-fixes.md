@@ -6,9 +6,9 @@
 
 > Small fixes the person reports while using the app: something looks off, behaves wrongly or is missing a detail. Each fix becomes a story here, so nothing reported in passing gets lost. A fix that grows into a feature moves to its topic's epic. A fix for a fault that shipped in a release names that release with a `- **Fault in:** vX.Y.Z` line, so the Velocity view counts it as a failed release (US-1304); a fix story without the line is not counted.
 
-**Stories:** US-0001, US-0002, US-0003, US-0004, US-0005, US-0006, US-0007, US-0008, US-0009, US-0010, US-0011, US-0012, US-0013, US-0014, US-0015, US-0016, US-0017, US-0018, US-0019, US-0020, US-0021, US-0022, US-0023, US-0024, US-0025, US-0026, US-0027, US-0028, US-0029, US-0030, US-0031, US-0032, US-0033, US-0034, US-0035, US-0036, US-0037, US-0038, US-0039, US-0040, US-0041, US-0042, US-0043, US-0044, US-0045, US-0046, US-0047, US-0048, US-0049, US-0050, US-0051, US-0052, US-0053, US-0054, US-0055, US-0056, US-0057, US-0058, US-0059, US-0060, US-0061, US-0062, US-0063
+**Stories:** US-0001, US-0002, US-0003, US-0004, US-0005, US-0006, US-0007, US-0008, US-0009, US-0010, US-0011, US-0012, US-0013, US-0014, US-0015, US-0016, US-0017, US-0018, US-0019, US-0020, US-0021, US-0022, US-0023, US-0024, US-0025, US-0026, US-0027, US-0028, US-0029, US-0030, US-0031, US-0032, US-0033, US-0034, US-0035, US-0036, US-0037, US-0038, US-0039, US-0040, US-0041, US-0042, US-0043, US-0044, US-0045, US-0046, US-0047, US-0048, US-0049, US-0050, US-0051, US-0052, US-0053, US-0054, US-0055, US-0056, US-0057, US-0058, US-0059, US-0060, US-0061, US-0062, US-0063, US-0064, US-0065, US-0066, US-0067, US-0068, US-0069, US-0070, US-0071, US-0072, US-0073, US-0074, US-0075, US-0076, US-0077, US-0079, US-0084, US-0085, US-0086, US-0087, US-0088, US-0089, US-0090, US-0091
 
-**Status (2026-11-29):** ✅ US-0001–US-0020 released (v0.2.3–v0.2.6). ✅ US-0021–US-0023 released in v0.2.7. ✅ US-0024 released in v0.2.8. ✅ US-0025 released in v0.2.9. ✅ US-0026 released in v0.2.9. ✅ US-0027 released in v0.2.9. ✅ US-0028 released in v0.2.10. ✅ US-0029 released in v0.2.10. ✅ US-0030 released in v0.2.10. ✅ US-0031 released in v0.2.10. ✅ US-0032 released in v0.2.11. ✅ US-0033 released in v0.2.11. ✅ US-0034 released in v0.2.12. ✅ US-0035 and US-0036 released in v0.2.13. ✅ US-0037, US-0038, US-0039, US-0040, US-0041 and US-0042 released in v0.2.14. ✅ US-0043 released in v0.2.15. ✅ US-0044 released in v0.2.15. ✅ US-0045 released in v0.2.15. ✅ US-0046 released in v0.2.15. ✅ US-0047 released in v0.3.0. ✅ US-0048 released in v0.3.0. ✅ US-0049 released in v0.3.0. ✅ US-0050, US-0051, US-0052, US-0053 and US-0054 released in v0.3.1. ✅ US-0055 released in v0.3.2. ✅ US-0056 released in v0.3.2. 📋 US-0057 planned. ✅ US-0058 released in v0.3.32. 📋 US-0059 planned. 📋 US-0060 planned. ✅ US-0061 released in v0.3.33 (first tagged v0.3.4). 📋 US-0062 planned. ✅ US-0063 released in v0.3.34. Each story names its release.
+**Status (2026-12-08):** ✅ US-0001–US-0020 released (v0.2.3–v0.2.6). ✅ US-0021–US-0023 released in v0.2.7. ✅ US-0024 released in v0.2.8. ✅ US-0025 released in v0.2.9. ✅ US-0026 released in v0.2.9. ✅ US-0027 released in v0.2.9. ✅ US-0028 released in v0.2.10. ✅ US-0029 released in v0.2.10. ✅ US-0030 released in v0.2.10. ✅ US-0031 released in v0.2.10. ✅ US-0032 released in v0.2.11. ✅ US-0033 released in v0.2.11. ✅ US-0034 released in v0.2.12. ✅ US-0035 and US-0036 released in v0.2.13. ✅ US-0037, US-0038, US-0039, US-0040, US-0041 and US-0042 released in v0.2.14. ✅ US-0043 released in v0.2.15. ✅ US-0044 released in v0.2.15. ✅ US-0045 released in v0.2.15. ✅ US-0046 released in v0.2.15. ✅ US-0047 released in v0.3.0. ✅ US-0048 released in v0.3.0. ✅ US-0049 released in v0.3.0. ✅ US-0050, US-0051, US-0052, US-0053 and US-0054 released in v0.3.1. ✅ US-0055 released in v0.3.2. ✅ US-0056 released in v0.3.2. ✅ US-0057 released in v0.3.38. ✅ US-0058 released in v0.3.32. ✅ US-0059 released in v0.3.40. ✅ US-0060 released in v0.3.40. ✅ US-0061 released in v0.3.33 (first tagged v0.3.4). ✅ US-0062 released in v0.3.38. ✅ US-0063 released in v0.3.34. ✅ US-0064 released in v0.3.35. ✅ US-0065 released in v0.3.35. ✅ US-0066 released in v0.3.35. ✅ US-0067 released in v0.3.36. ✅ US-0068 released in v0.3.36. ✅ US-0069 released in v0.3.36. ✅ US-0070 released in v0.3.36. ✅ US-0071 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0072 released in v0.3.38. ✅ US-0073 released in v0.3.40. 📋 US-0074 planned. ✅ US-0075 and US-0076 released in v0.4.0. ✅ US-0077 and US-0079 released in v0.4.1. ✅ US-0080, US-0081, US-0082, US-0083, US-0084, US-0085 and US-0086 released in v0.4.2 · ✅ US-0087 and US-0090 released in v0.4.3 · ➡️ US-0088 moved to US-1509. 📋 US-0089 planned, for v0.4.5. ✅ US-0091 released in v0.4.4. Each story names its release.
 
 ---
 
@@ -418,7 +418,7 @@
   - [x] **Given** a new session starts while the agent dialog is open, **then** the dialog never shows a page with no text and no choices: an event with nothing to show closes its page (or the dialog when it was the last one).
   - [x] **Given** a Claude Code project at a new session (or a parked workflow), **when** the dialog offers the next step, **then** it has two choices: "/clear" (sends `/clear` to the session's terminal) and "/clear + /aidlc --resume" (sends `/clear`, waits until the new session is ready, then sends `/aidlc --resume`).
   - [x] **Given** a harness other than Claude Code, **then** the choices are not shown (or use that harness's own commands).
-  - [ ] Both choices are reachable by keyboard, LCARS look, and every text goes through `t()` in Swedish and English.
+  - [x] Both choices are reachable by keyboard, LCARS look, and every text goes through `t()` in Swedish and English.
   - [x] A test fails without the fix and passes with it; the full suite stays green.
 - **Notes:** Start from the root cause: which event opens the empty page (a SessionStart or `ended` hook event with no questions, see `statusOf` and `HookPage` in `src/renderer/AgentDialog.jsx` and the states in `src/main/agentPermissions.js` / `src/main/agentEvents.js`). Send the commands through the existing terminal path (`TerminalContext`). Runs on the `quick-fix` plan.
 - **Implementation (Code Generation, 2026-11-17, built with US-0213):** The empty page was a reply with no visible text: a `Stop` (or an opencode idle) whose last message is empty, whitespace or only invisible characters became a shown reply with no text and no choices, and opened the dialog. `agentReplies.js` now opens no page for it (an older reply of the tab still moves on), so every caller is covered. The new-session page comes from THADEUS's `SessionStart` entry (source `startup` or `resume`, with an intent open) and offers `/clear` and `/clear + /aidlc --resume`; opencode uses `/new`; other harnesses get no page.
@@ -904,16 +904,16 @@
 - **Dependencies:** US-0053, US-0608
 
 
-**US-0057: The frame-timing check in the built-app tests gives the same answer on a slow machine** 📋 Planned
+**US-0057: The frame-timing check in the built-app tests gives the same answer on a slow machine** ✅ Released in v0.3.38
 - As a **developer releasing the app**, in order to **not have a release stopped by a slow CI machine**, I would like **the US-0050 (b) frame-timing check to measure in a way that a single slow run cannot fail, while still catching a real slowdown**.
 - **Epic:** EPIC-00
 - **Priority:** Medium
 - **Complexity:** Small
 - **Background:** Found 2026-11-27 while releasing v0.3.3. `tests/e2e/motion.spec.js` (US-0050 (b)) takes the p95 of one ~150-frame run and fails above 20 ms. On GitHub's macOS machines the p95 was 16.7–18.8 ms in the PR runs, but 21.1 and then 20.4 ms in the `v0.3.3` tag's run, on the same files that passed on the release PR. The `build-mac` job was re-run to get the release out. The check sits too close to its limit to be trusted.
 - **Acceptance Criteria:**
-  - [ ] **Given** the check runs, **then** it measures three runs and compares their median p95 with the limit, so one slow run alone does not fail it.
-  - [ ] The 20 ms limit stays as it is.
-  - [ ] **Given** a real slowdown (the median p95 of the three runs is over 20 ms), **then** the check still fails, and the log shows each run's p95.
+  - [x] **Given** the check runs, **then** it measures three runs and compares their median p95 with the limit, so one slow run alone does not fail it.
+  - [x] The 20 ms limit stays as it is.
+  - [x] **Given** a real slowdown (the median p95 of the three runs is over 20 ms), **then** the check still fails, and the log shows each run's p95.
 - **Dependencies:** US-0050, US-0608
 
 **US-0058: Agent activity from opencode sessions shows in Cost, Velocity, Activity and Astrometrics** ✅ Released in v0.3.32
@@ -931,31 +931,31 @@
 - **Notes:** Cause (found 2026-11-28, opencode 2.1.4): opencode 2 runs plugins inside a shared `opencode serve` process that it starts on its own. The TUI only connects to it, so the plugin never sees `THADEUS_SESSION_DIR` and stays silent. AI-DLC has no opencode ledger writer either. Cost reads opencode's own database `~/.local/share/opencode/opencode.db` read-only (`src/main/opencodeDb.js`), attributing messages to the intent whose audit was active when recorded (`src/main/parsers/opencodeUsage.js`). Velocity continues to read the audit and Git. Activity and Astrometrics map the database's persisted assistant/tool timeline into text-free shared Activity events and supported project-relative Pulse touches; project close removes imported rows and deduplication state. Regression tests cover timestamp mapping, privacy, project scoping and close-during-refresh. The failing-test criterion is covered by mapper and IPC/store regressions; the full Build and Test suite passed. The timing-test reliability follow-up is recorded in this intent's `construction/build-and-test/test-results.md`.
 - **Dependencies:** US-0506, US-0214
 
-**US-0059: A story added to a release from a story branch shows in the release list** 📋 Planned
+**US-0059: A story added to a release from a story branch shows in the release list** ✅ Released in v0.3.40
 - As a **developer planning a release while a story branch is checked out**, in order to **see what goes into the release**, I would like **a story I pick in a planned release's "Add story…" list to show in that release right away**.
 - **Epic:** EPIC-00
 - **Priority:** High
 - **Complexity:** Small (to be confirmed by the investigation)
 - **Background:** Reported 2026-11-28 with a screenshot: picking a story in "Add story…" under the planned release v0.3.32 has no visible effect; the release still says "0 stories". The project was on the story branch `feat/US-0906`. A first look: the pick is saved. The app wrote US-0058 into `docs/releases/0.3.32.md`, marked it "for v0.3.32" and committed it straight to `main` (`b2a262c`, US-0032). But the branch's working tree has neither the plan nor the change, and the release list reads from it, so nothing shows. The commit subject also names the story twice ("plan US-0058, US-0058 for v0.3.32"). The picker is `releases-add-story` in `src/renderer/FeaturesView.jsx`.
 - **Acceptance Criteria:**
-  - [ ] The cause is confirmed and written down in this story's Notes before the fix.
-  - [ ] **Given** a story branch is checked out, **when** I pick a story in "Add story…", **then** the story shows in that release and its count goes up, the same as on `main`.
-  - [ ] The change still reaches `main` once, as today, and the story branch's pull request does not undo it.
-  - [ ] The app's commit names each story once.
-  - [ ] A failing test shows the missing story before the fix, and passes after it.
-- **Notes:** This is the quick fix for the reported case. US-0610 later replaces the read side for every planning change; it refers to this story and does not repeat it.
+  - [x] The cause is confirmed and written down in this story's Notes before the fix.
+  - [x] **Given** a story branch is checked out, **when** I pick a story in "Add story…", **then** the story shows in that release and its count goes up, the same as on `main`.
+  - [x] The change still reaches `main` once, as today, and the story branch's pull request does not undo it.
+  - [x] The app's commit names each story once.
+  - [x] A failing test shows the missing story before the fix, and passes after it.
+- **Notes:** Cause (confirmed 2026-12-03): on a story branch the release list reads the docs at `origin/main` (US-0609), and the pick waits in the app's queue for up to 30 s before it is committed and pushed there, so the list showed the old plan. The fix keeps the texts the waiting action wrote and shows them over the `origin/main` read until that file changes there (`previewText`, `previewList` in `src/main/planningSync.js`). The commit subject now names each story once (`subjectOf`). US-0060: `mergeIntents` now lists a folder with no row only when it holds `aidlc-state.md`. This is the quick fix for the reported case. US-0610 later replaces the read side for every planning change; it refers to this story and does not repeat it.
 - **Dependencies:** US-0605, US-0032, US-0609
 
-**US-0060: An intent whose record lives on another branch is not shown as "Missing in intents.json"** 📋 Planned
+**US-0060: An intent whose record lives on another branch is not shown as "Missing in intents.json"** ✅ Released in v0.3.40
 - As a **developer with an intent parked on another branch**, in order to **trust the intent list**, I would like **a folder that holds only the files git ignores to show as an intent on another branch, or not at all, instead of as a broken intent**.
 - **Epic:** EPIC-00
 - **Priority:** Medium
 - **Complexity:** Small
 - **Background:** Reported 2026-11-28 with a screenshot: the intent list shows "release-034 · UNKNOWN STATUS · 0/0 · MISSING IN INTENTS.JSON". The intent's record and its row in `intents.json` are committed on `feat/US-0906` only. The checkout was on another branch, so only the ignored engine files stayed in `aidlc/spaces/default/intents/261127-release-034/` (`.aidlc-engine/`, `runtime-graph.json`). `mergeIntents` in `src/main/parsers/intents.js` treats every folder on disk that has no row as `missingInIndex`. The tag is in `src/renderer/IntentList.jsx`.
 - **Acceptance Criteria:**
-  - [ ] **Given** an intent folder holds no `aidlc-state.md` and only files git ignores, **when** the intent list loads, **then** it does not show "Missing in intents.json". It shows the intent as on another branch, naming the branch when git can tell, or leaves it out.
-  - [ ] A folder with a state file but no row in `intents.json` still shows "Missing in intents.json".
-  - [ ] A failing test shows the wrong tag before the fix, and passes after it.
+  - [x] **Given** an intent folder holds no `aidlc-state.md` and only files git ignores, **when** the intent list loads, **then** it does not show "Missing in intents.json". It shows the intent as on another branch, naming the branch when git can tell, or leaves it out.
+  - [x] A folder with a state file but no row in `intents.json` still shows "Missing in intents.json".
+  - [x] A failing test shows the wrong tag before the fix, and passes after it.
 - **Dependencies:** US-0102
 
 **US-0061: Astrometrics shows opencode 2 tool activity** ✅ Released in v0.3.33 (first tagged v0.3.4)
@@ -972,16 +972,16 @@
   - [x] A failing test shows the missing events before the fix, and passes after it.
 - **Dependencies:** US-0058
 
-**US-0062: The Releases view lists versions by number, newest first** 📋 Planned
+**US-0062: The Releases view lists versions by number, newest first** ✅ Released in v0.3.38
 - As a **developer reading the Releases view**, in order to **see the newest release at the top**, I would like **releases sorted by their version numbers, not as text**.
 - **Epic:** EPIC-00
 - **Priority:** Medium
 - **Complexity:** Small
 - **Background:** Found 2026-11-29 while re-shipping v0.3.4 as v0.3.33 (#181). `listReleases` in `src/main/parsers/releases.js` sorts labels with `byReleaseLabelDesc` (`b.localeCompare(a)`, from US-0419, so v0.3.31 sat above v0.3.3). As text, v0.3.4 sorts above v0.3.33 and v0.3.37. The same file already has a numeric `byVersionDesc`.
 - **Acceptance Criteria:**
-  - [ ] **Given** releases v0.3.3, v0.3.4, v0.3.32 and v0.3.33, **when** the Releases view loads, **then** they are listed v0.3.33, v0.3.32, v0.3.4, v0.3.3.
-  - [ ] A minor or major release (v0.4.0, v1.0.0) still sorts above every v0.3.x.
-  - [ ] A failing test shows the text order before the fix, and passes after it.
+  - [x] **Given** releases v0.3.3, v0.3.4, v0.3.32 and v0.3.33, **when** the Releases view loads, **then** they are listed v0.3.33, v0.3.32, v0.3.4, v0.3.3.
+  - [x] A minor or major release (v0.4.0, v1.0.0) still sorts above every v0.3.x.
+  - [x] A failing test shows the text order before the fix, and passes after it.
 - **Dependencies:** US-0419
 
 **US-0063: Astrometrics keeps one ring size and fits the window** ✅ Released in v0.3.34
@@ -995,3 +995,373 @@
   - [x] **Given** no touches yet, **when** the first touch arrives and the foot strip shows, **then** the stage height does not change.
   - [x] A failing test shows the overflow before the fix, and passes after it.
 - **Dependencies:** US-0419, US-0420
+
+**US-0064: Agent progress does not list old opencode sessions** ✅ Released in v0.3.35
+- As a **developer reading Agent progress**, in order to **see only the chats that are running now**, I would like **finished opencode sessions from days ago to stay off the list**.
+- **Epic:** EPIC-00
+- **Priority:** High
+- **Complexity:** Small
+- **Background:** Reported 2026-11-30 (screenshot: ten "Main · opencode" rows, idle, "seen 23656 min ago"). Since US-0058, `ingestActivity` in `src/main/agentEvents.js` folds every tool event from opencode's database into the activity state, old sessions included. `activityRows` in `src/shared/agentActivity.js` drops agent rows after `GONE_MS`, but never a main row. A main row only goes when its tab closes (`dropSession`), and a session read from the database has no tab. So every opencode session ever stored for the project shows as an idle main row.
+- **Acceptance Criteria:**
+  - [x] **Given** an opencode session read from the database whose last event is older than `GONE_MS`, **when** Agent progress loads, **then** it has no row.
+  - [x] **Given** an opencode session read from the database with an event inside `GONE_MS`, **when** Agent progress loads, **then** its main row shows as today.
+  - [x] A main chat in an open agent tab keeps its row however long it is idle.
+  - [x] A failing test shows the old rows before the fix, and passes after it.
+- **Dependencies:** US-0058, US-0214
+
+**US-0065: Waterfall cost track shows the cost of the intent it belongs to** ✅ Released in v0.3.35
+- As a **developer reading the Waterfall**, in order to **see what this intent cost**, I would like **the cost track to use this intent's readings, not another intent's**.
+- **Epic:** EPIC-00
+- **Priority:** High
+- **Complexity:** Small
+- **Background:** Found in the v0.3.35 audit (2026-11-30). `costTotal` in `src/renderer/Waterfall.jsx` takes `Object.values(cost.perIntent)[0]`, the first intent in the map, so the track can end at another intent's total. Part of US-0305's cost criterion.
+- **Acceptance Criteria:**
+  - [x] **Given** cost readings for two intents, **when** I open the Waterfall of the second, **then** the cost track ends at the second intent's total from the Cost tab, within one cent.
+  - [x] **Given** no readings for this intent, **then** the cost track is empty, not another intent's.
+  - [x] A failing test shows the wrong total before the fix, and passes after it.
+- **Dependencies:** US-0305
+
+**US-0066: Plan designer skips several stages in one line, and the dashed state clears** ✅ Released in v0.3.35
+- As a **developer changing a running plan in the designer**, in order to **skip two stages with one command**, I would like **one `--skip a,b` line in the agent tab, and the dashed stages to clear once AI-DLC has taken the change**.
+- **Epic:** EPIC-00
+- **Priority:** Medium
+- **Complexity:** Small
+- **Background:** Found in the v0.3.35 audit (2026-11-30). `skipStages([slug])` in `src/renderer/PlanDesigner.jsx` runs once per toggle, so two toggles type `/aidlc --skip a/aidlc --skip b`. The dashed state waits for a `RECOMPOSED` signal tied to `scopes/` file changes, which `--skip` does not cause, so it never clears. US-0907 criterion 3.
+- **Acceptance Criteria:**
+  - [x] **Given** the active intent is in flight, **when** I toggle two stages off, **then** the agent tab holds one line `<command> --skip a,b`, not submitted.
+  - [x] **Given** the skip is recorded in the intent's state, **then** the stages stop showing dashed.
+  - [x] A failing test shows the joined lines before the fix, and passes after it.
+- **Dependencies:** US-0907
+
+**US-0067: Planning sync leaves edits on a branch without a story alone** ✅ Released in v0.3.36
+- As a **developer editing feature docs on a `docs/`, `chore/` or `release/` branch**, in order to **ship those edits in that branch's own pull request**, I would like **the planning sync not to queue them for `main` as well**.
+- **Epic:** EPIC-00
+- **Priority:** High
+- **Complexity:** Small
+- **Background:** Reported 2026-11-30 (Planning Sync panel: four "changed on the target as well" conflicts on `FEATURES.md` and three epic files). `recordStep` in `src/main/planningSync.js` treats every branch that is not the target as a story branch (US-0608 FR3.2). A branch name with no story id has no own stories, so every changed block counts as another story's. It is queued for the target and also travels in the branch's pull request. After a squash merge the queued text is not in the target's history, so it shows as a conflict.
+- **Acceptance Criteria:**
+  - [x] **Given** a branch whose name holds no story id, **when** a feature doc changes there, **then** nothing is recorded and the file stays as written.
+  - [x] **Given** a story branch, **when** another story's block changes, **then** it is still recorded for the target, as today.
+  - [x] A failing test shows the change queued before the fix, and passes after it.
+- **Dependencies:** US-0608
+
+**US-0068: Planning sync drops conflicts the target has already moved past** ✅ Released in v0.3.36
+- As a **developer using the Planning Sync panel**, in order to **see only conflicts that still need me**, I would like **a queued change to drop by itself once the target has a newer version of every story block it touched**.
+- **Epic:** EPIC-00
+- **Priority:** High
+- **Complexity:** Small
+- **Background:** Reported 2026-11-30 (Planning Sync panel: five conflicts on `FEATURES.md`, two epic files, an empty change on `epic-09` and the v0.3.36 release plan, all older than `main`). `replayStep` in `src/main/planningSync.js` never looks at a conflict again, and `olderCopy` only drops a change whose whole file matches a recent commit. A file where another story moved on since the change was queued never matches, so the conflict stays until it is cleared by hand.
+- **Acceptance Criteria:**
+  - [x] **Given** a queued change, **when** every story block it changes is either an older copy on the target, unchanged in substance, or changed on the target after the change was queued, **then** it is dropped on the next sync, also when it is already a conflict.
+  - [x] **Given** a queued change with a story block the target has not moved past, **then** it stays a conflict, as today.
+  - [x] A failing test shows the conflict staying before the fix, and passes after it.
+- **Dependencies:** US-0036, US-0067
+
+**US-0069: Push now also pushes the app's files** ✅ Released in v0.3.36 (intent `261130-push-now-app-files`)
+- As a **developer using the push list**, in order to **clear every waiting file with one click**, I would like **Push now to also commit and push the app's own files under `.thadeus/`**.
+- **Epic:** EPIC-00
+- **Priority:** High
+- **Complexity:** Small
+- **Background:** Reported 2026-11-30 (push list: one `.thadeus/usage/` file stayed after Push now, and nothing happened). The `features:pushPlanning` handler in `src/main/ipc.js` runs only Planning Sync, which leaves out the app's files (`kind === 'thadeus'`). Those are pushed by the app-file sync, which runs only when the app is idle or on its interval.
+- **Acceptance Criteria:**
+  - [x] **Given** app files waiting to be pushed, **when** Push now is pressed, **then** the app-file sync runs at once, also when the app is busy.
+  - [x] **Given** Push now, **then** Planning Sync runs as today.
+  - [x] A failing test shows the app-file sync not running before the fix, and passes after it.
+- **Dependencies:** US-0036
+
+**US-0070: The app-file sync skips folders** ✅ Released in v0.3.36
+- As a **developer using the push list**, in order to **see the app's waiting files leave the list once they are pushed**, I would like **the app-file sync to ignore folders instead of stopping on them**.
+- **Epic:** EPIC-00
+- **Priority:** High
+- **Complexity:** Small
+- **Background:** Reported 2026-11-30 (push list: the same 17 app files stay after Push now). The watcher in `watchThadeus` (`src/main/thadeusSync.js`) records the folder `.thadeus/usage` when it is created. `readOrNull` only expects a missing file, so reading the folder fails with `EISDIR`, the whole sync stops, and no waiting entry is ever cleared.
+- **Acceptance Criteria:**
+  - [x] **Given** a folder waiting in the list, **when** the app-file sync runs, **then** the folder is dropped and the other files are pushed and cleared.
+  - [x] **Given** a new folder under `.thadeus/`, **then** the watcher does not record it.
+  - [x] A failing test shows the sync stopping on a folder before the fix, and passes after it.
+- **Dependencies:** US-0609, US-0069
+
+**US-0071: The pulsing glows no longer drop frames on a slow machine** ✅ Released in v0.3.38 (tagged v0.3.37, not published)
+- As a **developer releasing the app**, in order to **keep the app smooth on slower Macs and have the release checks pass**, I would like **the busy, attention and current-dot glows to pulse without repainting the screen every frame**.
+- **Epic:** EPIC-00
+- **Priority:** High
+- **Complexity:** Small
+- **Fault in:** v0.3.36
+- **Background:** Found 2026-12-01 while releasing v0.3.37. The `build-mac` job failed the US-0050 (b) frame-timing check twice (p95 33 ms, limit 20 ms), on the same machine image that passed v0.3.36 at 17.7 ms. With the CPU slowed six times locally, v0.3.36 fails the same way, so the code did not regress: the CI Mac got slower. The cause is the endless glow animations (`lcars-breathe`, `lcars-attn`, `lcars-dot`): they animate `box-shadow`, which repaints on the main thread every frame. With those glows switched off, the slowed run passes (19 ms).
+- **Acceptance Criteria:**
+  - [x] **Given** a glow that pulses without end, **then** it animates only opacity, never `box-shadow`, and looks the same as before.
+  - [x] **Given** motion is reduced or off, **then** the glows show the same still look as before.
+  - [x] **Given** the CPU slowed six times, **when** the US-0050 (b) check runs, **then** its p95 is at or under 20 ms.
+  - [x] A failing test shows a `box-shadow` animation on an endless glow before the fix, and passes after it.
+- **Dependencies:** US-0050
+
+**US-0072: The CPU 6× frame check reports on the CI Mac runner instead of stopping the release** ✅ Released in v0.3.38
+- As a **developer releasing the app**, in order to **not have a release stopped by GitHub's slow Mac runner**, I would like **the CPU 6× run of the US-0050 (b) frame check to log its result on the CI Mac runner without failing the build, while CPU 1× keeps the 20 ms limit everywhere**.
+- **Epic:** EPIC-00
+- **Priority:** High
+- **Complexity:** Small
+- **Background:** Found 2026-12-01 on the v0.3.38 release PR (#213). `build-mac` failed the CPU 6× check after US-0057: the three runs' p95 were 33.8, 18.7 and 25.3 ms (median 25.3 ms). CPU 1× passed with a median of 18.7 ms. v0.3.37 was never published for the same reason.
+- **Acceptance Criteria:**
+  - [x] **Given** the check runs on CI on macOS, **then** the CPU 6× run logs each run's p95 and the median, and does not fail the build when the median is over 20 ms.
+  - [x] **Given** the check runs anywhere else (Linux CI, or locally), **then** CPU 6× still fails when the median p95 is over 20 ms.
+  - [x] CPU 1× keeps the 20 ms limit everywhere, including the CI Mac runner.
+- **Dependencies:** US-0057, US-0071
+
+**US-0073: The Astrometrics ring is not clipped by the frame when moved, and it can be moved at 100 %** ✅ Released in v0.3.40
+- As a **developer looking at Astrometrics**, in order to **see the whole ring wherever I move it**, I would like **the ring to reach up to the frame line without being cut off, and to be able to drag it at 100 % (1:1) too**.
+- **Epic:** EPIC-00
+- **Priority:** Medium
+- **Complexity:** Small
+- **Background:** Reported 2026-12-03. The focus select sat in its own row above the canvas, so the top of a moved ring was cut off under the LCARS frame edge. Panning only worked once zoomed in.
+- **Acceptance Criteria:**
+  - [x] **Given** the Astrometrics view, **then** the focus select and the zoom pills lie over the stage's top-right corner on a black background, and the canvas reaches up to the frame line.
+  - [x] **Given** zoom is 100 %, **when** I drag empty space, **then** the ring moves; its centre stays inside the stage.
+  - [x] **Given** a moved ring, **when** I press the 1:1 pill or the 0 key, **then** it returns to the centre.
+- **Dependencies:** US-0421
+
+**US-0074: A machine label no longer turns red when the app saves its own usage file** 📋 Planned
+- As a **developer watching the activity views**, in order to **trust that red means something was really deleted**, I would like **the app's own temporary save files to be left out of the file activity**.
+- **Epic:** EPIC-00
+- **Priority:** Medium
+- **Complexity:** Small
+- **Background:** Reported 2026-12-03. `writeAtomic` writes a `.<name>.<uuid>.tmp` file into `.thadeus/usage/` and renames it over the real file. `watchProjectFiles` (`src/main/watcher.js`) reports each temp file's disappearance as a delete, so the machine label shows red on every save.
+- **Acceptance Criteria:**
+  - [ ] **Given** the app saves a file through `writeAtomic`, **when** the temp file is created and renamed away, **then** `watchProjectFiles` reports no write or delete for the `.*.tmp` file.
+  - [ ] **Given** the real file is replaced, **then** it is still reported as a write.
+  - [ ] **Given** a person's own file named like `notes.tmp` (no leading dot), **then** it is still reported.
+  - [ ] **Given** the app saves its own usage file, **then** the machine label in the activity views does not turn red.
+- **Dependencies:** US-0418
+
+**US-0075: The session journal is checked by an end-to-end test in the built app** ✅ Released in v0.4.0
+- As a **developer shipping the session journal**, in order to **not owe a hand check for it at every release**, I would like **a test that drives the built app and reads the journal it writes**.
+- **Epic:** EPIC-00
+- **Priority:** Medium
+- **Complexity:** Small
+- **Background:** Reported 2026-12-04. US-1501 left a live hand check open: start an agent, send two prompts, read `.thadeus/journal/<session>.jsonl`. `tests/e2e/sessionJournal.spec.js` now does this with a stand-in agent that sends its events through the real hook script.
+- **Acceptance Criteria:**
+  - [x] **Given** the built app and a stand-in agent that sends two prompts, **then** one `claude-<session>.jsonl` file holds turns 1 and 2, each with a prompt and a stop that carry the git head, branch and dirty flag.
+  - [x] **Given** the second prompt starts with `/review`, **then** its line has `command: "/review"` and the first prompt's line has no command.
+  - [x] **Given** the prompts contain a secret word, **then** the journal file does not contain it.
+- **Dependencies:** US-1501, US-0608
+
+**US-0076: The `.thadeus` sync watcher test no longer fails at random** ✅ Released in v0.4.0
+- As a **developer running the suite**, in order to **trust a red run**, I would like **the watcher test for a new file under `.thadeus/` to pass every time**.
+- **Epic:** EPIC-00
+- **Priority:** Medium
+- **Complexity:** Small
+- **Background:** Reported 2026-12-04. About one run in six failed. The test wrote its file in the first moments after the watcher said it was ready, and on macOS the watcher can miss changes in that window. The app's code is not at fault. The test now waits until the watcher reports a warm-up file before it writes the real one.
+- **Acceptance Criteria:**
+  - [x] **Given** the test file `tests/main/thadeusSync.test.js`, **when** it runs 15 times in a row, **then** it passes every time.
+- **Dependencies:** US-0070
+
+**US-0079: The app no longer keeps two cores busy** ✅ Released in v0.4.1
+- As a **developer with THADEUS open next to opencode**, in order to **keep my machine responsive**, I would like **the app to stay idle when nothing new happens**.
+- **Epic:** EPIC-00
+- **Priority:** High
+- **Complexity:** Small
+- **Background:** Reported 2026-12-04: the app's main process sat at about 200% CPU and 4.8 GB. Every 10 s it reads this project's opencode activity (23,933 events); the dedupe set holds 20,000 keys, so oldest-first batches evicted each key before it was seen again and every event came back as new on every refresh, through activity, touches and the session journal (opencode journals refilled to 5 MB). The `.thadeus` sync also queued the git-ignored journal files on every line, so they waited in Planning sync forever.
+- **Acceptance Criteria:**
+  - [x] **Given** an opencode history longer than the dedupe set, **when** activity refreshes again, **then** no event already taken in is taken in again.
+  - [x] **Given** a journal line is written, **then** the `.thadeus` sync neither watches nor queues `.thadeus/journal/`, and journal entries an earlier version queued are dropped.
+- **Dependencies:** US-0058, US-0609, US-1501
+
+**US-0077: The Astrometrics ring stays live on Linux** ✅ Released in v0.4.1 (intent `261204-astrometrics-ring-linux-2`)
+- As a **developer watching Astrometrics on a Linux machine**, in order to **see agent file activity after installing v0.4.0**, I would like **the ring to light up again as it did before**.
+- **Epic:** EPIC-00
+- **Priority:** High
+- **Complexity:** Small
+- **Background:** Reported 2026-12-04. On Linux the project file watcher (`watchProjectFiles`, `src/main/watcher.js`) uses chokidar's `fs.watch` (inotify), which is not recursive and has a per-user watch limit. File changes made outside an agent turn are missed, so no file marks reach the Pulse store and the Astrometrics ring stays dark. macOS uses FSEvents and is not affected. The watcher now uses polling (`usePolling: true`) on Linux, which is more reliable than `fs.watch` there.
+- **Acceptance Criteria:**
+  - [x] **Given** a project on Linux with files changing outside an agent turn, **when** Astrometrics is open, **then** the ring shows file marks for the changed files. (Shown by tests; a hand check on a Linux install is still owed.)
+  - [x] **Given** the watcher starts on Linux, **then** it uses polling and reports `usePolling: true` in its chokidar options.
+- **Dependencies:** US-0418
+
+**US-0080: A measured baseline for the app's memory, startup time and idle CPU** ✅ Released in v0.4.2 (intent `261205-perf-baseline`)
+- As a **developer running THADEUS on a machine with little memory**, in order to **know whether a change makes the app faster or slower**, I would like **one command that measures the app's memory, startup time and idle CPU, and a committed baseline to compare with**.
+- **Epic:** EPIC-00
+- **Priority:** High
+- **Complexity:** Small
+- **Background:** Asked for 2026-12-05: the app must be as fast as possible, also with limited RAM. A read of the code found heavy journal reads, an eager renderer bundle (3.2 MB) and timers that run while nothing happens (US-0081–US-0083), but nothing has been measured. US-0079 showed how far it can go (200% CPU, 4.8 GB). This story comes first so every later fix shows a before and after.
+- **Acceptance Criteria:**
+  - [x] **Given** the built app and a project fixture the size of this repository (about 120 intents and 25 journal files of 4 MB), **when** `npm run perf` runs, **then** it reports the time from launch to the first view shown, the memory of the main process and of the renderer (working set from `app.getAppMetrics()`) after start, after opening each main view once, and after 60 seconds idle, and the average CPU of all the app's processes over that idle minute.
+  - [x] The first results are committed in `docs/perf/baseline.md` with the date, commit, platform and machine.
+  - [x] **Given** a run on the same platform whose startup time or peak memory is more than 25% above the baseline, **then** the script exits non-zero and names the figure.
+  - [x] No new dependency; the fixture is generated by the script, not committed.
+- **Dependencies:** US-0608 (the built-app Playwright setup)
+
+**US-0081: Free flight reads only the journal lines it has not read yet** ✅ Released in v0.4.2 (intent `261205-journal-incremental-read`)
+- As a **developer with many free sessions**, in order to **open Free flight without the app growing by hundreds of MB**, I would like **the journal to be read once and then only where it has grown**.
+- **Epic:** EPIC-00
+- **Priority:** High
+- **Complexity:** Medium
+- **Background:** `freeflight:list` calls `readJournals` (`src/main/freeSessions.js`), which reads every `.thadeus/journal/*.jsonl` whole (this repository: 27 files, 96 MB, up to 5 MB each) and parses every line, each time the list loads. At every turn end, `lastTurnFree` reads the whole journal of that session (up to 5 MB) to classify only its last turn. Journal files are only ever appended to.
+- **Acceptance Criteria:**
+  - [x] **Given** the Free flight list is loaded twice with no journal change, **then** the second load reads no journal file content (tested with a file system stand-in that counts reads).
+  - [x] **Given** a journal file has grown since the last read, **then** only the bytes after the last read size are read. **Given** a file that is smaller than before or was replaced, **then** it is read whole again.
+  - [ ] Main keeps a summary per session (what the list shows), not the journal lines. **Given** the US-0080 fixture, **then** opening Free flight raises main process memory by less than 50 MB, measured with `npm run perf`.
+  - [ ] **Given** a turn ends, **then** `lastTurnFree` answers from the journal writer's own record of the session's current turn, with no file read. **Given** the app was restarted since that session's last turn began, **then** it reads at most the last 256 KB of the file.
+  - [x] The list shows the same sessions, titles, costs and turn kinds as before (the existing free flight tests pass unchanged), and a broken line is still skipped with a log line.
+  - **Not met, approved 2026-12-05:**
+    - **Memory:** a summary per session is kept, but with the fixture (one line per turn) opening Free flight raises main memory by 79 MB, against 65 MB before.
+    - **Turn end:** `lastTurnFree` reads only the bytes the turn added, through the same cache, instead of a record from the journal writer.
+- **Dependencies:** US-0080, US-1501, US-1503
+
+**US-0082: Views load when they are first opened** ✅ Released in v0.4.2 (intent `261205-lazy-views`)
+- As a **developer starting THADEUS**, in order to **see the first view sooner and keep less in memory**, I would like **each large view to load only when I first open it**.
+- **Epic:** EPIC-00
+- **Priority:** Medium
+- **Complexity:** Small
+- **Background:** Only the editor (`MonacoPane`) loads on demand today. Astrometrics, Velocity (visx charts), Replay, the waterfall, the token view, the plan views and the markdown reader are all in the 3.2 MB startup bundle and stay in memory.
+- **Acceptance Criteria:**
+  - [x] The views above load through `React.lazy`, as `MonacoPane` does, and the main renderer bundle in `out/renderer/assets/` is under 2 MB (checked by a test on the build output).
+  - [x] **Given** a view is loading, **then** an LCARS loading strip shows in its place, never a blank area. **Given** it fails to load, **then** an error with a Try again button shows.
+  - [x] Startup time to the first view is lower than in the US-0080 baseline, measured with `npm run perf`.
+  - [x] The built-app end-to-end tests pass unchanged.
+- **Dependencies:** US-0080
+
+**US-0083: No work while nothing happens: idle timers and the Astrometrics frame rate** ✅ Released in v0.4.2
+- As a **developer who leaves THADEUS open all day**, in order to **keep the machine's CPU and battery for my own work**, I would like **the app to do nothing while nothing changes**.
+- **Epic:** EPIC-00
+- **Priority:** Medium
+- **Complexity:** Small
+- **Background:** `Waterfall.jsx`, `BoltDag.jsx`, `Replay.jsx` and `AgentProgress.jsx` redraw once a second while they are shown, whether anything is running or not. With motion set to full, Astrometrics (`PulseView.jsx`) redraws its whole canvas on every frame, about 60 times a second.
+- **Acceptance Criteria:**
+  - [x] **Given** no stage, turn or Bolt is open and Replay is not playing, **then** these four components run no timer (tested with fake timers: no redraw after 5 seconds).
+  - [x] **Given** the window is hidden or minimised, **then** every such timer stops, and **given** it is shown again, **then** the times shown are correct at once.
+  - [x] **Given** motion is set to full, **then** Astrometrics draws at most 30 frames a second, and none while the window is hidden.
+  - [x] **Given** a project is open and nothing changes for 60 seconds, **then** the average CPU of all the app's processes is under 2%, measured with `npm run perf` on macOS.
+- **Notes:** Not in this story: narrowing what the Linux polling watcher checks every second (`watchProjectFiles`, US-0077). Take it as its own story if `npm run perf` on Linux shows it matters.
+- **Dependencies:** US-0080, US-0079
+
+**US-0084: Linux update flow handles authentication and upgrade state correctly** ✅ Released in v0.4.2
+- As a **T.H.A.D.E.U.S. user on Linux**, in order to **install and update the application reliably**, I would like **the update flow to handle authentication correctly and explain clearly which update action is available**.
+- **Epic:** EPIC-00
+- **Priority:** High
+- **Complexity:** Medium
+- **Background:** Reported 2026-12-05. A password prompt in the application dialog appears to cause updates to fail consistently. The relationship between “Push” and “Upgrade” is confusing when the action is available. The Linux distribution, package format, password prompt origin and failing update path are not yet established; investigate these before choosing an implementation.
+- **Acceptance Criteria:**
+  - [x] Given a supported Linux installation requires elevated privileges, when an update needs authentication, then the correct system-supported authentication flow is used and the update can proceed.
+  - [x] Given authentication succeeds, then the update completes and the application reports the actual result.
+  - [x] Given authentication fails or is cancelled, then the update stops safely and presents an actionable error; it must not report success.
+  - [x] Passwords and credentials are never written to application logs, updater logs or persistent application state.
+  - [x] Push and Upgrade actions clearly communicate what each does and are only shown when valid in the current state.
+  - [x] Tests cover successful authentication, rejected authentication, cancellation and update-state transitions.
+  - [ ] Behaviour is verified on at least one supported Linux distribution and package format.
+- **Open questions:** Which distribution and package format were used? Does the password prompt originate from T.H.A.D.E.U.S. or the OS/package manager? What operation does “Push” represent in the current UI?
+
+**US-0085: Make starting a new session reliable** ✅ Released in v0.4.2
+- As a **developer**, in order to **start a fresh working session when I need one**, I would like **the New session action to work consistently and create exactly one usable session**.
+- **Epic:** EPIC-00
+- **Priority:** High
+- **Complexity:** Medium
+- **Background:** Reported 2026-12-05 as “New session – works sometime.” The intermittent behaviour is established, but the trigger, failure mode and affected harness are unknown. Reproduce and classify the failure before implementation.
+- **Acceptance Criteria:**
+  - [x] Given a valid project and supported harness, when the user selects New session, then a new session is created and becomes available in the UI.
+  - [x] Given the user selects New session once, then exactly one session is created; retries or duplicate events do not create unintended duplicate sessions.
+  - [x] Given session creation is in progress, then the UI communicates that state and prevents accidental duplicate submissions without blocking unrelated work.
+  - [x] Given session creation fails, then the user receives a clear error and can retry without restarting the application.
+  - [x] Given a new session starts after an earlier session ended or became inactive, then it is not incorrectly attached to the previous session.
+  - [x] Session identity, selected project and harness association remain correct after creation.
+  - [x] Automated tests cover successful creation, delayed creation, failure/retry and duplicate-event handling.
+  - [ ] The fix is verified with the supported harnesses affected by the investigation.
+- **Open questions:** Does the failure occur with Claude Code, OpenCode or both? Does the action appear to do nothing, create a session without showing it, or fail to launch the harness? Does it occur only when a project is already open?
+
+**US-0086: Two tests that fail under load** ✅ Released in v0.4.2
+- As a **developer**, in order to **trust a red full suite**, I would like **the two tests that fail only when the whole suite runs to pass every time**.
+- **Epic:** EPIC-00
+- **Priority:** Medium
+- **Complexity:** Small
+- **Background:** Found in Build and Test for US-0081 and US-0083 (2026-12-05). `freeSessions.test.js` "NFR2: 200 sessions … under 500 ms" fails about once in three full runs. One `SpeckitRules.test.jsx` constitution test fails under load: it waits on the markdown that loads on demand since US-0082. Both pass when run alone.
+- **Acceptance Criteria:**
+  - [x] Given the full suite runs three times in a row, then both tests pass every time.
+  - [x] The 500 ms limit stays and is measured on the work the requirement names, not loosened.
+  - [x] No other assertion is loosened.
+
+---
+
+**US-0087: The park and unpark logic of an intent is audited and fixed** ✅ Released in v0.4.3
+- As a **developer parking and unparking an intent**, in order to **trust that park stops the work and unpark resumes it at the right stage**, I would like **the park/unpark logic of an intent to be audited and fixed so it works the same way every time**.
+- **Epic:** EPIC-00
+- **Priority:** High
+- **Complexity:** Medium
+- **Background:** Reported by the person: park/unpark of an intent is clearly broken or badly implemented. The logic needs to be audited before it is fixed, because a wrong park can leave work running and a wrong unpark can resume at the wrong stage or leave the intent in an inconsistent state. US-0037 already fixed the look of the park/resume controls; the logic underneath them is still untrusted.
+- **Acceptance Criteria:**
+  - [x] The park/unpark logic across the app (ParkControls in `src/renderer/IntentDetail.jsx`, `unparkThenResume` in `src/renderer/ResumeButton.jsx`, `aidlc engine orchestrate park --person-asked` in `src/main/sessionHandoff.js`, and the state and stage changes each triggers) is read and its broken or inconsistent behaviour is written down in this story's Notes before any fix.
+  - [x] **Given** an intent in flight, **when** Park is chosen, **then** the work stops, the intent shows parked at its stage, and Resume resumes it at that stage.
+  - [x] **Given** a parked intent, **when** Unpark is chosen, **then** the intent resumes at the stage it was parked at, not at a later or earlier one.
+  - [x] **Given** an intent that is complete, **then** Park is not offered and Unpark is not offered.
+  - [x] **Given** Park and Unpark are chosen in quick succession, **then** no duplicate work starts and the intent ends in a single clear state.
+  - [x] Every new text goes through `t()` in Swedish and English, in the LCARS look; a state is never shown by colour alone.
+  - [x] A failing test shows the broken behaviour before the fix and passes after it; the existing suite stays green.
+- **Notes:** Start from the root cause: where park is requested, where unpark happens, and how the intent's state and stage are changed by each. Runs on the `quick-fix` plan.
+  - **Audit (before the fix):** (1) Park only set a marker; a working agent was not told to stop. (2) A team Unit park writes no audit event, so the app never sees it: engine-owned, left to AI-DLC. (3) A park seen only through `aidlc engine status` took the current stage as the parked stage; the state file's `Parked At Stage` was never read. (4) The Resume label preferred the current stage over the parked one. (5) Unpark read a cached list without the park status, so a just-parked intent was refused with a misleading handoff text. (6) Park and Resume trusted only intents.json's `in-flight`, not a Completed state file. (7) A leftover parked mark was cleared only on archived intents. (8) A double-click on Unpark and resume unparked and typed twice. (9) Park's busy flag cleared before the list showed parked, so a second click parked again. (10) Park and Resume shared no in-flight state. (11) Main allowed unpark while an agent still worked. (12) The Mode readout and the token view stayed live while parked. (13) A refusal with no reason showed an empty alert.
+  - **Fixed:** all but (2). Park also types the US-0039 park request into a working agent's tab; main refuses a second park and an unpark while an agent works; parked state and stage come from the state file first; one shared in-flight flag; finished intents show neither control.
+- **Dependencies:** US-0037
+
+---
+
+**US-0088: Free flight details and list overhaul** ➡️ Moved to [US-1509](epic-15-free-flight.md) (EPIC-15)
+- As a **developer using Free flight**, in order to **tell free sessions apart at a glance and read what each one did**, I would like **the Free flight list and its details page overhauled so every row uses its width, sessions are easy to tell apart, and the details show what the session touched, committed and cost**.
+- **Epic:** EPIC-00
+- **Priority:** High
+- **Complexity:** Medium
+- **Background:** Free flight (EPIC-15) shows agent work done outside the framework. US-1503 built the view and US-1507 fixed the list, but the list and its details still need an overhaul: rows do not reliably use their width, two sessions started in the same minute on the same branch are hard to tell apart, and the details page does not show enough about what the session touched, committed and costed.
+- **Acceptance Criteria:**
+  - [ ] **Given** more sessions than fit, **when** the Free flight view is open, **then** the list scrolls inside the view and never draws over the terminal or the Quick commands bar.
+  - [ ] **Given** two sessions that start in the same minute on the same branch, **then** each row shows something that tells them apart (its saved title, or its first changed file and its turn count), and the sessions stay sorted newest first.
+  - [ ] **Given** a free session that edited files and made commits, **then** its detail lists the files (opening in the editor) and the commits, linked to their pull request when there is one.
+  - [ ] **Given** recorded token readings, **then** a session's cost counts only its free turns, and every free session adds up to the project total.
+  - [ ] The list and detail follow the LCARS look: same row shape, colours, spacing and elbow framing as the intents list.
+  - [ ] Every text goes through `t()` in Swedish and English.
+  - [ ] A failing test shows the broken behaviour before the fix and passes after it; the existing suite stays green.
+- **Notes:** Builds on US-1503 and US-1507. Runs on the `quick-fix` plan.
+- **Dependencies:** US-1503, US-1507
+
+---
+
+**US-0089: Identify planning sessions and user-story creation sessions and mark them as such** 📋 Planned, for v0.4.5
+- As a **developer reading activity and cost**, in order to **see which sessions did planning work or created user stories**, I would like **sessions that run AI-DLC planning stages or create user stories to be identified and marked as such, so they are not mistaken for free sessions**.
+- **Epic:** EPIC-00
+- **Priority:** High
+- **Complexity:** Medium
+- **Background:** Turns are classified as `aidlc`, `speckit` or `free` (US-1502), but within `aidlc` there is no distinction between a session that does planning (scoping, delivery planning, requirements) and one that builds code. Sessions that create user stories are not marked either. Without this, cost and activity views cannot separate planning work from building work, and free flight may misclassify planning sessions.
+- **Acceptance Criteria:**
+  - [ ] **Given** a session that runs an AI-DLC planning stage, **then** it is marked as a planning session, distinct from a build session.
+  - [ ] **Given** a session that creates user stories, **then** it is marked as user-story creation work.
+  - [ ] **Given** a marked session, **then** it shows its mark in the activity views and its cost is attributed to planning or story creation, not free flight.
+  - [ ] **Given** a session with no planning or story-creation work, **then** it keeps its current `aidlc`/`speckit`/`free` classification.
+  - [ ] Every text goes through `t()` in Swedish and English.
+  - [ ] A failing test shows the missing mark before the fix and passes after it; the existing suite stays green.
+- **Notes:** Extends turn classification in `src/shared/turnKind.js` (US-1502). Runs on the `quick-fix` plan.
+- **Dependencies:** US-1502
+
+---
+
+**US-0090: Hypothetical cost for opencode models and Claude models not recording prices** ✅ Released in v0.4.3 (intent `261206-estimated-model-cost`)
+- As a **developer watching cost**, in order to **see a cost for every model the agents use**, I would like **models without a recorded price — opencode models and any Claude model missing a price — to get a hypothetical/estimated price so cost still shows, clearly marked as an estimate**.
+- **Epic:** EPIC-00
+- **Priority:** High
+- **Complexity:** Medium
+- **Background:** Cost recording needs a price per model. Opencode models and some Claude models do not have prices in the price table, so their turns record no cost and the project total undercounts. Without a fallback, those sessions are invisible in Cost and Velocity.
+- **Acceptance Criteria:**
+  - [x] **Given** an opencode model with no recorded price, **then** the app assigns it a hypothetical/estimated price and marks the cost as an estimate.
+  - [x] **Given** a Claude model with no recorded price, **then** the same hypothetical price and estimate marking apply.
+  - [x] **Given** estimated cost, **then** it is shown as an estimate, never as a confirmed figure, in Cost and Velocity.
+  - [x] **Given** a model with a real price, **then** its cost is unchanged and shown as confirmed.
+  - [x] Every text goes through `t()` in Swedish and English.
+  - [x] A failing test shows the missing cost before the fix and passes after it; the existing suite stays green.
+- **Notes:** Ties into cost recording (`US-0214`) and the cost views. Runs on the `quick-fix` plan.
+- **Dependencies:** US-0214
+
+**US-0091: Astrometrics shows pieces of code from agent commands as file names** ✅ Released in v0.4.4 (intent `261208-code-not-filenames`)
+- As a **developer watching Astrometrics**, in order to **trust the file marks on the ring**, I would like **only real file paths to become file marks, never fragments of code from an agent's commands or edits**.
+- **Epic:** EPIC-00
+- **Priority:** Medium
+- **Complexity:** Small
+- **Background:** Reported 2026-12-06 with a screenshot taken while agents edited `scene.js`: the ring showed marks named `m.sphereLabel`, `g.map`, `n.edges.leng…`, `x.ch+':'`, `d${i` and `f${i}.js`. These are pieces of code from the agents' tool input (shell commands, search patterns or edit text) taken as file paths when activity is turned into touches.
+- **Acceptance Criteria:**
+  - [x] **Given** a tool call whose command, pattern or edit text holds code such as `m.sphereLabel` or `f${i}.js`, **then** no file mark is made for those fragments.
+  - [x] **Given** a tool call on a real file path (Read, Edit, Write, or a path in a command), **then** its file mark appears as today.
+  - [x] A failing test with the reported fragments shows the bug before the fix and passes after it; the existing suite stays green.
+- **Notes:** Cause found 2026-12-06: the shell branch of `pulsePaths` in `src/main/pulse.js` splits `input.command` into words, and `pathLike` accepts any word holding a `/` or ending in `.word`, so code inside `node -e "…"` becomes a path. Fix: reject words with code characters (`${`, `(`, `)`, `+`, `'`, `"`, `=`, `;`); Decided 2026-12-08: no known-extension rule, so `src/main` and other paths with a slash keep working; a word without a slash needs a short lowercase extension (a letter, then up to four letters or digits) on a stem longer than one character, which drops JavaScript member access such as `g.map` and `x.ch`. Known limit: a member call shaped like a file (`console.log`) still counts. Runs on the `quick-fix` plan.
+- **Dependencies:** US-0426

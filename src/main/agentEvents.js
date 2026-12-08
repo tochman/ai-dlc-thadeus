@@ -18,10 +18,12 @@ import { formatLog, WAITING } from './agentChannel.js';
 import { createPermissions } from './agentPermissions.js';
 import { createReplies } from './agentReplies.js';
 import { SIGNAL_KINDS } from './agentAdapters.js';
-import { IDLE_MS, activityRows, dropSession, emptyActivity, reduceActivity } from '../shared/agentActivity.js';
+import { GONE_MS, IDLE_MS, activityRows, dropSession, emptyActivity, reduceActivity } from '../shared/agentActivity.js';
 
 // US-0214 FR2.3: activity pushes are gathered for this long, well inside the 2 s the rows may lag.
 const ACTIVITY_PUSH_MS = 250;
+// US-0079 FR3: how far back a refresh still looks for an opencode event that reached the database late.
+const IMPORT_LATE_MS = 10 * 60 * 1000;
 /**
  * US-0214 FR1.1: what the dialog kinds already reported say about activity (a Notification of idle_prompt is not a wait).
  * US-0030 FR1.1, FR1.4: a permission waits on the row of the agent that asked; the permission_prompt Notification that
@@ -126,6 +128,9 @@ export function createAgentEventStore({
   const sessions = new Map(); // sessionId -> { projectId, tabId, harness, intentId, waitSeconds }
   const importedActivity = new Set(); // opencode database events already folded into the activity reducer
   const importedSessions = new Map(); // projectId -> session ids created by database activity
+  // US-0079 FR3: projectId -> the time below which a refreshed batch is already in. Without it a history longer than
+  // the dedupe set's 20,000 keys came back as new on every refresh (2 cores busy, journals refilled).
+  const importedFloor = new Map();
   const events = new Map(); // eventId -> event
   const changed = new Set();
   const added = new Set();
@@ -289,7 +294,15 @@ export function createAgentEventStore({
   let activityState = emptyActivity();
   const activityFns = new Set();
   const activityTimers = new Map(); // projectId -> { push, idle }
-  const activityOf = (projectId) => activityRows(activityState, Date.now()).filter((r) => sessions.get(r.sessionId)?.projectId === projectId);
+  // US-0064 AC1–AC3: a session read from opencode's database has no tab to close, so its rows go once its main row
+  // has had no event for GONE_MS; a session in an agent tab keeps its rows until the tab closes.
+  // ponytail: filtered at read time, the old sessions stay in activityState; prune there if memory ever matters.
+  const activityOf = (projectId) => {
+    const now = Date.now();
+    const rows = activityRows(activityState, now);
+    const gone = new Set(rows.filter((r) => r.kind === 'main' && sessions.get(r.sessionId)?.imported && now - r.lastMs >= GONE_MS).map((r) => r.sessionId));
+    return rows.filter((r) => sessions.get(r.sessionId)?.projectId === projectId && !gone.has(r.sessionId));
+  };
   const timersOf = (projectId) => {
     if (!activityTimers.has(projectId)) activityTimers.set(projectId, { push: null, idle: null });
     return activityTimers.get(projectId);
@@ -303,6 +316,7 @@ export function createAgentEventStore({
     }, ACTIVITY_PUSH_MS);
   }
   const touchFns = new Set();
+  const eventFns = new Set();
   function feedActivity(raw, session, parsed) {
     const fields = KIND_ACTIVITY[parsed.kind]?.(parsed);
     if (!fields) return;
@@ -310,7 +324,12 @@ export function createAgentEventStore({
     feedFields(raw.sessionId, session, fields, atMs);
     if (fields.name !== 'toolStart' && fields.name !== 'toolEnd') return;
     // US-0418 FR3.1: the Pulse view's touches, at once and unbatched (Pulse batches its own push).
-    const { agentId = null, agentType = null, name, tool = null, toolId = null, paths = null } = fields;
+    const { name, tool = null, toolId = null, paths = null } = fields;
+    // US-0426 FR4.2: an OpenCode child's tool events name only its session (`ref`); the activity state knows it as an agent.
+    const s = activityState.sessions[raw.sessionId];
+    const childId = !fields.agentId && fields.ref && s?.children.includes(fields.ref) ? fields.ref : null;
+    const agentId = fields.agentId ?? childId;
+    const agentType = fields.agentType ?? (childId ? (s.agents[childId]?.agentType ?? null) : null);
     const touch = { projectId: session.projectId, sessionId: raw.sessionId, agentId, agentType, name, tool, toolId, paths, atMs };
     touch.harness = session.harness ?? null;
     touch.intentId = session.intentId ?? null;
@@ -326,6 +345,9 @@ export function createAgentEventStore({
       atMs
     });
     pushActivity(session.projectId);
+    // US-1501 FR1: every parsed event, for the session journal; the journal keeps only its whitelisted keys.
+    const ev = { ...fields, sessionId, harness: session.harness ?? null, intentId: session.intentId ?? null, atMs, projectId: session.projectId };
+    for (const fn of eventFns) fn(ev);
     const t = timersOf(session.projectId);
     clearTimeout(t.idle);
     t.idle = setTimeout(() => pushActivity(session.projectId), IDLE_MS); // A3: the quiet row turns idle
@@ -440,21 +462,43 @@ export function createAgentEventStore({
       const dedupeKey = `${projectId}:${activity.sessionId}:${activity.agentId ?? ''}:${activity.toolId ?? ''}:${activity.name}:${activity.atMs}`;
       if (importedActivity.has(dedupeKey)) return;
       importedActivity.add(dedupeKey);
-      if (importedActivity.size > 20000) importedActivity.delete(importedActivity.values().next().value);
       const session = sessions.get(activity.sessionId) ?? {
         projectId,
         tabId: 'agent:opencode',
         harness: activity.harness ?? null,
         intentId: activity.intentId ?? null,
-        waitSeconds: 0
+        waitSeconds: 0,
+        imported: true // US-0064 AC1: no tab behind it; startSession replaces the whole object, flag and all (AC3)
       };
       sessions.set(activity.sessionId, session);
       if (!importedSessions.has(projectId)) importedSessions.set(projectId, new Set());
       importedSessions.get(projectId).add(activity.sessionId);
       feedActivity({ sessionId: activity.sessionId, arrivedAtMs: activity.atMs }, session, { kind: 'activity', activity });
     },
+    /**
+     * US-0079 FR3: one refresh's events (any order). Only those at or after the project's floor are taken in; the floor
+     * then rises to the newest event less IMPORT_LATE_MS, and the dedupe set keeps only the keys at or above it.
+     * ponytail: the database is still read whole on every refresh; read rows newer than the floor if that shows.
+     */
+    ingestActivities(projectId, list) {
+      const floor = importedFloor.get(projectId) ?? -Infinity;
+      let newest = floor;
+      for (const activity of list) {
+        if (!(activity.atMs >= floor)) continue;
+        this.ingestActivity({ projectId, ...activity });
+        newest = Math.max(newest, activity.atMs);
+      }
+      if (!Number.isFinite(newest)) return;
+      const next = Math.max(floor, newest - IMPORT_LATE_MS);
+      importedFloor.set(projectId, next);
+      // The keys below the floor can never match again; dropping them bounds the set to one window of events, with no
+      // fixed cap that a busy window could outgrow (a cap evicted keys still inside it, and they came back as new).
+      for (const key of importedActivity)
+        if (key.startsWith(`${projectId}:`) && Number(key.slice(key.lastIndexOf(':') + 1)) < next) importedActivity.delete(key);
+    },
     /** US-0058 FR1, FR3: remove database-derived rows and dedupe keys when their project closes. */
     clearImportedActivity(projectId) {
+      importedFloor.delete(projectId); // US-0079 FR3
       for (const sessionId of importedSessions.get(projectId) ?? []) {
         if (sessions.get(sessionId)?.projectId === projectId) sessions.delete(sessionId);
         activityState = dropSession(activityState, sessionId);
@@ -477,6 +521,11 @@ export function createAgentEventStore({
     onTouch(fn) {
       touchFns.add(fn);
       return () => touchFns.delete(fn);
+    },
+    /** US-1501 FR1: `{...fields, sessionId, harness, intentId, atMs, projectId}` per parsed event of a known session. */
+    onEvent(fn) {
+      eventFns.add(fn);
+      return () => eventFns.delete(fn);
     },
     list,
     harnessOf: (eventId) => events.get(eventId)?.harness ?? null,

@@ -1,10 +1,17 @@
 import { useEffect, useState } from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import { useTranslation } from 'react-i18next';
 import { t } from '../shared/i18n.js';
 import { useEditor } from './editor/EditorContext.jsx';
 import Tooltip from './Tooltip.jsx';
+import { lazyView } from './LazyView.jsx';
+
+// US-0082 Step 6a: the markdown libraries load on first use. A one-line inline view shows its plain text meanwhile.
+const Markdown = lazyView(() => import('./Markdown.jsx'));
+const InlineMarkdown = lazyView(
+  () => import('./Markdown.jsx'),
+  'default',
+  ({ children }) => children
+);
 
 const bridge = window.bridge;
 const errorText = (err) => String(err?.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
@@ -47,16 +54,16 @@ export function FileContent({ rel, content, html = 'skip', inline = false }) {
   if (inline)
     return (
       <span className="markdown markdown-inline">
-        <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents} allowedElements={INLINE} unwrapDisallowed skipHtml>
+        <InlineMarkdown components={markdownComponents} allowedElements={INLINE} unwrapDisallowed skipHtml>
           {content}
-        </ReactMarkdown>
+        </InlineMarkdown>
       </span>
     );
   return rel.endsWith('.md') ? (
     <div className="markdown">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents} skipHtml={html !== 'text'}>
+      <Markdown components={markdownComponents} skipHtml={html !== 'text'}>
         {content}
-      </ReactMarkdown>
+      </Markdown>
     </div>
   ) : (
     <pre className="code-block">{rel.endsWith('.json') ? prettyJson(content) : content}</pre>

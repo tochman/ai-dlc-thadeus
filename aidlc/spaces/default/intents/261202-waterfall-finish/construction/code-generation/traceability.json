@@ -1,0 +1,19 @@
+{
+  "stage": "code-generation",
+  "story": "US-0310",
+  "upstream_ids": ["FR1", "FR2", "FR2.1", "FR3", "FR4", "FR5", "FR6", "FR6.1", "FR7", "NFR1", "NFR2", "NFR3"],
+  "coverage": [
+    { "id": "FR1", "status": "OK", "target": "src/main/parsers/spans.js" },
+    { "id": "FR2", "status": "OK", "target": "src/renderer/Waterfall.jsx" },
+    { "id": "FR2.1", "status": "OK", "target": "src/renderer/theme.css" },
+    { "id": "FR3", "status": "OK", "target": "src/renderer/Waterfall.jsx" },
+    { "id": "FR4", "status": "OK", "target": "src/renderer/Waterfall.jsx" },
+    { "id": "FR5", "status": "OK", "target": "src/renderer/Timeline.jsx" },
+    { "id": "FR6", "status": "OK", "target": "src/renderer/Waterfall.jsx" },
+    { "id": "FR6.1", "status": "OK", "target": "src/main/parsers/spans.js" },
+    { "id": "FR7", "status": "OK", "target": "src/renderer/Waterfall.jsx" },
+    { "id": "NFR1", "status": "OK", "target": "src/renderer/Waterfall.jsx" },
+    { "id": "NFR2", "status": "OK", "target": "src/renderer/theme.css" },
+    { "id": "NFR3", "status": "OK", "target": "tests/renderer/Waterfall.test.jsx" }
+  ]
+}

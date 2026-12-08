@@ -72,7 +72,7 @@ Text fallback: the views get their data through `useProject` (intents, detail, c
 - Model Choice, which runs `aidlc config models` through the Exec Runner;
 - the Settings Store, which keeps per-root project settings in userData.
 
-The PTY Manager and the agent channel are left out here (see `dependencies.md`). The agent progress and release planning paths are drawn under "Interaction Diagrams".
+The PTY Manager and the agent channel are left out here (see `dependencies.md`). The agent progress and release planning paths are drawn under "Interaction Diagrams". The Astrometrics path is drawn under "Astrometrics data path and frame loop" below.
 
 ### Data Flow
 
@@ -85,6 +85,18 @@ The PTY Manager and the agent channel are left out here (see `dependencies.md`).
 7. **Writes**: the app writes its own settings, token readings and usage snapshots (`.thadeus/`), editor saves (hash-checked), release-list actions (markers, plan files; recorded, then committed), the Guard Policy lock and the cost rule block (both after a diff).
 8. **Feature docs watch**: `syncFeaturesWatch` (`ipc.js:308`) watches the overview, each epic folder and `docs/releases/` with `watchFiles` (300 ms, max 800 ms). It only sends `features:changed`; nothing is recorded.
 9. **Agent progress** (US-0507, US-0214): see "Agent progress today".
+10. **Astrometrics** (US-0418 to US-0427): see "Astrometrics data path and frame loop".
+
+### Astrometrics data path and frame loop (US-0428 focused scan, read at `eaa7f031`)
+
+Three sources feed one in-memory Pulse store per project in main (`src/main/pulse.js`):
+- **Hook touches**: the Agent Event Store's `onTouch` (tool start and end with up to 20 project-relative paths from `pulsePaths`) goes through `wirePulse` to `hub.touch`.
+- **opencode timeline**: `refreshOpencodeActivity` runs on project open and every 10 s (`ipc.js:149-155`, `:1220-1224`); `opencodeActivityEvents` maps the stored sessions, messages and parts to the same tool events, and the Agent Event Store ingests only new ones.
+- **File observer**: `watchProjectFiles` (chokidar; polling on Linux) runs while the project is open, from `project:open` (`ipc.js:1220`) and from each activity push. Every change after start runs one `git check-ignore`; a change is dropped while a write tool holds the file (2 s grace), else credited to the running shells or `unattributed`.
+
+The store keeps touches for 15 min (at most 5,000) and file marks for 10 min. On any change the hub marks the project dirty and, at most every 2 s, pushes the full snapshot `{agents, files, touches}` as `pulse:changed` to the project's window (`ipc.js:656-659`), whether or not the view is open. Past 200 marks, files merge into one mark per folder.
+
+In the renderer, `PulseView.jsx` keeps the snapshot in state, filters it by the focus select, and builds a scene (`buildScene`) per snapshot. A draw effect keyed on the scene, the theme, the ring geometry and the device pixel ratio runs a `requestAnimationFrame` loop capped at 30 fps (`FRAME_MS = 33`). Each frame calls `drawFrame` (ring, marks, file names, bolts, spheres, asteroids, flashes, callout) and then `isSettled`; the loop stops once settled and is woken by a pointer change or a new scene. It never settles while an agent is active. Under reduced motion one still frame is drawn per change. Hover, tilt and view reach the loop through a ref, but each pointer move still re-renders the React view. The cost of each step is in `code-quality-assessment.md` ("Astrometrics Performance Notes").
 
 ### US-0807 Cross-harness resume (focused scan)
 
@@ -168,6 +180,7 @@ What does not depend on the framework:
 - **Pure parsers, shared with the renderer.** `agentActivity.js` and `parsers/releases.js` are pure.
 - **The hook script never parses**: `dialog.sh` copies stdin with `cat`; all reading is in the pure adapters.
 - **Styling through classes only**: LCARS tokens on `:root` in `theme.css`; tooltips only through `Tooltip.jsx`.
+- **Astrometrics is a full snapshot, redrawn from scratch** (US-0418, US-0426, US-0427): main pushes the whole 15-minute window; the renderer rebuilds the scene per snapshot and redraws the whole canvas each frame with no layer caching except the ring texture (and its tilted picture). Per-frame state lives in module-level maps keyed by canvas (`SEEN`, `MEASURERS`, `RING_CACHE`) and in the last frame's spheres.
 
 ### Improvement Opportunities
 
@@ -176,8 +189,41 @@ What does not depend on the framework:
 - The project-settings field list is repeated in three places (`settings.js` twice, `ipc.js` once).
 - `parsers/agentProgress.js` imports `projectService.js`; moving `workingAgents` into a parser would keep the parsers free of Node imports.
 - The planning scheduler's results never reach the renderer except through `features:changed` on `reapplied || pushed`. A `planning:status` push would make the waiting count live (US-0608).
+- Astrometrics: push only while the view is open, or push deltas instead of the whole window; let an active-but-quiet agent settle the loop; keep the expensive static layers (marks, names, sphere bodies) in cached pictures. These are candidates only; US-0428 is to measure first (see `code-quality-assessment.md`).
 
 ## Interaction Diagrams
+
+### Astrometrics: activity to touches to IPC to PulseView to a frame (US-0428, read at `eaa7f031`)
+
+```mermaid
+sequenceDiagram
+  participant SRC as Hook event / opencode poll / file observer
+  participant ES as Agent Event Store
+  participant HUB as Pulse Hub (pulse.js)
+  participant ST as Pulse Store
+  participant IPC as IPC Router
+  participant PV as PulseView.jsx
+  participant SC as scene.js
+  participant CV as canvas
+  SRC->>ES: tool start/end (paths from pulsePaths), activity rows
+  ES->>HUB: onTouch -> touch(); onActivity -> setAgents(), setActive()
+  SRC->>HUB: watcher change (after git check-ignore) -> fileChange()
+  HUB->>ST: add(touch): filter touches, re-key file, fade files
+  HUB->>HUB: changed(): dirty, one timer (2 s)
+  HUB->>ST: snapshot(now): agents, files (folder-grouped past 200), touches (up to 5,000)
+  HUB->>IPC: push(projectId, snapshot)
+  IPC->>PV: pulse:changed {projectId, snapshot}
+  PV->>PV: setSnap -> focusedSnap -> readouts
+  PV->>SC: buildScene(focusedSnap) (every touch)
+  PV->>PV: draw effect restarts: ring texture if sectors changed, easeLayout
+  loop requestAnimationFrame, at most 30 fps, until settled
+    PV->>SC: drawFrame(ctx, scene, ring, geo, themes, now, pointer state)
+    SC->>CV: clear, scope, ring, marks, names, bolts, spheres, asteroids, flashes, callout
+    PV->>SC: isSettled(...) (false while any agent is active)
+  end
+```
+
+Text fallback: a hook event, the 10 s opencode poll or a file change reaches the Pulse hub, which adds the touch to the project's store (a filter over every kept touch and a walk over every file mark). The hub batches changes and, within 2 s, takes a full snapshot and pushes it as `pulse:changed`. `PulseView` replaces its snapshot, filters it by focus, recomputes the readouts and rebuilds the scene from every touch. The draw effect restarts its loop: it redraws the whole canvas each frame, at most 30 times a second, and stops only when nothing moves, which never happens while an agent is active.
 
 ### Opening a project and choosing its views (today, EPIC-14 area)
 

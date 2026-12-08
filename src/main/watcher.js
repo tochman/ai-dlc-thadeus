@@ -1,8 +1,10 @@
 // Watches one space's intents/ folder and reports which intents changed, debounced.
 import chokidar from 'chokidar';
-import { execFile } from 'node:child_process';
+import fsSync from 'node:fs';
+import { execFile, spawn } from 'node:child_process';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { isOwnSnapshotWrite } from './usageSnapshot.js';
 
 const ENGINE_DIR = '.aidlc-engine';
 const KEEP_IN_ENGINE = 'active-directive.json';
@@ -112,44 +114,151 @@ async function gitIgnored(root) {
   }
 }
 
-/**
- * US-0418 FR4.1: whether git ignores a file that was new after the start list (exit 0 ignored, 1 not, else no repo).
- * ponytail: one git process per change; a long-running `git check-ignore --stdin` if bursts of changes are ever slow.
- */
+/** US-0418 FR4.1: whether git ignores a file, one git process per call (exit 0 ignored, 1 not, else no repo). */
 const gitIgnores = (root, rel) =>
   execFileP('git', ['check-ignore', '-q', '--', rel], { cwd: root }).then(
     () => true,
     () => false
   );
 
+const CHECK_CACHE_MAX = 5000;
+const RESTART_GAP_MS = 10000;
+
+/**
+ * US-0428: whether git ignores a path, asked of one long-running `git check-ignore --stdin -z --non-matching -v` per
+ * project; answers are cached per path. A git process that dies is restarted at most once per 10 s; until then, and for
+ * the questions it left unanswered, each path falls back to its own git process (gitIgnores), so a check never throws.
+ * ponytail: the cache is cleared whole at 5,000 paths, and like the start list it ignores a .gitignore edited later.
+ */
+export function createIgnoreChecker(root) {
+  const cache = new Map();
+  const waiting = []; // {rel, resolve} in the order written to git
+  let proc = null;
+  let startedAt = 0;
+  let closed = false;
+  let rest = '';
+  let fields = [];
+
+  const failWaiting = () => {
+    for (const w of waiting.splice(0)) gitIgnores(root, w.rel).then(w.resolve);
+  };
+  const start = () => {
+    startedAt = Date.now();
+    rest = '';
+    fields = [];
+    const child = spawn('git', ['check-ignore', '--stdin', '-z', '--non-matching', '-v'], { cwd: root, env: { ...process.env, GIT_FLUSH: '1' } });
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk) => {
+      const parts = (rest + chunk).split('\0');
+      rest = parts.pop();
+      fields.push(...parts);
+      while (fields.length >= 4) {
+        const [, , pattern, rel] = fields.splice(0, 4); // source, line, pattern, path; a non-match has an empty pattern
+        const ignored = pattern !== '' && !pattern.startsWith('!');
+        if (cache.size >= CHECK_CACHE_MAX) cache.clear();
+        cache.set(rel, ignored);
+        waiting.shift()?.resolve(ignored);
+      }
+    });
+    child.stdin.on('error', () => {}); // a dead process is handled on 'close'
+    child.on('error', (err) => console.warn(`[pulse] git check-ignore failed for ${root}:`, err.message));
+    child.on('close', (code) => {
+      if (proc === child) proc = null;
+      if (!closed) console.warn(`[pulse] git check-ignore stopped for ${root} (${code}); checking per file`);
+      failWaiting();
+    });
+    proc = child;
+  };
+
+  return {
+    ignores(rel) {
+      if (cache.has(rel)) return Promise.resolve(cache.get(rel));
+      if (closed) return Promise.resolve(false);
+      if (!proc && Date.now() - startedAt >= RESTART_GAP_MS) start();
+      if (!proc) return gitIgnores(root, rel);
+      return new Promise((resolve) => {
+        waiting.push({ rel, resolve });
+        proc.stdin.write(`${rel}\0`);
+      });
+    },
+    close() {
+      closed = true;
+      proc?.kill();
+      proc = null;
+      for (const w of waiting.splice(0)) w.resolve(false);
+    }
+  };
+}
+
+const ALWAYS_SKIP = new Set(['.git', 'node_modules']); // at any depth
+const TOP_SKIP = new Set(['out', 'dist', '.traces']); // build output and traces at the project root
+
 /**
  * US-0418 FR4.1, NFR6: every project file written (`write`) or deleted (`delete`), as `onChange({path, kind})` with a
- * root-relative path. `.git`, `node_modules` and what git ignores are skipped and never descended.
+ * root-relative path. `.git`, `node_modules`, `out`, `dist`, `.traces` and what git ignores are skipped and never descended.
  * ponytail: the git-ignored list is read once at start; a .gitignore edited while it runs takes effect on the next start.
- * ponytail: chokidar holds one handle per folder of the project; move to one recursive fs.watch if a large repo is slow.
+ * US-0429 FR2.2, NFR5: macOS uses one recursive fs.watch; Linux keeps chokidar, which holds one handle per folder.
+ * US-0077 FR2, NFR2: `usePolling` stats the files every second instead (Linux, where inotify is not recursive and runs
+ * out of watches); off by default so macOS keeps FSEvents (NFR1).
+ * ponytail: polling stats every non-ignored file each second; narrow what is watched if a large repo is measured slow.
+ * US-0428: the skip test walks the path once against a prefix set (chokidar calls it for every entry of every rescan),
+ * and new files are checked by one long-running git process (createIgnoreChecker) instead of one per file.
  */
-export function watchProjectFiles(root, onChange, onError = console.error) {
+export function watchProjectFiles(root, onChange, onError = console.error, { usePolling = false } = {}) {
   const base = path.resolve(root);
-  const relOf = (p) => path.relative(base, path.resolve(p)).split(path.sep).join('/');
+  const head = base + path.sep;
+  const relOf = (p) => {
+    if (p === base) return '';
+    const rel = p.startsWith(head) ? p.slice(head.length) : path.relative(base, path.resolve(p));
+    return path.sep === '/' ? rel : rel.split(path.sep).join('/');
+  };
   let watcher = null;
   let closed = false;
-  const ready = gitIgnored(base).then((ignored) => {
+  const checker = createIgnoreChecker(base);
+  const ready = gitIgnored(base).then((list) => {
     if (closed) return;
+    const ignored = new Set([...list].map((p) => (p.endsWith('/') ? p.slice(0, -1) : p)));
     const skip = (rel) => {
       if (!rel) return false;
-      const parts = rel.split('/');
-      if (parts.includes('.git') || parts.includes('node_modules')) return true;
-      return parts.some((_, i) => {
-        const p = parts.slice(0, i + 1).join('/');
-        return ignored.has(p) || ignored.has(`${p}/`);
-      });
+      for (let from = 0; ;) {
+        const end = rel.indexOf('/', from);
+        const name = end === -1 ? rel.slice(from) : rel.slice(from, end);
+        if (ALWAYS_SKIP.has(name) || (from === 0 && TOP_SKIP.has(name)) || ignored.has(end === -1 ? rel : rel.slice(0, end))) return true;
+        if (end === -1) return false;
+        from = end + 1;
+      }
     };
-    watcher = chokidar.watch(base, { ignoreInitial: true, ignored: (p) => skip(relOf(p)) });
-    watcher.on('all', async (event, p) => {
+    const report = async (rel, kind) => {
+      if (!(await checker.ignores(rel)) && !closed) onChange({ path: rel, kind });
+    };
+    if (process.platform === 'darwin' && !usePolling) {
+      // US-0429 FR2.2: one recursive fs.watch is one FSEvents stream for the whole tree; chokidar held one handle per
+      // folder (6,125 on this repository). Skipped paths are filtered per event, as FSEvents cannot exclude them.
+      // ponytail: a removed folder is reported as a deleted path (FSEvents does not say it was a folder); the hub
+      // shows it as one deleted file until it ages out.
+      try {
+        watcher = fsSync.watch(base, { recursive: true });
+        watcher.on('change', (_event, name) => {
+          if (!name) return;
+          const rel = path.sep === '/' ? name : name.split(path.sep).join('/');
+          if (skip(rel)) return;
+          fsSync.stat(path.join(base, name), (err, st) => {
+            if (closed) return;
+            if (err) report(rel, 'delete');
+            else if (st.isFile()) report(rel, 'write');
+          });
+        });
+        watcher.on('error', onError);
+      } catch (err) {
+        onError(err);
+      }
+      return undefined;
+    }
+    const polling = usePolling ? { usePolling: true, interval: 1000, binaryInterval: 1000 } : {};
+    watcher = chokidar.watch(base, { ignoreInitial: true, ignored: (p) => skip(relOf(p)), ...polling });
+    watcher.on('all', (event, p) => {
       const kind = PULSE_KINDS[event];
-      if (!kind) return;
-      const rel = relOf(p);
-      if (!(await gitIgnores(base, rel)) && !closed) onChange({ path: rel, kind });
+      if (kind) report(relOf(p), kind);
     });
     watcher.on('error', onError);
     return new Promise((resolve) => watcher.once('ready', () => resolve()));
@@ -158,6 +267,7 @@ export function watchProjectFiles(root, onChange, onError = console.error) {
     ready,
     close: async () => {
       closed = true;
+      checker.close();
       await ready;
       await watcher?.close();
     }
@@ -205,7 +315,7 @@ function watchWorktreePlans(worktreesDir, intentsDir, onPlan) {
 /**
  * Calls `onHit` for a file directly in `dir` that `accept` takes (absolute path). chokidar v4 misses a file whose folder
  * is absent at start (F-01), and `.thadeus/usage` can lack both levels, so this watches `dir`'s grandparent and lets
- * through only the folders on the way down and the accepted files.
+ * through only the folders on the way down and the accepted files. `onHit(absPath)`.
  */
 function watchFilesIn(dir, accept, onHit) {
   const inner = path.resolve(dir);
@@ -220,7 +330,8 @@ function watchFilesIn(dir, accept, onHit) {
     }
   });
   w.on('all', (_event, p) => {
-    if (hit(path.resolve(p))) onHit();
+    const abs = path.resolve(p);
+    if (hit(abs)) onHit(abs);
   });
   return w;
 }
@@ -270,7 +381,15 @@ export function watchIntents({ intentsDir, ledgerFile, usageDir, worktreesDir, o
     watchers.push(watchFilesIn(path.dirname(ledger), (p) => p === ledger, onCost));
   }
   // US-0209 FR5.1: a snapshot written here, or pulled from another machine, reloads the cost.
-  if (usageDir) watchers.push(watchFilesIn(usageDir, (p) => p.endsWith('.json'), onCost));
+  // US-0428: the app's own snapshot write is skipped, or every cost refresh would start the next one.
+  if (usageDir)
+    watchers.push(
+      watchFilesIn(
+        usageDir,
+        (p) => p.endsWith('.json'),
+        (abs) => isOwnSnapshotWrite(abs) || onCost()
+      )
+    );
   if (worktreesDir) {
     watchers.push(
       watchWorktreePlans(worktreesDir, intentsDir, (dir) => {

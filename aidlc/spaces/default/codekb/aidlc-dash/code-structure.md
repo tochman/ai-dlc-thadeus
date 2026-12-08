@@ -10,17 +10,33 @@ src/
     agent*.js      agent dialogs (US-0506), the handoff signals (US-0213), activity (US-0214) and agent progress (US-0507)
     planning*.js   the release planning record and its commit and push cycle (US-0606, US-0607)
     costRules.js   the THADEUS cost rule pack (US-0212)
+    pulse.js       the Astrometrics (Pulse) store, hub and path classifier (US-0418 to US-0427)
+    opencodeActivity.js  opencode's stored timeline as tool events (US-0058, US-0061)
   preload/index.js window.bridge (188 lines at `90031e2`)
   renderer/        React views and helpers, editor/ subfolder, theme.css, pure helpers (*.js)
+    PulseView.jsx  the Astrometrics view
+    pulse/         scene.js (the Astrometrics scene and frame drawing) and vendor/ (pretty-events drawing code, MIT)
   shared/          pure modules for both sides (incl. configTables.js, costRules.js, agentActivity.js); locales/sv.json, en.json
-scripts/           build and CI helpers
+scripts/           build and CI helpers; perf.mjs and perf-lib.mjs (the perf baseline runner, US-0080, US-0427)
 .thadeus/hooks/    dialog.sh, the hook script the app installs into projects
-tests/main, tests/renderer, tests/helpers, tests/fixtures
-docs/              FEATURES.md, features/epic-*.md, releases/, screenshots/
+tests/main, tests/renderer, tests/e2e, tests/helpers, tests/fixtures
+docs/              FEATURES.md, features/epic-*.md, releases/, perf/baseline.md, screenshots/
 build/             icon sources
 ```
 
 The module and test counts are from `2b5d6a4`. The `90031e2` run (EPIC-14) read the detection, watcher, settings, IPC, terminal-command and token-log area (see `reverse-engineering-timestamp.md`); everything else is from earlier scans.
+
+## US-0428 Focused Area (Astrometrics, read at `eaa7f031`)
+
+The scan read six files deeply:
+- `src/renderer/pulse/scene.js` (2146 lines): pure geometry and layout helpers (`projectTilt`, `fitRing`, `placeCloud`, `floatSpheres`, `cloudSpheres`, `admitFlashes`, `boltPath`), the scene builder (`buildScene`), the frame (`drawFrame` and its private `draw*` helpers), `isSettled`, `hitTest` and `readouts`. Module-level caches: `FITTED`, `netCache`, `RING_CACHE`, `SEEN`, `SHOWN`, `MEASURERS`.
+- `src/renderer/PulseView.jsx` (607 lines): one component; snapshot state, focus filter, scene memo, the stage fit (ResizeObserver, MutationObserver, window resize), the draw loop effect, pointer handlers, zoom, the LCARS frame and the HUD arm.
+- `src/main/pulse.js` (266 lines): `createPulseStore`, `createPulseHub`, `wirePulse`, `pulsePaths`, `byFolder`.
+- `src/main/opencodeActivity.js` (80 lines): `opencodeActivityEvents`, pure.
+- `src/main/teamActivity.js` (222 lines): US-1201 team collaboration. It is not part of Astrometrics.
+- `scripts/perf.mjs` (437 lines): the Playwright Electron perf runner.
+
+Classification: `pulse.js` is a service (store and hub) plus a pure classifier; `scene.js` is a pure-ish drawing module (it holds module-level caches and draws on a canvas); `PulseView.jsx` is a view. The rest of this file keeps earlier findings, not re-verified in this run.
 
 ## US-0807 Focused Area
 
@@ -31,14 +47,15 @@ The focused scan read five files: `src/main/projectService.js` (intent data/serv
 | Category | Files |
 |---|---|
 | Controller/Handler | `src/main/ipc.js`, `src/main/agentIpc.js`, `src/preload/index.js`, `src/main/menu.js` |
-| Service/UseCase | `projectService.js`, `features.js`, `releases.js`, `planningSync.js`, `teamActivity.js`, `agentProgress.js`, `setup.js`, `plans.js`, `modelChoice.js`, `aidlcWrite.js`, `aidlcConfig.js`, `aidlcUpdate.js`, `costRules.js`, `updater.js`, `notify.js`, `agentEvents.js`, `agentPermissions.js`, `agentReplies.js`, `agentHooks.js` |
+| Service/UseCase | `projectService.js`, `features.js`, `releases.js`, `planningSync.js`, `teamActivity.js`, `agentProgress.js`, `setup.js`, `plans.js`, `modelChoice.js`, `aidlcWrite.js`, `aidlcConfig.js`, `aidlcUpdate.js`, `costRules.js`, `updater.js`, `notify.js`, `agentEvents.js`, `agentPermissions.js`, `agentReplies.js`, `agentHooks.js`, `pulse.js` |
 | Repository/DAO | `projectAccess.js` (read), `fileWrite.js` (write), `planningRecord.js`, `settings.js`, `tokenReadings.js`, `usageSnapshot.js`, `credentials.js`, `git.js`, `models.js` |
-| Model/Parser | `src/main/parsers/*`, `questions.js`, `agentAdapters.js`, `src/shared/agentActivity.js` |
-| Utility | `exec.js`, `tools.js`, `harness.js`, `watcher.js`, `pty.js`, `agentChannel.js`, `agentTiming.js`, `src/shared/*`, renderer `format.js`, `tooltipPlacement.js`, `terminalControl.js`, `picker.js`, `tokenFlow.js`, `tokenChart.js`, `storyFilter.js`, `workflowBusy.js`, `tokens.js` |
-| View | `src/renderer/*.jsx`, `src/renderer/editor/*` |
+| Model/Parser | `src/main/parsers/*`, `questions.js`, `agentAdapters.js`, `opencodeActivity.js`, `src/shared/agentActivity.js` |
+| Utility | `exec.js`, `tools.js`, `harness.js`, `watcher.js`, `pty.js`, `agentChannel.js`, `agentTiming.js`, `src/shared/*`, renderer `format.js`, `tooltipPlacement.js`, `terminalControl.js`, `picker.js`, `tokenFlow.js`, `tokenChart.js`, `storyFilter.js`, `workflowBusy.js`, `tokens.js`, `pulse/scene.js`, `pulse/vendor/*` |
+| View | `src/renderer/*.jsx` (including `PulseView.jsx`), `src/renderer/editor/*` |
 | Configuration | `package.json`, `electron.vite.config.mjs`, `electron-builder.yml`, `vitest.config.mjs`, `eslint.config.mjs`, `.prettierrc.json`, `.nvmrc`, `.github/workflows/release.yml` |
 | Static/Asset | `theme.css`, `index.html`, `build/`, `locales/*.json`, `.thadeus/hooks/dialog.sh` (shipped as text) |
 | Test | `tests/**` |
+| Tooling | `scripts/perf.mjs`, `scripts/perf-lib.mjs` |
 
 ## Code Patterns
 
@@ -64,6 +81,7 @@ The focused scan read five files: `src/main/projectService.js` (intent data/serv
   - Configuration sections come from `PROJECT_SECTIONS` in `ProjectSettingsView.jsx`.
   - A settings section is a `<form>` with `Section`, `RadioBlocks` and `useSectionSave`.
 - **LCARS primitives** live in `Lcars.jsx`. Tooltips go only through `Tooltip.jsx`.
+- **Canvas drawing (Astrometrics)**: an immediate-mode redraw of the whole canvas per frame, in CSS pixels under a device-pixel-ratio transform; time (`now`) is passed in so every effect is a pure function of time plus the last frame's spheres; reduced motion is `motion = false`, which freezes time and draws one frame per change; every effect names its rate cap (at most 3 Hz flicker, NFR6) and alpha cap (`FLASH_ALPHA = 0.8`).
 
 ## Where EPIC-14 Lands (read at `90031e2`)
 

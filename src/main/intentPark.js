@@ -4,6 +4,7 @@ import { defaultExec, runFixed } from './exec.js';
 import { toolPath } from './tools.js';
 import { assertName } from './projectService.js';
 import { t } from '../shared/i18n.js';
+import { isFinished } from '../shared/intentArchive.js';
 
 const TIMEOUT_MS = 20000;
 
@@ -66,7 +67,9 @@ export async function readParkStatus(root, { exec = defaultExec, now = Date.now 
  */
 export function withParkStatus(list, status) {
   if (!status?.parked) return list;
-  const mark = (i) => (i.active && !i.parked && status.at > (i.parkedAt ?? 0) ? { ...i, parked: true, parkedStage: i.currentStage ?? null } : i);
+  // US-0087 AC3: the stage is the state file's Parked At Stage (summarizeIntent), never the current stage.
+  const mark = (i) =>
+    i.active && !i.parked && !isFinished(i) && status.at > (i.parkedAt ?? 0) ? { ...i, parked: true, parkedStage: i.parkedStage ?? null } : i;
   return { ...list, intents: list.intents.map(mark) };
 }
 

@@ -1,6 +1,7 @@
 // US-0215: token history for a finished intent. Recorded readings (.thadeus/tokens/) stay the source whenever any exist
 // (FR1.1); with none, the history is rebuilt from the Claude Code transcripts the ledger names for the intent, counting
 // only the calls inside the intent's stage windows (FR2). Read-only: nothing is written; a rebuild is kept in memory (FR6).
+// US-0216 FR1.1: the session list (transcriptFiles) and stage windows are shared with the large-reads list.
 import { promises as fs } from 'node:fs';
 import { insideDir } from './contextSize.js';
 import { MAX_READINGS, readReadings } from './tokenReadings.js';
@@ -117,6 +118,14 @@ export function rebuildReadings(calls, windows) {
   return readings.filter((_, i) => i % stride === 0 || i === readings.length - 1);
 }
 
+/** US-0215 FR2.1, US-0216 FR1.1: the transcript files the ledger names for the intent's sessions; none without an entry. */
+export function transcriptFiles(ledger, uuid) {
+  const wf = uuid ? ledger?.workflows?.[`intent:${uuid}`] : null;
+  return Object.keys(wf?.sessions ?? {})
+    .filter((k) => k.startsWith(SESSION_KEY))
+    .map((k) => k.slice(SESSION_KEY.length));
+}
+
 // US-0215 FR6: rebuilt histories per project root and intent while the app runs; a finished intent does not change.
 // ponytail: never evicted; one small entry per opened finished intent. An LRU if many hundreds are opened in one run.
 const rebuilt = new Map();
@@ -136,10 +145,7 @@ export async function loadTokenHistory({ root, dirName, uuid, ledger, events, pr
   if (rebuilt.has(key)) return rebuilt.get(key);
 
   const wf = uuid ? ledger?.workflows?.[`intent:${uuid}`] : null;
-  const files = Object.keys(wf?.sessions ?? {})
-    .filter((k) => k.startsWith(SESSION_KEY))
-    .map((k) => k.slice(SESSION_KEY.length));
-  const read = await Promise.all(files.map((f) => readTranscriptCalls(f, projectsDir)));
+  const read = await Promise.all(transcriptFiles(ledger, uuid).map((f) => readTranscriptCalls(f, projectsDir)));
   const calls = read.flatMap((c) => c ?? []);
   const readings = rebuildReadings(calls, stageWindows(events));
   const rebuiltTokens = totalOf(readings.at(-1));

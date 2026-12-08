@@ -215,6 +215,10 @@ describe('handoff signals (US-0213)', () => {
 
   it('opencode session, status, usage and postcompact read V2 data or properties (FR1.2, FR1.5, FR5.1)', () => {
     expect(raw('opencode', 'session', { type: 'session.created', data: { info: { id: 's' } } })).toEqual({ ok: true, kind: 'session', source: 'startup' });
+    // US-0085 FR2.5: the session a handoff started (marked by the plugin) is a clear, like Claude Code's /clear
+    const marked = { type: 'session.created', data: { info: { id: 's' } }, thadeusHandoff: true };
+    expect(raw('opencode', 'session', marked)).toEqual({ ok: true, kind: 'session', source: 'clear' });
+    expect(raw('opencode', 'session', { ...marked, thadeusHandoff: 'yes' }).source).toBe('startup');
     expect(raw('opencode', 'status', { data: { status: { type: 'busy' } } })).toEqual({ ok: true, kind: 'status', busy: true });
     expect(raw('opencode', 'status', { properties: { sessionID: 's' } })).toEqual({ ok: true, kind: 'status', busy: false }); // session.idle
     const tokens = { input: 10, output: 5, cache: { read: 90_000, write: 1_000 } };

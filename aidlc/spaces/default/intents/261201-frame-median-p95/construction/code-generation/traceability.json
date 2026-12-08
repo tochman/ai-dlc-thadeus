@@ -1,0 +1,8 @@
+{
+  "story": "US-0057",
+  "requirements": [
+    { "id": "AC1", "text": "The check measures three runs and compares their median p95 with the limit, so one slow run alone does not fail it.", "code": ["tests/e2e/frameStats.js", "tests/e2e/motion.spec.js"], "tests": ["tests/main/frameStats.test.js", "tests/e2e/motion.spec.js"] },
+    { "id": "AC2", "text": "The 20 ms limit stays as it is.", "code": ["tests/e2e/motion.spec.js"], "tests": ["tests/e2e/motion.spec.js"] },
+    { "id": "AC3", "text": "A real slowdown (median p95 over 20 ms) still fails, and the log shows each run's p95.", "code": ["tests/e2e/frameStats.js", "tests/e2e/motion.spec.js"], "tests": ["tests/main/frameStats.test.js", "tests/e2e/motion.spec.js"] }
+  ]
+}

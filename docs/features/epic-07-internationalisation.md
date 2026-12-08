@@ -12,6 +12,8 @@
 
 ---
 
+**Done for every story here:** "in the LCARS look" means the view uses the existing LCARS components and palette variables, with no new colours or one-off styles. "Through `t()` in Swedish and English" means every user-facing text has a key in both `sv.json` and `en.json`, checked by `tests/main/i18nKeys.test.js`.
+
 ## User Stories
 
 **US-0701: i18n foundation and English** ✅ Released in v0.2.1
@@ -36,10 +38,10 @@
 - **Priority:** Low
 - **Complexity:** Medium
 - **Acceptance Criteria:**
-  - [ ] The app looks for translation files in a user folder, `<userData>/locales/` (for example `~/Library/Application Support/aidlc-dash/locales/` and `~/.config/aidlc-dash/locales/`), in addition to the shipped `sv.json` and `en.json`. A file named after a language code (`de.json`, `fi.json`, `pt-BR.json`) adds that language.
+  - [ ] The app looks for translation files in a user folder, `<userData>/locales/` (for example `~/Library/Application Support/aidlc-dash/locales/` and `~/.config/aidlc-dash/locales/`), in addition to the shipped `sv.json` and `en.json`. A file named after a language code (`de.json`, `fi.json`, `pt-BR.json`, matching `^[a-z]{2,3}(-[A-Z]{2})?\.json$`) adds that language. Other names and files over 1 MB are skipped with a warning.
   - [ ] **Discovered automatically:** the language list in the settings shows the shipped languages and every valid file found, by the name the file gives itself (`"$meta": { "name": "Deutsch", "code": "de", "author": "…", "version": "…" }`). The folder is watched, so a new or changed file shows up without a restart.
   - [ ] **Safe to load:** the file is plain JSON with string values only. It is never run as code and never rendered as HTML. Values are checked: unknown keys are ignored, and values whose placeholder names differ from English are rejected per key, with a warning; plural branches (`one`, `few`, `many`, `other`) may differ, as the language needs. A file that cannot be read gives a short message and is skipped, and the app keeps working.
-  - [ ] **Partial files are fine:** keys a user file lacks fall back to English. The settings show how complete the language is ("Deutsch · 86 %").
+  - [ ] **Partial files are fine:** keys a user file lacks fall back to English. The settings show how complete the language is ("Deutsch · 86 %"): the share of English keys the file gives a valid value for; rejected keys count as missing.
   - [ ] **Start a translation:** a button "Skapa översättningsfil" / "Create translation file" writes a template to the user folder: every key with the English text and an empty `$meta`. It opens the folder in Finder or the file manager. This writes only to the app's own folder, never into a project.
   - [ ] **Documentation:** a short "How to translate" in `docs/` describes the format, placeholders, plural forms and where the folder is, so users can share their files (for example as a pull request that adds the file to the shipped languages).
   - [ ] A user file with the same code as a shipped language overrides the shipped one, so typos can be corrected locally. The settings show that it is overridden.

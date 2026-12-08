@@ -112,14 +112,25 @@ describe('terminal elbow', () => {
 
 describe('busy glow keeps block edges aligned', () => {
   it('draws the 1px ring of the breathing glow inside the block, never outside it', () => {
-    const keyframes = /@keyframes lcars-breathe\s*\{([\s\S]*?)\n\}/.exec(css)?.[1];
-    expect(keyframes).toBeTruthy();
-    const shadows = [...keyframes.matchAll(/box-shadow:([^;]+);/g), ...css.matchAll(/\.is-breathing\s*\{[^}]*box-shadow:([^;]+);/g)].map((m) => m[1]);
+    // US-0071: the resting shadow sits on the element, the peak on ::after (faded by opacity).
+    const shadows = [...css.matchAll(/\.is-breathing(?:::after)?[^{]*\{[^}]*box-shadow:([^;]+);/g)].map((m) => m[1]);
     expect(shadows.length).toBeGreaterThanOrEqual(3);
     for (const s of shadows) {
       expect(s).not.toMatch(/(^|,)\s*0 0 0 1px/);
       expect(s).toMatch(/inset 0 0 0 1px/);
     }
+  });
+});
+
+describe('endless glows run on the compositor (US-0071 AC1, AC4)', () => {
+  it('never animates box-shadow in a keyframe that an infinite animation plays', () => {
+    const names = new Set([...css.matchAll(/animation(?:-name)?:\s*([\w-]+)[^;]*infinite/g)].map((m) => m[1]));
+    expect(names.size).toBeGreaterThan(0);
+    const painted = [...names].filter((name) => {
+      const body = new RegExp(`@keyframes ${name}\\s*\\{([\\s\\S]*?)\\n\\}`).exec(css)?.[1] ?? '';
+      return /box-shadow/.test(body);
+    });
+    expect(painted).toEqual([]);
   });
 });
 
@@ -214,10 +225,13 @@ describe('the US-0417 LCARS language', () => {
       expect(root).toContain(token);
   });
 
-  it('keeps amber for the mark and the focus ring only', () => {
+  // US-0426 glow pass: the person kept Astrometrics writes amber (the key swatch and the write bars), so the rule allows
+  // exactly those two selectors by name; every other amber use is still the mark or a focus ring.
+  const ASTROMETRICS_WRITE = ['.pulse-key--write', '.pulse-bars rect.is-write'];
+  it('keeps amber for the mark, the focus ring and the Astrometrics writes only', () => {
     const uses = [...css.matchAll(/([^{}]+)\{[^}]*var\(--amber\)[^}]*\}/g)].map((m) => m[1].trim());
     expect(uses.length).toBeGreaterThan(0);
-    expect(uses.filter((selector) => !/focus|mark/.test(selector))).toEqual([]);
+    expect(uses.filter((selector) => !/focus|mark/.test(selector) && !ASTROMETRICS_WRITE.includes(selector))).toEqual([]);
     expect(rule('.app-brand')).toMatch(/background: var\(--slate-4\);/); // the brand corner is slate, its mark amber
     expect(css).toMatch(/\.app-brand \.app-mark\s*\{[^}]*color: var\(--amber\);/);
   });
@@ -404,13 +418,12 @@ describe('Astrometrics layout (US-0063)', () => {
     expect(card).not.toMatch(/translate/);
   });
 
-  it('lays the foot strip over the bottom of the stage (FR6)', () => {
-    const foot = rule('.pulse-foot');
-    expect(foot).toMatch(/position:\s*absolute/);
-    expect(foot).toMatch(/bottom:\s*0/);
-  });
-
-  it('keeps the harness legend on one line, so a narrow window does not shrink the ring (FR7)', () => {
-    expect(rule('.pulse-harness-legend')).toMatch(/flex-wrap:\s*nowrap/);
+  it('stacks the HUD panels as LCARS blocks in the elbow, not over the stage (US-0424 FR1.1)', () => {
+    const hud = rule('.pulse-hud');
+    expect(hud).not.toMatch(/position:\s*absolute/);
+    expect(hud).toMatch(/background:\s*var\(--slate-2\)/);
+    expect(rule('.pulse-hud--tools::before')).toMatch(/background:\s*var\(--coral-soft\)/);
+    expect(rule('.pulse-hud--activity::before')).toMatch(/background:\s*var\(--steel-text\)/);
+    expect(css).not.toMatch(/\.pulse-foot|\.pulse-harness-legend/);
   });
 });

@@ -1,0 +1,14 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": ["FR1", "FR2", "FR3", "FR4", "FR5", "NFR1", "NFR2", "NFR3"],
+  "coverage": [
+    { "id": "FR1", "status": "OK", "target": "src/main/pulse.js" },
+    { "id": "FR2", "status": "OK", "target": "src/main/watcher.js" },
+    { "id": "FR3", "status": "OK", "target": "src/main/pulse.js" },
+    { "id": "FR4", "status": "OK", "target": "src/main/pulse.js" },
+    { "id": "FR5", "status": "OK", "target": "src/main/ipc.js" },
+    { "id": "NFR1", "status": "OK", "target": "tests/main/pulseObserver.test.js" },
+    { "id": "NFR2", "status": "OK", "target": "src/main/watcher.js" },
+    { "id": "NFR3", "status": "OK", "target": "src/main/ipc.js" }
+  ]
+}

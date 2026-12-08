@@ -467,14 +467,16 @@ function PermissionPage({ ev, keysRef, guarded }) {
 function HandoffPage({ ev, keysRef, guarded, onHandoff }) {
   const { t } = useTranslation();
   const h = ev.handoff;
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(null); // US-0085 FR2.3: { text, choice } of the last failed try
   const [busy, setBusy] = useState(false);
+  const running = useRef(false); // US-0085 FR2.2: set in the click itself, so a second one before the re-render does nothing
   const [parked, setParked] = useState(false); // US-0039 FR2.2: the park request went out
   const waiting = ev.state === 'waiting';
   const disabled = busy || waiting || ev.state !== 'shown';
 
-  function pick(choice) {
-    if (guarded() || disabled) return;
+  /** `retry` (US-0085 FR2.3): Try again runs the failed choice even while main still marks the page as waiting. */
+  function pick(choice, { retry = false } = {}) {
+    if (guarded() || running.current || (retry ? ev.state === 'ended' : disabled)) return;
     setError(null);
     if (choice === 'notNow') {
       agentBridge()
@@ -482,11 +484,16 @@ function HandoffPage({ ev, keysRef, guarded, onHandoff }) {
         .catch((err) => console.warn('Sidan kunde inte stängas:', errorText(err)));
       return;
     }
+    running.current = true;
     setBusy(true);
+    const fail = (text) => setError({ text, choice });
     Promise.resolve(onHandoff?.(ev, choice, { onWaiting: (how) => setParked(how === 'park') }) ?? { ok: false, reason: 'noCommands' })
-      .then((r) => !r?.ok && setError(t(`agentDialog.handoff.failed.${r?.reason ?? 'noCommands'}`)))
-      .catch((err) => setError(errorText(err)))
-      .finally(() => setBusy(false));
+      .then((r) => !r?.ok && fail(t(`agentDialog.handoff.failed.${r?.reason ?? 'noCommands'}`, { cause: r?.detail ?? '' })))
+      .catch((err) => fail(errorText(err)))
+      .finally(() => {
+        running.current = false;
+        setBusy(false);
+      });
   }
   keysRef.current = (e) => {
     if (!/^[1-9]$/.test(e.key) || guarded()) return;
@@ -526,10 +533,17 @@ function HandoffPage({ ev, keysRef, guarded, onHandoff }) {
           </button>
         ))}
       </div>
-      {(waiting || error) && (
+      {(busy || waiting || error) && (
         <p className={`question-popup-status${error ? ' is-error' : ''}`} role="status" data-testid="agent-dialog-handoff-status">
-          {error ?? t(parked ? 'agentDialog.handoff.parkSent' : 'agentDialog.handoff.waiting')}
+          {error?.text ?? (waiting ? t(parked ? 'agentDialog.handoff.parkSent' : 'agentDialog.handoff.waiting') : t('agentDialog.handoff.starting'))}
         </p>
+      )}
+      {error && !busy && (
+        <div className="question-popup-choices">
+          <button type="button" className="question-popup-choice" onClick={() => pick(error.choice, { retry: true })} data-testid="agent-dialog-handoff-retry">
+            {t('agentDialog.handoff.retry')}
+          </button>
+        </div>
       )}
     </section>
   );

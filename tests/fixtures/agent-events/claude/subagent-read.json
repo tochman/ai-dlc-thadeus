@@ -1,0 +1,10 @@
+{
+  "session_id": "cc-main-1",
+  "cwd": "/Users/dev/proj",
+  "hook_event_name": "PreToolUse",
+  "agent_id": "a3f9c2d1",
+  "agent_type": "Explore",
+  "tool_name": "Read",
+  "tool_use_id": "toolu_child_1",
+  "tool_input": { "file_path": "/Users/dev/proj/src/a.js" }
+}

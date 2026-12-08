@@ -1,0 +1,39 @@
+{
+  "darwin": {
+    "production": {
+      "startupMs": 352,
+      "idleCpu": 0.5,
+      "memoryMb": 384,
+      "memoryHourMb": 384,
+      "memoryGrowthMbPerHour": 24,
+      "viewSwitchMs": 21,
+      "viewSwitchP95Ms": 95,
+      "pulseFrameMs": 10.5,
+      "pulseFrameP95Ms": 21
+    },
+    "development": {
+      "startupMs": 330,
+      "idleCpu": 0.5,
+      "memoryMb": 381,
+      "memoryHourMb": 381,
+      "memoryGrowthMbPerHour": 24,
+      "viewSwitchMs": 19,
+      "viewSwitchP95Ms": 88,
+      "pulseFrameMs": 11.1,
+      "pulseFrameP95Ms": 21.3
+    }
+  },
+  "linux": {
+    "development": {
+      "startupMs": 330,
+      "idleCpu": 0.5,
+      "memoryMb": 381,
+      "memoryHourMb": 381,
+      "memoryGrowthMbPerHour": 24,
+      "viewSwitchMs": 19,
+      "viewSwitchP95Ms": 88,
+      "pulseFrameMs": 11.1,
+      "pulseFrameP95Ms": 21.3
+    }
+  }
+}

@@ -22,7 +22,9 @@
     "unitStatus": {
       "pending": "Väntar",
       "running": "Pågår",
-      "done": "Klar"
+      "done": "Klar",
+      "gate": "Vid grind",
+      "failed": "Misslyckad"
     },
     "category": {
       "stage": "Stage",
@@ -156,6 +158,7 @@
     "cost": "Kostnad",
     "velocity": "Takt",
     "pulse": "Astrometrik",
+    "freeflight": "Fri flygning",
     "github": "Version control",
     "settings": "Inställningar",
     "config": "Konfiguration",
@@ -224,6 +227,13 @@
     "active": "Aktiv",
     "parked": "Parkerad vid {stage}",
     "park": "Parkera",
+    "parkAlready": "Intenten är redan parkerad.",
+    "parkFailed": "Parkeringen gick inte igenom, och AI-DLC angav ingen orsak.",
+    "unpark": {
+      "notParked": "Intenten är inte parkerad.",
+      "agentWorking": "En agent arbetar fortfarande. Vänta tills den stannar och fortsätt sedan.",
+      "failed": "Avparkeringen gick inte igenom, och AI-DLC angav ingen orsak."
+    },
     "rename": {
       "open": "Byt namn",
       "label": "Visningsnamn",
@@ -330,11 +340,14 @@
       "cost": "Kostnad",
       "velocity": "Takt",
       "comments": "Granskning",
-      "files": "Filer"
+      "files": "Filer",
+      "waterfall": "Waterfall",
+      "replay": "Repris"
     },
     "tabsLabel": "Intent-vyer",
     "mode": {
       "live": "Live",
+      "parked": "Parkerad",
       "complete": "Klar",
       "archived": "Arkiverad"
     },
@@ -372,7 +385,8 @@
       "notParked": "Intenten är inte parkerad och kan inte flyttas till en annan harness.",
       "noCommand": "Den valda harnessen saknar ett användbart AI-DLC-kommando. Intenten förblev parkerad.",
       "sourceWorking": "Källharnessen arbetar fortfarande. Parkera och avsluta arbetet där innan du byter.",
-      "handoffStatus": "Bytte från {source} till {destination}"
+      "handoffStatus": "Bytte från {source} till {destination}",
+      "parkRunning": "Parkering eller avparkering pågår — vänta tills den är klar"
     },
     "files": {
       "label": "Artefakter",
@@ -383,9 +397,25 @@
     "units": {
       "empty": "Den här intenten har ingen bolt-DAG. Den finns bara när Units Generation har delat upp arbetet i units.",
       "label": "Unit-beroenden per batch",
-      "unknownKind": "okänd typ"
+      "unknownKind": "okänd typ",
+      "none": "Inga ännu",
+      "nodeLabel": "{name}: {state}, {work}",
+      "panelLabel": "Detaljer för {name}",
+      "close": "Stäng",
+      "stages": "Steg",
+      "artifacts": "Artefakter",
+      "reviews": "Granskningar",
+      "cost": "Kostnad",
+      "costValue": "{usd} · {tokens} tokens",
+      "costEstimate": "{usd} · {tokens} tokens (uppskattning, delad med parallella units)",
+      "reworkJump": "{from} → {to} kl. {time}",
+      "tools": "Visning av grafen",
+      "zoomIn": "Zooma in",
+      "zoomOut": "Zooma ut",
+      "fit": "Anpassa"
     },
     "timeline": {
+      "fix": "Fixa detta",
       "eventLabel": "Händelse {pos} av {total}: {type}, {time}",
       "eventLabelNew": "Händelse {pos} av {total}, ny: {type}, {time}",
       "untyped": "utan typ",
@@ -403,7 +433,61 @@
       "jumpStageOption": "Till stage-start…",
       "newCount": "{n, plural, one {# ny händelse} other {# nya händelser}}",
       "none": "Inga audit-händelser hittades i audit/.",
-      "listLabel": "Audit-händelser"
+      "listLabel": "Audit-händelser",
+      "lens": {
+        "label": "Visning",
+        "compact": "Kompakt",
+        "timeline": "Tidslinje",
+        "full": "Fullständig"
+      },
+      "group": {
+        "kind": {
+          "gate": "Grind",
+          "review": "Granskning",
+          "jump": "Hopp"
+        },
+        "gate": "{stage}: väntade {wait}, {outcome}",
+        "open": "väntar",
+        "approved": "godkänd",
+        "rejected": "avvisad",
+        "review": "{stage}{unit, select, none {} other { / {unit}}}: {verdicts}",
+        "jump": "{direction} {source} → {target}, {n, plural, one {# artefakt ogiltig} other {# artefakter ogiltiga}}"
+      }
+    },
+    "replay": {
+      "label": "Brygg-repris",
+      "scrubber": "Position i reprisen",
+      "play": "Spela",
+      "pause": "Pausa",
+      "speedsLabel": "Hastighet",
+      "speed": "{n}×",
+      "skip": "Hoppa över vila",
+      "skipped": "+{n} min",
+      "live": "Tillbaka till live",
+      "clock": "Tid",
+      "elapsed": "Förflutet",
+      "current": "Steg",
+      "none": "Inget",
+      "stages": "Steg vid spelhuvudet",
+      "ghost": "Fråga",
+      "noReply": "Inget svar ännu",
+      "empty": "Ingen tidslinjedata att spela upp ännu"
+    },
+    "waterfall": {
+      "empty": "Ingen tidslinjedata ännu",
+      "waitingForApproval": "Väntar på godkännande {n} min",
+      "totalDuration": "Total varaktighet {value}",
+      "waitingShare": "Väntetidsandel {value}",
+      "costTrack": "Kostnadsspår",
+      "pauseFolded": "Paus {value} (hopfälld)",
+      "expand": "Expandera",
+      "collapse": "Fäll ihop",
+      "header": "Vattenfall",
+      "working": "Arbetar {value}",
+      "waiting": "Väntar {value}",
+      "parked": "Parkerad {value}",
+      "attempt": "{name} (försök {n})",
+      "jump": "Hopp"
     }
   },
   "pipeline": {
@@ -421,7 +505,20 @@
     "noStageFiles": "Inga filer för den här stagen.",
     "noStages": "aidlc-state.md saknas eller har inga stages ännu.",
     "noGraph": "Tidsuppgifter finns bara på den dator som körde arbetet. Status kommer från aidlc-state.md.",
-    "skipped": "{list} {n, plural, one {stage ingår} other {stages ingår}} inte"
+    "skipped": "{list} {n, plural, one {stage ingår} other {stages ingår}} inte",
+    "goBack": {
+      "label": "Gå tillbaka hit",
+      "title": "Gå tillbaka till {stage}",
+      "unit": "Enhet",
+      "everyUnit": "Alla enheter",
+      "instruction": "Vad ska göras annorlunda?",
+      "previewTitle": "Senare filer som kan göras om",
+      "expectation": "Detta är appens förväntan utifrån mapparna, inte AI-DLC:s beslut. AI-DLC avgör vad som görs om.",
+      "previewNone": "Inga senare filer ännu.",
+      "line": "Skrivs i agentfliken, skickas inte: tryck Enter där för att gå tillbaka",
+      "confirm": "Skriv raden",
+      "notice": "AI-DLC gick tillbaka till {stage} och markerade de här filerna som inaktuella:"
+    }
   },
   "pulse": {
     "open": "Astrometrik ›",
@@ -450,6 +547,12 @@
     "idle": "Vilande",
     "window": "Senaste 15 minuterna",
     "agents": "{n, plural, one {# agent} other {# agenter}}",
+    "tools": "Verktyg",
+    "kindShort": {
+      "read": "L",
+      "write": "S",
+      "delete": "T"
+    },
     "kind": {
       "read": "läser",
       "write": "skriver",
@@ -459,6 +562,13 @@
       "rate": "Senaste minuten",
       "files": "Filer",
       "busiest": "Flitigast"
+    },
+    "zoom": {
+      "group": "Zoom",
+      "in": "Zooma in",
+      "out": "Zooma ut",
+      "reset": "Återställ zoom",
+      "level": "{pct} %"
     }
   },
   "velocity": {
@@ -559,6 +669,34 @@
       "notRecovered": "inte återställd än",
       "withoutFaultIn": "{n, plural, one {# fix-story saknar} other {# fix-stories saknar}} raden Fault in och räknas inte.",
       "sources": "Källor: feature-dokumenten och audit (ledtid), git-taggar (releaser), GitHub-releaser och fix-stories i EPIC-00 (fel), pull requests."
+    },
+    "group": {
+      "title": "Teaminsikter",
+      "label": "Gruppera efter",
+      "team": "Team",
+      "machine": "Dator",
+      "me": "Jag",
+      "person": "Person",
+      "noMachine": "Ingen dator registrerad",
+      "notMerged": "Inte mergad än",
+      "noMine": "Inget av intenten är ditt än: ingen mergad pull request bär din e-post.",
+      "noEmail": "Din e-post är okänd: git har ingen user.email i den här klonen.",
+      "intents": "Intent",
+      "cost": "Kostnad",
+      "rework": "Andel omarbete",
+      "perStory": "Kostnad per story",
+      "hints": "Sparförslag",
+      "aiShare": "AI-andel"
+    },
+    "patterns": {
+      "title": "Goda mönster",
+      "intro": "Från de {n} avslutade intenten med lägst andel omarbete eller kostnad per story.",
+      "models": "Modeller: {list}",
+      "scopes": "Scopes: {list}",
+      "item": "{name} ({count})",
+      "notEnough": "För lite data än: goda mönster kräver minst tre avslutade intent med en kostnad.",
+      "rulesOn": "Kostnadsregelpaketet är på i det här projektet.",
+      "rulesOff": "Kostnadsregelpaketet är av i det här projektet."
     }
   },
   "cost": {
@@ -699,6 +837,9 @@
         "handoff": "Sessionsöverlämning"
       }
     },
+    "estimate": {
+      "tip": "Uppskattat pris: modellen finns inte i pristabellen, så priset bygger på en liknande modells pris."
+    },
     "reprice": {
       "pair": "registrerat {recorded} · till dagens priser {current}",
       "tip": "Till dagens priser: {current}",
@@ -706,7 +847,8 @@
       "source": {
         "project": "projektfilen",
         "app": "appens tabell",
-        "aidlc": "AI-DLC:s tabell"
+        "aidlc": "AI-DLC:s tabell",
+        "estimate": "uppskattning"
       },
       "notes": {
         "overrideMissing": "Prisfilen {path} finns inte och hoppas över.",
@@ -821,6 +963,8 @@
       "action": {
         "answer": "Svara i filen",
         "readReview": "Läs granskningen",
+        "fix": "Fixa detta",
+        "noReviewFile": "Granskningsfilen finns inte bland stegets filer",
         "open": "Öppna på {platform}"
       },
       "pullTitle": "Pull request",
@@ -961,6 +1105,30 @@
       "unlink": "Ta bort länk",
       "failed": "Länken kunde inte sparas: {error}"
     }
+  },
+  "aiShare": {
+    "label": "AI-andel",
+    "badge": "AI {share} %",
+    "share": "{share} % av raderna skrevs av en agent",
+    "noShare": "Ingen andel: ingen PR har spår av agentarbete att räkna med",
+    "lines": "Agent {agent} · för hand {hand} · blandat {mixed} rader",
+    "prLines": "agent {agent} · för hand {hand} · blandat {mixed}",
+    "noEvidence": "{n, plural, one {# PR saknar spår och räknas inte med} other {# PR:er saknar spår och räknas inte med}}",
+    "prNoEvidence": "inga spår",
+    "method": "Uppskattning på filnivå, från sessionsloggar",
+    "off": "AI-andelen är avstängd för projektet.",
+    "openSettings": "Slå på i inställningarna",
+    "prs": "Mergade PR:er",
+    "title": "AI-andel",
+    "total": "Andel av raderna",
+    "prShare": "PR:er med agentarbete",
+    "week": "Vecka",
+    "weekShare": "Andel",
+    "tools": "Agentrader per verktyg och modell",
+    "tool": "Verktyg",
+    "model": "Modell",
+    "linesColumn": "Rader",
+    "notReadYet": "{harness}: läses inte än"
   },
   "features": {
     "source": {
@@ -1127,6 +1295,8 @@
     "timeout": "specify init blev inte klart inom 120 s. Projektet är som det var i appen."
   },
   "frameworkChoice": {
+    "none": "Inget",
+    "noneDescription": "Fri flygning: följ sessionerna utan ramverk",
     "title": "Välj projektets ramverk",
     "intro": "Appen följer ett ramverk per projekt. Inget skrivs i projektet innan du bekräftar.",
     "scanning": "Tittar på projektet…",
@@ -1357,6 +1527,10 @@
       "title": "Projektinställningar",
       "titleFor": "Projektinställningar: {name}",
       "featureDocsLegend": "Feature-beskrivningar",
+      "aiShareLabel": "Visa AI-andelen av levererad kod",
+      "aiShareHelp": "Läser sessionsloggarna från Claude Code och opencode på den här datorn och git-historiken. Inget skickas någonstans.",
+      "teamPerPersonLabel": "Visa siffror per person",
+      "teamPerPersonHelp": "Lägger till Person under Gruppera efter i Takt, efter författaren till varje mergad pull request. Av som standard: slå bara på det om teamet är överens.",
       "deliveryLegend": "Hur projektet levereras",
       "planningBranchLabel": "Gren för planering när main är skyddad",
       "planningBranchHelp": "Releaseplaneringen pushas hit och mergas in i main genom en pull request.",
@@ -1388,6 +1562,17 @@
         "onStage": "Fråga när ett steg är klart",
         "onGate": "Fråga när AI-DLC väntar vid en grind",
         "autoCompactWindow": "Låt Claude Code komprimera själv vid gränsen (CLAUDE_CODE_AUTO_COMPACT_WINDOW, gäller nya agentflikar)",
+        "saved": "Sparat."
+      },
+      "journal": {
+        "title": "Sessionsjournal",
+        "share": "Dela journalen",
+        "shareHelp": "Journalen i .thadeus/journal/ blir synlig för git och kan checkas in med projektet.",
+        "retention": "Spara journaler (dagar)",
+        "invalid": "Ange ett heltal mellan 1 och {max}.",
+        "previewRemove": "{file} tas bort, så journalfilerna blir synliga för git.",
+        "previewAdd": "{file} läggs tillbaka, så git ignorerar journalfilerna igen.",
+        "confirm": "Spara ändå",
         "saved": "Sparat."
       },
       "noDocs": "Projektet har inga feature-beskrivningar ännu.",
@@ -1457,6 +1642,11 @@
     "selectedPlugins": "Valda",
     "missing": "AI-DLC:s kommandoradsverktyg aidlc hittades inte: {error}",
     "failed": "AI-DLC:s konfiguration kunde inte läsas: {error}"
+  },
+  "lazyView": {
+    "loading": "Laddar vyn…",
+    "failed": "Vyn kunde inte laddas.",
+    "retry": "Försök igen"
   },
   "editor": {
     "empty": "Ingen fil är öppen. Välj en fil i trädet, eller Redigera i läsaren eller Features-vyn.",
@@ -1531,6 +1721,15 @@
     "off": "Av",
     "locked": "Obligatoriskt",
     "defaults": "Planens standardvärden",
+    "commandLabel": "Beskriv planen du vill ha",
+    "commandPlaceholder": "t.ex. en snabb rättning med bara tester",
+    "compose": "Komponera",
+    "showingAfter": "Visar efter: visa före",
+    "showingBefore": "Visar före: visa efter",
+    "mark-added": "Tillagt",
+    "mark-removed": "Borttaget",
+    "mark-changed": "Ändrat",
+    "awaitingRecompose": "Hoppa över skickat, väntar på AI-DLC",
     "addStage": "Lägg till steg",
     "removeStage": "Ta bort",
     "preview": "Förhandsgranska ändringar",
@@ -1571,11 +1770,18 @@
     "help": "När en intent startar på en kritisk plan erbjuder appen att byta till den kritiska profilen. När den sista kritiska intenten är klar byter den tillbaka till ekonomiprofilen.",
     "loading": "Läser planer och modeller…",
     "active": "Aktiv profil: {profile}",
-    "profile": { "critical": "kritisk", "economy": "ekonomi", "none": "inte satt" },
+    "profile": {
+      "critical": "kritisk",
+      "economy": "ekonomi",
+      "none": "inte satt"
+    },
     "plansLegend": "Kritiska planer",
     "critical": "Kritisk",
     "noPlans": "Inga planer hittades.",
-    "kindLegend": { "critical": "Kritisk profil", "economy": "Ekonomiprofil" },
+    "kindLegend": {
+      "critical": "Kritisk profil",
+      "economy": "Ekonomiprofil"
+    },
     "from": "Sparad AI-DLC-profil (insats per grupp)",
     "fromNone": "Ingen",
     "saveAsHint": "Ingen sparad AI-DLC-profil än. Spara en med: aidlc config models --save-as <namn>",
@@ -1597,7 +1803,11 @@
     "help": "Ett kort block med regler som gör varje intent billigare. Appen skriver bara mellan sina markörer i project.md och phases/construction.md i varje space, och bygger om AI-DLC efteråt.",
     "loading": "Läser kostnadsreglerna…",
     "spacesTitle": "Spaces som skrivs",
-    "state": { "present": "Finns", "absent": "Saknas", "broken": "Trasig" },
+    "state": {
+      "present": "Finns",
+      "absent": "Saknas",
+      "broken": "Trasig"
+    },
     "problem": {
       "missing": "filen saknas",
       "onlyStart": "bara startmarkören finns",
@@ -1606,7 +1816,10 @@
       "twice": "markörerna finns mer än en gång"
     },
     "modeLegend": "Kostnadsregler",
-    "mode": { "on": "På", "off": "Av" },
+    "mode": {
+      "on": "På",
+      "off": "Av"
+    },
     "linesFor": "Regler i {file} (en per rad)",
     "missingTitle": "Nya regler i paketet som blocket saknar",
     "addMissing": "Lägg till dem",
@@ -1750,16 +1963,22 @@
     "manual": "Kör det här i en terminal för att installera själv:",
     "title": "T.H.A.D.E.U.S. {version} finns",
     "noNotes": "Releasen har inga release notes.",
-    "now": "Uppdatera nu",
+    "download": "Hämta uppdateringen",
+    "installUpdate": "Installera uppdateringen",
+    "installHint": "Installationen kan be om ditt lösenord.",
+    "downloadedTitle": "Hämtad, klar att installera",
+    "readyText": "Installerad. Starta om för att använda den nya versionen.",
+    "cancelled": "Installationen avbröts. Den version som körs är oförändrad.",
+    "noPrivileges": "Appen får inte ta administratörsrättigheter (setuid är spärrat för dess process), så inget lösenord hjälper här. Installera från en terminal utanför appen.",
     "later": "Senare",
     "skip": "Hoppa över den här versionen",
     "downloading": "Hämtar…",
     "downloadingPct": "Hämtar… {pct} %",
     "installing": "Installerar…",
     "kept": "Installerad. Det hämtade paketet finns kvar i",
-    "relaunch": "Starta om nu",
+    "relaunch": "Starta om i den nya versionen",
     "upToDate": "Du har den senaste versionen.",
-    "confirmRestart": "En agentflik arbetar. Uppdateringen startar om appen och avslutar dess terminalsessioner. Uppdatera ändå?",
+    "confirmRestart": "En agentflik arbetar. Omstarten avslutar dess terminalsessioner. Starta om ändå?",
     "dialogTitle": "Uppdatering",
     "show": "Visa",
     "checking": "Söker efter en uppdatering",
@@ -1833,6 +2052,24 @@
       "missing": "{n, plural, one {# session finns inte på den här datorn} other {# sessioner finns inte på den här datorn}}",
       "outside": "{tokens} tokens utanför stegens tidsfönster",
       "other": "anrop som transkripten inte har, till exempel subagenter"
+    },
+    "largeReads": {
+      "title": "Stora läsningar",
+      "show": "Visa",
+      "hide": "Dölj",
+      "loading": "Läser transkripten…",
+      "estimate": "Tokens är en uppskattning från filens storlek: byte delat med fyra, gånger antalet läsningar.",
+      "mainOnly": "Bara huvudsessionens läsningar räknas, inte subagenternas.",
+      "noTranscripts": "Inget av intentens transkript finns på den här datorn.",
+      "none": "Transkripten har ingen hel läsning av en fil över 350 rader.",
+      "col": {
+        "file": "Fil",
+        "reads": "Hela läsningar",
+        "tokens": "Uppskattade tokens"
+      },
+      "prev": "‹ Föregående",
+      "next": "Nästa ›",
+      "page": "sida {page} av {pages}"
     },
     "figures": {
       "title": "Körningens siffror",
@@ -2098,10 +2335,15 @@
       "gateNote": "AI-DLC visar grinden igen i den nya sessionen.",
       "waiting": "Väntar tills agenten är ledig …",
       "parkSent": "AI-DLC har ombetts att parkera vid nästa säkra punkt. Valet skickas när agenten stannar …",
+      "starting": "Startar …",
+      "retry": "Försök igen",
       "failed": {
         "notReady": "Den nya sessionen startade inte. Skriv /aidlc --resume i terminalen.",
         "notIdle": "Agenten blev aldrig ledig. Inget skickades.",
-        "noCommands": "Det här verktyget har inga kommandon för det här."
+        "noCommands": "Det här verktyget har inga kommandon för det här.",
+        "noTab": "Agentens terminalflik är inte öppen. Inget skickades.",
+        "writeFailed": "Kunde inte skriva i terminalen: {cause}",
+        "error": "Valet kunde inte skickas: {cause}"
       }
     },
     "errors": {
@@ -2228,7 +2470,9 @@
       "invalidFramework": "Bara AI-DLC eller Spec Kit kan sparas som projektets ramverk.",
       "newerVersion": "{file} skrevs av en nyare version av appen (version {version}) och ändras inte.",
       "newerVersionUnknown": "{file} skrevs av en nyare version av appen och ändras inte.",
-      "writeFailed": "{file} kunde inte skrivas: {reason}"
+      "writeFailed": "{file} kunde inte skrivas: {reason}",
+      "invalidJournal": "Journalinställningen behöver delning på eller av och en lagringstid på 1 till 3650 dagar.",
+      "noProjectFile": "Välj projektets ramverk först: journalinställningen sparas i {file}."
     }
   },
   "framework": {
@@ -2264,5 +2508,32 @@
     "hide": "Fäll ihop listan",
     "show": "Visa listan",
     "showN": "Visa listan ({n})"
+  },
+  "turnKind": {
+    "rule": {
+      "command": "Avgjort av kommandot {command}",
+      "audit": "Avgjort av AI-DLC:s granskningslogg: samma session skrev i den under den här turen",
+      "shard": "Avgjort av granskningsloggen på den här datorn: den växte under den här turen",
+      "carry": "Överförd: den här prompten svarar på frågan som förra turen ställde",
+      "session": "Avgjort av sessionen: den körde ett ramverkskommando",
+      "free": "Inget tecken på AI-DLC eller Spec Kit: en fri prompt"
+    }
+  },
+  "freeFlight": {
+    "title": "Fri flygning",
+    "total": "Projektets totalt {usd}",
+    "freeTurns": "{n, plural, one {# fri tur} other {# fria turer}}",
+    "titleLabel": "Sessionens titel",
+    "rename": "Byt namn",
+    "turns": "Turer",
+    "files": "Filer",
+    "commits": "Commits",
+    "kind": {
+      "aidlc": "AI-DLC",
+      "speckit": "Spec Kit",
+      "free": "Fri"
+    },
+    "empty": "Ingen session med fria turer än.",
+    "loadFailed": "Kunde inte läsa sessionerna: {reason}"
   }
 }

@@ -1,7 +1,7 @@
 // US-0058 FR1: opencode's own assistant messages (read from opencode.db by opencodeDb.js) as ledger-shaped workflow
 // nodes, one per intent, so Cost and Activity count opencode work the AI-DLC ledger never sees. Pure, no Node imports.
 import { addTree } from './auditCost.js';
-import { priceTokens } from '../reprice.js';
+import { priceTokensDetailed } from '../reprice.js';
 
 const num = (v) => (Number.isFinite(v) ? v : 0);
 
@@ -36,7 +36,7 @@ function owner(at, intents) {
 /**
  * @param {{at: number, agent: string, model: string, cost: number, tokens: object}[]} messages
  * @param {{key: string, events: {timeMs: number, event: string, fields: object}[]}[]} intents `key` as the ledger's ("intent:<uuid>")
- * @param {Record<string, object>|null} [rates] prices tokens opencode gave no cost for; a model without a rate is 0 USD
+ * @param {Record<string, object>|null} [rates] prices tokens opencode gave no cost for; a model without a rate is estimated (US-0090), else 0 USD
  * @returns {Record<string, object>} key -> {totals, byStage, byModel, byAgent}
  */
 export function opencodeNodes(messages, intents, rates = null) {
@@ -45,8 +45,10 @@ export function opencodeNodes(messages, intents, rates = null) {
     const o = owner(m.at, intents);
     if (!o) continue;
     const tokens = ledgerTokens(m.tokens);
-    const usd = m.cost > 0 ? m.cost : ((rates && priceTokens(m.model, tokens, rates)) ?? 0);
-    const leaf = { usd, tokens };
+    // US-0090 AC1, AC3: an estimated price also goes to `estimatedUsd`, a number so addTree sums it up the tree.
+    const price = m.cost > 0 ? null : rates && priceTokensDetailed(m.model, tokens, rates);
+    const usd = m.cost > 0 ? m.cost : (price?.usd ?? 0);
+    const leaf = price?.estimated ? { usd, tokens, estimatedUsd: usd } : { usd, tokens };
     const byModel = { [m.model]: leaf };
     const byAgent = { [m.agent === 'build' ? 'main' : m.agent]: leaf };
     const byStage = o.stage ? { [o.stage]: { totals: leaf, byModel, byAgent } } : {};

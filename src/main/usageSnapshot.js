@@ -2,7 +2,7 @@
 // be committed (by the person, never by the app, FR3.5) and counted on the other machines after `git pull` (FR3.4).
 // The file holds only token counts, USD, stage/model/agent names and ids (FR3.3, NFR2). Written atomically inside the
 // project root, like .thadeus/tokens/ (tokenReadings.js); AI-DLC's own folders are never written.
-import { promises as fs } from 'node:fs';
+import { promises as fs, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { listDir, readJsonSafe, readText, resolveInRoot } from './projectAccess.js';
@@ -48,6 +48,23 @@ function fileOf({ host, cloneId }) {
   return `${USAGE_DIR}/${name}.json`;
 }
 
+// US-0428: the snapshots this app wrote last, absolute path -> {mtimeMs, size}, so the usage watcher can skip its own
+// write instead of starting another cost refresh (which would write again: a feedback loop).
+const ownWrites = new Map();
+
+/** US-0428: true when `abs` is still exactly the snapshot this app wrote last; a stat error counts as not ours. */
+export function isOwnSnapshotWrite(abs) {
+  const own = ownWrites.get(abs);
+  if (!own) return false;
+  if (own.pending) return true; // the event of a write still finishing
+  try {
+    const st = statSync(abs);
+    return st.mtimeMs === own.mtimeMs && st.size === own.size;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * US-0209 FR3.1: writes the snapshot only when its content changed, so an unchanged ledger leaves git clean.
  * Rejects on a failed write; the caller logs it and the next cost read tries again.
@@ -60,7 +77,17 @@ export async function writeSnapshot(root, snapshot) {
   if (old === text) return false;
   await fs.mkdir(path.join(root, USAGE_DIR), { recursive: true });
   const dir = await resolveInRoot(root, USAGE_DIR); // a symlinked .thadeus pointing outside the project is refused
-  await writeAtomic(path.join(dir, path.basename(rel)), text);
+  const abs = path.join(dir, path.basename(rel));
+  ownWrites.set(abs, { pending: true });
+  try {
+    await writeAtomic(abs, text);
+  } catch (err) {
+    ownWrites.delete(abs);
+    throw err;
+  }
+  const st = await fs.stat(abs).catch(() => null);
+  if (st) ownWrites.set(abs, { mtimeMs: st.mtimeMs, size: st.size });
+  else ownWrites.delete(abs);
   return true;
 }
 

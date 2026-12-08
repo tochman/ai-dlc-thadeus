@@ -2,11 +2,12 @@
 // US-0211 FR3: each figure is the recorded one, with the current-price one beside it when a rate table was loaded.
 // US-1302 FR7: the Savings section, shown here for one intent and in the project panel for all.
 // US-1305 FR2.1: the Quality section beside the cost.
+// US-0090 AC3: a figure priced from an estimated rate shows "≈" and the estimate tip.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { compareModels } from '../main/parsers/ledger.js';
 import { selectableHarness } from '../shared/harnesses.js';
-import { formatCostPair, formatTokens, formatUsd, shortModel, tokenBreakdown } from './format.js';
+import { estimateTip, formatCostPair, formatTokens, formatUsd, shortModel, tokenBreakdown } from './format.js';
 import { Pill, Readout } from './Lcars.jsx';
 import Tooltip from './Tooltip.jsx';
 import i18n, { t as translate } from '../shared/i18n.js';
@@ -100,7 +101,9 @@ export function CostTable({ title, rows, totalUsd, testId }) {
         {rows.map((r) => (
           <tr key={r.name} className={r.usd > 0 && r.usd === top ? 'is-top' : ''}>
             <td>{r.name}</td>
-            <td className={r.missingPrice ? 'missing-price' : ''}>{formatCostPair(r)}</td>
+            <Tooltip text={estimateTip(r)} focusable>
+              <td className={r.missingPrice ? 'missing-price' : ''}>{formatCostPair(r)}</td>
+            </Tooltip>
             <td>{totalUsd > 0 && !r.missingPrice ? `${Math.round((r.usd / totalUsd) * 100)} %` : '–'}</td>
             <Tooltip text={tokenBreakdown(r.tokens)} focusable>
               <td>{formatTokens(r.totalTokens)}</td>
@@ -517,9 +520,11 @@ export default function CostTab({ cost, intentCost, pipeline, models, rework = n
       )}
       <div className="cost-total">
         <CostLabel complete={intentCost.complete} />
-        <span className="cost-total-usd" data-testid="cost-tab-total">
-          {formatCostPair(total)}
-        </span>
+        <Tooltip text={estimateTip(total)} focusable>
+          <span className="cost-total-usd" data-testid="cost-tab-total">
+            {formatCostPair(total)}
+          </span>
+        </Tooltip>
         <span className="muted">{tokenBreakdown(total.tokens)}</span>
       </div>
       <MachinesLine machines={intentCost.machines} partial={intentCost.partial} />

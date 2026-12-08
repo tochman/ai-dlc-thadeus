@@ -55,6 +55,10 @@ jobs:
         run: |
           npx electron-vite build
           xvfb-run -a npx playwright test
+      # US-0429 FR4.1: memory, memory growth and idle CPU of the development build against docs/perf/budgets.json; a
+      # breach fails the job. Timing is checked locally (npm run perf:check), as shared machines are too noisy for it.
+      - name: Perf check (memory and CPU)
+        run: xvfb-run -a npm run perf:check -- --steady
 
   build-mac:
     needs: verify

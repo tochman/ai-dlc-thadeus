@@ -1,8 +1,11 @@
 // US-1303 FR6, FR6.3, NFR2, NFR3: a story, epic or release figure next to its status, and its detail.
-import { afterEach, describe, expect, it } from 'vitest';
+// US-1306 FR1.3, FR5, FR6.1: the AI share beside it, and the line shown while it is off.
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { CostBadge, CostDetail } from '../../src/renderer/StoryCost.jsx';
+import { AiShareDetail, AiShareOff, CostBadge, CostDetail } from '../../src/renderer/StoryCost.jsx';
 import { rollUp } from '../../src/main/parsers/storyCost.js';
+import { rollUp as rollUpAiShare } from '../../src/main/parsers/aiShare.js';
+import { t } from '../../src/shared/i18n.js';
 
 afterEach(cleanup);
 
@@ -69,5 +72,70 @@ describe('CostDetail (US-1303 FR6.2, FR6.3, FR4, NFR2)', () => {
     render(<CostDetail figure={fig} />);
     const rows = screen.getAllByTestId('story-cost-intent').map((el) => el.textContent);
     expect(rows).toEqual(['a · delad med 2 storys', 'b · ingen kostnad registrerad · omarbete okänt']);
+  });
+});
+
+// US-1306 FR5, FR6.1: a story's AI share, its PR list, and the line shown while the setting is off.
+const T = new Date(2026, 10, 10, 9).getTime();
+const pr = (n, mergedAt, lines = {}, evidence = true) => ({
+  sha: `s${n}`,
+  pr: n,
+  story: 'US-1306',
+  mergedAt,
+  subject: `feat(US-1306): del ${n} (#${n})`,
+  evidence,
+  estimate: true,
+  basis: 'intent',
+  agent: 0,
+  hand: 0,
+  mixed: 0,
+  byTool: {},
+  ...lines
+});
+const shareOf = (prs) => rollUpAiShare({ prs }).stories['US-1306'];
+
+describe('AiShareDetail (US-1306 FR5, FR6.1)', () => {
+  it('shows the share and the agent, hand and mixed lines', () => {
+    render(<AiShareDetail figure={shareOf([pr(12, T, { agent: 60, hand: 30, mixed: 10 })])} />);
+    expect(screen.getByTestId('ai-share-share').textContent).toBe(t('aiShare.share', { share: 60 }));
+    expect(screen.getByTestId('ai-share-lines').textContent).toBe(t('aiShare.lines', { agent: 60, hand: 30, mixed: 10 }));
+    expect(screen.getByTestId('ai-share-estimate').textContent).toBe(t('aiShare.method'));
+  });
+
+  it('counts the PRs without evidence apart and leaves them out of the share', () => {
+    render(<AiShareDetail figure={shareOf([pr(12, T, { agent: 50, hand: 50 }), pr(13, T + 1, {}, false)])} />);
+    expect(screen.getByTestId('ai-share-share').textContent).toBe(t('aiShare.share', { share: 50 }));
+    expect(screen.getByTestId('ai-share-no-evidence').textContent).toBe(t('aiShare.noEvidence', { n: 1 }));
+  });
+
+  it('says there is no share when no PR has evidence', () => {
+    render(<AiShareDetail figure={shareOf([pr(13, T, {}, false)])} />);
+    expect(screen.getByTestId('ai-share-share').textContent).toBe(t('aiShare.noShare'));
+  });
+
+  it('lists the PRs newest first with their split, a PR without evidence marked as such', () => {
+    render(<AiShareDetail figure={shareOf([pr(12, T, { agent: 60, hand: 40 }), pr(13, T + 1, {}, false)])} list />);
+    const [first, second] = screen.getAllByTestId('ai-share-pr');
+    expect(first.textContent).toContain('#13');
+    expect(first.textContent).toContain(t('aiShare.prNoEvidence'));
+    expect(second.textContent).toContain('#12');
+    expect(second.textContent).toContain(t('aiShare.prLines', { agent: 60, hand: 40, mixed: 0 }));
+  });
+
+  it('shows no PR list without `list`, and nothing without a figure', () => {
+    const { container } = render(<AiShareDetail figure={undefined} />);
+    expect(container.textContent).toBe('');
+    render(<AiShareDetail figure={shareOf([pr(12, T, { agent: 1 })])} />);
+    expect(screen.queryByTestId('ai-share-pr')).toBeNull();
+  });
+});
+
+describe('AiShareOff (US-1306 FR1.3)', () => {
+  it('says the share is off and links to the setting', () => {
+    const onOpenSettings = vi.fn();
+    render(<AiShareOff onOpenSettings={onOpenSettings} />);
+    expect(screen.getByTestId('ai-share-off').textContent).toContain(t('aiShare.off'));
+    fireEvent.click(screen.getByTestId('ai-share-settings-link'));
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,0 +1,25 @@
+{
+  "story": "US-0427",
+  "requirements": {
+    "FR1.1": { "files": ["src/renderer/pulse/scene.js"], "code": ["sphereLabel", "tipper", "drawSphere"], "tests": ["tests/renderer/pulseScene.test.jsx: names on the sphere (FR1.1–FR1.4)"] },
+    "FR1.2": { "files": ["src/renderer/pulse/scene.js"], "code": ["sphereLabel", "fitName", "sphereName"], "tests": ["tests/renderer/pulseScene.test.jsx: keeps one or two lines centred on the sphere"] },
+    "FR1.3": { "files": ["src/renderer/pulse/scene.js"], "code": ["sphereLabel", "SPHERE_LABEL_MIN"], "tests": ["tests/renderer/pulseScene.test.jsx: minimum size, never mirrored"] },
+    "FR1.4": { "files": ["src/renderer/pulse/scene.js"], "code": ["sphereLabel"], "tests": ["tests/renderer/pulseScene.test.jsx: eases with the ring"] },
+    "FR2.1": { "files": ["src/renderer/pulse/scene.js"], "code": ["netShape", "sphereNet", "netAxes"], "tests": ["tests/renderer/pulseScene.test.jsx: Astrometrics sixth pass, two-layer network"] },
+    "FR2.2": { "files": ["src/renderer/pulse/scene.js"], "code": ["netAxes"], "tests": ["tests/renderer/pulseScene.test.jsx: different phases and axes per name"] },
+    "FR2.3": { "files": ["src/renderer/pulse/scene.js"], "code": ["sphereNet", "NET_WANDER"], "tests": ["tests/renderer/pulseScene.test.jsx: node wander stays near its start"] },
+    "FR2.4": { "files": ["src/renderer/pulse/scene.js"], "code": ["drawSphere"], "tests": ["tests/renderer/pulseScene.test.jsx: reduced motion holds still"] },
+    "FR3.1": { "files": ["scripts/perf.mjs", "src/main/index.js"], "code": ["measurePulse", "windowOptions hidden (THADEUS_PERF_HIDDEN)"], "tests": ["tests/main/windowOptions.test.js: opens hidden for the perf runner", "npm run perf (before/after in code-summary.md)"] },
+    "FR3.2": { "files": ["src/renderer/pulse/scene.js"], "code": ["buildScene lastByFile/lastByLink", "recentFrom", "liveLinks", "busy", "drawFrame frame state"], "tests": ["tests/renderer/pulseScene.test.jsx: 200-session fixture, liveLinks and busy once a frame"] },
+    "FR3.3": { "files": ["src/renderer/pulse/scene.js"], "code": ["drawSphere NET_BANDS, EDGE_BANDS, batched rays, no body blur"], "tests": ["tests/renderer/pulseScene.test.jsx: a handful of strokes, no body shadowBlur"] },
+    "FR3.4": { "files": ["src/renderer/PulseView.jsx"], "code": ["pointerRef", "wakeRef"], "tests": ["tests/renderer/PulseView.test.jsx: keeps the loop running through hover, tilt, pan and zoom; wakes a settled loop"] },
+    "FR3.5": { "files": ["src/renderer/pulse/scene.js"], "code": ["FITTED cache", "sphereMeasure"], "tests": ["tests/renderer/pulseScene.test.jsx: fitSphere measures once"] },
+    "FR3.6": { "files": ["src/renderer/pulse/scene.js", "src/renderer/PulseView.jsx"], "code": ["RING_CACHE", "drawRing", "devicePixelRatio canvas"], "tests": ["tests/renderer/pulseScene.test.jsx: builds once, rebuilds on tilt/zoom/size/texture, device pixels", "tests/renderer/PulseView.test.jsx: draws at device pixels on retina"] },
+    "FR3.7": { "files": ["src/main/pulse.js"], "code": ["TOUCH_LIMIT"], "tests": ["tests/main/pulse.test.js: TOUCH_LIMIT"] },
+    "FR4.1": { "files": ["src/renderer/PulseView.jsx", "src/renderer/pulse/scene.js"], "code": ["stage fit on window resize and on a moved stage"], "tests": ["tests/renderer/PulseView.test.jsx: keeps the stage down to the foot bar (step 16, US-0427 additions)", "full suite"] },
+    "FR4.2": { "files": [], "code": ["no new user-facing text"], "tests": ["tests/main/i18nKeys.test.js"] },
+    "NFR1": { "files": [], "code": ["red test before each behaviour"], "tests": ["targeted runs during the loop; full suite at Step 22"] },
+    "NFR2": { "files": ["vitest.config.mjs"], "code": [], "tests": ["npx vitest run tests/ --coverage", "npx eslint .", "npx prettier --check ."] },
+    "NFR3": { "files": ["src/renderer/pulse/scene.js"], "code": ["LCARS look, no emojis in the ring"], "tests": ["tests/renderer/pulseScene.test.jsx"] }
+  }
+}

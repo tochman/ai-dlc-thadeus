@@ -35,8 +35,11 @@ contextBridge.exposeInMainWorld('bridge', {
   // An intent's token readings by dir name (EPIC-02 US-0208); with a space, `{source, readings, wallMs, gap}`, rebuilt
   // from the transcripts for a finished intent without stored readings (US-0215 FR6).
   getTokenReadings: call('tokens:readings'),
+  getLargeReads: call('tokens:largeReads'), // US-0216 FR2.5
   getRework: call('intent:rework'), // US-1301 FR4: a project id, an intent folder name and a space
   getSavings: call('project:savings'), // US-1302 FR7: a project id and a space; `{hints, dismissed}`
+  getAiShare: call('project:aiShare'), // US-1306 FR1/FR3: a project id and a space; `{off: true}` or `{prs}`
+  getTeamInsights: call('project:teamInsights'), // US-1307 FR1-FR4: a project id and a space; {rows, me, perPerson}
   dismissSaving: call('project:savings-dismiss'), // US-1302 FR6: a project id, a hint id and on/off; the dismissed ids
 
   getModels: call('project:models'),
@@ -163,6 +166,8 @@ contextBridge.exposeInMainWorld('bridge', {
   revealUpdate: call('update:reveal'),
   onUpdateState: subscribe('update:state'),
   onConfigChanged: subscribe('config:changed'),
+  onPlanComposed: subscribe('plan:composed'), // US-0907 FR3: { projectId, paths }
+  onRecomposed: subscribe('plan:recomposed'), // US-0907 FR4.2: { projectId, paths }
   onGitHeadChanged: subscribe('git:headChanged'), // US-0015
   onFeaturesChanged: subscribe('features:changed'),
   speckitFeatures: call('speckit:features'), // US-1402 FR6 (C5): a Spec Kit project's features, read-only
@@ -218,5 +223,16 @@ contextBridge.exposeInMainWorld('bridge', {
     waitReady: call('handoff:waitReady'),
     waiting: call('handoff:waiting'),
     sent: call('handoff:sent')
+  },
+  // The Journal section (US-1501 FR8, FR7.2): a project id, a share flag and retention days cross the bridge.
+  journal: {
+    getSetting: call('journal:get-setting'),
+    preview: call('journal:preview'),
+    setSetting: call('journal:set-setting')
+  },
+  // The Free flight view (US-1503 FR6): a project id, a session key and a title cross the bridge.
+  freeFlight: {
+    list: call('freeflight:list'),
+    rename: call('freeflight:rename')
   }
 });

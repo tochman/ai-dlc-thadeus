@@ -1,0 +1,21 @@
+{
+  "stage": "code-generation",
+  "links": [
+    { "id": "FR1.1", "code": ["src/main/updater.js"], "tests": ["tests/main/updater.test.js"] },
+    { "id": "FR1.2", "code": ["src/main/updater.js", "src/renderer/UpdateNotice.jsx"], "tests": ["tests/main/updater.test.js", "tests/renderer/UpdateNotice.test.jsx"] },
+    { "id": "FR1.3", "code": ["src/main/updater.js", "src/renderer/UpdateNotice.jsx"], "tests": ["tests/main/updater.test.js", "tests/renderer/UpdateNotice.test.jsx"] },
+    { "id": "FR1.4", "code": ["src/main/updater.js"], "tests": ["tests/main/updater.test.js"] },
+    { "id": "FR1.5", "code": ["src/renderer/UpdateNotice.jsx", "src/shared/locales/sv.json", "src/shared/locales/en.json"], "tests": ["tests/renderer/UpdateNotice.test.jsx", "tests/main/i18nKeys.test.js"] },
+    { "id": "NFR1.1", "code": ["src/main/updater.js"], "tests": ["tests/main/updater.test.js"] },
+    { "id": "NFR1.2", "code": [], "tests": [], "note": "manual check on Ubuntu before the release tag" },
+    { "id": "FR2.1", "code": ["src/renderer/terminalControl.js"], "tests": ["tests/renderer/terminalControl.test.jsx"] },
+    { "id": "FR2.2", "code": ["src/renderer/AgentDialog.jsx"], "tests": ["tests/renderer/AgentDialogHandoff.test.jsx"] },
+    { "id": "FR2.3", "code": ["src/renderer/AgentDialog.jsx", "src/renderer/TerminalContext.jsx", "src/renderer/ProjectView.jsx"], "tests": ["tests/renderer/AgentDialogHandoff.test.jsx", "tests/renderer/TerminalContextHandoff.test.jsx"] },
+    { "id": "FR2.4", "code": ["src/renderer/App.jsx", "src/renderer/ProjectView.jsx"], "tests": ["tests/renderer/AppTerminalQueue.test.jsx"] },
+    { "id": "FR2.5", "code": ["src/main/agentChannel.js", "src/main/sessionHandoff.js", "src/main/agentAdapters.js", ".opencode/plugins/thadeus-dialog.js"], "tests": ["tests/main/opencodePlugin.test.js", "tests/main/agentChannel.test.js", "tests/main/agentAdapters.test.js", "tests/main/sessionHandoff.test.js"] },
+    { "id": "NFR2.1", "code": [], "tests": ["tests/renderer/terminalControl.test.jsx", "tests/renderer/AgentDialogHandoff.test.jsx"] },
+    { "id": "FR3.1", "code": [], "tests": ["tests/main/freeSessions.test.js"] },
+    { "id": "FR3.2", "code": [], "tests": ["tests/renderer/SpeckitRules.test.jsx"] },
+    { "id": "NFR3.1", "code": [], "tests": [], "note": "three full-suite runs, both target tests passed every time" }
+  ]
+}

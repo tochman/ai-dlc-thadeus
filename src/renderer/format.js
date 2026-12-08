@@ -45,12 +45,16 @@ export function stagePosition(currentStage, done, executed) {
 
 // Cost is AI-DLC's own estimate (tokens x API price), never an invoice (FR6.1).
 // ponytail: USD keeps its own "$1.23" form in every language; switch to Intl currency if a reader asks for it.
-export function formatUsd(n) {
-  return n == null || !Number.isFinite(n) ? '–' : `$${n.toFixed(2)}`;
+// US-0090 AC3: `estimated` prefixes "≈" to a figure priced from an estimated rate.
+export function formatUsd(n, { estimated = false } = {}) {
+  return n == null || !Number.isFinite(n) ? '–' : `${estimated ? '≈' : ''}$${n.toFixed(2)}`;
 }
 
-/** USD, or "pris saknas" when tokens were used but the ledger has no price (FR6.2). */
-export const formatCost = (c) => (!c ? '–' : c.missingPrice ? t('cost.missingPrice') : formatUsd(c.usd));
+/** USD, or "pris saknas" when tokens were used but the ledger has no price (FR6.2); "≈" when estimated (US-0090). */
+export const formatCost = (c) => (!c ? '–' : c.missingPrice ? t('cost.missingPrice') : formatUsd(c.usd, { estimated: !!c.estimated }));
+
+/** US-0090 AC3: the current figure was priced (in part) from an estimated rate. */
+const currentEstimated = (c) => c?.source === 'estimate' || c?.currentEstimated > 0;
 
 const cents = (n) => Math.round(n * 100);
 
@@ -63,13 +67,19 @@ export function currentUsdOf(c) {
 /** US-0211 FR3.1: "recorded $12.40 · at current prices $9.80", or the recorded figure alone when they agree. */
 export function formatCostPair(c) {
   const current = currentUsdOf(c);
-  return current == null ? formatCost(c) : t('cost.reprice.pair', { recorded: formatCost(c), current: formatUsd(current) });
+  return current == null ? formatCost(c) : t('cost.reprice.pair', { recorded: formatCost(c), current: formatUsd(current, { estimated: currentEstimated(c) }) });
+}
+
+/** US-0090 AC3: the estimate tip (for the app's Tooltip, US-0414) when a figure shown for this cost carries "≈", else undefined. */
+export function estimateTip(c) {
+  const shown = !!c?.estimated || (currentUsdOf(c) != null && currentEstimated(c));
+  return shown ? t('cost.estimate.tip') : undefined;
 }
 
 /** US-0211 AC1.4.3: the tooltip line for compact places (list rows, chart points), or null when the figures agree. */
 export function currentTip(c) {
   const current = currentUsdOf(c);
-  return current == null ? null : t('cost.reprice.tip', { current: formatUsd(current) });
+  return current == null ? null : t('cost.reprice.tip', { current: formatUsd(current, { estimated: currentEstimated(c) }) });
 }
 
 const oneDecimal = (n) => n.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });

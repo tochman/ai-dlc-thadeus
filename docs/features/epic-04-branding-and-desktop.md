@@ -6,9 +6,9 @@
 
 > Auctum AIDLC Control should look and behave like a proper Auctum desktop app wherever it shows up: in the Dock, the application menu, the window switcher, the installer and the Linux launcher. Inside the app it should feel like a living bridge console. EPIC-01 added the name, splash screen, in-app logo and the restrained LCARS theme. This epic covers the parts of the operating system that still show Electron defaults, and the motion and light that make the theme come alive without hurting readability.
 
-**Stories:** US-0401, US-0402, US-0403, US-0404, US-0405, US-0406, US-0407, US-0408, US-0409, US-0410, US-0411, US-0412, US-0413, US-0414, US-0415, US-0416, US-0417, US-0418, US-0419, US-0420, US-0421
+**Stories:** US-0401, US-0402, US-0403, US-0404, US-0405, US-0406, US-0407, US-0408, US-0409, US-0410, US-0411, US-0412, US-0413, US-0414, US-0415, US-0416, US-0417, US-0418, US-0419, US-0420, US-0421, US-0422, US-0423, US-0424, US-0425, US-0426, US-0427, US-0428, US-0429, US-0430
 
-**Status (2026-11-29):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. 📋 US-0421 planned. Each story names its release.
+**Status (2026-12-08):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. ✅ US-0421 and US-0422 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0423 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0424 released in v0.3.40. ✅ US-0425 released in v0.3.41. Each story names its release. ✅ US-0426 released in v0.4.2. ✅ US-0427 released in v0.4.3. ✅ US-0428 released in v0.4.4. ✅ US-0429 released in v0.4.4. 📋 US-0430 planned, for v0.4.5.
 
 ---
 
@@ -447,16 +447,201 @@
   - [x] Every text goes through `t()` in Swedish and English, in the LCARS look; no new dependency.
 - **Dependencies:** US-0419, US-0058
 
-**US-0421: Zoom into the Astrometrics ring, with stronger pulse lines** 📋 Planned
+**US-0421: Zoom into the Astrometrics ring, with stronger pulse lines** ✅ Released in v0.3.38 (tagged v0.3.37, not published)
 - As a **developer watching Astrometrics**, in order to **follow what the agents do up close and feel the activity**, I would like **to zoom into the ring and see more prominent, more dynamic pulse lines**.
 - **Epic:** EPIC-04
 - **Priority:** Medium
 - **Complexity:** Medium
 - **Background:** Asked for 2026-11-29, after US-0063. The ring shows the whole project at one scale, and the pulse lines are thin next to the ring segments. The person wants a more sci-fi, dynamic feel.
 - **Acceptance Criteria:**
-  - [ ] The ring can be zoomed in and out (scroll or pinch, and on-screen controls), centred on the pointer, and reset to the whole ring in one step.
-  - [ ] Labels and marks stay readable at every zoom level; the hover callout still names the agent, the file and the harness.
-  - [ ] The pulse lines are clearly more prominent than today (thicker, brighter, with motion along the line), and still tell read, write and delete apart.
-  - [ ] No emojis anywhere in the Astrometrics ring (labels, marks, tooltips).
-  - [ ] Every text goes through `t()` in Swedish and English, in the LCARS look; no new dependency.
+  - [x] The ring can be zoomed in and out (scroll or pinch, and on-screen controls), centred on the pointer, and reset to the whole ring in one step.
+  - [x] Labels and marks stay readable at every zoom level; the hover callout still names the agent, the file and the harness.
+  - [x] The pulse lines are clearly more prominent than today (thicker, brighter, with motion along the line), and still tell read, write and delete apart.
+  - [x] No emojis anywhere in the Astrometrics ring (labels, marks, tooltips).
+  - [x] Every text goes through `t()` in Swedish and English, in the LCARS look; no new dependency.
 - **Dependencies:** US-0063, US-0420
+
+**US-0422: Astrometrics lightning: flashes for activity, and a tilted ring by default** ✅ Released in v0.3.38 (tagged v0.3.37, not published)
+- As a **developer watching Astrometrics**, in order to **feel at a glance when and where the agents are working**, I would like **lightning-like lines and flashes inside the ring when something happens, strong for file actions and softer for token use and other activity, and the ring tilted from the start**.
+- **Epic:** EPIC-04
+- **Priority:** Medium
+- **Complexity:** Medium
+- **Background:** Asked for 2026-11-30, with a plasma-ball picture as the model: branching lines of light that fork from the centre out to the rim. Today the ring opens flat and must be dragged to get the tilted view the person likes (the screenshot of 2026-11-30 shows it). Related to US-0421, which makes the existing pulse lines stronger; this story adds the flashes and the default tilt and can ship without it.
+- **Acceptance Criteria:**
+  - [x] **Given** a read, write or delete, **when** it arrives, **then** a branching line of light flashes from the agent towards the file's place on the ring and fades out within about a second; it keeps the read, write and delete colours.
+  - [x] **Given** token use, or activity in an intent or a free agent that touches no file, **then** a softer, thinner flash shows near that agent, clearly weaker than a file flash.
+  - [x] Many events at once never stack into a solid block: flashes are capped per second, and the ring, labels and hover callouts stay readable behind them.
+  - [x] The ring opens tilted, as in the 2026-11-30 screenshot, instead of flat; dragging still tilts it within the same bounds, and a double-click puts it back to the default tilt.
+  - [x] The flashes follow the ring's tilt, and hit-testing of files and agents stays correct with the default tilt.
+  - [x] Under reduced motion there are no flashes; the ring is a still frame, still tilted.
+  - [x] Drawn on the existing canvas in the LCARS look, with no new dependency; any new text goes through `t()` in Swedish and English.
+- **Dependencies:** US-0419, US-0420
+
+**US-0423: Astrometrics legend as a HUD around the ring** ✅ Released in v0.3.38 (tagged v0.3.37, not published)
+- As a **developer watching Astrometrics**, in order to **give the ring more room and read the legend without looking away from it**, I would like **the legend shown HUD-style in the dark corners around the ring instead of in the bars at the bottom**.
+- **Epic:** EPIC-04
+- **Priority:** Medium
+- **Complexity:** Medium
+- **Background:** Asked for 2026-11-30, with a screenshot. Today the "Last 15 minutes" strip with its read, write and delete key, and a row of tool chips (CLD, OPN, CDX, KRO, CUR, CPL, UNK), sit in bars under the ring and take height from it, while the dark corners around the ring are empty.
+- **Acceptance Criteria:**
+  - [x] **Given** the Astrometrics view, **then** the tool legend and the read, write and delete key are drawn HUD-style in the dark areas around the ring (thin lines, corner brackets, small LCARS labels), not in bars under it.
+  - [x] The bottom bars no longer hold the legend, and the ring gets the height they freed.
+  - [x] The HUD never covers the ring, its labels, the hover callout or the Activity Focus picker, at the app's smallest window size and at larger ones.
+  - [x] The legend still shows the same information: each tool's tag and name in its colour, and the read, write and delete colours; the "Last 15 minutes" activity strip keeps a place in the HUD.
+  - [x] Zoom, pan, tilt and the flashes from US-0421 and US-0422 work as before, and the HUD stays fixed on screen while the ring zooms and pans.
+  - [x] In the LCARS look, with no new dependency; any new text goes through `t()` in Swedish and English.
+- **Dependencies:** US-0421, US-0422
+
+**US-0424: Astrometrics, third pass: legend in the elbow, a true tilted ring, and lightning bolts in place of lines** ✅ Released in v0.3.40
+- As a **developer watching Astrometrics**, in order to **read the ring as a real instrument and give it all the room it needs**, I would like **the legend and the activity strip placed in the LCARS elbow, the tilted ring drawn in true perspective that I can straighten with the mouse, and every line in the ring replaced by a glowing lightning bolt**.
+- **Epic:** EPIC-04
+- **Priority:** Medium
+- **Complexity:** Medium
+- **Background:** Asked for 2026-12-03. US-0423 moved the legend into a HUD around the ring, but the LCARS elbow beside it is the natural home for it. The default tilt from US-0422 looks squashed rather than seen in perspective, and it cannot be brought back upright. Lines are still drawn next to the flashes. The person wants the lines gone and replaced by lightning: whatever a line shows today is shown by a lightning bolt instead. The reactbits Lightning background (https://reactbits.dev/backgrounds/lightning) is the reference for how the glowing effect can be made.
+- **Acceptance Criteria:**
+  - [x] **Given** the Astrometrics view, **then** the tool legend, the read, write and delete key and the "Last 15 minutes" activity strip sit in the LCARS elbow of the view, not over the ring area, and the ring gets the space they freed.
+  - [x] **Given** the ring is tilted, **then** it is drawn in true perspective: the near edge larger than the far edge, with labels, marks and agents placed and sized by the same projection.
+  - [x] **Given** a tilted ring, **when** the person drags it with the mouse, **then** it can be straightened up to flat (seen from above) and tilted back within the existing bounds; a double-click still returns it to the default tilt.
+  - [x] No line is drawn in the ring, solid or dashed: each link a line shows today (agent to file, read, write, delete, token use and other activity) is drawn as a glowing, flickering lightning bolt (bright core, soft glow) between the same two points instead.
+  - [x] Each bolt keeps what its line meant: the read, write and delete colours, and file actions stronger than token use and other activity.
+  - [x] Hit-testing of files, agents and the hover callout stays correct at every tilt, zoom and pan.
+  - [x] Under reduced motion the lightning is a still glow without flicker; the ring is a still frame.
+  - [x] Drawn on the existing canvas in the LCARS look, with no new dependency; any new text goes through `t()` in Swedish and English.
+- **Dependencies:** US-0421, US-0422, US-0423
+
+
+**US-0425: Astrometrics, fourth pass: smooth glowing lightning, tidy alignment, and never an emoji in the ring** ✅ Released in v0.3.41
+
+- **As a** developer watching Astrometrics, **in order to** read the activity at a glance without visual noise, **I would like** the lightning to flow smoothly and glow, the elements to line up without overlapping, and the ring to show only clean words.
+- **Epic:** EPIC-04
+- **Priority:** High
+- **Complexity:** Medium
+- **Background:** After US-0424 the bolts look jagged and dim and jump to a new shape three times a second, the links tangle at the centre, ring labels pile up in one corner, and words taken from feature-doc edits show emojis and raw markdown (`**Status`, `^\*\*US-0216:`). The look we want is the react-bits Lightning: a soft flowing bolt with a bright core and a wide glow. We port the technique into the existing canvas rather than adding the component, which is a full-screen WebGL bolt and would break tilt, zoom, pan and hit-testing.
+- **Acceptance criteria:**
+  - [x] Given a link is drawn, when it lights up, then its path is a smooth noise-shaped curve from word to file, pinned at both ends, drawn with a layered additive glow (wide faint halo, mid glow, near-white core).
+  - [x] Given motion is allowed, when time passes, then the bolt's shape drifts smoothly and never jumps to a new shape (this replaces the US-0424 rule of at most three shapes a second); its core alpha stays at or below 0.8.
+  - [x] Given reduced motion is set, when a bolt is drawn, then it is a still glow without flicker.
+  - [x] Given links of different kinds, when they are drawn, then read, write and delete keep their colours and file actions stay stronger than token use.
+  - [x] Given several links leave the centre, when they are drawn, then their start points are spread so they do not tangle.
+  - [x] Given a word comes from any source, when it is placed in the ring, then it contains no emoji (no pictograph, variation selector or joiner) and no markdown or escape characters (`*`, `^`, `\`, `|`, `#`, backticks); a word left empty is dropped.
+  - [x] Given many words and files, when the ring is laid out, then no two labels overlap.
+  - [x] Given the view is open, when the zoom controls are shown, then they do not overlap the Activity focus dropdown.
+  - [x] Given the ring is shown, when the person zooms out with the pill, the wheel or the `-` key, then the zoom goes below 100 %, down to 50 %, the ring stays centred, and the zoom-out pill is disabled at 50 %; reset still returns to 100 %.
+  - [x] Hit-testing of files, agents and the hover callout stays correct at every tilt, zoom and pan.
+  - [x] Drawn on the existing canvas in the LCARS look, with no new dependency; any new text goes through `t()` in Swedish and English.
+- **Dependencies:** US-0424
+
+ 
+**US-0426: Astrometrics, fifth pass: smooth ring transitions, live agent nodes and directional lightning** ✅ Released in v0.4.2
+- As a **developer watching Astrometrics**, in order to **understand agent activity and follow how agents interact with project files without visual disruption**, I would like **the ring, agents and activity connections to move and animate smoothly, with clear visual representations of active agents and the direction of their file operations**.
+- **Epic:** EPIC-04
+- **Release:** v0.4.2
+- **Priority:** High
+- **Complexity:** Medium
+- **Background:** Asked for 2026-12-05, following a sketch and review of the current Astrometrics experience. The ring may need to change orientation or position as its contents and layout change, but it currently can appear to jump suddenly to a new position. The desired behaviour is a continuous, fluid transition in which the ring and all spatially attached elements move together. Active agents should be represented as luminous spheres that fade in and out with their activity. File-related lightning should clearly travel from the centre of the instrument outwards to the affected file. This builds on the perspective and lightning work in US-0424 and US-0425.
+- **Acceptance Criteria:**
+  - [x] **Given** the ring needs to change orientation or position, **when** the change occurs, **then** the transition is smooth and continuous, without sudden jumps or snapping.
+  - [x] **Given** an automatic repositioning animation is in progress, **when** another layout change occurs, **then** the animation adapts smoothly from its current visual state to the new target.
+  - [x] **Given** the ring changes orientation, **then** agents, file markers, labels and associated elements follow the same spatial transformation and remain correctly positioned.
+  - [x] **Given** no layout or orientation change is required, **then** the ring remains stationary and does not rotate unnecessarily.
+  - [x] **Given** an agent becomes active, **then** its luminous sphere fades in smoothly at the correct position; while active it has a subtle, continuous glow or pulse.
+  - [x] **Given** an agent becomes inactive or its session ends, **then** its sphere fades out smoothly.
+  - [x] **Given** multiple agents are active, **then** their spheres remain distinguishable and correctly associated with their agents and harnesses.
+  - [x] **Given** a file read, write or delete event occurs, **then** a lightning effect travels from the centre of the instrument towards the corresponding file marker.
+  - [x] **Given** the ring is tilted, rotated, zoomed or panned, **then** lightning endpoints remain correctly attached to the centre and the affected file.
+  - [x] **Given** several file operations occur simultaneously, **then** their lightning effects remain distinguishable and do not obscure the ring or its labels.
+  - [x] **Given** token usage or other activity that does not affect a file occurs, **then** its softer visual representation remains clearly less prominent than file-related lightning.
+  - [x] **Given** the user manually rotates, zooms or pans the ring, **then** all visual elements remain correctly positioned and interactive.
+  - [x] **Given** reduced motion is enabled, **then** the instrument presents a stable visual representation without continuous rotation, pulsing, fading or moving lightning.
+  - [x] **Given** the application is idle or hidden, **then** the new animation behaviour does not introduce unnecessary rendering or background CPU consumption.
+  - [x] Existing hit-testing, hover callouts, labels, tool identification and file-click interactions continue to work at all supported orientations, zoom levels and pan positions.
+  - [x] Tests cover continuous position transitions, interrupted/re-targeted transitions, agent appearance/disappearance and lightning direction.
+  - [x] All user-facing text uses `t()` and has Swedish and English translations.
+  - [x] The implementation uses the existing Canvas 2D architecture and introduces no new rendering dependency.
+- **Implementation notes:** Preserve the existing perspective projection, zoom/pan model, interaction handling and activity data model. Reuse existing event sources and file activity semantics. Coordinate performance work with US-0083; do not duplicate its idle-rendering scope.
+- **Dependencies:** US-0418, US-0420, US-0422, US-0424, US-0425; related to US-0083
+
+**US-0427: Astrometrics, sixth pass: names on the spheres, counter-moving networks and a faster instrument** ✅ Released in v0.4.3 (intent `261206-astrometrics-sixth-pass`)
+- As a **developer watching Astrometrics**, in order to **read which agent is which at any angle and keep the instrument smooth during long sessions**, I would like **each agent's name to sit on its sphere's surface and follow the ring's tilt, the dots and lines inside a sphere to move against each other, and the instrument to stay fast however long the session runs**.
+- **Epic:** EPIC-04
+- **Priority:** High
+- **Complexity:** Medium
+- **Background:** Asked for 2026-12-06, with a screenshot of the "Main agent" sphere: a large flat name across the middle of a glass sphere with a static-looking triangle network. Today the name is drawn flat over the sphere and never tilts (`drawSphere`, `src/renderer/pulse/scene.js`). The net, dots and edge spin together around one axis (`sphereNet`, `NET_SPIN_HZ`), with the same phase on every sphere. The instrument also sometimes slows down badly. A code read (not yet profiled) found these likely causes, worst first:
+  1. Every frame scans all touches for each file (`fileStrike`, `busy`, `liveLinks`, `strikeClock`), up to three times a frame. The cost grows with session length, because touches are capped by time (15 min) and not by count.
+  2. Each sphere costs about 200 separate strokes, 4 gradients and 2 `shadowBlur`s, redrawn at 30 fps while any agent works.
+  3. Each hover, drag, tilt or zoom restarts the render effect and draws an extra frame outside the 30 fps cap.
+  4. `fitSphere` measures the name text again on every frame.
+  5. The tilted ring is drawn as 192 clipped stamps on every frame.
+- **Acceptance Criteria:**
+  - [x] **Given** an active agent sphere, **then** its name is drawn on the sphere's surface, curved and foreshortened to follow the ring's tilt, and it stays readable (a minimum size, never mirrored).
+  - [x] **Given** the ring tilts or animates to a new orientation, **then** the names follow the same transform smoothly, together with their spheres.
+  - [x] **Given** an active sphere, **then** its dots and its lines move in different directions from each other (for example, they rotate around opposite or different axes), and two spheres do not move in lockstep.
+  - [x] **Given** an active sphere, **then** each dot also drifts slightly on its own, a small slow wander on the sphere's surface, so the dots shift a little in relation to each other. The lines stay attached to their dots and stretch with them. The network keeps its shape: no dot leaves the sphere or crosses far from where it started.
+  - [x] **Given** reduced motion, **then** names and networks are drawn still.
+  - [x] **Given** a 200-session fixture with long touch history, **then** a frame's work no longer grows with the number of touches: the lookups are built once per scene, and `busy` and `liveLinks` are computed once per frame.
+  - [x] **Given** active spheres, **then** each sphere batches its net, rays and edge into a few paths and drops the body `shadowBlur`; the look stays as approved in US-0426.
+  - [x] **Given** hover, drag, tilt or zoom, **then** the render loop is not restarted and frames stay within the 30 fps cap.
+  - [x] **Given** a sphere's name and radius have not changed, **then** its text is not measured again.
+  - [x] **Given** the ring is tilted and still, **then** its projection is not rebuilt every frame (cached per tilt).
+  - [x] Touches are also capped by count in `src/main/pulse.js`, as a backstop.
+  - [ ] `npm run perf` (US-0080) shows Astrometrics frame time and CPU with active agents before and after; after is lower and none of the other baseline figures gets worse. **Not met (2026-12-06):** at the same device scale the heavier scenario shows no measurable gain (equal within noise); at scale 2 the sharper canvas costs no more per frame. Finding the real slowdown by profiling is follow-up work.
+  - [x] Existing hit-testing, callouts, file clicks and lightning keep working; the scene tests are updated only where the approved look changes.
+  - [x] Every text goes through `t()` in Swedish and English.
+- **Notes:** `src/renderer/PulseView.jsx` (loop, effect deps), `src/renderer/pulse/scene.js` (`drawSphere` ~740–855, `sphereNet` ~715, `fitSphere` ~324, `fileStrike` ~1435, `liveLinks` ~1522, ring stamps ~1004–1060), `src/main/pulse.js` (touch window). Canvas 2D only, no new rendering dependency. Profile first to confirm the order of the causes.
+- **Dependencies:** US-0426, US-0080, US-0083
+
+- **Additional requirement – harness-neutral agent identity:** Astrometrics must display available agent names/types from both Claude Code and OpenCode. OpenCode's child-session identity/name metadata must be explicitly normalised at the harness/activity boundary; do not assume Claude's event shape. Preserve the association between display name, agent/session identity, harness, activity and file touches. If no human-readable name is provided, use a stable distinguishable fallback rather than a generic unknown. Do not use prompt or task text as a substitute.
+- **Additional acceptance criteria:**
+  - [x] Given agents are reported by Claude Code or OpenCode, Astrometrics displays the available agent name/type and keeps it associated with the correct agent identity, harness, activity and file touches.
+  - [x] Given OpenCode supplies agent identity/name metadata in a different event shape from Claude Code, the adapter normalises it and the same agent is shown consistently in Astrometrics.
+  - [x] Given a harness does not provide a human-readable agent name, Astrometrics uses a stable, distinguishable fallback based on available identity metadata.
+  - [x] Tests include representative Claude Code and OpenCode activity fixtures, including child-agent start, activity and end events, and verify displayed identity and attribution.
+- **Spike:** Inspect representative Claude Code and OpenCode event payloads and record the actual identity/name fields each provides before implementation.
+
+**US-0428: Astrometrics: find the real slowdown by profiling the running app** ✅ Released in v0.4.4 (intent `261207-astrometrics-profiling`)
+- As a **developer watching Astrometrics during long agent sessions**, in order to **keep the view smooth when it matters**, I would like **the slowdowns I see in real use found with a profiler and fixed at their cause**.
+- **Epic:** EPIC-04
+- **Priority:** High
+- **Complexity:** Medium
+- **Background:** US-0427 removed five suspected costs found by reading the code. Its heavier perf scenario showed no measurable per-frame gain at the same device scale, and the slowdowns seen in real use were not reproduced. The hidden perf window reaches only 9 to 23 frames a second, so it cannot show loop or frame-cap effects.
+- **Acceptance Criteria:**
+  - [x] **Given** a real session where Astrometrics is slow, **then** a performance profile (renderer and main process) of the running app is recorded, hidden or on the person's say-so, and its top costs are written down before any fix.
+  - [ ] **Given** the top costs found, **then** each fix targets one of them, and `npm run perf` gains a scenario that reproduces it.
+  - [ ] **Given** the reproducing scenario, **then** the after build is measurably faster than the before build at the same device scale (median and p95 frame time, CPU), with the figures recorded.
+  - [x] The app is never opened visibly on the person's screen by tests or perf runs.
+  - [x] Existing hit-testing, callouts, file clicks, lightning and the approved look keep working; the existing suite stays green.
+- **Outcome (2026-12-08):** Whole-story gain on the visible app under agent load: worst freeze 6.9 s → 0.31 s, 1–7 → 19 frames/s, main CPU 124% → 60%, GPU memory 7–10 GB → 300 MB. Not every fix got its own perf scenario, and the gain was measured for the story as a whole, not per fix, so the second and third criteria stay open; the remaining lightning stutter and the project watcher move to US-0429.
+- **Notes:** Start from `scripts/perf.mjs --only astrometrics-heavy` (US-0427) and Chrome DevTools performance traces through Playwright or `contentTracing`. Candidates to rule in or out: main-process touch handling and IPC volume, React re-renders around `PulseView`, canvas fill rate at retina scale.
+- **Dependencies:** US-0427
+
+**US-0429: The whole app stays fast and light, with Astrometrics as the first proof** ✅ Released in v0.4.4 (intent `261208-app-perf-budgets`)
+- As a **developer who keeps THADEUS open all day next to my agents**, in order to **trust that the app never slows down my machine or itself**, I would like **the app's performance measured across every view, held to written budgets, and checked on every pull request, starting with Astrometrics**.
+- **Epic:** EPIC-04
+- **Priority:** Highest
+- **Complexity:** Large
+- **Background:** Raised 2026-12-07: the person is worried about the app's performance in general and Astrometrics in particular. Earlier fixes treated single causes as they turned up: US-0079 (main process at about 200% CPU and 4.8 GB from re-read opencode events), US-0427 (five suspected Astrometrics costs found by reading code, no measured gain) and US-0428 (profile Astrometrics in real use). There is no app-wide budget, and nothing stops a slowdown from coming back. On 2026-12-07 the person asked again to look for other areas of the app that use a lot of memory and processing power. Left over from US-0428 (2026-12-08 traces): the main process's project watcher (chokidar, `watcher.js:231`) is about 60% of its JavaScript and causes its tasks over 100 ms, so replacing it with one recursive `fs.watch` is the first fix. Some lightning still stutters while agents work, because the GPU replays every bolt's drawing steps on each frame. A production-build trace should come first, since React's development mode inflates the screen-side figures.
+- **Acceptance Criteria:**
+  - [ ] **Given** the app idle with a long real project history, **then** a profile of the main and renderer processes is recorded, both CPU and memory (heap and retained objects), and its top costs are written down before any fix. The same is done for each main view (Bridge, Astrometrics, Features, Free flight, Configuration).
+  - [x] **Given** the measured figures, **then** written budgets are set and recorded: idle CPU, memory after an hour, startup time, view-switch time, and Astrometrics frame time (median and p95) during a heavy session.
+  - [ ] **Given** each top cost found, **then** a fix targets it at its cause, and `npm run perf` gains a scenario that reproduces it. The after build meets the budget at the same device scale, with before and after figures recorded.
+  - [x] **Given** Astrometrics, **then** US-0428's findings and fixes are included, and the heavy scenario meets its frame-time and CPU budget.
+  - [x] **Given** a pull request that breaks a budget, **then** a perf check fails it (in CI, or as a required local step if CI machines are too noisy, with the reason recorded).
+  - [x] The app is never opened visibly on the person's screen by tests or perf runs; the existing suite stays green and the approved look is unchanged.
+- **Notes:** Start from `scripts/perf.mjs` (idle window, views, `--only astrometrics-heavy`). Candidates to check: polling loops and file watchers in the main process, IPC volume, React re-renders, canvas fill rate at retina scale, unbounded in-memory lists. Can be split into smaller stories once the profile shows where the cost is.
+- **Dependencies:** US-0428, US-0079
+- **Outcome (2026-12-08):** Profile in `docs/perf/profile-2026-12.md`, budgets in `docs/perf/budgets.json` (measured + 20%), `npm run perf:check` locally and a steady memory/CPU check blocking in CI. Fixes: macOS project watcher on one `fs.watch` (churn main CPU 1.08% → 0.42%), audit text out of the main heap (32 MB → 4.5 MB), Bridge animations paused while hidden (hidden idle CPU 6.8% → 0.63%, look unchanged). The bolt cache gave no measurable frame gain. Criteria one and three stay open: Free flight was not profiled on its own (by the person's decision, its profile follows the Free flight rework in the next release), and some top costs are not fixed yet (Astrometrics garbage collection and `drawImage`, Bridge's visible animations, the Cost view switch at 74 ms, 4,430 handles in the app's other chokidar watchers).
+
+**US-0430: The perf costs left after US-0429 are fixed, and Free flight is profiled after its rework** 📋 Planned, for v0.4.5
+- As a **developer who keeps THADEUS open all day next to my agents**, in order to **have the whole app within its budgets, not only the parts fixed so far**, I would like **the top costs US-0429 found but did not fix to be fixed at their cause, and Free flight profiled once its rework is done**.
+- **Epic:** EPIC-04
+- **Priority:** High
+- **Complexity:** Large
+- **Background:** Left open by US-0429 (2026-12-08, `docs/perf/profile-2026-12.md`): in Astrometrics, garbage collection (15.6%) and `drawImage` (8.9%) of renderer time, since the bolt cache gave no measurable gain; Bridge's endless animations still cost about 6% CPU while visible (they pause only while hidden); switching to the Cost view takes 74 ms; and the app's other chokidar watchers still hold 4,430 handles. The person decided that Free flight is profiled only after its rework (US-1509) in this release.
+- **Acceptance Criteria:**
+  - [ ] **Given** the Astrometrics heavy scenario, **then** garbage collection and `drawImage` are cut at their cause, with before and after figures, and the frame budget still holds.
+  - [ ] **Given** Bridge visible and idle, **then** its CPU drops, with before and after figures; any change to the LCARS look is shown to the person and approved first.
+  - [ ] **Given** a switch to the Cost view (and to Intents), **then** it is measured and brought within the view-switch budget.
+  - [ ] **Given** the app's other file watchers, **then** their handles are cut (for example on the same recursive `fs.watch` on macOS), and they still see every change.
+  - [ ] **Given** the reworked Free flight view (US-1509), **then** it is profiled (CPU and memory), its top costs are written down and fixed, and it gets a budget and a perf scenario.
+  - [ ] Every fix gets a perf scenario, `npm run perf:check` passes, the app is never opened visibly by tests or perf runs, and the existing suite stays green.
+- **Dependencies:** US-0429, US-1509

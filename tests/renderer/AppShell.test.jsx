@@ -235,6 +235,29 @@ describe('App shell', () => {
     expect(screen.getByTestId('project-view-p1').dataset.view).toBe('pulse');
   });
 
+  it('US-1503 FR7.1: offers Free flight from the arm for AI-DLC and Spec Kit, and opens on it with none', async () => {
+    for (const framework of ['aidlc', 'speckit']) {
+      mockBridge({ openProjects: ['/p/app-a'], activeProject: '/p/app-a' });
+      openAs(framework);
+      window.bridge.speckitFeatures = vi.fn(async () => ({ version: null, features: [], active: null, errors: [] }));
+      window.bridge.onSpeckitChanged = vi.fn(() => () => {});
+      render(<App />);
+      const arm = await screen.findByTestId('arm-freeflight');
+      expect(arm.textContent).toBe(t('app.freeflight'));
+      fireEvent.click(arm);
+      expect(screen.getByTestId('project-view-p1').dataset.view).toBe('freeflight');
+      cleanup();
+    }
+    mockBridge({ openProjects: ['/p/app-a'], activeProject: '/p/app-a' });
+    openAs('none');
+    render(<App />);
+    const first = await screen.findByTestId('project-view-switch-freeflight');
+    expect(first.textContent).toBe(t('app.freeflight'));
+    expect(screen.getByTestId('project-view-p1').dataset.view).toBe('freeflight');
+    expect(screen.queryByTestId('arm-freeflight')).toBeNull(); // the default view, so not twice
+    for (const id of ['arm-cost', 'arm-velocity', 'project-view-switch-setup']) expect(screen.queryByTestId(id), id).toBeNull();
+  });
+
   it('US-1401: a Spec Kit project shows the specs view and no Intents, Kostnad, Velocity, Planer or Github (AC1.1.2)', async () => {
     mockBridge({ openProjects: ['/p/kit-a'], activeProject: '/p/kit-a' });
     openAs('speckit');

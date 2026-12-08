@@ -1,6 +1,6 @@
 // EPIC-04 US-0407 (the updater's notice), EPIC-00 US-0034 (the Linux password) and US-0417 (one LCARS Update dialog
 // over the same logic: checking, up to date, available, downloading, password, ready to restart, error).
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import UpdateNotice, { openUpdateDialog } from '../../src/renderer/UpdateNotice.jsx';
 
@@ -28,6 +28,7 @@ function mockBridge(overrides = {}) {
   };
 }
 
+beforeAll(() => import('../../src/renderer/Markdown.jsx')); // US-0082: warm the on-demand markdown chunk
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -41,6 +42,15 @@ async function openFromNotice() {
   fireEvent.click(await screen.findByTestId('update-notice-open'));
   return dialog();
 }
+
+/** US-0084 FR1.5: Download update, then Install update, one step at a time. */
+async function downloadAndInstall() {
+  fireEvent.click(await screen.findByTestId('update-dialog-update'));
+  fireEvent.click(await screen.findByTestId('update-dialog-install-update'));
+}
+
+const ACTIONS = ['update-dialog-update', 'update-dialog-install-update', 'update-dialog-relaunch'];
+const shownActions = () => ACTIONS.filter((id) => screen.queryByTestId(id));
 
 describe('UpdateNotice: the small notice (EPIC-04 US-0407)', () => {
   it('an available update at start shows a calm notice, not a modal, that opens the dialog', async () => {
@@ -74,15 +84,41 @@ describe('UpdateNotice: the small notice (EPIC-04 US-0407)', () => {
 });
 
 describe('UpdateDialog states (US-0417)', () => {
-  it('available: current → new, the notes as Markdown, and Update now, Later, Skip as pills', async () => {
+  it('US-0084 FR1.5: one action at a time, Download update → Install update (password hint) → Restart into the new version', async () => {
+    mockBridge();
+    render(<UpdateNotice busy={false} />);
+    await openFromNotice();
+    await screen.findByTestId('update-dialog-available');
+    expect(shownActions()).toEqual(['update-dialog-update']);
+    expect(screen.getByTestId('update-dialog-update').textContent).toBe('Hämta uppdateringen');
+
+    fireEvent.click(screen.getByTestId('update-dialog-update'));
+    const downloaded = await screen.findByTestId('update-dialog-downloaded');
+    expect(shownActions()).toEqual(['update-dialog-install-update']);
+    expect(screen.getByTestId('update-dialog-install-update').textContent).toBe('Installera uppdateringen');
+    expect(downloaded.textContent).toMatch(/kan be om ditt lösenord/);
+    expect(window.bridge.installUpdate).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId('update-dialog-install-update'));
+    const ready = await screen.findByTestId('update-dialog-ready');
+    expect(shownActions()).toEqual(['update-dialog-relaunch']);
+    expect(screen.getByTestId('update-dialog-relaunch').textContent).toBe('Starta om i den nya versionen');
+    expect(ready.textContent).toMatch(/Installerad/);
+    expect(window.bridge.relaunchApp).not.toHaveBeenCalled(); // installed is shown, not skipped by an automatic restart
+    fireEvent.click(screen.getByTestId('update-dialog-relaunch'));
+    expect(window.bridge.relaunchApp).toHaveBeenCalledTimes(1);
+  });
+
+  it('available: current → new, the notes as Markdown, and Download update, Later, Skip as pills', async () => {
     mockBridge();
     render(<UpdateNotice busy={false} />);
     await openFromNotice();
     const state = await screen.findByTestId('update-dialog-available');
     await waitFor(() => expect(within(state).getByTestId('update-dialog-versions').textContent).toMatch(/v0\.2\.3\s*→\s*v0\.2\.4/));
+    await waitFor(() => expect(screen.queryByTestId('view-loading')).toBeNull()); // US-0082: markdown loads on first use
     expect(screen.getByTestId('update-dialog-notes').querySelector('strong').textContent).toBe('Uppdateringar');
     const pills = ['update-dialog-update', 'update-dialog-later', 'update-dialog-skip'].map((id) => screen.getByTestId(id));
-    expect(pills.map((p) => p.textContent)).toEqual(['Uppdatera nu', 'Senare', 'Hoppa över den här versionen']);
+    expect(pills.map((p) => p.textContent)).toEqual(['Hämta uppdateringen', 'Senare', 'Hoppa över den här versionen']);
     for (const p of pills) expect(p.className).toMatch(/lcars-pill/);
     expect(screen.getByTestId('update-dialog-close').closest('[data-testid="lcars-segbar"]')).toBeTruthy(); // Close ends the title bar
     fireEvent.click(screen.getByTestId('update-dialog-later'));
@@ -154,19 +190,21 @@ describe('UpdateDialog states (US-0417)', () => {
     expect(meter.querySelectorAll('.is-live')).toHaveLength(10); // half of the 20 cells
   });
 
-  it('with a busy agent tab warns in the dialog and asks before installing; declined, nothing is downloaded', async () => {
+  it('with a busy agent tab warns in the dialog and asks before the restart; declined, the app is not restarted', async () => {
     mockBridge();
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     render(<UpdateNotice busy />);
     await openFromNotice();
     expect((await screen.findByTestId('update-dialog-busy')).textContent).toMatch(/agentflik arbetar/);
-    fireEvent.click(screen.getByTestId('update-dialog-update'));
+    await downloadAndInstall();
+    expect(confirm).not.toHaveBeenCalled(); // downloading and installing end no terminal session
+    fireEvent.click(await screen.findByTestId('update-dialog-relaunch'));
     expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/agentflik arbetar.*avslutar dess terminalsessioner/));
-    expect(window.bridge.downloadUpdate).not.toHaveBeenCalled();
+    expect(window.bridge.relaunchApp).not.toHaveBeenCalled();
 
     confirm.mockReturnValue(true);
-    fireEvent.click(screen.getByTestId('update-dialog-update'));
-    await waitFor(() => expect(window.bridge.relaunchApp).toHaveBeenCalled());
+    fireEvent.click(screen.getByTestId('update-dialog-relaunch'));
+    expect(window.bridge.relaunchApp).toHaveBeenCalledTimes(1);
     expect(window.bridge.installUpdate).toHaveBeenCalledTimes(1);
   });
 
@@ -175,7 +213,7 @@ describe('UpdateDialog states (US-0417)', () => {
     mockBridge({ installUpdate: vi.fn(async () => ({ status: 'error', error, file: '/ud/updates/v0.2.4/THADEUS-0.2.4-universal.dmg' })) });
     render(<UpdateNotice busy={false} />);
     await openFromNotice();
-    fireEvent.click(await screen.findByTestId('update-dialog-update'));
+    await downloadAndInstall();
     expect((await screen.findByTestId('update-dialog-error-text')).textContent).toBe(error);
     const reveal = screen.getByTestId('update-dialog-reveal');
     expect(reveal.textContent).toBe('Visa i Finder');
@@ -188,7 +226,7 @@ describe('UpdateDialog states (US-0417)', () => {
     mockBridge({ installUpdate: vi.fn(async () => ({ status: 'installed', kept: '/ud/updates/v0.2.4/THADEUS-0.2.4-universal.dmg' })) });
     render(<UpdateNotice busy={false} />);
     await openFromNotice();
-    fireEvent.click(await screen.findByTestId('update-dialog-update'));
+    await downloadAndInstall();
     expect((await screen.findByTestId('update-dialog-ready')).textContent).toMatch(/updates\/v0\.2\.4\/THADEUS-0\.2\.4-universal\.dmg/);
     expect(window.bridge.relaunchApp).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('update-dialog-relaunch'));
@@ -223,11 +261,11 @@ describe('UpdateDialog asks for the password on Linux (EPIC-00 US-0034)', () => 
     mockBridge({ platform: 'linux', installUpdate });
     render(<UpdateNotice busy={false} />);
     await openFromNotice();
-    fireEvent.click(await screen.findByTestId('update-dialog-update'));
+    await downloadAndInstall();
     return screen.findByTestId('update-dialog-password');
   }
 
-  it('needs-password shows the password form; Install sends the password and the app restarts', async () => {
+  it('needs-password shows the password form; Install sends the password and shows it installed, ready to restart', async () => {
     const installUpdate = vi.fn().mockResolvedValueOnce(NEEDS).mockResolvedValueOnce({ status: 'installed', kept: null });
     const form = await startUpdate(installUpdate);
     const input = screen.getByTestId('update-dialog-password-input');
@@ -235,8 +273,21 @@ describe('UpdateDialog asks for the password on Linux (EPIC-00 US-0034)', () => 
     expect(form.textContent).toMatch(/lösenord/i);
     fireEvent.change(input, { target: { value: 'hunter2' } });
     fireEvent.click(screen.getByTestId('update-dialog-install'));
-    await waitFor(() => expect(window.bridge.relaunchApp).toHaveBeenCalled());
+    expect(await screen.findByTestId('update-dialog-ready')).toBeTruthy();
     expect(installUpdate).toHaveBeenLastCalledWith({ password: 'hunter2' });
+    expect(window.bridge.relaunchApp).not.toHaveBeenCalled();
+    expect(shownActions()).toEqual(['update-dialog-relaunch']);
+  });
+
+  it("US-0084 FR1.3: closing the system's password window shows cancelled with the command, never installed", async () => {
+    mockBridge({ platform: 'linux', installUpdate: vi.fn(async () => ({ status: 'cancelled', file: DEB, manual: `sudo apt install ${DEB}` })) });
+    render(<UpdateNotice busy={false} />);
+    await openFromNotice();
+    await downloadAndInstall();
+    expect((await screen.findByTestId('update-dialog-error-text')).textContent).toMatch(/Installationen avbröts/);
+    expect(screen.getByTestId('update-dialog-manual').textContent).toContain(`sudo apt install ${DEB}`);
+    expect(screen.queryByTestId('update-dialog-ready')).toBeNull();
+    expect(window.bridge.relaunchApp).not.toHaveBeenCalled();
   });
 
   it('a wrong password says so, clears the field and asks again', async () => {
@@ -256,6 +307,7 @@ describe('UpdateDialog asks for the password on Linux (EPIC-00 US-0034)', () => 
     await startUpdate(vi.fn().mockResolvedValueOnce(NEEDS));
     fireEvent.click(screen.getByTestId('update-dialog-password-cancel'));
     expect((await screen.findByTestId('update-dialog-manual')).textContent).toContain(`sudo apt install ${DEB}`);
+    expect(screen.getByTestId('update-dialog-error-text').textContent).toMatch(/Installationen avbröts/); // US-0084 FR1.3
     expect(window.bridge.relaunchApp).not.toHaveBeenCalled();
   });
 
@@ -263,7 +315,7 @@ describe('UpdateDialog asks for the password on Linux (EPIC-00 US-0034)', () => 
     mockBridge({ platform: 'linux', installUpdate: vi.fn(async () => ({ status: 'error', error: 'x', file: DEB, manual: `sudo apt install ${DEB}` })) });
     render(<UpdateNotice busy={false} />);
     await openFromNotice();
-    fireEvent.click(await screen.findByTestId('update-dialog-update'));
+    await downloadAndInstall();
     expect((await screen.findByTestId('update-dialog-manual')).textContent).toContain(`sudo apt install ${DEB}`);
   });
 });

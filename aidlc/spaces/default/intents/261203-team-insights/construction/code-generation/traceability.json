@@ -1,0 +1,63 @@
+{
+ "stage": "code-generation",
+ "story": "US-1307",
+ "upstream_ids": [
+  "FR1.1",
+  "FR1.2",
+  "FR1.3",
+  "FR2.1",
+  "FR2.2",
+  "FR3",
+  "FR4",
+  "FR5",
+  "NFR1"
+ ],
+ "deferred_ids": [],
+ "coverage": [
+  {
+   "id": "FR1.1",
+   "status": "OK",
+   "target": "src/main/parsers/teamInsights.js"
+  },
+  {
+   "id": "FR1.2",
+   "status": "OK",
+   "target": "src/main/git.js"
+  },
+  {
+   "id": "FR1.3",
+   "status": "OK",
+   "target": "src/main/parsers/teamInsights.js"
+  },
+  {
+   "id": "FR2.1",
+   "status": "OK",
+   "target": "src/main/git.js"
+  },
+  {
+   "id": "FR2.2",
+   "status": "OK",
+   "target": "src/main/parsers/teamInsights.js"
+  },
+  {
+   "id": "FR3",
+   "status": "OK",
+   "target": "src/main/parsers/teamInsights.js"
+  },
+  {
+   "id": "FR4",
+   "status": "OK",
+   "target": "src/main/ipc.js"
+  },
+  {
+   "id": "FR5",
+   "status": "OK",
+   "target": "src/renderer/VelocityView.jsx"
+  },
+  {
+   "id": "NFR1",
+   "status": "OK",
+   "target": "tests/main/teamInsights.test.js"
+  }
+ ]
+}

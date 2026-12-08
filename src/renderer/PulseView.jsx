@@ -4,11 +4,39 @@
 // the readouts and fifteen one-minute bars of reads, writes and deletes (FR9). With reduced motion the canvas is drawn
 // once per change as a still frame (NFR3). Step 10: the canvas takes its frame's content size and the ring is fitted to it.
 // US-0419: Back and the live state sit in the LCARS title bar, bars are the footer, and the stage counts both when it fits.
+// US-0421 FR1, FR4: zoom (pills, wheel, keys) and pan (empty-space drag when zoomed); zoom scales geometry only.
+// US-0424 FR1.1, FR1.2, FR3.1, FR3.2: the legend, the key and the bars ride the LCARS elbow, so the ring fills the stage; the
+// drag tilts the ring from flat (pitch 0) to ±25°, and a double-click returns it to the default tilt.
+// US-0426 FR1, FR5: the view keeps the eased layout and the fading ring picture, and its loop stops once the picture has
+// settled; a new snapshot, a hover or a drag starts it again.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DiagonalFrame, Pill, useEntrance } from './Lcars.jsx';
+import Tooltip from './Tooltip.jsx';
 import { useEditor } from './editor/EditorContext.jsx';
-import { buildScene, clampTilt, drawFrame, fitRing, hitTest, isOnRing, lcarsTheme, readouts, ringKey } from './pulse/scene.js';
+import {
+  DEFAULT_TILT,
+  MAX_ZOOM,
+  MIN_ZOOM,
+  NO_VIEW,
+  buildScene,
+  clampPan,
+  clampTilt,
+  clampZoom,
+  drawFrame,
+  easeLayout,
+  fitRing,
+  hitTest,
+  IDLE_MS,
+  isOnRing,
+  isSettled,
+  lcarsTheme,
+  readouts,
+  releaseSprites,
+  ringKey,
+  sceneAngles,
+  zoomAt
+} from './pulse/scene.js';
 import { createRing } from './pulse/vendor/components/ring.js';
 import { createRandom } from './pulse/vendor/core/random.js';
 import { HARNESSES } from '../shared/harnesses.js';
@@ -17,9 +45,13 @@ import { HARNESSES } from '../shared/harnesses.js';
 const START = { w: 1080, h: 720 };
 const TIP_LINES = 3;
 const STAGE_MIN = 160;
+const HUD_COMPACT = 640; // US-0423 FR7: below this stage width the HUD shows tags only and a short key
 const BAR_H = 40;
 const DRAG_THRESHOLD = 4;
 const DEGREES_PER_DRAG_PIXEL = 0.25;
+const ZOOM_STEP = 1.25; // US-0421 FR1.2: the pills and keys
+const WHEEL_STEP = 1.1; // US-0421 FR1.1: one wheel notch
+const FRAME_MS = 33; // US-0083 FR3.1: at most 30 frames a second
 
 const errorText = (err) => String(err?.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 const keyOf = (x) => (x.outside ? 'outside' : x.path);
@@ -61,25 +93,41 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
   const [snap, setSnap] = useState(null);
   const [error, setError] = useState(null);
   const [hover, setHover] = useState(null);
-  const [tilt, setTilt] = useState({ yaw: 0, pitch: 0 });
+  const [tilt, setTilt] = useState(DEFAULT_TILT); // US-0422 FR8
   const [focusKey, setFocusKey] = useState('');
   const dragRef = useRef(null);
   const suppressClickRef = useRef(false);
   const canvasRef = useRef(null);
   const ringRef = useRef(null);
   const stageRef = useRef(null);
-  const cloudRef = useRef([]);
+  const cloudRef = useRef([]); // the last frame's placed spheres (US-0426 FR1.5, FR2.4)
+  const displayRef = useRef(null); // US-0426 FR1.1: the eased layout
+  const fadeRef = useRef(null); // US-0426 FR1.2: the old ring picture while it fades out
+  const pointerRef = useRef(null); // US-0427 FR3.4: hover, tilt and view, read by the running loop
+  const wakeRef = useRef(null); // US-0427 FR3.4: wakes a settled loop on a pointer change
   const [size, setSize] = useState(START);
-  const geo = useMemo(() => fitRing(size.w, size.h), [size]);
+  const geo = useMemo(() => fitRing(size.w, size.h), [size]); // US-0424 FR1.2: the HUD lives in the elbow, so the ring fills the stage
+  const [view, setView] = useState(NO_VIEW); // US-0421 FR1: { zoom, pan } relative to the stage centre
+  /** US-0421 FR1.1, FR1.4: zoom by a factor around p (relative to the centre), clamped, pan kept inside the stage.
+   *  US-0073: factor 0 (the 1:1 pill, the 0 key) puts the ring back at 100 % in the middle. */
+  const zoomBy = useCallback(
+    (factor, p = { x: 0, y: 0 }) =>
+      setView((v) => {
+        if (!factor) return NO_VIEW;
+        const zoom = clampZoom(v.zoom * factor);
+        return { zoom, pan: clampPan(zoomAt(p, v.pan, v.zoom, zoom), geo) };
+      }),
+    [geo]
+  );
+  // US-0421 FR1.4: a resize keeps the pan inside the new stage.
+  useEffect(() => setView((v) => ({ ...v, pan: clampPan(v.pan, geo) })), [geo]);
   const entering = useEntrance(`pulse:${projectId}`);
   const [short, setShort] = useState(false); // US-0063 FR10
   // US-0418 step 15: the main session has no agent type; name it, so "other" stays for changes no one can be tied to.
   const harnessName = useCallback((id) => HARNESSES.find((h) => h.id === id)?.label ?? t('pulse.unknownHarness'), [t]);
   const harnessTag = useCallback((id) => ({ claude: 'CLD', opencode: 'OPN', codex: 'CDX', kiro: 'KRO', cursor: 'CUR', copilot: 'CPL' })[id] ?? 'UNK', []);
-  const name = useCallback(
-    (a) => `${a.label ?? t(a.id.startsWith('main:') ? 'pulse.main' : 'pulse.unattributed')} · ${harnessName(a.harness)} [${harnessTag(a.harness)}]`,
-    [t, harnessName, harnessTag]
-  );
+  // US-0426 FR4.2: the harness-neutral name from the activity boundary; the sphere's colour and its callout name the harness.
+  const name = useCallback((a) => a.name ?? a.label ?? t(a.id.startsWith('main:') ? 'pulse.main' : 'pulse.unattributed'), [t]);
   const kind = useCallback((k) => t(`pulse.kind.${k}`), [t]);
 
   useEffect(() => {
@@ -147,11 +195,13 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
       .slice(-TIP_LINES)
       .reverse()
       .map((x) => `${kind(x.kind)} · ${x.outside ? t('pulse.outside') : x.path}`);
-    return { at: [word.x, word.y], title: word.name, lines };
+    return { at: [word.x, word.y], title: `${word.name} · ${harnessName(word.harness)} [${harnessTag(word.harness)}]`, lines };
   }, [hover, focusedSnap, name, kind, harnessName, harnessTag, t]);
 
   // Step 10: follow the frame's content size. A frame with no height yet gets a 3:2 canvas.
-  // ponytail: canvas pixels are CSS pixels, so it is soft on retina screens; scale by devicePixelRatio if that shows.
+  // US-0427: the canvas holds the screen's device pixels (sharp on retina); drawing stays in CSS pixels (setTransform).
+  // ponytail: read on each render; a window moved to a screen of another density sharpens at its next resize.
+  const dpr = window.devicePixelRatio || 1;
   // US-0419: the ring is always drawn, even with nothing on it; the standby panel sits inside it.
   const hasCanvas = Boolean(snap);
   useEffect(() => {
@@ -180,13 +230,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
       const arm = frame.querySelector('.lcars-df-arm');
       if (arm && !frame.classList.contains('pulse-view--short')) [armTall, padTall] = [arm.getBoundingClientRect().height, pad];
       setShort(Boolean(arm) && bottom - frame.getBoundingClientRect().top < 286 + armTall + 70 + padTall); // state, so a re-render keeps it
-      const b = box.getBoundingClientRect();
-      // US-0063 FR1: the harness legend under the stage, with its margins, comes off it (FR6: the foot strip lies over the stage).
-      const below = [...frame.querySelectorAll('.pulse-harness-legend')].reduce((sum, el) => {
-        const cs = getComputedStyle(el);
-        return sum + el.getBoundingClientRect().height + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
-      }, 0);
-      box.style.height = `${Math.max(STAGE_MIN, Math.floor(bottom - b.top - below - pad))}px`;
+      box.style.height = `${Math.max(STAGE_MIN, Math.floor(bottom - box.getBoundingClientRect().top - pad))}px`;
     };
     let panel = null;
     const ro = new ResizeObserver((entries) => {
@@ -202,7 +246,6 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     const raf = requestAnimationFrame(fit);
     ro.observe(box);
     ro.observe(view);
-    frame.querySelectorAll('.pulse-harness-legend').forEach((el) => ro.observe(el));
     const observeTerminal = () => {
       const current = document.querySelector('.terminal-panel');
       if (current && current !== panel) {
@@ -212,9 +255,26 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
       }
     };
     observeTerminal();
-    const mo = new MutationObserver(observeTerminal);
-    mo.observe(document.documentElement, { childList: true, subtree: true });
+    // US-0427: a notice or row that appears above pushes the stage down without resizing anything observed, which left
+    // the canvas running under the terminal and past the window's bottom; refit when the stage's top has moved
+    // US-0428 (the trace: one forced layout per DOM change anywhere): only the stage's ancestors are watched, each for
+    // its own children, so a row, notice or the terminal panel added beside the stage at any level still refits it.
+    // ponytail: a row growing deep inside a sibling is not seen; a ResizeObserver on the rows above if that ever shows
+    let lastTop = box.getBoundingClientRect().top;
+    const onMutation = () => {
+      observeTerminal();
+      const top = box.getBoundingClientRect().top;
+      if (top === lastTop) return;
+      lastTop = top;
+      fit();
+    };
+    const mo = new MutationObserver(onMutation);
+    for (let el = box.parentElement; el && el !== document.documentElement; el = el.parentElement) mo.observe(el, { childList: true });
+    // US-0427: a shorter window moves the foot bar up while nothing observed changes size (the stage holds the view
+    // tall), which left the canvas running under the terminal and past the window's bottom
+    window.addEventListener('resize', fit);
     return () => {
+      window.removeEventListener('resize', fit);
       cancelAnimationFrame(raf);
       ro.disconnect();
       mo.disconnect();
@@ -224,20 +284,93 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
   useEffect(() => {
     const ctx = scene && canvasRef.current?.getContext('2d');
     if (!ctx) return undefined;
-    const key = `${geo.w}x${geo.h}:${ringKey(scene)}`;
-    // FR1: the ring texture is rebuilt only when the size or the sectors change, never for new touches.
-    if (ringRef.current?.key !== key) ringRef.current = { key, ring: createRing(geo, scene.layout, themes.base, createRandom(7)) };
-    const { ring } = ringRef.current;
     const motion = document.documentElement.dataset.motion === 'full';
-    const frame = () => (cloudRef.current = drawFrame(ctx, scene, ring, geo, themes, Date.now(), { motion, hover: tip, tilt }));
-    frame();
-    if (!motion) return undefined; // NFR3: one still frame per change
-    let id = requestAnimationFrame(function tick() {
-      frame();
+    const now = Date.now();
+    const key = `${geo.w}x${geo.h}:${ringKey(scene)}`;
+    const size = `${geo.w}x${geo.h}`;
+    // FR1: the ring texture is rebuilt only when the size or the sectors change, never for new touches.
+    if (ringRef.current?.key !== key) {
+      // US-0426 FR1.2: new sectors at the same size cross-fade from the old picture; a resize or reduced motion swaps it.
+      const old = ringRef.current;
+      if (old && old.size !== size) releaseSprites(); // US-0428: no sprite outlives the size it was drawn for
+      fadeRef.current = motion && old?.size === size ? { ring: old.ring, t0: now } : null;
+      ringRef.current = { key, size, ring: createRing(geo, scene.layout, themes.base, createRandom(7)) };
+    }
+    const { ring } = ringRef.current;
+    displayRef.current = easeLayout(displayRef.current, sceneAngles(scene), now, motion); // US-0426 FR1.1, FR1.3
+    // US-0426 FR5.2: each frame says whether the picture has settled; then the loop stops until something changes.
+    const frame = () => {
+      const t = Date.now();
+      const { tip, tilt, view } = pointerRef.current;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // US-0428 FR3: names and resting marks from cached sprites. Option 3 (`lowFx`, the effects at device scale 1) is
+      // off: in the hidden-window run each stamp of the layer waited on a GPU flush (p95 17.6 -> 85 ms); try it on with a
+      // visible-window trace before turning it on.
+      const opts = { motion, hover: tip, tilt, view, display: displayRef.current, fade: fadeRef.current, prev: cloudRef.current, sprites: true, lowFx: false };
+      cloudRef.current = drawFrame(ctx, scene, ring, geo, themes, t, opts);
+      return isSettled(scene, displayRef.current, t, { spheres: cloudRef.current, fade: fadeRef.current, motion });
+    };
+    const settled = frame();
+    if (!motion) {
+      wakeRef.current = frame; // NFR3: one still frame per change, pointer changes included
+      return () => void (wakeRef.current = null);
+    }
+    // US-0083 FR3.1: a frame within 33 ms of the last drawn one is skipped.
+    // ponytail: a fixed 30 fps cap; make it adaptive if a slower machine needs it.
+    let last = Date.now();
+    let id = null;
+    // US-0428 FR5: the last change: this snapshot (the effect runs again on a new one), a pointer move or being shown
+    let changed = last;
+    const tick = () => {
+      const t = Date.now();
+      if (t - last >= FRAME_MS) {
+        last = t;
+        // settled, or idle for IDLE_MS (FR5): no frame is requested (NFR3) until something changes
+        if (frame() || t - changed >= IDLE_MS) return void (id = null);
+      }
       id = requestAnimationFrame(tick);
-    });
-    return () => cancelAnimationFrame(id);
-  }, [scene, themes, tip, geo, tilt]);
+    };
+    // US-0083 FR3.2: no frames while hidden; shown again, draw at once and go on until settled.
+    const start = () => {
+      cancelAnimationFrame(id);
+      id = null;
+      if (document.visibilityState === 'hidden') return;
+      last = changed = Date.now();
+      if (!frame()) id = requestAnimationFrame(tick);
+    };
+    if (document.visibilityState !== 'hidden' && !settled) id = requestAnimationFrame(tick);
+    document.addEventListener('visibilitychange', start);
+    // US-0427 FR3.4: a hover, drag-tilt, pan or zoom never restarts this loop; it only wakes it when it has settled, and
+    // the 33 ms cap still holds, so it draws on the next due tick
+    wakeRef.current = () => {
+      changed = Date.now(); // US-0428 FR5: a pointer change is new activity
+      if (id === null && document.visibilityState !== 'hidden') id = requestAnimationFrame(tick);
+    };
+    return () => {
+      wakeRef.current = null;
+      document.removeEventListener('visibilitychange', start);
+      cancelAnimationFrame(id);
+    };
+  }, [scene, themes, geo, dpr]);
+
+  // US-0427 FR3.4: the pointer state goes to the loop through a ref; a change only wakes it
+  pointerRef.current = { tip, tilt, view };
+  useEffect(() => releaseSprites, []); // US-0428: Astrometrics closed, its sprites go with it
+  useEffect(() => wakeRef.current?.(), [tip, tilt, view]);
+
+  // US-0421 FR1.1: React's wheel listener is passive, so preventDefault needs a native one.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return undefined;
+    const onWheel = (e) => {
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const s = geo.w / (rect.width || geo.w);
+      zoomBy(e.deltaY < 0 ? WHEEL_STEP : 1 / WHEEL_STEP, { x: (e.clientX - rect.left) * s - geo.cx, y: (e.clientY - rect.top) * s - geo.cy });
+    };
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', onWheel);
+  }, [geo, zoomBy, hasCanvas]);
 
   /** Pointer coordinates relative to the ring centre in canvas CSS-pixel coordinates. */
   const canvasPoint = (e) => {
@@ -248,17 +381,19 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
   /** The pointer in canvas coordinates; hitTest inverts the current view and ellipse projections. */
   const at = (e) => {
     const [x, y] = canvasPoint(e);
-    return scene && hitTest(scene, x, y, geo.ri, cloudRef.current, tilt);
+    return scene && hitTest(scene, x, y, geo.ri, cloudRef.current, tilt, view);
   };
   const onPointerDown = (e) => {
     if (!scene || e.button !== 0) return;
     const [x, y] = canvasPoint(e);
-    if (!isOnRing(x, y, geo, tilt)) return;
+    // US-0421 FR1.3: the ring tilts; empty space pans. US-0073: at 100 % too.
+    const pan = !isOnRing(x, y, geo, tilt, view);
     suppressClickRef.current = false;
-    dragRef.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, initialTilt: tilt, dragging: false };
+    dragRef.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, initialTilt: tilt, initialPan: view.pan, pan, dragging: false };
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
   const onPointerMove = (e) => {
+    wakeRef.current?.(); // US-0428 FR5: any pointer movement wakes an idle loop, hover change or not
     const drag = dragRef.current;
     if (drag && drag.pointerId === e.pointerId) {
       const dx = e.clientX - drag.startX;
@@ -269,6 +404,12 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
       }
       drag.dragging = true;
       setHover(null);
+      if (drag.pan) {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const s = geo.w / (rect.width || geo.w);
+        setView((v) => ({ ...v, pan: clampPan({ x: drag.initialPan.x + dx * s, y: drag.initialPan.y + dy * s }, geo) }));
+        return;
+      }
       setTilt(clampTilt({ yaw: drag.initialTilt.yaw + dx * DEGREES_PER_DRAG_PIXEL, pitch: drag.initialTilt.pitch - dy * DEGREES_PER_DRAG_PIXEL }));
       return;
     }
@@ -282,6 +423,11 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     if (!drag.dragging) setHover(at(e));
     if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
   };
+  /** US-0422 FR8: a double-click on the ring puts the tilt back to its default; zoom and pan stay. */
+  const onDoubleClick = (e) => {
+    const [x, y] = canvasPoint(e);
+    if (isOnRing(x, y, geo, tilt, view)) setTilt(DEFAULT_TILT);
+  };
   const onClick = (e) => {
     if (suppressClickRef.current) {
       suppressClickRef.current = false;
@@ -292,7 +438,15 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     if (f && !f.outside && !f.deleted && !f.folder) editor?.open(f.path);
   };
 
-  const r = focusedSnap && readouts(focusedSnap, Date.now(), name);
+  /** US-0421 FR1.2: + and = zoom in, - zooms out, 0 resets, on the focused canvas. */
+  const onKeyDown = (e) => {
+    const factor = { '+': ZOOM_STEP, '=': ZOOM_STEP, '-': 1 / ZOOM_STEP, 0: 0 }[e.key];
+    if (factor === undefined) return;
+    e.preventDefault();
+    zoomBy(factor);
+  };
+
+  const r = focusedSnap && readouts(focusedSnap, Date.now(), (a) => `${name(a)} · ${harnessName(a.harness)} [${harnessTag(a.harness)}]`);
   const working = Boolean(focusedSnap?.agents.some((a) => a.active));
   const frameReadouts = r
     ? [
@@ -303,6 +457,53 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     : [];
   const empty = focusedSnap && focusedSnap.files.length === 0 && focusedSnap.touches.length === 0;
   const hasTouches = Boolean(focusedSnap?.touches.length);
+  const compact = size.w < HUD_COMPACT; // US-0423 FR7, US-0424 FR3.2
+  const hudClass = (kind) => `pulse-hud pulse-hud--${kind}${compact ? ' pulse-hud--compact' : ''}`;
+  // US-0424 FR3.1: the legend, the bars and the key ride the LCARS elbow as arm blocks, clear of the ring.
+  const hudArm = snap && (
+    <>
+      <div className={hudClass('tools')} data-testid="pulse-hud-tools">
+        <span className="pulse-hud-title">{t('pulse.tools')}</span>
+        <ul aria-label={t('pulse.harnessLegend')}>
+          {HARNESSES.map((h) => (
+            <Tooltip text={h.label} key={h.id}>
+              <li className={`pulse-harness pulse-harness--${h.id}`}>
+                <i>{harnessTag(h.id)}</i>
+                <span className="pulse-hud-name">{h.label}</span>
+              </li>
+            </Tooltip>
+          ))}
+          <Tooltip text={t('pulse.unknownHarness')}>
+            <li className="pulse-harness pulse-harness--unknown">
+              <i>UNK</i>
+              <span className="pulse-hud-name">{t('pulse.unknownHarness')}</span>
+            </li>
+          </Tooltip>
+        </ul>
+      </div>
+      {/* US-0423 FR2: an idle ring has no activity block. */}
+      {r && hasTouches && (
+        <div className={hudClass('activity')} data-testid="pulse-hud-activity">
+          <span className="pulse-hud-title">{t('pulse.window')}</span>
+          <Bars bars={r.bars} />
+          <span className="pulse-hud-key" aria-hidden="true">
+            <span>
+              <i className="pulse-key pulse-key--read" />
+              {t(compact ? 'pulse.kindShort.read' : 'pulse.kind.read')}
+            </span>
+            <span>
+              <i className="pulse-key pulse-key--write" />
+              {t(compact ? 'pulse.kindShort.write' : 'pulse.kind.write')}
+            </span>
+            <span>
+              <i className="pulse-key pulse-key--delete" />
+              {t(compact ? 'pulse.kindShort.delete' : 'pulse.kind.delete')}
+            </span>
+          </span>
+        </div>
+      )}
+    </>
+  );
 
   return (
     <section
@@ -323,6 +524,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
           )
         }
         readouts={frameReadouts}
+        arm={hudArm}
       >
         {error && (
           <p className="banner banner-error" role="alert">
@@ -332,28 +534,60 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
         {!snap && !error && <p className="muted">{t('pulse.loading')}</p>}
         {snap && (
           <>
-            <div className="pulse-controls">
-              <label className="field">
-                <span className="field-label">{t('pulse.focus')}</span>
-                <select className="lcars-select" value={focusKey} onChange={(e) => setFocusKey(e.target.value)} data-testid="pulse-focus-select">
-                  <option value="">{t('pulse.allActivity')}</option>
-                  {focusOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+            {/* US-0073: the focus select lies over the stage, so the canvas reaches up to the frame line. US-0425 FR8: the zoom pills stack under it. */}
             <div className="pulse-stage" ref={stageRef}>
+              <div className="pulse-controls">
+                <label className="field">
+                  <span className="field-label">{t('pulse.focus')}</span>
+                  <select className="lcars-select" value={focusKey} onChange={(e) => setFocusKey(e.target.value)} data-testid="pulse-focus-select">
+                    <option value="">{t('pulse.allActivity')}</option>
+                    {focusOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {!empty && (
+                  <div className="pulse-zoom" role="group" aria-label={t('pulse.zoom.group')}>
+                    <Pill
+                      className="pulse-zoom-btn"
+                      onClick={() => zoomBy(ZOOM_STEP)}
+                      disabled={view.zoom >= MAX_ZOOM}
+                      aria-label={t('pulse.zoom.in')}
+                      data-testid="pulse-zoom-in"
+                    >
+                      +
+                    </Pill>
+                    <span className="pulse-zoom-level" aria-live="polite" data-testid="pulse-zoom-level">
+                      {t('pulse.zoom.level', { pct: Math.round(view.zoom * 100) })}
+                    </span>
+                    <Pill
+                      className="pulse-zoom-btn"
+                      onClick={() => zoomBy(1 / ZOOM_STEP)}
+                      disabled={view.zoom <= MIN_ZOOM}
+                      aria-label={t('pulse.zoom.out')}
+                      data-testid="pulse-zoom-out"
+                    >
+                      -
+                    </Pill>
+                    <Pill className="pulse-zoom-btn" onClick={() => zoomBy(0)} aria-label={t('pulse.zoom.reset')} data-testid="pulse-zoom-reset">
+                      1:1
+                    </Pill>
+                  </div>
+                )}
+              </div>
               <canvas
                 ref={canvasRef}
-                className="pulse-canvas"
-                width={geo.w}
-                height={geo.h}
+                className="pulse-canvas is-pannable"
+                tabIndex={0}
+                width={Math.round(geo.w * dpr)}
+                height={Math.round(geo.h * dpr)}
                 role="img"
                 aria-label={t('pulse.canvas', { agents: focusedSnap.agents.length, files: focusedSnap.files.length })}
                 data-testid="pulse-canvas"
+                data-pitch={tilt.pitch}
+                data-yaw={tilt.yaw}
                 onPointerDown={onPointerDown}
                 onPointerMove={onPointerMove}
                 onPointerUp={finishDrag}
@@ -361,6 +595,8 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
                 onLostPointerCapture={finishDrag}
                 onPointerLeave={() => !dragRef.current && setHover(null)}
                 onClick={onClick}
+                onDoubleClick={onDoubleClick}
+                onKeyDown={onKeyDown}
               />
               {empty && (
                 <div className="pulse-empty" data-testid="pulse-empty">
@@ -373,43 +609,10 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
                   <p className="pulse-empty-hint">{t('pulse.emptyHint')}</p>
                 </div>
               )}
-              {/* US-0063 FR6: the bars lie over the bottom of the stage, so they take no height from the ring and an idle ring has none. */}
-              {r && hasTouches && (
-                <div className="pulse-foot" data-testid="pulse-foot">
-                  <span className="pulse-foot-label">{t('pulse.window')}</span>
-                  <Bars bars={r.bars} />
-                  <span className="pulse-legend" aria-hidden="true">
-                    <span>
-                      <i className="pulse-key pulse-key--read" />
-                      {t('pulse.kind.read')}
-                    </span>
-                    <span>
-                      <i className="pulse-key pulse-key--write" />
-                      {t('pulse.kind.write')}
-                    </span>
-                    <span>
-                      <i className="pulse-key pulse-key--delete" />
-                      {t('pulse.kind.delete')}
-                    </span>
-                  </span>
-                </div>
-              )}
             </div>
             <p className="sr-only" aria-live="polite" data-testid="pulse-tooltip">
               {tip ? [tip.title, ...tip.lines].join(' · ') : ''}
             </p>
-            <div className="pulse-harness-legend" data-testid="pulse-harness-legend" aria-label={t('pulse.harnessLegend')}>
-              {HARNESSES.map((h) => (
-                <span className={`pulse-harness pulse-harness--${h.id}`} key={h.id}>
-                  <i>{harnessTag(h.id)}</i>
-                  {h.label}
-                </span>
-              ))}
-              <span className="pulse-harness pulse-harness--unknown">
-                <i>UNK</i>
-                {t('pulse.unknownHarness')}
-              </span>
-            </div>
           </>
         )}
       </DiagonalFrame>

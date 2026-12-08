@@ -694,5 +694,373 @@
     "scope": "quick-fix",
     "status": "complete",
     "request": "3395c9a5"
+  },
+  {
+    "uuid": "01a22983-6fb1-7297-bc26-531c3b9d48e4",
+    "slug": "intent-spans",
+    "dirName": "261129-intent-spans",
+    "scope": "ultra-express",
+    "status": "archived",
+    "request": "eb1cd2a4"
+  },
+  {
+    "uuid": "01a22b4a-4239-7a18-a320-8107cc963ff5",
+    "slug": "waterfall-view",
+    "dirName": "261130-waterfall-view",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "ae9c6117"
+  },
+  {
+    "uuid": "01a22ba5-908b-7a9f-82b5-a0932d4384b0",
+    "slug": "compose-plan-designer",
+    "dirName": "261130-compose-plan-designer",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "a1a3ec5d"
+  },
+  {
+    "uuid": "01a22ceb-6b38-7764-ad74-32ddb94caad1",
+    "slug": "stale-opencode-rows",
+    "dirName": "261130-stale-opencode-rows",
+    "scope": "quick-fix",
+    "status": "complete",
+    "request": "f0d28102"
+  },
+  {
+    "uuid": "01a22d03-1e22-794c-b75b-3bed7a47e56c",
+    "slug": "go-back-fix-this",
+    "dirName": "261130-go-back-fix-this",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "e2bbae2b"
+  },
+  {
+    "uuid": "01a22d4f-9150-7435-b782-b00342e95914",
+    "slug": "cost-skip-fixes",
+    "dirName": "261130-cost-skip-fixes",
+    "scope": "quick-fix",
+    "status": "complete",
+    "request": "bf6e63f1"
+  },
+  {
+    "uuid": "01a22d84-4891-788d-8943-fb08e689b82a",
+    "slug": "intent-spans-finish",
+    "dirName": "261130-intent-spans-finish",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "93faf7ba"
+  },
+  {
+    "uuid": "01a22de8-7345-7311-ad21-a7bb5554dba8",
+    "slug": "branch-sync-guard",
+    "dirName": "261130-branch-sync-guard",
+    "scope": "quick-fix",
+    "status": "complete",
+    "request": "b6a75c34"
+  },
+  {
+    "uuid": "01a22df7-71b5-704c-9eae-c297de95eebd",
+    "slug": "stale-conflict-drop",
+    "dirName": "261130-stale-conflict-drop",
+    "scope": "quick-fix",
+    "status": "complete",
+    "request": "88734079"
+  },
+  {
+    "uuid": "01a22e04-f2e2-7817-b5d6-7bae5e1731f6",
+    "slug": "push-now-app-files",
+    "dirName": "261130-push-now-app-files",
+    "scope": "quick-fix",
+    "status": "complete",
+    "request": "79bf51a2"
+  },
+  {
+    "uuid": "01a22e14-608a-7f22-bbdf-5b855d48b262",
+    "slug": "sync-skips-folders",
+    "dirName": "261130-sync-skips-folders",
+    "scope": "quick-fix",
+    "status": "complete",
+    "request": "55374805"
+  },
+  {
+    "uuid": "01a22e67-ad5c-7259-957b-a52304f6adb0",
+    "slug": "astrometrics-zoom-lightn",
+    "dirName": "261130-astrometrics-zoom-lightn",
+    "scope": "visual-express",
+    "status": "complete",
+    "request": "f3e17133"
+  },
+  {
+    "uuid": "01a22e8f-4735-773b-8226-ae90fc73fdff",
+    "slug": "astrometrics-hud-legend",
+    "dirName": "261130-astrometrics-hud-legend",
+    "scope": "visual-express",
+    "status": "complete",
+    "request": "b2f0abdf"
+  },
+  {
+    "uuid": "01a2305c-e542-7205-8507-72ebbbaa026d",
+    "slug": "glow-opacity-pulse",
+    "dirName": "261201-glow-opacity-pulse",
+    "scope": "quick-fix",
+    "status": "complete",
+    "request": "77192952"
+  },
+  {
+    "uuid": "01a23086-5fcc-7041-b6f1-37afd22730d4",
+    "slug": "release-version-order",
+    "dirName": "261201-release-version-order",
+    "scope": "quick-fix",
+    "status": "complete",
+    "request": "df7045b6"
+  },
+  {
+    "uuid": "01a23090-eee0-7af3-9c53-be62536d1a31",
+    "slug": "frame-median-p95",
+    "dirName": "261201-frame-median-p95",
+    "scope": "quick-fix",
+    "status": "complete",
+    "request": "ef66ac4e"
+  },
+  {
+    "uuid": "01a230b9-6e7c-7a06-a0dc-a1cb498c107d",
+    "slug": "mac-frame-report",
+    "dirName": "261201-mac-frame-report",
+    "scope": "quick-fix",
+    "status": "complete",
+    "request": "69263e73"
+  },
+  {
+    "uuid": "01a2387a-c9f4-7aca-b106-3fb516bd2fdf",
+    "slug": "waterfall-finish",
+    "dirName": "261202-waterfall-finish",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "8acfc799"
+  },
+  {
+    "uuid": "01a238c0-7242-7848-a797-1d6d416b0789",
+    "slug": "live-unit-graph",
+    "dirName": "261202-live-unit-graph",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "ff8bae32"
+  },
+  {
+    "uuid": "01a23aa6-522a-7015-b56d-29f8d1e37204",
+    "slug": "timeline-lenses",
+    "dirName": "261203-timeline-lenses",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "31d19b07"
+  },
+  {
+    "uuid": "01a23aee-4a47-7d91-8e55-fdafa0cec81e",
+    "slug": "ai-code-share",
+    "dirName": "261203-ai-code-share",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "b66a9b15"
+  },
+  {
+    "uuid": "01a23bcd-f060-7869-94cd-520766065120",
+    "slug": "branch-plan-intents",
+    "dirName": "261203-branch-plan-intents",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "799ea6f1"
+  },
+  {
+    "uuid": "01a23c10-04f7-7631-b34c-c4aba93d5a12",
+    "slug": "astrometrics-lightning",
+    "dirName": "261203-astrometrics-lightning",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "97b8a977"
+  },
+  {
+    "uuid": "01a23c83-fb4c-7056-8fb7-f2faa9c24b51",
+    "slug": "bridge-replay",
+    "dirName": "261203-bridge-replay",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "6482dc0a"
+  },
+  {
+    "uuid": "01a23cbc-7fd0-74f2-9f71-339e91d007b2",
+    "slug": "team-insights",
+    "dirName": "261203-team-insights",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "faac4b47"
+  },
+  {
+    "uuid": "01a23de3-d52f-76a1-8473-5ac06cc93cf2",
+    "slug": "astrometrics-fourth-pass",
+    "dirName": "261203-astrometrics-fourth-pass",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "0e3e2b2c"
+  },
+  {
+    "uuid": "01a23e3e-649c-7a42-84f2-52888434ed64",
+    "slug": "session-journal",
+    "dirName": "261203-session-journal",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "3cb81222"
+  },
+  {
+    "uuid": "01a23fe6-bb83-7522-a89f-69eb87ed10aa",
+    "slug": "turn-kinds",
+    "dirName": "261204-turn-kinds",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "58cbce43"
+  },
+  {
+    "uuid": "01a24025-8dd4-7b3c-8ed4-e964ab2739f0",
+    "slug": "free-flight-view",
+    "dirName": "261204-free-flight-view",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "e346cfa8"
+  },
+  {
+    "uuid": "01a24193-097c-76a9-bd29-89486c4c082b",
+    "slug": "astrometrics-ring-linux",
+    "dirName": "261204-astrometrics-ring-linux",
+    "scope": "express",
+    "status": "archived",
+    "request": "96141670"
+  },
+  {
+    "uuid": "01a241a0-b8dd-7433-a580-632a95374bfe",
+    "slug": "astrometrics-ring-linux",
+    "dirName": "261204-astrometrics-ring-linux-2",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "e0e05f29"
+  },
+  {
+    "uuid": "01a244e7-5ace-76e9-a426-12ce8e029561",
+    "slug": "perf-baseline",
+    "dirName": "261205-perf-baseline",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "195a5338"
+  },
+  {
+    "uuid": "01a24553-5262-7642-bef9-fee14c6f1e86",
+    "slug": "journal-incremental-read",
+    "dirName": "261205-journal-incremental-read",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "8eff9060"
+  },
+  {
+    "uuid": "01a246a0-e35b-7106-bb0c-e58f3f490ee6",
+    "slug": "lazy-views",
+    "dirName": "261205-lazy-views",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "baf018ed"
+  },
+  {
+    "uuid": "01a2478f-eb3b-7e37-83a7-c56170b420c1",
+    "slug": "idle-timers",
+    "dirName": "261205-idle-timers",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "0f6b3389"
+  },
+  {
+    "uuid": "01a247b6-4c5e-787a-8dc4-9073c7e9429b",
+    "slug": "fix-batch-0084-0086",
+    "dirName": "261205-fix-batch-0084-0086",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "d59a0120"
+  },
+  {
+    "uuid": "01a247f4-30f0-7f88-8281-e37f078fe7e9",
+    "slug": "free-flight-lcars-list",
+    "dirName": "261205-free-flight-lcars-list",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "ea32d53f"
+  },
+  {
+    "uuid": "01a24820-ce34-7543-9528-a2d66dbeab16",
+    "slug": "astrometrics-fifth-pass",
+    "dirName": "261205-astrometrics-fifth-pass",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "a4a26213"
+  },
+  {
+    "uuid": "01a24a03-3578-7303-a327-855272e1a839",
+    "slug": "aidlc-turn-labels",
+    "dirName": "261206-aidlc-turn-labels",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "b17056d6"
+  },
+  {
+    "uuid": "01a24a42-3428-72cc-a67f-d94cec02864b",
+    "slug": "park-unpark-fix",
+    "dirName": "261206-park-unpark-fix",
+    "scope": "quick-fix",
+    "status": "complete",
+    "request": "41b019b9"
+  },
+  {
+    "uuid": "01a24bd5-7fe3-7d17-9861-5da746d6cbe9",
+    "slug": "estimated-model-cost",
+    "dirName": "261206-estimated-model-cost",
+    "scope": "quick-fix",
+    "status": "complete",
+    "request": "0af8efdd"
+  },
+  {
+    "uuid": "01a24c11-232e-74f2-a564-bacab04cd0ff",
+    "slug": "astrometrics-sixth-pass",
+    "dirName": "261206-astrometrics-sixth-pass",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "8053aca2"
+  },
+  {
+    "uuid": "01a251fd-f58c-7591-bff1-37a79738434c",
+    "slug": "astrometrics-profiling",
+    "dirName": "261207-astrometrics-profiling",
+    "scope": "express",
+    "status": "complete",
+    "request": "c771bb63"
+  },
+  {
+    "uuid": "01a254a1-ccbe-7c1a-9423-40dbf7dc547b",
+    "slug": "code-not-filenames",
+    "dirName": "261208-code-not-filenames",
+    "scope": "quick-fix",
+    "status": "complete",
+    "request": "1b2b0461"
+  },
+  {
+    "uuid": "01a254bd-d4bc-7fc6-8f8c-99c52972e9b0",
+    "slug": "large-reads",
+    "dirName": "261208-large-reads",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "79d578c0"
+  },
+  {
+    "uuid": "01a25541-5eba-745e-a5fb-a2fca4265d85",
+    "slug": "app-perf-budgets",
+    "dirName": "261208-app-perf-budgets",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "b54bf840"
   }
 ]

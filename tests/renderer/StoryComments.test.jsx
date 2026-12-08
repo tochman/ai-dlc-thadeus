@@ -2,7 +2,13 @@
 // then the pull request as a readout and its review threads, newest first, resolved ones folded. No approvals here.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import StoryComments from '../../src/renderer/StoryComments.jsx';
+import { HARNESSES } from '../../src/shared/harnesses.js';
+
+// US-0512: Fix this types into the agent tab; a stand-in terminal, null for the tests that run without one.
+const terminal = { state: vi.fn(() => 'idle'), type: vi.fn(), sequence: vi.fn(), harness: HARNESSES.find((h) => h.id === 'claude') };
+let withTerminal = false;
+vi.mock('../../src/renderer/TerminalContext.jsx', () => ({ useTerminal: () => (withTerminal ? terminal : null) }));
+const { default: StoryComments } = await import('../../src/renderer/StoryComments.jsx');
 
 const QFILE = 'aidlc/spaces/default/intents/261122-a/inception/requirements-analysis/requirements-analysis-questions.md';
 const REVIEW = 'aidlc/spaces/default/intents/261122-a/construction/code-generation/reviews/review-02.md';
@@ -50,16 +56,18 @@ const DATA = {
   ]
 };
 
-function setup(result = DATA) {
+function setup(result = DATA, props = {}) {
   const onOpenFile = vi.fn();
   window.bridge = { getStoryComments: vi.fn(async () => result) };
-  render(<StoryComments projectId="p1" space="default" dirName="261122-a" files={FILES} onOpenFile={onOpenFile} />);
+  render(<StoryComments projectId="p1" space="default" dirName="261122-a" files={FILES} onOpenFile={onOpenFile} {...props} />);
   return onOpenFile;
 }
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  withTerminal = false;
+  delete terminal.anyBusy;
 });
 
 describe('StoryComments as the Review tab (US-1203)', () => {
@@ -149,5 +157,50 @@ describe('StoryComments as the Review tab (US-1203)', () => {
     window.bridge = { getStoryComments: vi.fn(async () => Promise.reject(new Error('gone'))) };
     render(<StoryComments projectId="p1" space="default" dirName="261122-a" />);
     expect((await screen.findByRole('alert')).textContent).toBe('Granskningen kunde inte läsas: gone');
+  });
+});
+
+describe('Fix this on a standing NOT-READY finding (US-0512 FR7, FR9, FR10)', () => {
+  const INTENT = { dirName: '261122-a', slug: 'a', status: 'in-flight' };
+  const findingRow = async () => (await screen.findAllByTestId('review-needs-row')).find((r) => r.dataset.kind === 'finding');
+
+  it('types the line naming the review file, without Enter', async () => {
+    withTerminal = true;
+    setup(DATA, { agentIntent: INTENT });
+    fireEvent.click(within(await findingRow()).getByTestId('review-fix'));
+    expect(terminal.type).toHaveBeenCalledWith('agent', `/aidlc "Fix the NOT-READY findings in ${REVIEW}"`, { submit: false });
+  });
+
+  it('names the stage, and says so, when the review file is missing', async () => {
+    withTerminal = true;
+    setup(DATA, { agentIntent: INTENT, files: [] });
+    const row = await findingRow();
+    const open = within(row).getByRole('button', { name: 'Läs granskningen' });
+    expect(open.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.focus(open);
+    expect(screen.getByRole('tooltip').textContent).toBe('Granskningsfilen finns inte bland stegets filer');
+    fireEvent.click(within(row).getByTestId('review-fix'));
+    expect(terminal.type).toHaveBeenCalledWith('agent', '/aidlc "Fix the NOT-READY findings of the code-generation review"', { submit: false });
+  });
+
+  it('cannot be used while the agent works, and gives the reason', async () => {
+    withTerminal = true;
+    terminal.anyBusy = () => true;
+    setup(DATA, { agentIntent: INTENT });
+    const fix = within(await findingRow()).getByTestId('review-fix');
+    expect(fix.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(fix);
+    expect(terminal.type).not.toHaveBeenCalled();
+    fireEvent.focus(fix);
+    expect(screen.getByRole('tooltip').textContent).toBe('Claude arbetar — vänta eller avbryt först');
+  });
+
+  it('is not offered without an agent tab or for an intent that is not the active one', async () => {
+    setup(DATA, { agentIntent: INTENT });
+    expect(within(await findingRow()).queryByTestId('review-fix')).toBeNull();
+    cleanup();
+    withTerminal = true;
+    setup(DATA, { agentIntent: null });
+    expect(within(await findingRow()).queryByTestId('review-fix')).toBeNull();
   });
 });

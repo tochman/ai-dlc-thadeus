@@ -131,14 +131,13 @@ describe('releaseOptions', () => {
 });
 
 describe('buildReleases', () => {
-  it('places the 0.3.31 release directly above 0.3.3 in the Releases list (US-0419)', () => {
+  it('lists versions by number, newest first (US-0062)', () => {
     const list = buildReleases(
       [],
       [{ name: 'v0.3.3', date: '2026-11-20' }],
-      ['v0.3.4', 'v0.3.5', 'v0.3.6', 'v0.3.7', 'v0.3.31'].map((version) => PLAN(version))
+      ['v0.3.4', 'v0.3.32', 'v0.3.33', 'v0.4.0', 'v1.0.0'].map((version) => PLAN(version))
     );
-    const versions = list.map((release) => release.version);
-    expect(versions.indexOf('v0.3.31')).toBe(versions.indexOf('v0.3.3') - 1);
+    expect(list.map((release) => release.version)).toEqual(['v1.0.0', 'v0.4.0', 'v0.3.33', 'v0.3.32', 'v0.3.4', 'v0.3.3']);
   });
 
   it('lists each release from markers and tags, newest first, with the tag date and its stories (FR3.2)', () => {

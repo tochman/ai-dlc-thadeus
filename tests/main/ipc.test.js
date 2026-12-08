@@ -100,6 +100,7 @@ const m = vi.hoisted(() => {
       setStoryRelease: vi.fn(async () => ({ ok: true })),
       planAction: vi.fn(async () => ({ ok: true, inPlace: true })),
       runCycle: vi.fn(async () => ({ reapplied: 0, pending: 0, pushed: true })),
+      syncCycle: vi.fn(async () => ({ pending: 0 })), // US-0069: the app-file sync's cycle
       reapplyLost: vi.fn(async () => ({ reapplied: 0 })),
       // US-0608: the record's other ways in, and the waiting list.
       recordContent: vi.fn(async () => null),
@@ -126,6 +127,7 @@ const m = vi.hoisted(() => {
       watchForAidlc: vi.fn(() => watcher()),
       watchIntents: vi.fn(() => watcher()),
       watchOpenFiles: vi.fn(() => watcher()),
+      watchProjectFiles: vi.fn(() => watcher()), // US-0077
       listTree: vi.fn(async () => ['a']),
       readForEdit: vi.fn(async () => ({ content: 'c' })),
       writeFileSafe: vi.fn(async () => ({ ok: true })),
@@ -147,6 +149,10 @@ const m = vi.hoisted(() => {
       loadFeatures: vi.fn(async () => ({ epics: [] })),
       loadStoryLinks: vi.fn(async () => ({})),
       loadDelivered: vi.fn(async () => ({ stories: {}, hand: {} })), // US-1303
+      loadAiShare: vi.fn(async () => ({ prs: [] })), // US-1306: never the real transcripts or git
+      mergedPrLog: vi.fn(async () => 'log'), // US-1307
+      parseMergedPrs: vi.fn(() => []), // US-1307
+      userEmail: vi.fn(async () => 'anna@x.se'), // US-1307
       setHandLink: vi.fn(async () => ({})),
       killAllSessions: vi.fn(),
       killProjectSessions: vi.fn(),
@@ -181,6 +187,7 @@ const m = vi.hoisted(() => {
       loadMachines: vi.fn(async (_root, _space, intents) => intents.map((i) => ({ ...i, machines: [{ host: 'mac', cloneId: 'a' }] }))),
       loadOpenQuestions: vi.fn(async () => [{ text: 'Q2. Open?', file: 'q.md', time: null }]),
       loadAuditEvents: vi.fn(async () => []),
+      clearAuditCache: vi.fn(), // US-0428: dropped when the last window on a root closes
       inflightCount: vi.fn(async () => 0),
       writeProjectFile: vi.fn(async () => ({ ok: true, file: '.thadeus/project.json', replaced: false })), // US-1407: U2's write
       // US-0513: the archive run and its commit, each tested on its own.
@@ -188,7 +195,11 @@ const m = vi.hoisted(() => {
       unarchiveIntent: vi.fn(async () => ({ ok: true, files: ['f'] })),
       beforeArchive: vi.fn(async () => ({ branch: 'main', dirtyIndex: false })),
       commitArchive: vi.fn(async () => ({ state: 'waiting' })),
-      hasAgentSession: vi.fn(() => false)
+      hasAgentSession: vi.fn(() => false),
+      onTurn: vi.fn(async () => {}), // US-1503
+      writeTitle: vi.fn(async () => {}), // US-1503
+      commitsBetween: vi.fn(async () => []), // US-1503
+      loadLargeReads: vi.fn(async () => ({ state: 'ok', rows: [] })) // US-0216
     }
   };
 });
@@ -216,6 +227,7 @@ vi.mock('../../src/main/projectService.js', () => ({
   loadPendingQuestions: m.svc.loadPendingQuestions,
   loadWorkingAgents: m.svc.loadWorkingAgents,
   loadAuditEvents: m.svc.loadAuditEvents, // US-1410: agents:progress's AI-DLC path
+  clearAuditCache: m.svc.clearAuditCache,
   inflightCount: m.svc.inflightCount,
   workingAgents: () => [],
   assertName: (name, what) => {
@@ -300,8 +312,14 @@ vi.mock('../../src/main/git.js', () => ({
   changedFiles: m.svc.changedFiles,
   predictConflicts: m.svc.predictConflicts,
   remoteStoryBranches: m.svc.remoteStoryBranches,
-  storyMarkerHistory: m.svc.storyMarkerHistory
+  storyMarkerHistory: m.svc.storyMarkerHistory,
+  mergedPrLog: m.svc.mergedPrLog,
+  userEmail: m.svc.userEmail,
+  commitsBetween: m.svc.commitsBetween
 }));
+vi.mock('../../src/main/largeReads.js', () => ({ loadLargeReads: m.svc.loadLargeReads }));
+vi.mock('../../src/main/speckitTokens.js', () => ({ createSpeckitTokens: () => ({ onTurn: m.svc.onTurn }) }));
+vi.mock('../../src/main/freeSessions.js', async (importOriginal) => ({ ...(await importOriginal()), writeTitle: m.svc.writeTitle }));
 vi.mock('../../src/main/setup.js', () => ({ getSetupInfo: m.svc.getSetupInfo, runSetup: m.svc.runSetup }));
 vi.mock('../../src/main/speckitSetup.js', () => ({ getSpeckitSetupInfo: m.svc.getSpeckitSetupInfo, runSpeckitSetup: m.svc.runSpeckitSetup }));
 vi.mock('../../src/main/frameworkChoice.js', () => ({ frameworkScan: m.svc.frameworkScan, chooseFramework: m.svc.chooseFramework }));
@@ -334,6 +352,12 @@ vi.mock('../../src/main/agentEvents.js', async (importOriginal) => {
         m.onAdded = fn;
         return onAdded(fn);
       };
+      const onSignal = store.onSignal; // US-1503: the turn-end subscribers, fired by hand
+      m.onSignal = [];
+      store.onSignal = (fn) => {
+        m.onSignal.push(fn);
+        return onSignal(fn);
+      };
       return store;
     }
   };
@@ -342,7 +366,8 @@ vi.mock('../../src/main/watcher.js', () => ({
   watchFiles: m.svc.watchFiles,
   watchForAidlc: m.svc.watchForAidlc,
   watchIntents: m.svc.watchIntents,
-  watchOpenFiles: m.svc.watchOpenFiles
+  watchOpenFiles: m.svc.watchOpenFiles,
+  watchProjectFiles: m.svc.watchProjectFiles
 }));
 vi.mock('../../src/main/fileWrite.js', () => ({ listTree: m.svc.listTree, readForEdit: m.svc.readForEdit, writeFileSafe: m.svc.writeFileSafe }));
 vi.mock('../../src/main/features.js', () => ({
@@ -353,6 +378,7 @@ vi.mock('../../src/main/features.js', () => ({
   loadStoryLinks: m.svc.loadStoryLinks
 }));
 vi.mock('../../src/main/storyLinks.js', () => ({ loadDelivered: m.svc.loadDelivered, setHandLink: m.svc.setHandLink }));
+vi.mock('../../src/main/aiShare.js', () => ({ loadAiShare: m.svc.loadAiShare, parseMergedPrs: m.svc.parseMergedPrs }));
 vi.mock('../../src/main/releases.js', () => ({ setStoryRelease: m.svc.setStoryRelease, readRuleStatus: m.svc.readRuleStatus }));
 vi.mock('../../src/main/speckitFeatures.js', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -414,7 +440,11 @@ vi.mock('../../src/main/menu.js', () => ({
 }));
 vi.mock('../../src/main/i18n.js', () => ({ currentLanguage: m.svc.currentLanguage, setLanguageFromSettings: m.svc.setLanguageFromSettings }));
 vi.mock('../../src/main/intentNames.js', () => ({ NAMES_PATH: '.thadeus/intent-names.json', setIntentName: m.svc.setIntentName }));
-vi.mock('../../src/main/thadeusSync.js', async (importOriginal) => ({ ...(await importOriginal()), watchThadeus: m.svc.watchThadeus }));
+vi.mock('../../src/main/thadeusSync.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  watchThadeus: m.svc.watchThadeus,
+  syncCycle: (...a) => m.svc.syncCycle(...a)
+}));
 
 // US-0804: the real check, so an unknown id meets its real refusal; a test answers for a known one.
 vi.mock('../../src/main/signIn.js', async (importOriginal) => {
@@ -540,8 +570,21 @@ describe('projects', () => {
     await call('project:close', {}, projectId);
     expect(svc.killProjectSessions).toHaveBeenCalledWith(projectId);
     expect(sender.send).toHaveBeenCalledWith('questions:changed', expect.any(Array));
+    expect(svc.clearAuditCache).toHaveBeenCalledWith('/work/close'); // US-0428: no other window holds that root
     await expect(call('project:spaces', {}, projectId)).rejects.toThrow(/Okänt projekt/);
     await expect(call('project:close', {}, projectId)).resolves.toBeUndefined();
+  });
+
+  it('US-0077 FR1, FR2, FR5: an open project is observed for Pulse before any agent works, polling only on Linux', async () => {
+    svc.watchProjectFiles.mockClear();
+    const { projectId } = await openProject('/work/pulse');
+    expect(svc.watchProjectFiles).toHaveBeenCalledTimes(1);
+    const [root, , , opts] = svc.watchProjectFiles.mock.calls[0];
+    expect(root).toBe('/work/pulse');
+    expect(opts).toEqual({ usePolling: process.platform === 'linux' });
+    const { close } = svc.watchProjectFiles.mock.results[0].value;
+    await call('project:close', {}, projectId);
+    expect(close).toHaveBeenCalled();
   });
 
   it('does not import opencode activity when its project closes during the database read', async () => {
@@ -704,6 +747,85 @@ describe('US-0807 resume IPC boundary', () => {
       sourceHarness: 'claude',
       destinationHarness: 'opencode'
     });
+  });
+});
+
+describe('US-0087 park and unpark guards', () => {
+  const markActive = (list, status) => (status?.parked ? { ...list, intents: list.intents.map((i) => (i.active ? { ...i, parked: true } : i)) } : list);
+  const setup = async (dir, intents) => {
+    svc.detectHarnesses.mockResolvedValue([{ id: 'claude', installed: true }]);
+    svc.loadIntentList.mockResolvedValue({ intents });
+    const opened = await openProject(dir);
+    svc.parkIntent.mockClear();
+    svc.unparkIntent.mockClear();
+    svc.writeSession.mockClear();
+    return opened;
+  };
+  const restore = () => {
+    svc.readParkStatus.mockResolvedValue(null);
+    svc.withParkStatus.mockImplementation((list) => list);
+    vi.restoreAllMocks();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  };
+
+  it('unpark reads a fresh list and park status, so a just-parked intent unparks (AC3, #5)', async () => {
+    const { projectId } = await setup('/work/u87-fresh', [{ dirName: '261206-a', active: true, parked: false, status: 'in-flight' }]);
+    svc.readParkStatus.mockResolvedValue({ parked: true, at: 5 });
+    svc.withParkStatus.mockImplementation(markActive);
+    await call('intents:unpark', {}, projectId, '261206-a', 'claude', 'claude');
+    expect(svc.loadIntentList.mock.calls.at(-1)[2]).toBeUndefined(); // every intent re-read, no cache
+    expect(svc.unparkIntent).toHaveBeenCalledWith('/work/u87-fresh', '261206-a', expect.objectContaining({ parked: true }));
+    restore();
+  });
+
+  it('unpark of an intent that is not parked is refused with its own text, before AI-DLC runs (AC3, AC6, #5)', async () => {
+    const { projectId } = await setup('/work/u87-notparked', [{ dirName: '261206-a', active: true, parked: false, status: 'in-flight' }]);
+    expect(await call('intents:unpark', {}, projectId, '261206-a', 'claude', 'claude')).toEqual({
+      ok: false,
+      error: t('intents.unpark.notParked'),
+      switched: false
+    });
+    expect(svc.unparkIntent).not.toHaveBeenCalled();
+    restore();
+  });
+
+  it('park of an intent that is already parked is refused, so no second WORKFLOW_PARKED is written (AC5, #9)', async () => {
+    const { projectId } = await setup('/work/u87-twice', [{ dirName: '261206-a', active: true, parked: true, status: 'in-flight' }]);
+    expect(await call('intents:park', {}, projectId)).toEqual({ ok: false, error: t('intents.parkAlready') });
+    expect(svc.parkIntent).not.toHaveBeenCalled();
+    restore();
+  });
+
+  it('unpark is refused while an agent session is still working (AC5, #11)', async () => {
+    const { projectId } = await setup('/work/u87-working', [{ dirName: '261206-a', active: true, parked: true, status: 'in-flight' }]);
+    vi.spyOn(m.store, 'activity').mockReturnValue([{ state: 'tool', sessionId: 's1', harness: 'claude' }]);
+    expect(await call('intents:unpark', {}, projectId, '261206-a', 'claude', 'claude')).toEqual({
+      ok: false,
+      error: t('intents.unpark.agentWorking'),
+      switched: false
+    });
+    expect(svc.unparkIntent).not.toHaveBeenCalled();
+    restore();
+  });
+
+  it('park with a working agent also types the park request into its tab, so it stops at its next step (AC2, #1)', async () => {
+    const { projectId } = await setup('/work/u87-request', [{ dirName: '261206-a', active: true, parked: false, status: 'in-flight' }]);
+    vi.spyOn(m.store, 'activity').mockReturnValue([{ state: 'tool', sessionId: 's1', harness: 'claude' }]);
+    vi.spyOn(m.storeDeps.channel, 'ptyOf').mockReturnValue('pty-1');
+    expect(await call('intents:park', {}, projectId)).toEqual({ ok: true });
+    expect(svc.parkIntent).toHaveBeenCalledTimes(1);
+    expect(svc.writeSession).toHaveBeenCalledWith('pty-1', expect.stringMatching(/orchestrate park --person-asked.*\r$/));
+    restore();
+  });
+
+  it('park with no working agent types nothing (AC2)', async () => {
+    const { projectId } = await setup('/work/u87-idle', [{ dirName: '261206-a', active: true, parked: false, status: 'in-flight' }]);
+    vi.spyOn(m.store, 'activity').mockReturnValue([{ state: 'idle', sessionId: 's1', harness: 'claude' }]);
+    vi.spyOn(m.storeDeps.channel, 'ptyOf').mockReturnValue('pty-1');
+    await call('intents:park', {}, projectId);
+    expect(svc.writeSession).not.toHaveBeenCalled();
+    restore();
   });
 });
 
@@ -1205,6 +1327,129 @@ describe('US-1406 the framework choice (C4, NFR3.3, NFR7.1)', () => {
   });
 });
 
+describe('US-1501 journal setting IPC (FR8, FR7.2)', () => {
+  const tempRoot = async () => {
+    const { promises: fsp } = await import('node:fs');
+    const os = await import('node:os');
+    const nodePath = await import('node:path');
+    const root = await fsp.mkdtemp(nodePath.join(os.tmpdir(), 'ipc-journal-'));
+    return { fsp, nodePath, root };
+  };
+
+  it('journal:get-setting gives the default setting and journal:preview the .gitignore change', async () => {
+    const { fsp, root } = await tempRoot();
+    try {
+      const { projectId } = await openProject(root);
+      expect(await call('journal:get-setting', {}, projectId)).toEqual({ share: false, retentionDays: 90 });
+      expect(await call('journal:preview', {}, projectId, false)).toEqual({ file: '.thadeus/journal/.gitignore', change: 'add' });
+      expect(await call('journal:preview', {}, projectId, 'yes')).toEqual({ file: '.thadeus/journal/.gitignore', change: 'add' });
+    } finally {
+      await fsp.rm(root, { recursive: true, force: true });
+    }
+  });
+
+  // The saving itself runs against a real folder in journalSetting.test.js; fileWrite.js is mocked in this file.
+  it('journal:set-setting passes main refusals back: no project file, then a bad retention', async () => {
+    const { fsp, nodePath, root } = await tempRoot();
+    try {
+      const { projectId } = await openProject(root);
+      const refused = await call('journal:set-setting', {}, projectId, { share: true, retentionDays: 30 });
+      expect(refused).toMatchObject({ ok: false, error: { code: 'noProjectFile' } });
+      await fsp.mkdir(nodePath.join(root, '.thadeus'), { recursive: true });
+      await fsp.writeFile(nodePath.join(root, '.thadeus/project.json'), JSON.stringify({ version: 1, framework: 'aidlc' }));
+      const invalid = await call('journal:set-setting', {}, projectId, { share: true, retentionDays: 0 });
+      expect(invalid).toMatchObject({ ok: false, error: { code: 'invalidJournal' } });
+      expect(await call('journal:get-setting', {}, projectId)).toEqual({ share: false, retentionDays: 90 });
+    } finally {
+      await fsp.rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('every journal channel refuses an unknown project', async () => {
+    await expect(call('journal:get-setting', {}, 'nope')).rejects.toThrow('Okänt projekt: nope');
+    await expect(call('journal:preview', {}, 'nope', true)).rejects.toThrow('Okänt projekt: nope');
+    await expect(call('journal:set-setting', {}, 'nope', { share: true, retentionDays: 30 })).rejects.toThrow('Okänt projekt: nope');
+  });
+});
+
+describe('US-1503 free flight IPC (FR1, FR4.1, FR5)', () => {
+  const PLAIN = { framework: null, isAidlc: false };
+  const KIT = { framework: 'speckit', isAidlc: false, views: ['specs'], activeSpace: null, spaces: [] };
+  /** A temp project with one session journal `<harness>-<sessionId>.jsonl` made of `lines`. */
+  const withJournal = async (key, lines) => {
+    const { promises: fsp } = await import('node:fs');
+    const os = await import('node:os');
+    const nodePath = await import('node:path');
+    const root = await fsp.mkdtemp(nodePath.join(os.tmpdir(), 'ipc-free-'));
+    await fsp.mkdir(nodePath.join(root, '.thadeus/journal'), { recursive: true });
+    await fsp.writeFile(nodePath.join(root, `.thadeus/journal/${key}.jsonl`), lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
+    return { root, done: () => fsp.rm(root, { recursive: true, force: true }) };
+  };
+  const turn = (n, command) => [
+    { name: 'prompt', turn: n, atMs: n, command },
+    { name: 'stop', turn: n, atMs: n }
+  ];
+  const usageEnd = (projectId, sessionId) => ({ projectId, harness: 'claude', sessionId, kind: 'usage', parsed: { usage: { cost: 1 } } });
+  const fire = async (note) => {
+    for (const fn of m.onSignal) fn(note);
+    await flush();
+    await new Promise((r) => setTimeout(r, 20));
+  };
+
+  it('freeflight:list returns the free sessions of the project, and no project-wide total (US-1507 FR8)', async () => {
+    const { root, done } = await withJournal('claude-s1', turn(1));
+    try {
+      const { projectId } = await openProject(root, PLAIN);
+      const res = await call('freeflight:list', {}, projectId);
+      expect(res.sessions.map((s) => s.key)).toEqual(['claude-s1']);
+      expect(res).not.toHaveProperty('total');
+    } finally {
+      await done();
+    }
+  });
+
+  it('freeflight:rename saves the title for the project root', async () => {
+    const { root, done } = await withJournal('claude-s1', turn(1));
+    try {
+      const { projectId } = await openProject(root, PLAIN);
+      await call('freeflight:rename', {}, projectId, 'claude-s1', 'Login fix');
+      expect(svc.writeTitle).toHaveBeenLastCalledWith(root, 'claude-s1', 'Login fix');
+    } finally {
+      await done();
+    }
+  });
+
+  it("a free turn's end writes the free token log, also outside Spec Kit", async () => {
+    const { root, done } = await withJournal('claude-s1', turn(1));
+    try {
+      const { projectId } = await openProject(root, PLAIN);
+      svc.onTurn.mockClear();
+      await fire(usageEnd(projectId, 's1'));
+      expect(svc.onTurn).toHaveBeenCalledWith(expect.objectContaining({ root, sessionId: 's1', bucket: 'free-claude-s1' }));
+    } finally {
+      await done();
+    }
+  });
+
+  it("a Spec Kit turn's end keeps its feature bucket, not the free one", async () => {
+    const { root, done } = await withJournal('claude-s2', turn(1, '/speckit-plan'));
+    try {
+      const { projectId } = await openProject(root, KIT);
+      svc.onTurn.mockClear();
+      await fire(usageEnd(projectId, 's2'));
+      expect(svc.onTurn).toHaveBeenCalledTimes(1);
+      expect(svc.onTurn.mock.calls[0][0].bucket).toBeUndefined();
+    } finally {
+      await done();
+    }
+  });
+
+  it('both channels refuse an unknown project', async () => {
+    await expect(call('freeflight:list', {}, 'nope')).rejects.toThrow('Okänt projekt: nope');
+    await expect(call('freeflight:rename', {}, 'nope', 'claude-s1', 'x')).rejects.toThrow('Okänt projekt: nope');
+  });
+});
+
 describe('files, shell and git', () => {
   it('reads, edits and lists files in the project root', async () => {
     const { projectId } = await openProject('/work/files');
@@ -1588,6 +1833,56 @@ describe('feature docs and project settings', () => {
     expect(svc.loadDelivered).toHaveBeenLastCalledWith('/work/delivered', 'default', ['a']);
   });
 
+  it('answers off and reads nothing while the AI share setting is off (US-1306 FR1, NFR2)', async () => {
+    const { projectId } = await openProject('/work/aishare-off');
+    for (const fn of [svc.loadAiShare, svc.loadIntentList, svc.loadDelivered, svc.readOpencodeMessages]) fn.mockClear();
+    expect(await call('project:aiShare', {}, projectId, 'default')).toEqual({ off: true });
+    svc.getProjectSettings.mockResolvedValueOnce({ aiShare: 'yes' }); // only true turns it on
+    expect(await call('project:aiShare', {}, projectId, 'default')).toEqual({ off: true });
+    for (const fn of [svc.loadAiShare, svc.loadIntentList, svc.loadDelivered, svc.readOpencodeMessages]) expect(fn).not.toHaveBeenCalled();
+  });
+
+  it('gives the PR results with the start of each intent delivering a story, and opencode read on demand, while on (US-1306 FR3)', async () => {
+    const { projectId } = await openProject('/work/aishare');
+    svc.getProjectSettings.mockResolvedValueOnce({ aiShare: true });
+    svc.loadIntentList.mockResolvedValueOnce({
+      intents: [
+        { dirName: 'a', createdMs: 100 },
+        { dirName: 'b', createdMs: 200 },
+        { dirName: 'c', createdMs: null },
+        { dirName: 'd', createdMs: 5, missingOnDisk: true }
+      ]
+    });
+    svc.loadDelivered.mockResolvedValueOnce({ stories: { a: ['US-1'], b: ['US-1', 'US-2'], c: ['US-2'] }, hand: {} });
+    svc.loadAiShare.mockResolvedValueOnce({ prs: [{ sha: 's1' }] });
+    expect(await call('project:aiShare', {}, projectId, 'default')).toEqual({ prs: [{ sha: 's1' }] });
+    expect(svc.loadDelivered).toHaveBeenLastCalledWith('/work/aishare', 'default', ['a', 'b', 'c']);
+    const opts = svc.loadAiShare.mock.lastCall[0];
+    expect(opts).toMatchObject({ root: '/work/aishare', storyStarts: { 'US-1': [100, 200], 'US-2': [200] } });
+    expect(opts.projectsDir).toMatch(/\.claude[\\/]projects$/);
+    svc.readOpencodeMessages.mockResolvedValueOnce([{ id: 'm' }]);
+    expect(await opts.loadOpencode()).toEqual({ records: { sessions: [], parts: [], messages: [] }, messages: [{ id: 'm' }] });
+  });
+
+  it("gives the team insight rows, this clone's e-mail and perPerson off by default, and writes nothing (US-1307 FR2, FR4)", async () => {
+    const { projectId } = await openProject('/work/team');
+    for (const fn of [svc.loadAiShare, svc.writeSnapshot, svc.setProjectSettings, svc.writeFileSafe]) fn.mockClear();
+    svc.loadIntentList.mockResolvedValue({ intents: [{ dirName: 'a', scope: 'feature', status: 'complete' }] });
+    svc.loadCost.mockResolvedValueOnce({ available: true, ledger: { totals: {} } });
+    svc.loadCrossMachineCost.mockResolvedValueOnce({ summary: { perIntent: { a: { total: { usd: 2 }, machines: [{ host: 'mac' }] } } } });
+    svc.loadDelivered.mockResolvedValueOnce({ stories: { a: ['US-1'] }, hand: {} });
+    svc.parseMergedPrs.mockReturnValueOnce([{ sha: 's', story: 'US-1', author: { email: 'anna@x.se', name: 'Anna' } }]);
+    const res = await call('project:teamInsights', {}, projectId, 'default');
+    expect(res).toMatchObject({ me: 'anna@x.se', perPerson: false });
+    expect(res.rows).toEqual([expect.objectContaining({ dirName: 'a', machines: ['mac'], usd: 2, author: { email: 'anna@x.se', name: 'Anna' } })]);
+    expect(svc.mergedPrLog).toHaveBeenLastCalledWith('/work/team');
+    for (const fn of [svc.loadAiShare, svc.writeSnapshot, svc.setProjectSettings, svc.writeFileSafe]) expect(fn).not.toHaveBeenCalled();
+    svc.getProjectSettings.mockResolvedValueOnce({ teamPerPerson: true, aiShare: true });
+    expect(await call('project:teamInsights', {}, projectId, 'default')).toMatchObject({ perPerson: true });
+    expect(svc.loadAiShare).toHaveBeenCalled(); // with AI share on, its PR results carry the authors
+    svc.loadIntentList.mockResolvedValue({ intents: [] });
+  });
+
   it('links an intent to stories by hand, only an intent of the space, and reloads the views (US-1303 FR5)', async () => {
     const { projectId, sender } = await openProject('/work/link');
     svc.loadIntentList.mockResolvedValueOnce({ intents: [{ dirName: '261126-a' }] });
@@ -1605,8 +1900,8 @@ describe('feature docs and project settings', () => {
     const { projectId, sender } = await openProject('/work/ps');
     expect(await call('projectSettings:get', {}, projectId)).toMatchObject({ featureDocs: 'show' });
     svc.getProjectSettings.mockResolvedValueOnce({ featureDocs: 'hide' });
-    const next = await call('projectSettings:set', {}, projectId, { featureDocs: 'hide', delivery: 'continuous', evil: 1 });
-    expect(next).toEqual({ featureDocs: 'hide', featuresPath: undefined, harness: undefined, harnessTabs: undefined, delivery: 'continuous' });
+    const next = await call('projectSettings:set', {}, projectId, { featureDocs: 'hide', delivery: 'continuous', aiShare: true, evil: 1 });
+    expect(next).toEqual({ featureDocs: 'hide', featuresPath: undefined, harness: undefined, harnessTabs: undefined, delivery: 'continuous', aiShare: true });
     expect(sender.send).toHaveBeenCalledWith('features:changed', { projectId });
   });
 
@@ -1682,6 +1977,16 @@ describe('feature docs and project settings', () => {
     expect(svc.runCycle).toHaveBeenLastCalledWith(expect.objectContaining({ root: '/work/plan', windowMs: 0 }));
   });
 
+  // US-0069: Push now also runs the app-file sync at once, so `.thadeus/` files do not wait for idle or the interval.
+  it('runs the app-file sync as well as planning sync on Push now (US-0069 AC1, AC2)', async () => {
+    const { projectId } = await openProject('/work/pushall');
+    svc.runCycle.mockClear();
+    svc.syncCycle.mockClear();
+    await call('features:pushPlanning', {}, projectId);
+    expect(svc.runCycle).toHaveBeenCalledTimes(1);
+    expect(svc.syncCycle).toHaveBeenCalledWith(expect.objectContaining({ root: '/work/pushall' }));
+  });
+
   // US-0608 AC1.2.1: an editor save of a feature doc is in the record before the file is written.
   it('records an editor save before writing it, and remembers the app wrote it (FR2.2, D2)', async () => {
     const { projectId } = await openProject('/work/save');
@@ -1738,6 +2043,16 @@ describe('feature docs and project settings', () => {
     cfg[0].onChange();
     cfg[0].onError(new Error('x'));
     expect(sender.send).toHaveBeenCalledWith('config:changed', { projectId });
+  });
+
+  it('a plan file change also sends plan:composed and plan:recomposed, other config changes do not (US-0907 FR3, FR4.2)', async () => {
+    const { projectId, sender } = await openProject('/work/pc');
+    const cfg = svc.watchFiles.mock.calls.findLast((c) => c[0].root === '/work/pc' && c[0].paths[0] === 'aidlc.settings.json');
+    cfg[0].onChange(['aidlc.settings.json']);
+    expect(sender.send).not.toHaveBeenCalledWith('plan:composed', expect.anything());
+    cfg[0].onChange(['aidlc/scopes/demo.md']);
+    expect(sender.send).toHaveBeenCalledWith('plan:composed', { projectId, paths: ['aidlc/scopes/demo.md'] });
+    expect(sender.send).toHaveBeenCalledWith('plan:recomposed', { projectId, paths: ['aidlc/scopes/demo.md'] });
   });
 });
 
@@ -2106,6 +2421,49 @@ describe('archive and unarchive (US-0513)', () => {
     svc.loadIntentList.mockResolvedValue({ intents: [row('a', { status: 'archived', stateStatus: 'Archived', archivedFrom: 'Completed' })] });
     expect(await call('tokens:readings', {}, projectId, 'a', 'default')).toMatchObject({ source: 'none' });
     expect(svc.loadAuditEvents).toHaveBeenCalled(); // a finished one is, as a complete intent
+  });
+});
+
+// US-0216 FR3.1, NFR1, NFR3: the large-reads list, asked for when its section opens.
+describe('tokens:largeReads (US-0216)', () => {
+  const row = (dirName, over = {}) => ({ dirName, uuid: `uuid-${dirName}`, slug: dirName, status: 'complete', active: false, ...over });
+  beforeEach(() => {
+    svc.loadLargeReads.mockClear();
+    svc.loadIntentList.mockResolvedValue({ intents: [row('done'), row('live', { status: 'in-flight' })] });
+  });
+  afterAll(() => svc.loadIntentList.mockResolvedValue({ intents: [] }));
+
+  it('gives none for an intent the space does not list, and reads nothing', async () => {
+    const { projectId } = await openProject('/work/large-unknown');
+    expect(await call('tokens:largeReads', {}, projectId, '../etc', 'default')).toEqual({ state: 'none', rows: [] });
+    expect(svc.loadLargeReads).not.toHaveBeenCalled();
+  });
+
+  it('passes the root, uuid, ledger, events and whether it is live to the reader', async () => {
+    const { projectId } = await openProject('/work/large-known');
+    const ledger = { workflows: {} };
+    const events = [{ event: 'STAGE_STARTED', timeMs: 1 }];
+    svc.loadCost.mockResolvedValue({ available: true, ledger });
+    svc.loadAuditEvents.mockResolvedValue(events);
+    svc.loadLargeReads.mockResolvedValueOnce({ state: 'ok', rows: [{ path: '/a', shown: 'a', reads: 2, tokens: 10 }] });
+    expect(await call('tokens:largeReads', {}, projectId, 'done', 'default')).toEqual({
+      state: 'ok',
+      rows: [{ path: '/a', shown: 'a', reads: 2, tokens: 10 }]
+    });
+    expect(svc.loadLargeReads).toHaveBeenLastCalledWith(
+      expect.objectContaining({ root: '/work/large-known', dirName: 'done', uuid: 'uuid-done', ledger, events, live: false, projectsDir: expect.any(String) })
+    );
+    await call('tokens:largeReads', {}, projectId, 'live', 'default');
+    expect(svc.loadLargeReads).toHaveBeenLastCalledWith(expect.objectContaining({ dirName: 'live', live: true }));
+    svc.loadCost.mockResolvedValue({ available: false });
+    svc.loadAuditEvents.mockResolvedValue([]);
+  });
+
+  it('catches and logs a failed read, answering none', async () => {
+    const { projectId } = await openProject('/work/large-fail');
+    svc.loadLargeReads.mockRejectedValueOnce(new Error('disk gone'));
+    expect(await call('tokens:largeReads', {}, projectId, 'done', 'default')).toEqual({ state: 'none', rows: [] });
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('done'), 'disk gone');
   });
 });
 
