@@ -1,0 +1,1 @@
+"US-0430: fix the perf costs left after US-0429 at their cause (Astrometrics GC and drawImage, Bridge idle CPU, Cost/Intents view switch, the other chokidar watchers) and profile the reworked Free flight view, with a budget and perf scenario for each fix (docs/features/epic-04-branding-and-desktop.md, docs/perf/profile-2026-12.md), for v0.4.5"

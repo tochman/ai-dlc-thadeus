@@ -1,9 +1,20 @@
 // US-0058 FR1, NFR1: opencode's assistant messages for one project, read from its own database (read only). opencode 2
 // runs plugins in a shared server process, so this is the one place that sees every opencode session.
+import { statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
 export const OPENCODE_DB = path.join(os.homedir(), '.local', 'share', 'opencode', 'opencode.db');
+
+/** US-0430 FR3.2: the database's and its WAL's size and mtime as one string, null when the database is missing. */
+const MESSAGES = new Map();
+function fileStamp(file) {
+  const st = (f) => statSync(f, { throwIfNoEntry: false });
+  const db = st(file);
+  if (!db) return null;
+  const wal = st(`${file}-wal`);
+  return `${db.size}:${db.mtimeMs}:${wal?.size ?? '-'}:${wal?.mtimeMs ?? '-'}`;
+}
 
 const SQL = `SELECT json_extract(m.data, '$.time.completed') AS at, json_extract(m.data, '$.agent') AS agent,
   json_extract(m.data, '$.model.id') AS model, json_extract(m.data, '$.cost') AS cost, json_extract(m.data, '$.tokens') AS tokens
@@ -20,20 +31,27 @@ const ACTIVITY_MESSAGES_SQL = `SELECT m.id, m.session_id, m.data FROM session_me
 
 /**
  * Messages of sessions started in `root` or a folder under it, oldest first. A missing database, a changed schema or
- * any other error gives [] and a warning; the views never break on it. ponytail: the whole list is read on every load;
- * keep the last `at` and read only newer rows if it shows.
+ * any other error gives [] and a warning; the views never break on it.
+ * US-0430 FR3.2: the list is kept per database and project and handed back while the database and its WAL keep their
+ * size and mtime, so an unchanged database is neither opened nor queried (the Cost view asked for it on every switch).
+ * ponytail: the whole list is read again on a change; keep the last `at` and read only newer rows if it shows.
  * @returns {Promise<{at: number, agent: string, model: string, cost: number, tokens: object}[]>}
  */
 export async function readOpencodeMessages(root, file = OPENCODE_DB) {
+  const stamp = fileStamp(file);
+  const key = `${file}\0${root}`;
+  if (stamp && MESSAGES.get(key)?.stamp === stamp) return MESSAGES.get(key).list;
   let db;
   try {
     const { DatabaseSync } = await import('node:sqlite');
     db = new DatabaseSync(file, { readOnly: true });
     const under = `${root.replace(/[\\%_]/g, '\\$&')}/%`;
-    return db
+    const list = db
       .prepare(SQL)
       .all(root, under)
       .map((r) => ({ at: r.at, agent: r.agent ?? 'main', model: r.model ?? 'unknown', cost: Number(r.cost) || 0, tokens: JSON.parse(r.tokens ?? '{}') }));
+    if (stamp) MESSAGES.set(key, { stamp, list });
+    return list;
   } catch (err) {
     if (!/unable to open/i.test(err.message)) console.warn('Kunde inte läsa opencodes databas:', err.message);
     return [];

@@ -258,6 +258,27 @@ describe('the project:savings handler body (US-1302 NFR4)', () => {
     await fs.rm(dir, { recursive: true, force: true });
   });
 
+  it('reads an unchanged transcript once, and again when its size or mtime changes (US-0430 FR3.2)', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'savings-cache-'));
+    const file = path.join(dir, 's1.jsonl');
+    const line = (id, at) =>
+      JSON.stringify({ type: 'assistant', timestamp: new Date(at).toISOString(), message: { id, model: 'claude-opus-5-5', usage: { input_tokens: 1 } } });
+    const ledger = { workflows: { 'intent:u1': { sessions: { [`transcript:${file}`]: {} } } } };
+    const read = async () => (await sessionCalls({ ledger, uuid: 'u1', projectsDir: dir })).map((c) => c.at);
+    await fs.writeFile(file, `${line('m1', min(1))}\n`);
+    const stamp = new Date('2026-12-01T10:00:00Z');
+    await fs.utimes(file, stamp, stamp);
+    expect(await read()).toEqual([min(1)]);
+    await fs.writeFile(file, `${line('m1', min(3))}\n`); // same size, mtime put back: not read again
+    await fs.utimes(file, stamp, stamp);
+    expect(await read()).toEqual([min(1)]);
+    await fs.utimes(file, new Date('2026-12-01T10:00:05Z'), new Date('2026-12-01T10:00:05Z')); // a new mtime
+    expect(await read()).toEqual([min(3)]);
+    await fs.appendFile(file, `${line('m2', min(4))}\n`); // a new size
+    expect(await read()).toEqual([min(3), min(4)]);
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+
   it('gives the hints and the dismissed ids; a failing transcript read is logged and counts as none', async () => {
     const p = project();
     const events = { '261120-a': [] };

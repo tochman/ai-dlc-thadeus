@@ -378,6 +378,48 @@ describe('watchFiles with a specs/** target', { retry: 2 }, () => {
   });
 });
 
+// US-0430 FR4.2: on macOS the watchers hold one FSEvents stream each, not one handle per folder (4,500 on this repository).
+describe.skipIf(process.platform !== 'darwin')('one recursive watch per watcher on macOS (US-0430 FR4.2)', { retry: 2 }, () => {
+  const fsEvents = () => process.getActiveResourcesInfo().filter((r) => r === 'FSEventWrap').length;
+
+  it('watchIntents, watchFiles and watchThadeus hold a few handles however many folders there are, and still see changes', async () => {
+    const { watchThadeus } = await import('../../src/main/thadeusSync.js');
+    for (let i = 0; i < 40; i++) await fs.mkdir(path.join(INTENTS, `2612${String(i).padStart(2, '0')}-x`, 'inception', 'requirements'), { recursive: true });
+    await fs.mkdir(path.join(TMP, '.thadeus', 'tokens'), { recursive: true });
+    await wait(300);
+    const before = fsEvents();
+    const calls = [];
+    const files = [];
+    const thadeus = [];
+    watcher = watchIntents({
+      intentsDir: INTENTS,
+      ledgerFile: path.join(TMP, '.aidlc-sessions', 'usage-ledger.json'),
+      onChange: (c) => calls.push(c),
+      debounceMs: 100
+    });
+    const plain = watchFiles({ root: TMP, paths: ['intents/**'], onChange: (c) => files.push(...c), debounceMs: 100 });
+    const sync = watchThadeus(TMP, (c) => thadeus.push(...c), { debounceMs: 100 });
+    try {
+      await Promise.all([watcher.ready, plain.ready, sync.ready]);
+      expect(fsEvents() - before).toBeLessThanOrEqual(6);
+      await fs.writeFile(path.join(INTENTS, '261239-x', 'inception', 'requirements', 'requirements.md'), '# r'); // add
+      await fs.writeFile(path.join(INTENTS, '261239-x', 'inception', 'notes.md'), '# n'); // three levels: inside the tree
+      await fs.writeFile(path.join(TMP, '.thadeus', 'tokens', 't.json'), '{}');
+      await wait(700);
+      expect(calls.flatMap((c) => c.dirNames)).toContain('261239-x');
+      expect(files).toContain('intents/261239-x/inception/notes.md');
+      expect(files).not.toContain('intents/261239-x/inception/requirements/requirements.md'); // four: below the tree's depth
+      expect(thadeus.map((f) => f.file)).toContain('.thadeus/tokens/t.json');
+      await fs.rm(path.join(INTENTS, '261239-x', 'inception', 'requirements', 'requirements.md')); // unlink
+      await wait(700);
+      expect(calls.at(-1).dirNames).toContain('261239-x');
+    } finally {
+      await plain.close();
+      await sync.close();
+    }
+  });
+});
+
 describe('watchForAidlc', { retry: 2 }, () => {
   it('calls onFound once when a space appears under aidlc/spaces/, ignoring other folders (FR4.6)', async () => {
     const root = path.join(TMP, 'plain');

@@ -108,6 +108,35 @@ export async function listMergedPulls(platform, deps = {}) {
   return run(platform, deps, (m, api) => m.merged(api, platform));
 }
 
+/**
+ * US-0430 FR5.2 (Step 1: one `gh api` per Free flight reload): listMergedPulls asked at most once a minute per remote.
+ * A failed ask keeps the last good list (logged); with none yet, it throws as listMergedPulls does, and that failure
+ * is given again until the minute is up. ponytail: entries are never dropped, one small list per remote opened.
+ */
+const MERGED_TTL_MS = 60 * 1000;
+const MERGED = new Map();
+export async function cachedMergedPulls(platform, deps = {}) {
+  const key = `${platform?.id}:${platform?.host}/${platform?.path}`;
+  const hit = MERGED.get(key);
+  if (hit && Date.now() - hit.at < MERGED_TTL_MS) {
+    if (hit.error) throw hit.error;
+    return hit.list;
+  }
+  try {
+    const list = await listMergedPulls(platform, deps);
+    MERGED.set(key, { at: Date.now(), list });
+    return list;
+  } catch (err) {
+    if (!hit?.list) {
+      MERGED.set(key, { at: Date.now(), error: err });
+      throw err;
+    }
+    console.warn(`[platform] merged pull requests: ${err.message}; the list from ${new Date(hit.at).toISOString()} is kept`);
+    MERGED.set(key, { at: Date.now(), list: hit.list }); // not asked again for a minute
+    return hit.list;
+  }
+}
+
 /** US-1304 FR3.4: the releases as {tag, prerelease}; GitHub only, the other platforms are `unknown-platform`. */
 export async function listReleases(platform, deps = {}) {
   if (!MODULES[platform?.id]?.releases) throw new PlatformError('unknown-platform', platform);

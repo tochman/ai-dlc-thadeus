@@ -1,5 +1,5 @@
 // US-0420 FR1–FR2: project navigation owns Astrometrics and supplies its intent groups.
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import EditorPanel, { useEditorTabs } from './editor/EditorPanel.jsx';
 import FileTree from './editor/FileTree.jsx';
 import { EditorCtx } from './editor/EditorContext.jsx';
@@ -144,21 +144,31 @@ function AidlcProject({
   }, [projectId, p.lastIntentChangeAt, onMeta]);
 
   // Folding a view's panel in goes back to the intents view.
-  const back = () => onView?.('intents');
+  // US-0430 FR3.2: stable callbacks, so the kept Cost panel's memoised body is not rendered by every ProjectView render
+  const onViewRef = useRef(onView);
+  useLayoutEffect(() => {
+    onViewRef.current = onView;
+  });
+  const back = useCallback(() => onViewRef.current?.('intents'), []);
+  const viewTo = useCallback((...args) => onViewRef.current?.(...args), []);
+  // US-0430 FR3.2: Cost is mounted on its first opening and then kept, hidden behind the other views
+  const [costSeen, setCostSeen] = useState(view === 'cost');
+  if (view === 'cost' && !costSeen) setCostSeen(true);
   // US-0050 item 4: the GitHub section switched to slides in. ponytail: a second switch within 600 ms does not replay
   // on the kept-mounted Refresh panel (its class is still on); key it if that ever matters.
   const teamIn = useChanged(teamSection) ? 'lcars-tab-in' : '';
   return (
     <>
-      {view === 'cost' && (
+      {costSeen && (
         <CostPanel
+          shown={view === 'cost'}
           cost={p.cost}
           models={p.models}
           open
           onToggle={back}
           projectId={projectId}
           space={p.space}
-          onView={onView}
+          onView={viewTo}
           features={features}
           delivered={delivered}
         />

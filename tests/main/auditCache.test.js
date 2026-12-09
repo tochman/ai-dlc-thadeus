@@ -63,6 +63,16 @@ describe('loadAuditEvents with its shard cache (US-0428)', () => {
     expect(events.find((e) => e.title === 'B').fields.Note).toBe('finished');
   });
 
+  it('hands back the same merged timeline while no shard changed, and a new one when one did (US-0430 FR3.2)', async () => {
+    await fs.writeFile(shard, `${A}\n---\n${B}`);
+    const first = await loadAuditEvents(root, base);
+    expect(await loadAuditEvents(root, base)).toBe(first); // not merged and sorted again
+    await fs.appendFile(shard, `\n---\n${C}`);
+    const grown = await loadAuditEvents(root, base);
+    expect(grown).not.toBe(first);
+    expect(grown).toEqual(await full());
+  });
+
   it('reads nothing for an unchanged shard, and in full again after a shrink or clearAuditCache', async () => {
     await fs.writeFile(shard, `${A}\n---\n${B}\n---\n${C}`);
     await loadAuditEvents(root, base);

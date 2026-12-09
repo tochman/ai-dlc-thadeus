@@ -867,6 +867,10 @@ button.lcars-nb:hover:not(:disabled), a.lcars-nb:hover { filter: brightness(1.15
 
 /* ---------- Project view: sidebar and content (FR3.2–FR3.5) ---------- */
 .project-body { flex: 1; min-height: 0; display: flex; gap: 16px; }
+/* US-0430 FR3.2: the two kept views are hidden by content-visibility, not display: none, so their computed styles and
+   layout survive and showing one again does not recompute the whole subtree (the switch's main cost). Out of the flow,
+   unrendered and not reachable, as with display: none. */
+.project-body[hidden], .cost-panel[hidden] { display: flex !important; content-visibility: hidden; position: absolute; inset: 0; pointer-events: none; }
 .sidebar { width: 360px; flex: 0 1 360px; min-width: 280px; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding-right: 6px; }
 .sidebar .field { margin: 0; }
 .content { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -899,6 +903,9 @@ button.lcars-nb:hover:not(:disabled), a.lcars-nb:hover { filter: brightness(1.15
 .cost-big-usd { font-size: 46px; font-weight: 600; line-height: 1; color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .cost-big-tokens { font-size: 13px; color: var(--muted); text-transform: uppercase; }
 .cost-panel-body { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
+/* US-0430 FR3.2 revision: the charts and tables start below the fold; the browser skips their styles, layout and paint
+   until they scroll near, and keeps their measured height after the first time. */
+.cost-panel-body > *, .cost-quality-chart > * { content-visibility: auto; contain-intrinsic-size: auto 400px; }
 .cost-total { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin: 0; }
 .cost-total-usd { font-size: 30px; color: var(--steel-text); font-variant-numeric: tabular-nums; }
 .cost-label { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
@@ -958,6 +965,8 @@ button.lcars-nb:hover:not(:disabled), a.lcars-nb:hover { filter: brightness(1.15
 .intent-list .filters input { flex: 1 1 100%; }
 .intent-list .filters .lcars-select { flex: 1; }
 .intent-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--gap); }
+/* US-0430 FR3.2: a row out of view is not laid out or painted, so showing Bridge with many intents lays out only what shows */
+.intent-rows > li { content-visibility: auto; contain-intrinsic-size: auto 58px; }
 .intent-row {
   --row-tab: var(--slate-4);
   position: relative;
@@ -1079,17 +1088,21 @@ button.lcars-nb:hover:not(:disabled), a.lcars-nb:hover { filter: brightness(1.15
 .token-meter-scale { grid-row: 1; display: flex; flex-direction: column; justify-content: space-between; font-size: 8px; color: var(--muted); font-variant-numeric: tabular-nums; writing-mode: vertical-rl; transform: rotate(180deg); }
 .token-meter-bar { grid-row: 1; display: flex; flex-direction: column; gap: 2px; height: 70px; }
 .token-seg { flex: 1; background: var(--slate-2); }
-.token-seg.is-lit { background: var(--steel); box-shadow: 0 0 6px var(--steel-a55); animation: lcars-glow-steel 2.4s ease-in-out infinite; }
+/* US-0430 FR2.1: the glow is drawn once on ::after and only its opacity breathes (an animated filter repainted every frame) */
+.token-seg.is-lit { position: relative; background: var(--steel); box-shadow: 0 0 6px var(--steel-a55); }
+.token-seg.is-lit::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; box-shadow: 0 0 10px var(--steel-a60); animation: lcars-pulse 2.4s ease-in-out infinite; }
 .token-seg.is-lit:nth-child(-n + 3) { background: var(--coral-soft); }
 .token-meter-label, .token-meter-value { grid-column: 1 / 3; font-size: 10px; line-height: 1.1; overflow-wrap: anywhere; min-width: 0; }
 .token-meter-label { color: var(--text-2); }
 .token-meter-value { color: var(--text); font-variant-numeric: tabular-nums; }
-.token-wave { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.token-wave { margin: 0; display: flex; flex-direction: column; gap: 2px; position: relative; overflow: hidden; }
+/* US-0430 FR2.1: the flow is a light band moved by transform over the still dashes (an animated dash offset repainted the line every frame) */
+.token-wave::after { content: ''; position: absolute; top: 0; left: 0; width: 30%; height: 40px; pointer-events: none; background: linear-gradient(90deg, transparent, var(--steel-a25), transparent); transform: translateX(-100%); animation: token-wave-flow 2.4s linear infinite; }
 .token-wave svg { width: 100%; height: 40px; background: var(--slate-1); }
-.token-wave-line { fill: none; stroke: var(--steel-text); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-dasharray: 6 3; animation: token-wave-flow 1.6s linear infinite; }
+.token-wave-line { fill: none; stroke: var(--steel-text); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-dasharray: 6 3; }
 .token-wave figcaption { font-size: 10px; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .token-view-stale { margin: 0; font-size: 10px; color: var(--coral-soft); }
-@keyframes token-wave-flow { to { stroke-dashoffset: -18; } }
+@keyframes token-wave-flow { from { transform: translateX(-100%); } to { transform: translateX(334%); } }
 /* The small view is one button that opens the token detail (US-0208 FR1). */
 .token-view { cursor: pointer; transition: filter 150ms ease-out; }
 .token-view:hover { filter: brightness(1.15); }
@@ -1207,7 +1220,9 @@ button.lcars-nb:hover:not(:disabled), a.lcars-nb:hover { filter: brightness(1.15
 /* ponytail: a path eases only when its point count stays the same; a new reading adds a point and snaps. */
 :root[data-motion='full'] .token-detail-area { transition: d 300ms ease-out; }
 :root[data-motion='full'] .token-detail-bar-grow { animation: token-detail-grow 500ms 250ms ease-out both; transition: transform 300ms ease-out; }
-:root[data-motion='full'] .token-detail-rate-line.is-live { animation: lcars-glow-steel 2.4s ease-in-out infinite; }
+/* US-0430 FR2.1: a copy of the live line carries the glow, drawn once; only its opacity breathes */
+.token-detail-rate-glow { fill: none; stroke: var(--steel); stroke-width: 1.5; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 10px var(--steel-a60)); opacity: 0; }
+:root[data-motion='full'] .token-detail-rate-glow { animation: lcars-pulse 2.4s ease-in-out infinite; }
 @keyframes token-detail-grow { from { transform: scaleX(0); } }
 
 /* Workflow control (EPIC-05): Fortsätt is the light primary block, pill-ended on the left (US-0417: no amber); the step is in the progress row (US-0037 FR3.4). */
@@ -1377,7 +1392,9 @@ button.lcars-nb:hover:not(:disabled), a.lcars-nb:hover { filter: brightness(1.15
 .dag-node rect { fill: var(--slate-1); stroke: var(--slate-3); stroke-width: 1; }
 .dag-node.unit-done rect { fill: var(--slate-4); stroke: none; }
 .dag-node.unit-running rect { fill: var(--steel); stroke: none; }
-.dag-node.unit-running { animation: lcars-glow-steel 2.4s ease-in-out infinite; }
+/* US-0430 FR2.1: the running unit's glow is a rect behind it with a fixed shadow; only its opacity breathes */
+.dag-node rect.dag-glow { fill: var(--steel); stroke: none; filter: drop-shadow(0 0 10px var(--steel-a60)); opacity: 0; pointer-events: none; }
+.dag-node.unit-running .dag-glow { animation: lcars-pulse 2.4s ease-in-out infinite; }
 .dag-name { fill: var(--text-2); font: 400 16px var(--font-head); letter-spacing: 0.02em; }
 .dag-meta { fill: var(--muted); font: 400 12px var(--font-head); letter-spacing: 0.04em; text-transform: uppercase; }
 .dag-node.unit-done .dag-name, .dag-node.unit-done .dag-meta, .dag-node.unit-running .dag-name, .dag-node.unit-running .dag-meta { fill: var(--on-light); }

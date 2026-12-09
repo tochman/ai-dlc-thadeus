@@ -1,7 +1,9 @@
 // US-0080 FR2, FR3, FR4, FR5: pure logic for the perf baseline tool — the fixture generator and the
 // figure, baseline-file and regression helpers used by scripts/perf.mjs. No Electron, no DOM, no mocks.
+import { execFileSync } from 'node:child_process';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import process from 'node:process';
 
 const HEX = '0123456789abcdef';
 
@@ -152,6 +154,109 @@ export async function makeFixture(dir, { intents = 120, journals = 25, journalBy
   }
 
   return written;
+}
+
+// US-0430 NFR1: what `--only` accepts; each name has its own branch in scripts/perf.mjs.
+export const SCENARIOS = [
+  'astrometrics-heavy',
+  'astrometrics-quiet',
+  'watcher-churn',
+  'bridge-hidden',
+  'bridge-shown',
+  'view-switch',
+  'watcher-handles',
+  'free-flight'
+];
+
+/**
+ * US-0430 FR5.1: a no-framework project for the Free flight scenario: a git repository with `commits` commits and a
+ * GitHub `origin` (so the list asks for the merged pull requests, as a real project does), and `sessions` hook-recorded
+ * sessions of three free turns each, every one spanning two neighbouring commits, so each has commits to list.
+ * Returns the commit hashes, oldest first.
+ */
+export async function makeFreeFlightFixture(dir, { sessions = 200, commits = 40 } = {}) {
+  if (commits < 2) throw new Error('makeFreeFlightFixture: needs at least two commits for a range');
+  const env = { ...process.env, GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@example.com' };
+  const git = (...args) =>
+    execFileSync('git', ['-c', 'init.defaultBranch=main', '-c', 'commit.gpgsign=false', ...args], { cwd: dir, env, encoding: 'utf8' }).trim();
+  await fs.mkdir(dir, { recursive: true });
+  git('init', '-q');
+  git('remote', 'add', 'origin', 'https://github.com/perf/fixture.git');
+  const hashes = [];
+  for (let c = 0; c < commits; c++) {
+    await fs.writeFile(path.join(dir, `file${c % 10}.js`), `export const n = ${c};\n`);
+    git('add', '.');
+    git('commit', '-q', '-m', `feat(US-${String(1000 + c)}): change ${c}`);
+    hashes.push(git('rev-parse', 'HEAD'));
+  }
+  const journal = path.join(dir, '.thadeus', 'journal');
+  await fs.mkdir(journal, { recursive: true });
+  await fs.writeFile(path.join(dir, '.thadeus', 'project.json'), JSON.stringify({ version: 1, framework: 'none' }));
+  for (let i = 0; i < sessions; i++) {
+    const sessionId = `ff${i}`;
+    const heads = [hashes[i % (commits - 1)], hashes[(i % (commits - 1)) + 1]];
+    const start = NOW_BASE + i * 10 * 60000;
+    const lines = [];
+    for (let n = 1; n <= 3; n++) {
+      const at = start + (n - 1) * 3 * 60000;
+      const base = { sessionId, harness: 'claude', turn: n };
+      lines.push({ ...base, atMs: at, name: 'prompt', git: { head: heads[0], branch: 'main', dirty: false } });
+      lines.push({ ...base, atMs: at + 20000, name: 'toolStart', tool: 'Edit', path: `file${(i + n) % 10}.js` });
+      lines.push({ ...base, atMs: at + 120000, name: 'stop', git: { head: n === 3 ? heads[1] : heads[0], branch: 'main', dirty: false } });
+    }
+    await fs.writeFile(path.join(journal, `claude-${sessionId}.jsonl`), lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
+  }
+  return { commits: hashes };
+}
+
+/**
+ * US-0430 FR2.3: a project for the Bridge scenarios: a copy of `src` (the test fixture project) saved as AI-DLC, its
+ * in-flight intent given a reading a minute for the ten minutes before `now` and a usage-ledger total, so Bridge shows
+ * lit token meters and the moving rate line. Returns the intent's folder name.
+ */
+export async function makeBridgeFixture(dir, src, { now = Date.now() } = {}) {
+  const intentsDir = path.join(src, 'aidlc/spaces/default/intents');
+  const live = JSON.parse(await fs.readFile(path.join(intentsDir, 'intents.json'), 'utf8')).find((i) => i.status === 'in-flight');
+  if (!live) throw new Error(`makeBridgeFixture: no in-flight intent in ${intentsDir}`);
+  await fs.cp(src, dir, { recursive: true });
+  await fs.mkdir(path.join(dir, '.thadeus/tokens'), { recursive: true });
+  await fs.writeFile(path.join(dir, '.thadeus/project.json'), JSON.stringify({ version: 1, framework: 'aidlc' }));
+  const readings = Array.from({ length: 10 }, (_, i) => ({
+    at: now - (10 - i) * 60000,
+    input: 4000 * (i + 1),
+    output: 2000 * (i + 1),
+    cacheWrite5m: 0,
+    cacheWrite1h: 0,
+    cacheRead: 60000 * (i + 1),
+    usd: 0.4 * (i + 1)
+  }));
+  await fs.writeFile(path.join(dir, `.thadeus/tokens/${live.dirName}.json`), JSON.stringify(readings));
+  const tokens = { input: 48000, output: 22000, cacheCreate5m: 2000, cacheCreate1h: 1000, cacheRead: 800000 };
+  await fs.mkdir(path.join(dir, 'aidlc/.aidlc-sessions'), { recursive: true });
+  await fs.writeFile(
+    path.join(dir, 'aidlc/.aidlc-sessions/usage-ledger.json'),
+    JSON.stringify({ schemaVersion: 3, totals: { tokens, usd: 9 }, workflows: { [`intent:${live.uuid}`]: { totals: { tokens, usd: 9 } } } })
+  );
+  return { intent: live.dirName, slug: live.slug };
+}
+
+/** US-0430 FR4.1: the fs.watch (`FSEventWrap`) and fs.watchFile (`StatWatcher`) handles in `process.getActiveResourcesInfo()`. */
+export function countResources(list) {
+  const out = { fsEvents: 0, statWatchers: 0 };
+  for (const r of Array.isArray(list) ? list : []) {
+    if (r === 'FSEventWrap') out.fsEvents++;
+    else if (r === 'StatWatcher') out.statWatchers++;
+  }
+  return out;
+}
+
+/** US-0430 FR3.1: per IPC channel, from `{channel, ms}` handler timings: its calls, median and total time, slowest median first. */
+export function ipcStats(records) {
+  const by = new Map();
+  for (const { channel, ms } of records) by.set(channel, [...(by.get(channel) ?? []), ms]);
+  return [...by]
+    .map(([channel, times]) => ({ channel, count: times.length, medianMs: median(times), totalMs: times.reduce((a, b) => a + b, 0) }))
+    .sort((a, b) => b.medianMs - a.medianMs);
 }
 
 /** US-0080 FR1.3: the median of a list; throws on an empty list. */

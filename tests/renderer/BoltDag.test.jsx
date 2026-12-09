@@ -85,6 +85,12 @@ describe('BoltDag node states (US-0306 FR1)', () => {
     expect(within(node('u4-d')).getByTestId('dag-state').textContent).toBe('Väntar');
   });
 
+  it('gives only a running unit the glow rect that breathes by opacity (US-0430 FR2.1)', () => {
+    render(<BoltDag dag={dag} statuses={statuses} info={info} />);
+    expect(node('u2-b').querySelectorAll('rect.dag-glow')).toHaveLength(1);
+    expect(node('u1-a').querySelector('rect.dag-glow')).toBeNull();
+  });
+
   it('names the stage and agent of a running unit (FR1.1)', () => {
     render(<BoltDag dag={dag} statuses={statuses} info={info} />);
     expect(within(node('u2-b')).getByTestId('dag-work').textContent).toBe('Code Generation · developer');

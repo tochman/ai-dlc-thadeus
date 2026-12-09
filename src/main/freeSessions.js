@@ -347,15 +347,52 @@ function turnListOf(lines, readings) {
  * turn (turnListOf) with its costs from `readingsOf(bucket)` (the `free-<key>` token log; none gives no turn costs),
  * and `firstPrompt` the first turn's prompt or command, else null.
  */
+/**
+ * US-0430 FR5.2 (Step 1: one `git log` per session on every reload, 76% of main's time in Free flight): the commits
+ * between two commit hashes never change, so each range is asked of git once. A range with a ref that is not a hash
+ * (it could move) is asked every time. ponytail: the oldest range is dropped past COMMITS_CAP.
+ */
+const COMMITS = new Map();
+const COMMITS_CAP = 2000;
+const GIT_POOL = 8; // US-0430 FR5.3: git processes at once on a first load
+const HASH = /^[0-9a-f]{7,64}$/i;
+async function cachedCommits(root, from, to, exec) {
+  if (!HASH.test(from ?? '') || !HASH.test(to ?? '')) return commitsBetween(root, from, to, { exec });
+  const key = `${root}\0${from}..${to}`;
+  if (!COMMITS.has(key)) {
+    // an empty answer may be a failed git (commitsBetween logs it and gives []), so it is asked again next time
+    const asked = commitsBetween(root, from, to, { exec }).then((list) => {
+      if (!list.length) COMMITS.delete(key);
+      return list;
+    });
+    COMMITS.set(key, asked);
+    if (COMMITS.size > COMMITS_CAP) COMMITS.delete(COMMITS.keys().next().value);
+  }
+  return COMMITS.get(key);
+}
+
 export async function listFreeSessions(
   root,
   { auditTurns, activeIntent, activeFeature, pulls, titles = {}, costs = {}, errors = {}, exec, indexDir, readingsOf } = {}
 ) {
+  const free = [];
+  for (const s of await readJournals(root, { indexDir })) {
+    const turns = classifyTurns(s.lines, { sessionId: s.sessionId, auditTurns, activeIntent, activeFeature });
+    if (turns.length > 0 && turns.every((t) => t.kind === 'free')) free.push({ ...s, turns });
+  }
+  // US-0430 FR5.3: a first load asks git for up to GIT_POOL sessions at once instead of one after the other
+  const ranges = new Array(free.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < free.length) {
+      const i = next++;
+      ranges[i] = await cachedCommits(root, free[i].firstHead, free[i].lastHead, exec);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(GIT_POOL, free.length) }, worker));
   const out = [];
-  for (const { key, harness, sessionId, lines, files, changedFiles, firstHead, lastHead, branch, startMs, rebuilt } of await readJournals(root, { indexDir })) {
-    const turns = classifyTurns(lines, { sessionId, auditTurns, activeIntent, activeFeature });
-    if (turns.length === 0 || turns.some((t) => t.kind !== 'free')) continue;
-    const commits = (await commitsBetween(root, firstHead, lastHead, { exec })).map((c) => ({
+  for (const [i, { key, harness, sessionId, lines, files, changedFiles, branch, startMs, rebuilt, turns }] of free.entries()) {
+    const commits = ranges[i].map((c) => ({
       ...c,
       pull: matchPull(pulls, c.subject.match(/US-\d+/gi) ?? [])
     }));

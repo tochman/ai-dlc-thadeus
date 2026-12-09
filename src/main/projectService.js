@@ -274,8 +274,15 @@ export async function loadAuditEvents(root, base) {
   for (const name of files.keys()) if (!names.includes(name)) files.delete(name);
   if (!names.length) intents.delete(base);
   const lists = await Promise.all(names.map((name) => cachedShard(root, base, name, files)));
-  return mergeParsed(lists).map((e) => ({ ...e, category: categoryOf(e.event, e.title) }));
+  // US-0430 FR3.2 (Step 1 profile: mergeParsed took most of a Cost switch): while every shard's list is the cached one,
+  // the merged timeline is too. ponytail: callers share that array and must not change it (none do).
+  const memo = MERGED.get(files);
+  if (memo && memo.lists.length === lists.length && memo.lists.every((l, i) => l === lists[i])) return memo.events;
+  const events = mergeParsed(lists).map((e) => ({ ...e, category: categoryOf(e.event, e.title) }));
+  MERGED.set(files, { lists, events });
+  return events;
 }
+const MERGED = new WeakMap();
 
 /**
  * The agents working now (US-0901 "Arbetar nu", US-0025): per agent type, the dispatches no later completion closed,

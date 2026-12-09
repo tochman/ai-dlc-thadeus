@@ -147,6 +147,45 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
     expect(bare.commits.map((c) => c.pull)).toEqual([null, null]);
   });
 
+  it('US-0430 FR5.2: runs git log for a commit range once; a reload asks git only for a session whose range changed', async () => {
+    await journal('claude-s1.jsonl', [...turn(1, { head: 'a1b2c3d' }), ...turn(2, { head: 'e4f5a6b' })]);
+    await journal('claude-s2.jsonl', [...turn(1, { head: 'e4f5a6b' }), ...turn(2, { head: 'c7d8e9f' })]);
+    const { exec, calls } = fakeExec({
+      'log --format=%H%x09%s a1b2c3d..e4f5a6b': 'c1\tfeat: one\n',
+      'log --format=%H%x09%s e4f5a6b..c7d8e9f': 'c2\tfeat: two\n',
+      'log --format=%H%x09%s e4f5a6b..f0f1f2f': 'c3\tfeat: three\n'
+    });
+    const first = await listFreeSessions(root, { exec });
+    expect(calls).toHaveLength(2);
+    const again = await listFreeSessions(root, { exec });
+    expect(calls).toHaveLength(2); // nothing changed: no git
+    expect(again.map((s) => s.commits)).toEqual(first.map((s) => s.commits));
+    await journal('claude-s2.jsonl', [...turn(1, { head: 'e4f5a6b' }), ...turn(2, { head: 'f0f1f2f' })]); // s2 went on
+    const later = await listFreeSessions(root, { exec });
+    expect(calls).toHaveLength(3);
+    expect(later.find((s) => s.key === 'claude-s2').commits.map((c) => c.hash)).toEqual(['c3']);
+  });
+
+  it('US-0430 FR5.3: asks git for several sessions at once on a first load, at most eight at a time, in session order', async () => {
+    const hex = (i) => `abc${String(i).padStart(4, '0')}`;
+    for (let i = 0; i < 20; i++)
+      await journal(`claude-p${String(i).padStart(2, '0')}.jsonl`, [...turn(1, { head: hex(i) }), ...turn(2, { head: hex(i + 100) })]);
+    let running = 0;
+    let most = 0;
+    const exec = async (file, args) => {
+      if (file !== 'git') return '__AIDLC_DASH_PATH__/usr/bin';
+      running++;
+      most = Math.max(most, running);
+      await new Promise((r) => setTimeout(r, 5));
+      running--;
+      return `${args.at(-1)}\tfeat: x\n`;
+    };
+    const sessions = await listFreeSessions(root, { exec });
+    expect(most).toBeGreaterThan(1);
+    expect(most).toBeLessThanOrEqual(8);
+    expect(sessions.map((s) => s.commits[0].hash)).toEqual(Array.from({ length: 20 }, (_, i) => `${hex(i)}..${hex(i + 100)}`));
+  });
+
   it('FR4.1: the cost counts only the free turns of the session', async () => {
     const tokens = createSpeckitTokens({ userDataDir: path.join(root, 'user'), projectsDir: root, ratesOf: async () => ({}), now: () => 1 });
     const usage = (cost) => ({ tokens: { input: cost * 10, output: 0 }, cost });
