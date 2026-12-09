@@ -10,6 +10,7 @@ import {
   addThadeus,
   markCommitted,
   markConflict,
+  markPushed,
   markWaiting,
   readRecord,
   recordFile,
@@ -193,6 +194,29 @@ describe('planning record (US-0607 FR1.1, FR1.2)', () => {
     const good = { id: 't', kind: 'thadeus', file: '.thadeus/x.json', at: new Date().toISOString(), state: 'pending' };
     await fs.writeFile(recordFile(userData, '/work/a'), JSON.stringify({ actions: [good, { ...good, id: 'bad', file: 'README.md' }] }));
     expect((await readRecord(userData, '/work/a')).actions.map((a) => a.id)).toEqual(['t']);
+  });
+
+  // US-0610 FR2.1: a pushed entry stays in the record, with its pull request when there is one.
+  it('marks entries pushed with their pull request, and keeps them on read (US-0610 FR2.1)', async () => {
+    const a = await addAction(userData, '/work/a', { kind: 'setRelease', storyIds: ['US-0001'], version: 'v1.0.0' });
+    const b = await addAction(userData, '/work/a', { kind: 'setRelease', storyIds: ['US-0002'], version: 'v1.0.0' });
+    await markPushed(userData, '/work/a', [a.id], { number: 12, url: 'https://github.com/o/r/pull/12' });
+    await markPushed(userData, '/work/a', [b.id]);
+    const { actions } = await readRecord(userData, '/work/a');
+    expect(actions.map((x) => [x.state, x.pr])).toEqual([
+      ['pushed', { number: 12, url: 'https://github.com/o/r/pull/12' }],
+      ['pushed', undefined]
+    ]);
+  });
+
+  it('drops a pull request that is not a number and an https URL on read (US-0610 FR2.1)', async () => {
+    const good = { id: 'p', kind: 'setRelease', storyIds: [], version: 'v1.0.0', at: new Date().toISOString(), state: 'pushed' };
+    await fs.mkdir(path.join(userData, 'planning'), { recursive: true });
+    await fs.writeFile(
+      recordFile(userData, '/work/a'),
+      JSON.stringify({ actions: [good, { ...good, id: 'bad', pr: { number: 'x', url: 'javascript:alert(1)' } }, { ...good, id: 'odd', state: 'gone' }] })
+    );
+    expect((await readRecord(userData, '/work/a')).actions.map((a) => a.id)).toEqual(['p']);
   });
 
   it('keeps protectedMain across later changes', async () => {

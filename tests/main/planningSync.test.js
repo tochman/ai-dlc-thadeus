@@ -8,9 +8,11 @@ import { promises as fs, chmodSync, existsSync, readFileSync, writeFileSync } fr
 import os from 'node:os';
 import path from 'node:path';
 import { loadFeatures, loadPlanningFeatures } from '../../src/main/features.js';
-import { addAction, addContent, readRecord, setProtectedMain } from '../../src/main/planningRecord.js';
+import { addAction, addContent, markCommitted, markPushed, readRecord, setProtectedMain } from '../../src/main/planningRecord.js';
 import {
   createScheduler,
+  dropHeld,
+  fetchCycle,
   planAction,
   planningSource,
   reapplyLost,
@@ -209,9 +211,9 @@ describe('push (US-0607 FR3)', () => {
     await setRelease('US-0101', 'v1.0.0');
     const res = await runCycle(ctx);
     const calls = gh.mock.calls.map(([args]) => args.slice(0, 2).join(' '));
-    expect(calls).toEqual(['api repos/{owner}/{repo}/branches/main/protection', 'pr create', 'pr merge']);
+    expect(calls).toEqual(['api repos/{owner}/{repo}/branches/main/protection', 'pr create', 'pr view', 'pr merge']);
     expect(gh.mock.calls[1][0]).toEqual(expect.arrayContaining(['--base', 'main', '--head', 'docs/planning']));
-    expect(gh.mock.calls[2][0]).toEqual(expect.arrayContaining(['docs/planning', '--squash']));
+    expect(gh.mock.calls[3][0]).toEqual(expect.arrayContaining(['docs/planning', '--squash']));
     expect(originLog('docs/planning')[0]).toBe('docs: plan US-0101 for v1.0.0');
     expect(originLog()).toEqual(['start']);
     expect(res).toMatchObject({ pending: 0, merged: true });
@@ -246,14 +248,56 @@ describe('push (US-0607 FR3)', () => {
     expect(await runCycle(ctx)).toEqual(refused);
   });
 
-  it('an action leaves the record only once it is on the remote target (FR1.2)', async () => {
+  it('an action leaves the record only once it is on the remote target (FR1.2); a push keeps it as pushed (US-0610 FR2.1)', async () => {
     storyBranch();
     await setRelease('US-0101', 'v1.0.0');
     await runCycle({ ...ctx, online: () => false });
     expect((await readRecord(userData, clone)).actions).toMatchObject([{ state: 'committed' }]);
-    await runCycle(ctx);
-    expect((await readRecord(userData, clone)).actions).toEqual([]);
+    expect(await runCycle(ctx)).toMatchObject({ pushed: true, pending: 0 });
+    expect((await readRecord(userData, clone)).actions).toMatchObject([{ kind: 'setRelease', state: 'pushed' }]);
     expect(originLog()[0]).toBe('docs: plan US-0101 for v1.0.0');
+    await runCycle(ctx); // US-0610 FR2.2: the next cycle sees origin/main hold it
+    expect((await readRecord(userData, clone)).actions).toEqual([]);
+  });
+
+  it('US-0610 FR2.1: a pushed entry keeps the pull request gh opened, its number from `gh pr view`', async () => {
+    const url = 'https://github.com/o/r/pull/42';
+    ctx.gh = vi.fn(async (args) => (args[1] === 'create' ? `${url}\n` : args[1] === 'view' ? JSON.stringify({ number: 42, url }) : '{}'));
+    storyBranch();
+    await setRelease('US-0101', 'v1.0.0');
+    expect(await runCycle(ctx)).toMatchObject({ pushed: true, merged: true });
+    expect(ctx.gh.mock.calls.find(([a]) => a[1] === 'view')[0]).toEqual(['pr', 'view', 'docs/planning', '--json', 'number,url']);
+    expect((await readRecord(userData, clone)).actions).toMatchObject([{ state: 'pushed', pr: { number: 42, url } }]);
+  });
+
+  it('US-0610 FR2.1: a failed `gh pr view` leaves the number unset, is logged and never thrown', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    ctx.gh = vi.fn(async (args) => {
+      if (args[1] === 'view') throw new Error('Command failed: gh\nno pull requests found');
+      return args[1] === 'create' ? 'not a url\n' : '{}';
+    });
+    storyBranch();
+    await setRelease('US-0101', 'v1.0.0');
+    expect(await runCycle(ctx)).toMatchObject({ pushed: true, merged: true });
+    const [entry] = (await readRecord(userData, clone)).actions;
+    expect(entry.state).toBe('pushed');
+    expect(entry.pr).toBeUndefined();
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/pull request/i), expect.stringContaining('no pull requests found'));
+    warn.mockRestore();
+  });
+
+  it('US-0610 FR2.1: without gh the offered pull request has no number, and the entry is still pushed', async () => {
+    hook(
+      origin,
+      'pre-receive',
+      'while read o n ref; do [ "$ref" = refs/heads/main ] && { echo "GH006: Protected branch update failed" >&2; exit 1; }; done; exit 0'
+    );
+    storyBranch();
+    await setRelease('US-0101', 'v1.0.0');
+    expect(await runCycle(ctx)).toMatchObject({ prOffer: { branch: 'docs/planning' } });
+    const [entry] = (await readRecord(userData, clone)).actions;
+    expect(entry).toMatchObject({ state: 'pushed' });
+    expect(entry.pr).toBeUndefined();
   });
 
   it('applies an action again after `git checkout -- <files>` and says so (NFR2, FR1.3)', async () => {
@@ -265,6 +309,99 @@ describe('push (US-0607 FR3)', () => {
     expect(await reapplyLost(ctx)).toMatchObject({ reapplied: 1 });
     expect(await runCycle(ctx)).toMatchObject({ reapplied: 0, pending: 0 });
     expect(originLog()[0]).toBe('docs: plan US-0101 for v1.0.0');
+  });
+});
+
+describe('an entry leaves the record once the base holds it (US-0610 FR1.2, FR2.2)', () => {
+  beforeEach(() => setup());
+  const actions = async () => (await readRecord(userData, clone)).actions;
+  const PLAN = 'docs/releases/1.0.0.md';
+  const epicText = EPIC_TEXT.replace('**US-0102: Second story** 📋 Planned', '**US-0102: Second story** 📋 Planned, for v1.0.0');
+  const overview = OVERVIEW.replace('planned |', 'planned soon |');
+  const plan = '# Release plan v1.0.0\n\n| US-0102 |\n';
+
+  it('removes a pending, committed or pushed content entry once origin/main holds its text, and keeps it while the base differs', async () => {
+    const a = await addContent(userData, clone, { file: EPIC, baseHash: null, content: epicText });
+    const b = await addContent(userData, clone, { file: 'docs/FEATURES.md', baseHash: null, content: overview });
+    const c = await addContent(userData, clone, { file: PLAN, baseHash: null, content: plan });
+    await markCommitted(userData, clone, [b.id]);
+    await markPushed(userData, clone, [c.id]);
+    expect(await dropHeld(ctx)).toEqual([]);
+    expect((await actions()).map((x) => x.state)).toEqual(['pending', 'committed', 'pushed']);
+
+    await moveMain(EPIC, epicText, { 'docs/FEATURES.md': overview, [PLAN]: plan });
+    run(clone, 'fetch', '-q');
+    expect((await dropHeld(ctx)).map((x) => x.id).sort()).toEqual([a.id, b.id, c.id].sort());
+    expect(await actions()).toEqual([]);
+  });
+
+  it('leaves a conflict entry alone, even when the base holds its text', async () => {
+    await addContent(userData, clone, { file: EPIC, baseHash: null, content: EPIC_TEXT, state: 'conflict' });
+    expect(await dropHeld(ctx)).toEqual([]);
+    expect(await actions()).toMatchObject([{ state: 'conflict' }]);
+  });
+
+  it('removes a release action once origin/main holds its operation, not before', async () => {
+    storyBranch();
+    await setRelease('US-0101', 'v1.0.0');
+    expect(await dropHeld(ctx)).toEqual([]);
+    expect(await runCycle(ctx)).toMatchObject({ pushed: true });
+    expect(await actions()).toMatchObject([{ kind: 'setRelease', state: 'pushed' }]);
+    expect(await dropHeld(ctx)).toMatchObject([{ kind: 'setRelease', storyIds: ['US-0101'] }]);
+    expect(await actions()).toEqual([]);
+  });
+
+  it('keeps a set-then-take-out pair while the base does not hold both: the open actions are checked as one group', async () => {
+    const set = await addAction(userData, clone, { kind: 'setRelease', storyIds: ['US-0102'], version: 'v1.0.0' });
+    const out = await addAction(userData, clone, { kind: 'setRelease', storyIds: ['US-0102'], version: null });
+    expect(await dropHeld(ctx)).toEqual([]);
+    expect((await actions()).map((x) => x.id)).toEqual([set.id, out.id]);
+  });
+
+  it('drops a set-then-take-out pair together once both are pushed and the base matches', async () => {
+    storyBranch();
+    await setRelease('US-0102', 'v1.0.0');
+    await setRelease('US-0102', null);
+    expect(await runCycle(ctx)).toMatchObject({ pushed: true });
+    expect((await actions()).map((x) => x.state)).toEqual(['pushed', 'pushed']);
+    expect((await dropHeld(ctx)).map((x) => x.version)).toEqual(['v1.0.0', null]);
+    expect(await actions()).toEqual([]);
+  });
+
+  it('US-0610 FR4.1: a row the base came to hold reads as on main once, then the chip goes', async () => {
+    storyBranch();
+    await setRelease('US-0101', 'v1.0.0');
+    await runCycle(ctx);
+    expect((await loadPlanningFeatures(ctx)).sync.stories['US-0101']).toMatchObject({ state: 'pushed' });
+    await runCycle(ctx);
+    expect((await loadPlanningFeatures(ctx)).sync).toEqual({ stories: { 'US-0101': { state: 'onMain' } }, releases: { 'v1.0.0': { state: 'onMain' } } });
+    expect((await loadPlanningFeatures(ctx)).sync).toEqual({ stories: {}, releases: {} });
+  });
+
+  it('US-0610 FR3.2: fetchCycle fetches whether or not anything waits, says when and whether the read ref moved, then drops what the base holds', async () => {
+    await addContent(userData, clone, { file: EPIC, baseHash: null, content: epicText });
+    expect(await fetchCycle(ctx)).toEqual({ fetchedAt: expect.any(Number), moved: false });
+    await moveMain(EPIC, epicText);
+    const res = await fetchCycle(ctx);
+    expect(res).toEqual({ fetchedAt: expect.any(Number), moved: true });
+    expect(await actions()).toEqual([]);
+  });
+
+  it('US-0610 FR3.3: offline, without a remote, or with a failing fetch, fetchCycle gives no fetchedAt and keeps the record', async () => {
+    await addContent(userData, clone, { file: EPIC, baseHash: null, content: epicText });
+    expect(await fetchCycle({ ...ctx, online: () => false })).toEqual({ error: { kind: 'offline' } });
+    run(clone, 'remote', 'set-url', 'origin', path.join(tmp, 'gone.git'));
+    expect(await fetchCycle(ctx)).toEqual({ error: { kind: 'fetch', reason: expect.any(String) } });
+    run(clone, 'remote', 'remove', 'origin');
+    expect(await fetchCycle(ctx)).toEqual({ noRemote: true });
+    expect(await actions()).toHaveLength(1);
+  });
+
+  it('removes nothing without a remote base', async () => {
+    run(clone, 'remote', 'remove', 'origin');
+    await addContent(userData, clone, { file: EPIC, baseHash: null, content: EPIC_TEXT });
+    expect(await dropHeld(ctx)).toEqual([]);
+    expect(await actions()).toHaveLength(1);
   });
 });
 
@@ -308,6 +445,8 @@ describe('every planning change is kept until it is on the target (US-0608)', ()
     expect((await contents()).map((e) => e.file)).toEqual([EPIC, 'docs/FEATURES.md']);
     await runCycle({ ...ctx, online: () => false });
     expect((await readRecord(userData, clone)).actions).toHaveLength(3); // committed, not on the target yet
+    await runCycle(ctx);
+    expect((await readRecord(userData, clone)).actions.map((a) => a.state)).toEqual(['pushed', 'pushed', 'pushed']); // US-0610 FR2.1
     await runCycle(ctx);
     expect((await readRecord(userData, clone)).actions).toEqual([]);
     expect(run(origin, 'show', `main:${EPIC}`)).toContain('- free text');
@@ -390,6 +529,8 @@ describe('every planning change is kept until it is on the target (US-0608)', ()
     await runCycle(ctx);
     expect([read(EPIC), read('docs/FEATURES.md')]).toEqual([mineEpic, theirsOverview]);
     expect(run(origin, 'show', `main:${EPIC}`)).toContain('- my text');
+    expect(await contents()).toMatchObject([{ state: 'pushed' }]); // US-0610 FR2.1
+    await runCycle(ctx);
     expect(await contents()).toEqual([]);
   });
 
@@ -543,12 +684,23 @@ describe('a release action on a story branch shows at once (US-0059 FR1)', () =>
     expect(await versions()).toEqual(['v1.0.0']);
   });
 
-  it("FR1.1: the preview goes once the ref's file has changed", async () => {
+  it("US-0610 FR1.2: a waiting pick still shows after the ref's file has changed, together with the ref's change", async () => {
     storyBranch();
     await setRelease('US-0101', 'v1.0.0');
     await moveMain(EPIC, EPIC_TEXT.replace('**US-0102: Second story** 📋 Planned', '**US-0102: Second story** 📋 Planned, for v0.2.13'));
     run(clone, 'fetch', '-q');
-    expect([await statusOf('US-0101'), await statusOf('US-0102')]).toEqual(['Planned', 'Planned, for v0.2.13']);
+    expect([await statusOf('US-0101'), await statusOf('US-0102')]).toEqual(['Planned, for v1.0.0', 'Planned, for v0.2.13']);
+  });
+
+  it('US-0610 FR1.5: a pick still shows after a restart, and after its push until origin holds it', async () => {
+    storyBranch();
+    await setRelease('US-0101', 'v1.0.0');
+    vi.resetModules(); // a fresh app process: only the record on disk is left
+    const fresh = await import('../../src/main/features.js');
+    expect((await fresh.loadPlanningFeatures(ctx)).epics[0].parsed.stories[0].statusText).toBe('Planned, for v1.0.0');
+    await runCycle(ctx);
+    expect(await statusOf('US-0101')).toBe('Planned, for v1.0.0');
+    expect(status()).toBe('');
   });
 });
 

@@ -1078,5 +1078,13 @@
     "scope": "ultra-express",
     "status": "complete",
     "request": "fa622aca"
+  },
+  {
+    "uuid": "01a2596f-950d-78fd-a75a-c61c31336ffe",
+    "slug": "planning-read-model",
+    "dirName": "261209-planning-read-model",
+    "scope": "ultra-express",
+    "status": "complete",
+    "request": "a29984ad"
   }
 ]

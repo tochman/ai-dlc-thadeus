@@ -355,6 +355,13 @@ button.lcars-block:hover:not(:disabled), label.lcars-block:hover { filter: brigh
 .lcars-chip--active { border-color: var(--steel); color: var(--steel-text); }
 .lcars-chip--quiet { border-color: var(--slate-2); color: var(--muted); text-transform: none; }
 .lcars-chip--warn { border-color: var(--coral-soft); color: var(--coral-soft); }
+/* US-0610 FR4.1: a planning row's sync state, one LCARS tone each. */
+.lcars-chip--sync-pending { border-color: var(--muted); color: var(--muted); }
+.lcars-chip--sync-committed { border-color: var(--steel); color: var(--steel-text); }
+.lcars-chip--sync-pushed { border-color: var(--steel-light); color: var(--steel-light); text-decoration: none; }
+.lcars-chip--sync-onMain { border-color: var(--go); color: var(--go); }
+.lcars-chip--sync-conflict { border-color: var(--coral-soft); color: var(--coral-soft); cursor: pointer; }
+.planning-sync-legend { display: flex; flex-wrap: wrap; gap: 6px; }
 button.lcars-chip:hover { border-color: var(--steel-text); color: var(--steel-light); }
 
 /* Data readout: tabular figures with square colour keys (FR3.5). */

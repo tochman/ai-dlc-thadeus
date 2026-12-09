@@ -1229,6 +1229,16 @@
         "git": "The planning sync failed: {reason}"
       }
     },
+    "sync": {
+      "legend": "What the planning chips mean",
+      "pending": "Saved here",
+      "committed": "Committed",
+      "pushed": "Pushed",
+      "pr": "PR #{n}",
+      "onMain": "On main",
+      "conflict": "Conflict",
+      "fetchedAt": "Last fetched from origin at {time}"
+    },
     "rule": {
       "missing": "This project's AI-DLC memory has no story lifecycle rule for {delivery}.",
       "older": "This project's story lifecycle rule is an older version. Update it for {delivery}.",
