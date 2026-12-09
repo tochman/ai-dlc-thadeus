@@ -336,7 +336,10 @@ const CLAUDE_ACTIVITY = {
   Elicitation: () => ({ name: 'waiting', reason: 'elicitation' })
 };
 
-/** US-0214 FR1.1: one Claude Code activity hook payload. */
+/**
+ * US-0214 FR1.1: one Claude Code activity hook payload. US-0092 AC1: `harnessSessionId` is Claude Code's own session
+ * id, so the backfill can tell a hook journal (keyed by the app's channel id) from its transcript.
+ */
 function claudeActivity(body) {
   const p = parseJson(body);
   if (!isObject(p)) return { ok: false, reason: 'not JSON' };
@@ -344,7 +347,7 @@ function claudeActivity(body) {
   if (!read) return refuseActivity;
   const fields = read(p);
   if (fields.name === 'toolStart' && !fields.tool) return { ok: false, reason: 'no tool name' };
-  return activity({ ...fields, agentId: ident(p.agent_id), agentType: ident(p.agent_type) });
+  return activity({ ...fields, agentId: ident(p.agent_id), agentType: ident(p.agent_type), harnessSessionId: ident(p.session_id) });
 }
 
 /** opencode V2 activity events, by type; `final` for the text and reasoning streams comes from the type's last part. */

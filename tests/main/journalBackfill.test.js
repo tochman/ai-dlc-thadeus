@@ -7,6 +7,7 @@ import path from 'node:path';
 import {
   backfillSources,
   createBackfill,
+  journalKind,
   linesOfTranscript,
   listTranscripts,
   opencodeSource,
@@ -125,6 +126,25 @@ describe('skip and refresh (FR4.1, FR4.2, NFR3)', () => {
   it('never rebuilds a session the hooks journaled', () => {
     const journalFiles = new Map([['claude-a', { rebuilt: false, mtimeMs: 1 }]]);
     expect(planBackfill({ transcripts: [t('a')], journalFiles, index: new Map() })).toEqual([]);
+  });
+
+  it('US-0092 AC2: skips a transcript a hook journal under another key already names as its harnessSessionId', () => {
+    const journalFiles = new Map([
+      ['claude-chan-1', { rebuilt: false, mtimeMs: 1, harnessSessionId: 'a' }],
+      ['claude-b', { rebuilt: true, mtimeMs: 0, harnessSessionId: 'c' }]
+    ]);
+    expect(ids(planBackfill({ transcripts: [t('a'), t('c')], journalFiles, index: new Map() }))).toEqual(['c']);
+  });
+
+  it('US-0092 AC3: still rebuilds a transcript no hook journal names', () => {
+    const journalFiles = new Map([['claude-chan-1', { rebuilt: false, mtimeMs: 1, harnessSessionId: 'x' }]]);
+    expect(ids(planBackfill({ transcripts: [t('a')], journalFiles, index: new Map() }))).toEqual(['a']);
+  });
+
+  it("US-0092 AC2: journalKind reads a hook journal's harnessSessionId from its head", async () => {
+    const file = path.join(tmp, 'claude-chan-1.jsonl');
+    await fs.writeFile(file, '{"name":"stop"}\n{"name":"prompt","harnessSessionId":"cc-9"}\n');
+    expect(await journalKind(file)).toMatchObject({ rebuilt: false, harnessSessionId: 'cc-9' });
   });
 
   it('rebuilds a transcript with no journal yet', () => {

@@ -1,0 +1,10 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": ["US-0092-AC1", "US-0092-AC2", "US-0092-AC3", "US-0092-AC4"],
+  "coverage": [
+    { "id": "US-0092-AC1", "status": "OK", "target": "src/main/agentAdapters.js" },
+    { "id": "US-0092-AC2", "status": "OK", "target": "src/main/journalBackfill.js" },
+    { "id": "US-0092-AC3", "status": "OK", "target": "tests/main/journalBackfill.test.js" },
+    { "id": "US-0092-AC4", "status": "OK", "target": "tests/main/journalBackfill.test.js" }
+  ]
+}

@@ -13,8 +13,26 @@ export const JOURNAL_DIR = '.thadeus/journal';
 export const DEFAULT_RETENTION_DAYS = 90;
 const DAY_MS = 86400000;
 
-/** US-1501 FR1.1: the only fields a line may hold, besides `turn`, `command`, `git` and (US-1502 FR4.1) `shard`. */
-const FIELDS = ['sessionId', 'harness', 'atMs', 'name', 'tool', 'toolId', 'agentId', 'agentType', 'ref', 'reason', 'error', 'final', 'intentId'];
+/**
+ * US-1501 FR1.1: the only fields a line may hold, besides `turn`, `command`, `git` and (US-1502 FR4.1) `shard`.
+ * US-0092 AC1: `harnessSessionId` is the harness's own session id; the key stays the app's channel id.
+ */
+const FIELDS = [
+  'sessionId',
+  'harness',
+  'atMs',
+  'name',
+  'tool',
+  'toolId',
+  'agentId',
+  'agentType',
+  'ref',
+  'reason',
+  'error',
+  'final',
+  'intentId',
+  'harnessSessionId'
+];
 export const SESSION_ID = /^[\w.:@-]{1,128}$/; // US-1504: the backfill names its sessions by the same rule
 const HARNESS = /^[a-z][\w-]{0,31}$/;
 /** US-1501 FR2.1: the adapter hands over the first word only; anything else is dropped here too. */

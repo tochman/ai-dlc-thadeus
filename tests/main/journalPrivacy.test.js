@@ -12,6 +12,7 @@ const FIX = path.resolve(__dirname, '../fixtures/agent-events');
 const KINDS = ['question', 'permission', 'reply', 'activity', 'session', 'status', 'notify', 'answered', 'usage'];
 const ALLOWED = new Set(['sessionId', 'harness', 'atMs', 'name', 'tool', 'toolId', 'agentId', 'agentType', 'ref', 'reason', 'error', 'final', 'intentId']);
 ALLOWED.add('turn').add('command').add('git');
+ALLOWED.add('harnessSessionId'); // US-0092: Claude Code's own session id, an opaque id, not prose
 const SECRET = 'please refactor the billing module secretly';
 
 let root, listeners, store, journal, seq;
