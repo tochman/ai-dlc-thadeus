@@ -2524,6 +2524,7 @@
     "total": "Project total {usd}",
     "empty": "No session with free turns yet.",
     "loadFailed": "Could not read the sessions: {reason}",
+    "kind": { "planning": "Planning", "stories": "User stories" },
     "rebuilt": "Rebuilt",
     "rebuiltTitle": "Rebuilt from the coding tool's own history: the session ran outside the app or before free flight existed.",
     "rebuildError": "This session could not be rebuilt from its history; the last good one is shown: {reason}",

@@ -92,10 +92,11 @@ export async function recordReading(root, dirName, reading) {
 /**
  * US-1503 FR4.2: the last reading of every `.thadeus/tokens/*.json`, as `{total, free, byKey}`: the sum over all files,
  * the sum over the `free-*` ones, and each file's last reading by its key. No folder gives zeros; a bad file is skipped.
+ * US-0089 AC3: `stories` sums the `stories-*` ones (free sessions that wrote user stories), apart from `free`.
  */
 export async function tokenTotals(root) {
   const zero = () => Object.fromEntries(KINDS.map((k) => [k, 0]));
-  const out = { total: zero(), free: zero(), byKey: {} };
+  const out = { total: zero(), free: zero(), stories: zero(), byKey: {} };
   const names = await fs.readdir(path.join(root, TOKENS_DIR)).catch(() => []);
   for (const name of names.filter((n) => n.endsWith('.json'))) {
     const key = name.slice(0, -'.json'.length);
@@ -104,7 +105,8 @@ export async function tokenTotals(root) {
       .catch(() => null);
     if (!last) continue;
     out.byKey[key] = Object.fromEntries(KINDS.map((k) => [k, Number(last[k]) || 0]));
-    for (const sum of key.startsWith('free-') ? [out.total, out.free] : [out.total]) for (const k of KINDS) sum[k] += out.byKey[key][k];
+    const part = key.startsWith('free-') ? out.free : key.startsWith('stories-') ? out.stories : null;
+    for (const sum of part ? [out.total, part] : [out.total]) for (const k of KINDS) sum[k] += out.byKey[key][k];
   }
   return out;
 }

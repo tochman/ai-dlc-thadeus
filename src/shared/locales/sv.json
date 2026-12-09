@@ -2524,6 +2524,7 @@
     "total": "Projektets totalt {usd}",
     "empty": "Ingen session med fria turer än.",
     "loadFailed": "Kunde inte läsa sessionerna: {reason}",
+    "kind": { "planning": "Planering", "stories": "Berättelser" },
     "rebuilt": "Återskapad",
     "rebuiltTitle": "Återskapad ur kodverktygets egen historik: sessionen kördes utanför appen eller innan fri flygning fanns.",
     "rebuildError": "Sessionen kunde inte återskapas ur sin historik, den senaste fungerande visas: {reason}",

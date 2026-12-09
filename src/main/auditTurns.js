@@ -27,16 +27,22 @@ async function shardPaths(root, space) {
   return perIntent.flat();
 }
 
+// US-0089 AC1: each turn carries the `**Stage**` last seen earlier in its shard (HUMAN_TURN rows have none), else null.
 function turnsOf(text, intent) {
-  return parseAudit(text, intent)
-    .filter((e) => TURN_EVENTS.has(e.event) && e.fields.Session)
-    .map((e) => ({ session: e.fields.Session.trim(), atMs: Date.parse(e.timestamp ?? ''), intent }))
-    .filter((t) => Number.isFinite(t.atMs));
+  let stage = null;
+  const out = [];
+  for (const e of parseAudit(text, intent)) {
+    if (e.fields.Stage?.trim()) stage = e.fields.Stage.trim();
+    if (!TURN_EVENTS.has(e.event) || !e.fields.Session) continue;
+    const atMs = Date.parse(e.timestamp ?? '');
+    if (Number.isFinite(atMs)) out.push({ session: e.fields.Session.trim(), atMs, intent, stage });
+  }
+  return out;
 }
 
 /**
  * US-1508 FR1.1, FR1.2: a reader of audit turns, cached per shard file.
- * `read(root, space)` gives `{session, atMs, intent}[]`; it never throws (a missing or unreadable file gives no turns).
+ * `read(root, space)` gives `{session, atMs, intent, stage}[]`; it never throws (a missing or unreadable file gives no turns).
  * @param {{readFile?: typeof fs.readFile}} [deps]
  */
 export function createAuditTurns({ readFile = fs.readFile } = {}) {

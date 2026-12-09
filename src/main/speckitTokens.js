@@ -177,7 +177,7 @@ export function createSpeckitTokens({ userDataDir, projectsDir, ratesOf, now = D
   const queues = new Map(); // project root -> the last queued turn
 
   async function credit({ root, harness, sessionId, transcriptPath, usage, bucket: free }) {
-    if (typeof free === 'string' && (!/^free-[\w.-]+$/.test(free) || free.includes('..'))) throw new Error(`bad free bucket: ${free}`);
+    if (typeof free === 'string' && (!/^(free|stories)-[\w.-]+$/.test(free) || free.includes('..'))) throw new Error(`bad free bucket: ${free}`);
     const cursor = await readCursor(userDataDir, root);
     const key = harness === 'opencode' ? `opencode:${sessionId}` : `claude:${transcriptPath}`;
     const prev = cursor.sessions[key] ?? null;

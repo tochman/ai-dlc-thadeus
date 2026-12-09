@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { compactLine, lastTurnFree, listFreeSessions, readJournals, readTitles, writeTitle } from '../../src/main/freeSessions.js';
+import { compactLine, lastTurnBucket, lastTurnFree, listFreeSessions, readJournals, readTitles, writeTitle } from '../../src/main/freeSessions.js';
 import { classifyTurns } from '../../src/shared/turnKind.js';
 import { loadCost } from '../../src/main/projectService.js';
 import { createSpeckitTokens } from '../../src/main/speckitTokens.js';
@@ -134,6 +134,13 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
     expect(s.files).toEqual(['src/a.js', 'src/b.js']);
   });
 
+  it('US-0089 AC2, AC4: a session that wrote an epic file is stories; one without is listed as before with no sub', async () => {
+    await journal('claude-s1.jsonl', turn(1, { extra: [{ name: 'tool', tool: 'Edit', path: 'docs/features/epic-00-fixes.md' }] }));
+    await journal('claude-s2.jsonl', turn(1, { extra: [{ name: 'tool', tool: 'Read', path: 'docs/features/epic-00-fixes.md' }] }));
+    const sessions = await listFreeSessions(root, { exec: fakeExec().exec });
+    expect(Object.fromEntries(sessions.map((s) => [s.key, s.sub]))).toEqual({ 'claude-s1': 'stories', 'claude-s2': null });
+  });
+
   it('FR3.1: a commit made in the session matches its pull request; without pull data it has no link', async () => {
     await journal('claude-s1.jsonl', [...turn(1, { head: 'aaa' }), ...turn(2, { head: 'bbb' })]);
     const { exec } = fakeExec({ 'log --format=%H%x09%s aaa..bbb': 'c1\tfeat(US-1503): view\nc2\tchore: tidy\n' });
@@ -246,6 +253,21 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
     const free = (await listFreeSessions(root, { costs: byKey, exec: fakeExec().exec })).reduce((sum, s) => sum + s.cost, 0);
     expect(free + byKey['261204-x'].usd + byKey['speckit-001-login'].usd).toBe((await loadCost(root)).tokens.total.usd);
     expect((await loadCost(root)).tokens.free.usd).toBe(2);
+  });
+
+  it('US-0089 AC3: a stories session credits its own stories- bucket, which counts apart from the free sum', async () => {
+    const tokens = createSpeckitTokens({ userDataDir: path.join(root, 'user'), projectsDir: root, ratesOf: async () => ({}), now: () => 1 });
+    const usage = (cost) => ({ tokens: { input: cost * 10, output: 0 }, cost });
+    const on = (cost, bucket) => tokens.onTurn({ root, harness: 'opencode', sessionId: 'o1', usage: usage(cost), bucket });
+    await on(1, 'stories-opencode-o1');
+    await on(4, 'stories-opencode-o1'); // +3
+    await journal('opencode-o1.jsonl', turn(1, { extra: [{ name: 'tool', tool: 'Write', path: 'docs/features/epic-09-x.md' }] }));
+    const totals = await tokenTotals(root);
+    expect(totals.free.usd).toBe(0);
+    expect(totals.stories.usd).toBe(3);
+    expect(totals.total.usd).toBe(3);
+    const [s] = await listFreeSessions(root, { costs: totals.byKey, exec: fakeExec().exec });
+    expect(s).toMatchObject({ sub: 'stories', cost: 3 });
   });
 
   it('US-1507 NFR2: without a saved title the title is null (the view builds its own); a saved title wins', async () => {
@@ -508,6 +530,15 @@ describe('last turn (US-1503 FR4.1, US-0081 FR5)', () => {
     expect(await lastTurnFree(root, 'claude', 's1')).toBe(true);
     expect(await lastTurnFree(root, 'claude', 's2')).toBe(false);
     expect(await lastTurnFree(root, 'claude', 's2', { activeIntent: 'i' })).toBe(false);
+  });
+
+  it('US-0089 AC3: the turn end bucket is stories- for a session that wrote an epic file, free- for another, null when not free', async () => {
+    await journal('claude-s1.jsonl', turn(1, { extra: [{ name: 'tool', tool: 'Edit', path: 'docs/features/epic-00-fixes.md' }] }));
+    await journal('claude-s2.jsonl', turn(1));
+    await journal('claude-s3.jsonl', turn(1, { command: '/aidlc go' }));
+    expect(await lastTurnBucket(root, 'claude', 's1')).toBe('stories-claude-s1');
+    expect(await lastTurnBucket(root, 'claude', 's2')).toBe('free-claude-s2');
+    expect(await lastTurnBucket(root, 'claude', 's3')).toBeNull();
   });
 
   it('is false with no journal for the session, and for a bad key, without reading', async () => {

@@ -34,9 +34,20 @@ describe('createAuditTurns', () => {
     await write(shard('i-2'), [block('HOST_TURN', '2026-12-06T11:00:00.000Z', 's2')]);
     const got = await createAuditTurns().read(root, 'default');
     expect(got.sort((a, b) => a.atMs - b.atMs)).toEqual([
-      { session: 's1', atMs: Date.parse('2026-12-06T10:00:00.000Z'), intent: 'i-1' },
-      { session: 's2', atMs: Date.parse('2026-12-06T11:00:00.000Z'), intent: 'i-2' }
+      { session: 's1', atMs: Date.parse('2026-12-06T10:00:00.000Z'), intent: 'i-1', stage: null },
+      { session: 's2', atMs: Date.parse('2026-12-06T11:00:00.000Z'), intent: 'i-2', stage: null }
     ]);
+  });
+
+  it('US-0089 AC1: a turn carries the Stage last seen earlier in its shard; with none before it, null', async () => {
+    const staged = (event, timestamp, session, stage) => `${block(event, timestamp, session)}**Stage**: ${stage}\n`;
+    await write(shard('i-1'), [
+      block('HUMAN_TURN', '2026-12-06T10:00:00.000Z', 's1'),
+      staged('STAGE_STARTED', '2026-12-06T10:00:01.000Z', null, 'requirements-analysis'),
+      block('HUMAN_TURN', '2026-12-06T10:00:02.000Z', 's1')
+    ]);
+    const got = (await createAuditTurns().read(root, 'default')).sort((a, b) => a.atMs - b.atMs);
+    expect(got.map((t) => t.stage)).toEqual([null, 'requirements-analysis']);
   });
 
   it('FR1.2, NFR1: a second read with no change does not reread; a grown file is reread', async () => {
