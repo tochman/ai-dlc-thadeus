@@ -22,6 +22,7 @@ import {
   addContent,
   markCommitted,
   markConflict,
+  markPushed,
   markWaiting,
   readRecord,
   removeActions,
@@ -173,43 +174,88 @@ export async function applyAction(root, action, { featuresPath, tags = [], hashe
   return res.conflict ? res : { changed: files.length > 0, files };
 }
 
-// US-0059 FR1.1: per project, the doc texts the waiting actions off the target wrote in their worktree, each with the
-// hash of the file at the read ref when it was written (`text` null: deleted). The release list shows them over the ref
-// until that file moves on there (the push landed, or someone else changed it).
-// ponytail: in memory only; after a restart a waiting action shows again once its push lands. US-0610 replaces this.
-const previews = new Map();
-const previewsOf = (ctx) => previews.get(ctx.root) ?? previews.set(ctx.root, new Map()).get(ctx.root);
+// US-0610 FR1.2: an entry is open (shown over the base, until the base holds it) while pending, committed or pushed.
+const OPEN = ['pending', 'committed', 'pushed'];
+const openEntries = (record) => record.actions.filter((a) => OPEN.includes(a.state) && a.kind !== 'thadeus');
 
-/** US-0059 FR1.1: the waiting text of `file` while `refText` is still what it was written over, else `refText`. */
-export function previewText(ctx, file, refText) {
-  const p = previews.get(ctx.root)?.get(file);
-  if (!p) return refText;
-  if (p.base === hashOf(refText)) return p.text;
-  previews.get(ctx.root).delete(file);
-  return refText;
-}
+// US-0610 FR1.2, FR1.5: per project, the record layer last built: the key (base commit and open entries) it was built
+// for, and the doc files the open entries change on that base (text, or null: removed). The record is on disk, so the
+// layer is the same after a restart; this map only saves rebuilding it on every read.
+const layers = new Map();
 
-/** US-0059 FR1.2: `dir`'s entries on the ref with the waiting plan files added and the waiting deletes taken out. */
-export function previewList(ctx, dir, entries) {
-  const own = [...(previews.get(ctx.root) ?? [])].filter(([f]) => posix.dirname(f) === dir);
-  const gone = new Set(own.filter(([, p]) => p.text === null).map(([f]) => posix.basename(f)));
-  const added = own.filter(([f, p]) => p.text !== null && !entries.some((e) => e.name === posix.basename(f)));
-  return [...entries.filter((e) => !gone.has(e.name)), ...added.map(([f]) => ({ name: posix.basename(f), isDir: false }))];
-}
-
-/** US-0059 FR1.1: the still-valid waiting texts written into a fresh worktree, so a second action builds on the first. */
-async function replayPreviews(ctx, ref, wt) {
-  const own = previewsOf(ctx);
-  for (const [file, p] of own) {
-    if (p.base !== hashOf(await showAt(ctx, ref, file))) own.delete(file);
-    else if (p.text === null) await fs.rm(path.join(wt, file), { force: true });
-    else await writeDoc(wt, file, p.text);
+/** The feature docs on `ref`, by root-relative path: the overview and the Markdown files in the epic and plans folders. */
+async function docsAt(ctx, ref) {
+  const [overview, ...dirs] = docPaths(ctx.featuresPath);
+  const docs = new Map([[overview, await showAt(ctx, ref, overview)]]);
+  for (const dir of dirs) {
+    for (const e of await listAt(ctx, ref, dir))
+      if (!e.isDir && e.name.endsWith('.md')) docs.set(`${dir}/${e.name}`, await showAt(ctx, ref, `${dir}/${e.name}`));
   }
+  return docs;
 }
 
-async function keepPreviews(ctx, ref, wt, files) {
-  const own = previewsOf(ctx);
-  for (const file of files) own.set(file, { base: hashOf(await showAt(ctx, ref, file)), text: await readOrNull(wt, file) });
+/**
+ * US-0610 FR1.2: the files the open entries change on `ref`. The docs on `ref` are written to a scratch folder and every
+ * open entry is applied there, as the replay applies it (replayIn): a content entry made on another base, or an action
+ * that clashes, is left out. Built again only when the base commit or the open entries change.
+ * ponytail: one scratch folder per project and a git show per doc file per rebuild; read the docs with one `git archive` if
+ * that shows in perf:check.
+ */
+async function layerOf(ctx, ref) {
+  const open = openEntries(await readRecord(ctx.userData, ctx.root));
+  if (!open.length || !ref) return new Map();
+  const commit = (await git(ctx.root, ['rev-parse', '--verify', '--quiet', ref], ctx).catch(() => '')).trim();
+  const key = `${commit}\0${JSON.stringify(open)}`;
+  const known = () => (layers.get(ctx.root)?.key === key ? layers.get(ctx.root).files : null);
+  return (
+    known() ??
+    serial(`layer\0${ctx.root}`, async () => {
+      if (known()) return known();
+      const dir = path.join(ctx.userData, 'planning', `read-${createHash('sha1').update(String(ctx.root)).digest('hex').slice(0, 12)}`);
+      await fs.rm(dir, { recursive: true, force: true });
+      await fs.mkdir(dir, { recursive: true });
+      try {
+        const root = await openRoot(dir);
+        const base = await docsAt(ctx, ref);
+        for (const [file, text] of base) if (text !== null) await writeDoc(root, file, text);
+        await replayIn(root, ctx, open, await listReleaseTags(ctx.root, { exec: ctx.exec }));
+        const files = new Map();
+        for (const file of new Set([...base.keys(), ...(await docsIn(root, ctx.featuresPath))])) {
+          const now = await readOrNull(root, file);
+          if (now !== (base.get(file) ?? null)) files.set(file, now);
+        }
+        layers.set(ctx.root, { key, files });
+        return files;
+      } finally {
+        await fs.rm(dir, { recursive: true, force: true });
+      }
+    })
+  );
+}
+
+/** The Markdown files in the epic and plans folders of a scratch folder. */
+async function docsIn(root, featuresPath) {
+  const [, ...dirs] = docPaths(featuresPath);
+  const files = [];
+  for (const d of dirs) {
+    const names = await fs.readdir(path.join(root, d)).catch(() => []);
+    files.push(...names.filter((n) => n.endsWith('.md')).map((n) => `${d}/${n}`));
+  }
+  return files;
+}
+
+/** US-0610 FR1.2: `file` as the open record entries leave it on `ref` (null: removed), else `baseText`. */
+export async function recordText(ctx, ref, file, baseText) {
+  const layer = await layerOf(ctx, ref);
+  return layer.has(file) ? layer.get(file) : baseText;
+}
+
+/** US-0610 FR1.2: `dir`'s entries on `ref` with the files the open record entries add, and without those they remove. */
+export async function recordList(ctx, ref, dir, entries) {
+  const own = [...(await layerOf(ctx, ref))].filter(([f]) => posix.dirname(f) === dir);
+  const gone = new Set(own.filter(([, text]) => text === null).map(([f]) => posix.basename(f)));
+  const added = own.filter(([f, text]) => text !== null && !entries.some((e) => e.name === posix.basename(f)));
+  return [...entries.filter((e) => !gone.has(e.name)), ...added.map(([f]) => ({ name: posix.basename(f), isDir: false }))];
 }
 
 /** US-0608 FR4.1, FR5.2: a content entry written again where its file has a base it knows; another text is a conflict. */
@@ -559,13 +605,7 @@ export function planAction(ctx, { kind, storyIds = [], version = null }, hashes 
       const opts = { featuresPath: ctx.featuresPath, tags };
       res = inPlace
         ? await applyAction(ctx.root, action, { ...opts, hashes })
-        : await withWorktree(ctx, await planningSpec(ctx, place.target), async (wt) => {
-            const ref = await targetRef(ctx, place.target);
-            await replayPreviews(ctx, ref, wt);
-            const out = await applyAction(wt, action, opts);
-            if (out.files) await keepPreviews(ctx, ref, wt, out.files);
-            return out;
-          });
+        : await withWorktree(ctx, await planningSpec(ctx, place.target), (wt) => applyAction(wt, action, opts)); // US-0610 FR1.2: the views show it from the record
     } catch (err) {
       await removeActions(ctx.userData, ctx.root, [action.id]);
       throw err;
@@ -641,7 +681,8 @@ async function replayStep(ctx) {
   if (await inMerge(ctx.root, ctx)) return { reapplied: 0, error: { kind: 'merge' } }; // US-0056 FR1
   const tags = await listReleaseTags(ctx.root, { exec: ctx.exec });
   const record = await dropTagged(ctx, await readRecord(ctx.userData, ctx.root), tags);
-  const live = record.actions.filter((a) => a.state !== 'conflict' && a.kind !== 'thadeus'); // US-0609: thadeusSync commits those
+  // US-0609: thadeusSync commits `thadeus` entries; US-0610 FR2.1: a pushed one is on origin already.
+  const live = record.actions.filter((a) => !['conflict', 'pushed'].includes(a.state) && a.kind !== 'thadeus');
   const pending = live.filter((a) => a.state === 'pending');
   const quiet = pending.every((a) => Date.now() - Date.parse(a.at) >= windowOf(ctx));
   const place = await placeOf(ctx, record);
@@ -726,17 +767,20 @@ export function resolvePlanning(ctx, id, choice) {
 export async function waitingList(ctx) {
   const record = await readRecord(ctx.userData, ctx.root);
   const target = await targetOf(ctx, record).catch(() => MAIN);
-  const entries = record.actions.map((a) => ({
-    id: a.id,
-    kind: a.kind,
-    storyIds: a.storyIds,
-    version: a.version ?? null,
-    file: a.file ?? null,
-    state: a.state,
-    ...(a.state === 'conflict' ? { content: a.content } : {}),
-    ...(a.reason ? { reason: a.reason } : {}), // US-0055 FR1: why it could not be done again
-    ...(a.from ? { from: a.from } : {}) // US-0038 FR1.4: the app commit it was set aside from
-  }));
+  // US-0610 FR2.1: a pushed entry waits for nothing; its row shows it as pushed (loadPlanningFeatures' `sync`).
+  const entries = record.actions
+    .filter((a) => a.state !== 'pushed')
+    .map((a) => ({
+      id: a.id,
+      kind: a.kind,
+      storyIds: a.storyIds,
+      version: a.version ?? null,
+      file: a.file ?? null,
+      state: a.state,
+      ...(a.state === 'conflict' ? { content: a.content } : {}),
+      ...(a.reason ? { reason: a.reason } : {}), // US-0055 FR1: why it could not be done again
+      ...(a.from ? { from: a.from } : {}) // US-0038 FR1.4: the app commit it was set aside from
+    }));
   return { target: `origin/${target}`, entries };
 }
 
@@ -797,7 +841,7 @@ async function setAside(ctx, wt) {
     const empty = await gitOk(wt, ['diff', '--cached', '--quiet'], ctx);
     if (await gitOk(wt, ['-c', 'core.editor=true', 'rebase', empty ? '--skip' : '--continue'], ctx)) {
       const { actions } = await readRecord(ctx.userData, ctx.root);
-      const held = new Set(actions.filter((a) => a.kind === 'content' && a.state !== 'committed').map((a) => a.file));
+      const held = new Set(actions.filter((a) => a.kind === 'content' && ['pending', 'conflict'].includes(a.state)).map((a) => a.file));
       for (const e of aside) {
         if (held.has(e.file)) continue; // a later stop of the same file replaces this entry (addContent), so the newest text wins
         await addContent(ctx.userData, ctx.root, { ...e, baseHash: null, storyIds: [], by: 'watcher', state: 'conflict' });
@@ -861,44 +905,157 @@ export async function detectProtection(ctx) {
 export async function openPull(ctx, target, subjects) {
   if (!ctx.gh) return { prOffer: { branch: target } };
   const title = subjects.length === 1 ? subjects[0] : 'docs: release planning';
+  let pr;
   try {
-    await ctx
+    const created = await ctx
       .gh(['pr', 'create', '--base', MAIN, '--head', target, '--title', title, '--body', subjects.join('\n') || title], { cwd: ctx.root })
       .catch((err) => {
         if (!/already exists/i.test(reasonOf(err))) throw err;
+        return '';
       });
+    pr = await pullOf(ctx, target, created);
     await ctx.gh(['pr', 'merge', target, '--squash'], { cwd: ctx.root });
-    return { merged: true };
+    return { merged: true, ...(pr ? { pr } : {}) };
   } catch (err) {
-    return { prOffer: { branch: target, reason: reasonOf(err) } };
+    return { prOffer: { branch: target, reason: reasonOf(err) }, ...(pr ? { pr } : {}) };
   }
 }
 
-/** US-0607 FR1.2, US-0608 FR2.3: the committed entries, once their commits are on the target. */
-const dropCommitted = (ctx, record) =>
-  removeActions(
+/**
+ * US-0610 FR2.1: the pull request of `target`: the URL `gh pr create` printed, the number (and a missing URL) from
+ * `gh pr view`. A failed view is logged and leaves the pull request unset.
+ */
+async function pullOf(ctx, target, created) {
+  const printed = String(created ?? '').match(/https:\/\/\S+\/pull\/\d+/)?.[0];
+  try {
+    const view = JSON.parse(await ctx.gh(['pr', 'view', target, '--json', 'number,url'], { cwd: ctx.root }));
+    const url = printed ?? view.url;
+    return Number.isInteger(view.number) && typeof url === 'string' ? { number: view.number, url } : undefined;
+  } catch (err) {
+    console.warn('Planeringens pull request kunde inte läsas:', reasonOf(err));
+    return undefined;
+  }
+}
+
+// US-0610 FR4.1: per project, the entries dropHeld removed since the views last read them: their rows read "on main" once.
+// ponytail: in memory, lost on restart, which only costs one chip.
+const landed = new Map();
+const RANK = ['conflict', 'pending', 'committed', 'pushed', 'onMain']; // the first wins when a row has several entries
+const PLAN_NAME = /^(\d+\.\d+\.\d+)\.md$/;
+
+/**
+ * US-0610 FR4.1, FR5.1: each changed story and release with its sync state (`{state, id?, pr?}`): the open and conflicting
+ * record entries, and once the rows whose entries the base came to hold (`onMain`). A release action names its version, a
+ * content entry its stories and, for a plan file, its version.
+ */
+export async function syncOf(ctx) {
+  const { actions } = await readRecord(ctx.userData, ctx.root);
+  const sync = { stories: {}, releases: {} };
+  const put = (map, key, value) => {
+    if (key && (!map[key] || RANK.indexOf(value.state) < RANK.indexOf(map[key].state))) map[key] = value;
+  };
+  const rows = (a, value) => {
+    for (const id of a.storyIds ?? []) put(sync.stories, id, value);
+    const plan = a.kind === 'content' && posix.dirname(a.file) === plansDir(ctx.featuresPath) ? posix.basename(a.file).match(PLAN_NAME) : null;
+    put(sync.releases, a.kind === 'content' ? (plan ? `v${plan[1]}` : null) : a.version, value);
+  };
+  for (const a of landed.get(ctx.root) ?? []) rows(a, { state: 'onMain' });
+  landed.delete(ctx.root);
+  for (const a of actions) if (a.kind !== 'thadeus') rows(a, { state: a.state, id: a.id, ...(a.pr ? { pr: a.pr } : {}) });
+  return sync;
+}
+
+/**
+ * US-0610 FR1.2, FR2.2: removes every pending, committed or pushed entry the base (`origin/<target>`) already holds: a
+ * content entry whose text is the base's, and the open actions as one group when, applied in record order to a worktree
+ * of the base (the replay's apply), together they change nothing; otherwise none of them. Conflicts stay. Returns the
+ * removed entries.
+ */
+export async function dropHeld(ctx) {
+  const record = await readRecord(ctx.userData, ctx.root);
+  const base = await remoteBase(ctx, await targetOf(ctx, record).catch(() => MAIN));
+  const open = openEntries(record);
+  if (!base || !open.length) return [];
+  const held = [];
+  for (const a of open) if (a.kind === 'content' && (await showAt(ctx, base, a.file)) === a.content) held.push(a);
+  const actions = open.filter((a) => a.kind !== 'content');
+  if (actions.length) {
+    const tags = await listReleaseTags(ctx.root, { exec: ctx.exec });
+    await withWorktree(ctx, { base, detach: true }, async (wt) => {
+      for (const a of actions) {
+        const res = await applyAction(wt, a, { featuresPath: ctx.featuresPath, tags }).catch(() => ({ conflict: true })); // an unknown story: not held
+        if (res.conflict) return;
+      }
+      if (!(await git(wt, ['status', '--porcelain'], ctx)).trim()) held.push(...actions); // a set, then a take-out, lands together
+    });
+  }
+  if (held.length) {
+    await removeActions(
+      ctx.userData,
+      ctx.root,
+      held.map((a) => a.id)
+    );
+    landed.set(ctx.root, [...(landed.get(ctx.root) ?? []), ...held]); // FR4.1: "on main" until the next read
+  }
+  return held;
+}
+
+/** US-0610 FR2.1: the committed entries, once their commits are pushed; they stay until the base holds them (FR2.2). */
+const markPushedNow = (ctx, record, pr) =>
+  markPushed(
     ctx.userData,
     ctx.root,
-    record.actions.filter((a) => a.state === 'committed').map((a) => a.id)
+    record.actions.filter((a) => a.state === 'committed').map((a) => a.id),
+    pr
   );
+
+/**
+ * One `git fetch --quiet --prune origin` (30 s timeout), then dropHeld (US-0610 FR2.2: after every fetch). True when the
+ * read ref moved. A failed fetch throws.
+ */
+async function fetchOrigin(ctx, record) {
+  const readRef = await targetRef(ctx, await targetOf(ctx, record));
+  const commitOf = async () => (readRef ? (await git(ctx.root, ['rev-parse', '--verify', '--quiet', readRef], ctx).catch(() => '')).trim() : '');
+  const before = await commitOf();
+  await git(ctx.root, ['fetch', '--quiet', '--prune', 'origin'], ctx);
+  const moved = before !== (await commitOf());
+  await dropHeld(ctx);
+  return moved;
+}
+
+/**
+ * US-0610 FR3.2, FR3.3: the background fetch, whether or not anything waits to push: `fetchedAt` and whether the read
+ * ref moved; offline, without a remote or with a failing fetch no `fetchedAt`, so the views keep the last read.
+ * @returns {Promise<{fetchedAt: number, moved: boolean} | {noRemote: true} | {error: {kind: 'offline'|'fetch', reason?: string}}>}
+ */
+export function fetchCycle(ctx) {
+  return serial(ctx.root, async () => {
+    if (!(await originUrl(ctx.root, { exec: ctx.exec }))) return { noRemote: true };
+    if (!ctx.online()) return { error: { kind: 'offline' } };
+    try {
+      const moved = await fetchOrigin(ctx, await readRecord(ctx.userData, ctx.root));
+      return { fetchedAt: Date.now(), moved };
+    } catch (err) {
+      return { error: { kind: 'fetch', reason: reasonOf(err) } };
+    }
+  });
+}
 
 async function pushStep(ctx) {
   if (!(await originUrl(ctx.root, { exec: ctx.exec }))) return { noRemote: true }; // FR3.4: the commits stay local
   let record = await readRecord(ctx.userData, ctx.root);
   if (!(await sourcesOf(ctx, await targetOf(ctx, record))).length) {
-    await dropCommitted(ctx, record); // nothing is ahead of origin, so every committed change is there
+    await markPushedNow(ctx, record); // nothing is ahead of origin, so every committed change is there
+    await dropHeld(ctx); // US-0610 FR2.2
     return {};
   }
   if (!ctx.online()) return { error: { kind: 'offline' } };
-  const readRef = await targetRef(ctx, await targetOf(ctx, record));
-  const commitOf = async () => (readRef ? (await git(ctx.root, ['rev-parse', '--verify', '--quiet', readRef], ctx).catch(() => '')).trim() : '');
-  const before = await commitOf();
+  let moved;
   try {
-    await git(ctx.root, ['fetch', '--quiet', '--prune', 'origin'], ctx);
+    moved = (await fetchOrigin(ctx, record)) ? { moved: true } : {}; // US-0036 FR2.2: the views reload
   } catch (err) {
     return { error: { kind: 'push', reason: reasonOf(err) } };
   }
-  const moved = before !== (await commitOf()) ? { moved: true } : {}; // US-0036 FR2.2: the views reload
   if (record.protectedMain === undefined && ctx.gh) {
     const known = await detectProtection(ctx);
     if (known !== undefined) record = await setProtectedMain(ctx.userData, ctx.root, known);
@@ -912,9 +1069,10 @@ async function pushStep(ctx) {
   }
   if (out.error) return { error: out.error, ...moved };
   if (!out.pushed) return moved;
-  await dropCommitted(ctx, record);
   await gitOk(ctx.root, ['branch', '-D', BRANCH], ctx); // the next action starts again from origin
-  return target === MAIN ? { pushed: true, ...moved } : { pushed: true, ...moved, ...(await openPull(ctx, target, out.subjects)) };
+  const { pr, ...pull } = target === MAIN ? {} : await openPull(ctx, target, out.subjects);
+  await markPushedNow(ctx, record, pr);
+  return { pushed: true, ...moved, ...pull };
 }
 
 /**
@@ -933,9 +1091,10 @@ export function runCycle(ctx) {
     const re = await replayStep(ctx);
     const error = re.error ?? rec.error; // US-0056: a merge in progress, or a file with conflict markers, holds the push
     const out = error ? { error } : await pushStep(ctx);
-    // The record is read again, so `pending` counts what is left.
+    // The record is read again, so `pending` counts what is left to push (US-0610 FR2.1: not what is pushed).
     const { actions } = await readRecord(ctx.userData, ctx.root);
-    return { reapplied: re.reapplied, ...out, pending: actions.length, conflicts: actions.filter((a) => a.state === 'conflict').length };
+    const left = actions.filter((a) => a.state !== 'pushed');
+    return { reapplied: re.reapplied, ...out, pending: left.length, conflicts: left.filter((a) => a.state === 'conflict').length };
   });
 }
 

@@ -1,5 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { addAction, addContent, markCommitted, markPushed } from '../../src/main/planningRecord.js';
 import { promises as fs, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -173,5 +175,66 @@ describe('loadPlanningFeatures (US-0036 FR2.1, FR2.2, FR2.5)', { timeout: 20_000
 
   it('AC2.1.5: the result names where it reads from', async () => {
     expect((await loadPlanningFeatures(ctx)).source).toEqual({ inPlace: false, branch: 'fix/US-9001', ref: 'origin/main', remote: true });
+  });
+
+  // US-0610 FR1: base (origin/main), then every open record entry, then the branch's own story blocks.
+  const statuses = async (load = loadPlanningFeatures) => Object.fromEntries((await load(ctx)).epics[0].parsed.stories.map((s) => [s.id, s.statusText]));
+  const originEpic = () => git(ctx.root, 'show', `origin/main:${EPIC_FILE}`);
+  const sha = (text) => createHash('sha256').update(text, 'utf8').digest('hex');
+
+  it('US-0610 FR1.2: a waiting release action in the record shows on top of the base, with a new plan file', async () => {
+    await addAction(ctx.userData, ctx.root, { kind: 'setRelease', storyIds: ['US-9002'], version: 'v0.3.0' });
+    await addAction(ctx.userData, ctx.root, { kind: 'createRelease', storyIds: [], version: 'v0.4.0' });
+    expect(await statuses()).toEqual({ 'US-9001': 'In progress', 'US-9002': 'Planned, for v0.3.0' });
+    expect((await loadPlanningFeatures(ctx)).plans.map((p) => p.version)).toEqual(['v0.2.12', 'v0.2.13', 'v0.3.0', 'v0.4.0']);
+  });
+
+  it('US-0610 FR1.5: the record layer survives a restart (a fresh module load reads it from disk)', async () => {
+    await addAction(ctx.userData, ctx.root, { kind: 'setRelease', storyIds: ['US-9002'], version: 'v0.3.0' });
+    vi.resetModules();
+    const fresh = await import('../../src/main/features.js');
+    expect(await statuses(fresh.loadPlanningFeatures)).toMatchObject({ 'US-9002': 'Planned, for v0.3.0' });
+  });
+
+  it("US-0610 FR1.3: the branch's own story block wins over a record entry that changes it", async () => {
+    const theirs = originEpic()
+      .replace('**US-9001: Mine** 📋 Planned', '**US-9001: Mine** ✅ Done')
+      .replace('**US-9002: Other** 📋 Planned, for v0.2.13', '**US-9002: Other** 🚧 In progress');
+    await addContent(ctx.userData, ctx.root, { file: EPIC_FILE, baseHash: sha(originEpic()), content: theirs });
+    expect(await statuses()).toEqual({ 'US-9001': 'In progress', 'US-9002': 'In progress' });
+  });
+
+  it('US-0610 FR4.1: the result carries each changed story and release with its sync state', async () => {
+    const a = await addAction(ctx.userData, ctx.root, { kind: 'setRelease', storyIds: ['US-9002'], version: 'v0.3.0' });
+    const b = await addAction(ctx.userData, ctx.root, { kind: 'createRelease', storyIds: [], version: 'v0.4.0' });
+    await markPushed(ctx.userData, ctx.root, [b.id], { number: 7, url: 'https://github.com/o/r/pull/7' });
+    expect((await loadPlanningFeatures(ctx)).sync).toEqual({
+      stories: { 'US-9002': { state: 'pending', id: a.id } },
+      releases: { 'v0.3.0': { state: 'pending', id: a.id }, 'v0.4.0': { state: 'pushed', id: b.id, pr: { number: 7, url: 'https://github.com/o/r/pull/7' } } }
+    });
+  });
+
+  it('US-0610 FR4.1, FR5.1: a conflict flags its stories and its release file, and wins over a later state of the same row', async () => {
+    const a = await addAction(ctx.userData, ctx.root, { kind: 'setRelease', storyIds: ['US-9002'], version: 'v0.2.12' });
+    await markCommitted(ctx.userData, ctx.root, [a.id]);
+    const c = await addContent(ctx.userData, ctx.root, { file: EPIC_FILE, baseHash: null, content: 'x\n', storyIds: ['US-9002'], state: 'conflict' });
+    const p = await addContent(ctx.userData, ctx.root, { file: 'docs/releases/0.2.13.md', baseHash: null, content: 'y\n', state: 'conflict' });
+    const { sync } = await loadPlanningFeatures(ctx);
+    expect(sync.stories['US-9002']).toEqual({ state: 'conflict', id: c.id });
+    expect(sync.releases).toEqual({ 'v0.2.12': { state: 'committed', id: a.id }, 'v0.2.13': { state: 'conflict', id: p.id } });
+  });
+
+  it('US-0610 FR4.1: an empty record gives an empty sync map, on the target too', async () => {
+    expect((await loadPlanningFeatures(ctx)).sync).toEqual({ stories: {}, releases: {} });
+    git(ctx.root, 'checkout', '-q', '-f', 'main');
+    expect((await loadPlanningFeatures(ctx)).sync).toEqual({ stories: {}, releases: {} });
+  });
+
+  it('US-0610 FR1.2, FR5.1: a content entry made on another base, or a conflict, is not shown over the base', async () => {
+    const text = originEpic().replace('**US-9002: Other** 📋 Planned, for v0.2.13', '**US-9002: Other** ✅ Done');
+    await addContent(ctx.userData, ctx.root, { file: EPIC_FILE, baseHash: 'a'.repeat(64), content: text });
+    expect((await statuses())['US-9002']).toBe('Planned, for v0.2.13');
+    await addContent(ctx.userData, ctx.root, { file: EPIC_FILE, baseHash: sha(originEpic()), content: text, state: 'conflict' });
+    expect((await statuses())['US-9002']).toBe('Planned, for v0.2.13');
   });
 });

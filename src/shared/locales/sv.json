@@ -1229,6 +1229,16 @@
         "git": "Planeringssynken misslyckades: {reason}"
       }
     },
+    "sync": {
+      "legend": "Vad planeringens chips betyder",
+      "pending": "Sparad här",
+      "committed": "Committad",
+      "pushed": "Pushad",
+      "pr": "PR #{n}",
+      "onMain": "På main",
+      "conflict": "Konflikt",
+      "fetchedAt": "Senast hämtat från origin {time}"
+    },
     "rule": {
       "missing": "Projektets AI-DLC-minne har ingen livscykelregel för storys för {delivery}.",
       "older": "Projektets livscykelregel för storys är en äldre version. Uppdatera den för {delivery}.",

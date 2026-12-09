@@ -2,6 +2,10 @@
 // electron, node-pty and every service ipc.js wires mocked. Later steps extend the mocks, never the behaviour pinned here.
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../src/shared/i18n.js';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { recordFile } from '../../src/main/planningRecord.js';
 
 const m = vi.hoisted(() => {
   const handlers = new Map();
@@ -100,6 +104,7 @@ const m = vi.hoisted(() => {
       setStoryRelease: vi.fn(async () => ({ ok: true })),
       planAction: vi.fn(async () => ({ ok: true, inPlace: true })),
       runCycle: vi.fn(async () => ({ reapplied: 0, pending: 0, pushed: true })),
+      fetchCycle: vi.fn(async () => ({ error: { kind: 'offline' } })), // US-0610 FR3.2: the 5-minute fetch
       syncCycle: vi.fn(async () => ({ pending: 0 })), // US-0069: the app-file sync's cycle
       reapplyLost: vi.fn(async () => ({ reapplied: 0 })),
       // US-0608: the record's other ways in, and the waiting list.
@@ -403,6 +408,7 @@ vi.mock('../../src/main/planningSync.js', async (importOriginal) => ({
   planAction: m.svc.planAction,
   reapplyLost: m.svc.reapplyLost,
   runCycle: m.svc.runCycle,
+  fetchCycle: m.svc.fetchCycle,
   recordContent: m.svc.recordContent,
   recordTree: m.svc.recordTree,
   resolvePlanning: m.svc.resolvePlanning,
@@ -1478,6 +1484,85 @@ describe('files, shell and git', () => {
     head[0].onError(new Error('x')); // only the live label stops
   });
 
+  // US-0610 FR3.1, FR1.4: the planning record and the refs the views read from; a burst of changes is one reload.
+  const refsWatch = (root) => svc.watchOpenFiles.mock.calls.find(([o]) => o.files?.includes(`${root}/.git/FETCH_HEAD`))?.[0];
+
+  it('US-0610 FR3.1: watches the record, main, dash/planning, the docs branch, origin, packed-refs and FETCH_HEAD', async () => {
+    await openProject('/work/refs');
+    await flush();
+    const { files } = refsWatch('/work/refs');
+    expect(files).toEqual(
+      expect.arrayContaining([
+        recordFile('/nonexistent/thadeus-ipc-test', '/work/refs'),
+        '/work/refs/.git/refs/heads/main',
+        '/work/refs/.git/refs/heads/dash/planning',
+        '/work/refs/.git/refs/heads/docs/planning',
+        '/work/refs/.git/refs/remotes/origin',
+        '/work/refs/.git/packed-refs',
+        '/work/refs/.git/FETCH_HEAD'
+      ])
+    );
+  });
+
+  it('US-0610 FR3.1, FR1.4: a burst of ref or record changes sends features:changed once, 300 ms after the last', async () => {
+    const { projectId, sender } = await openProject('/work/refs2');
+    await flush();
+    const { onChange, onError } = refsWatch('/work/refs2');
+    vi.useFakeTimers();
+    try {
+      const sent = () => sender.send.mock.calls.filter(([ch]) => ch === 'features:changed').length;
+      const before = sent();
+      onChange('/work/refs2/.git/FETCH_HEAD');
+      onChange('/work/refs2/.git/refs/remotes/origin/main');
+      await vi.advanceTimersByTimeAsync(200);
+      onChange(recordFile('/nonexistent/thadeus-ipc-test', '/work/refs2'));
+      await vi.advanceTimersByTimeAsync(299);
+      expect(sent()).toBe(before);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(sent()).toBe(before + 1);
+      expect(sender.send).toHaveBeenCalledWith('features:changed', { projectId });
+    } finally {
+      vi.useRealTimers();
+    }
+    onError(new Error('x')); // logged; only the live reload stops
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('/work/refs2'), expect.any(Error));
+  });
+
+  it('US-0610 NFR4: a record write that leaves the planning entries as they were (a .thadeus entry) sends nothing', async () => {
+    const { sender } = await openProject('/work/refs3');
+    await flush();
+    const { onChange } = refsWatch('/work/refs3');
+    vi.useFakeTimers();
+    try {
+      const sent = () => sender.send.mock.calls.filter(([ch]) => ch === 'features:changed').length;
+      const before = sent();
+      onChange(recordFile('/nonexistent/thadeus-ipc-test', '/work/refs3'));
+      await vi.advanceTimersByTimeAsync(400);
+      expect(sent()).toBe(before);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('US-0610 FR1.4: a planning write to the record sends features:changed within 1 s', async () => {
+    const userData = await mkdtemp(path.join(tmpdir(), 'ipc-refs-'));
+    m.electron.app.getPath.mockReturnValue(userData);
+    try {
+      const { projectId, sender } = await openProject('/work/refs4');
+      await flush();
+      const { onChange } = refsWatch('/work/refs4');
+      const file = recordFile(userData, '/work/refs4');
+      const action = { id: 'a', kind: 'createRelease', storyIds: [], version: 'v9.0.0', at: new Date().toISOString(), state: 'pending' };
+      await mkdir(path.dirname(file), { recursive: true });
+      await writeFile(file, JSON.stringify({ actions: [action] }));
+      onChange(file);
+      await vi.waitFor(() => expect(sender.send).toHaveBeenCalledWith('features:changed', { projectId }), { timeout: 1000 });
+    } finally {
+      m.electron.app.getPath.mockReturnValue('/nonexistent/thadeus-ipc-test');
+      await rm(userData, { recursive: true, force: true });
+    }
+  });
+
   it('watches open editor files and sends file:changed with the relative path', async () => {
     const { projectId, sender } = await openProject('/work/edit');
     await call('file:watch', {}, projectId, ['a.md']);
@@ -1964,7 +2049,8 @@ describe('feature docs and project settings', () => {
       prOffer: null,
       error: null,
       target: 'origin/main',
-      entries: []
+      entries: [],
+      fetchedAt: null // US-0610 FR3.3: no background fetch yet
     });
     expect(sender.send).toHaveBeenCalledWith('features:changed', { projectId });
     expect(svc.reapplyLost).toHaveBeenCalledTimes(1);
@@ -1979,10 +2065,39 @@ describe('feature docs and project settings', () => {
       prOffer: null,
       error: { kind: 'offline' },
       target: 'origin/main',
-      entries: []
+      entries: [],
+      fetchedAt: null
     });
     // US-0608 FR7.1: Push now commits what waits at once, without the 30-second window.
     expect(svc.runCycle).toHaveBeenLastCalledWith(expect.objectContaining({ root: '/work/plan', windowMs: 0 }));
+  });
+
+  // US-0610 FR3.2, FR3.3: a background fetch per open project, at most once per 5 minutes, whether or not anything waits.
+  it('US-0610 FR3.2: a tick fetches each open project once per 5 minutes, and a moved ref reloads the views and sets fetchedAt', async () => {
+    const { projectId, sender } = await openProject('/work/fetch');
+    svc.fetchCycle.mockImplementation(async (ctx) => (ctx.root === '/work/fetch' ? { fetchedAt: 1234, moved: true } : { error: { kind: 'offline' } }));
+    sender.send.mockClear();
+    await ipc.planningTick();
+    expect(svc.fetchCycle).toHaveBeenCalledWith(expect.objectContaining({ root: '/work/fetch' }));
+    expect(sender.send).toHaveBeenCalledWith('features:changed', { projectId });
+    expect(sender.send).toHaveBeenCalledWith('features:planningChanged', { projectId, status: expect.objectContaining({ fetchedAt: 1234 }) });
+    expect(await call('features:planningStatus', {}, projectId, false)).toMatchObject({ fetchedAt: 1234 });
+    const calls = svc.fetchCycle.mock.calls.length;
+    await ipc.planningTick();
+    expect(svc.fetchCycle.mock.calls.length).toBe(calls); // not due again within 5 minutes
+    svc.fetchCycle.mockReset();
+    svc.fetchCycle.mockResolvedValue({ error: { kind: 'offline' } });
+  });
+
+  it('US-0610 FR3.3: offline, the fetch leaves fetchedAt as it was and sends no reload', async () => {
+    const { projectId, sender } = await openProject('/work/fetch-off');
+    sender.send.mockClear();
+    svc.runCycle.mockResolvedValue({ reapplied: 0, pending: 0 }); // the push cycle itself sends no reload
+    await ipc.planningTick();
+    svc.runCycle.mockResolvedValue({ reapplied: 0, pending: 0, pushed: true });
+    expect(svc.fetchCycle).toHaveBeenCalledWith(expect.objectContaining({ root: '/work/fetch-off' }));
+    expect(sender.send).not.toHaveBeenCalledWith('features:changed', { projectId });
+    expect(await call('features:planningStatus', {}, projectId, false)).toMatchObject({ fetchedAt: null });
   });
 
   // US-0069: Push now also runs the app-file sync at once, so `.thadeus/` files do not wait for idle or the interval.

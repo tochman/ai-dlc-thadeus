@@ -2,7 +2,8 @@
 // `<userData>/planning/`, outside the working tree, so a discarded checkout cannot lose an action. An action holds the
 // operation (kind, stories, version), not file text, so running it again is harmless. US-0608 FR2, FR5: every other
 // feature-doc change (an editor save, an agent's write) is a `content` entry: the file's new text and the hash it was
-// based on. An entry is `pending`, `committed` or, when its file or target moved on, `conflict`. US-0609 FR3: a changed
+// based on. An entry is `pending`, `committed` or, when its file or target moved on, `conflict`. US-0610 FR1.2: a
+// pushed entry is `pushed` (with its pull request when gh named one) until the base holds it. US-0609 FR3: a changed
 // app file (`.thadeus/`, a harness file) is a `thadeus` entry: only its path, committed by thadeusSync.js.
 import { createHash, randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
@@ -13,7 +14,8 @@ export const KINDS = ['setRelease', 'createRelease', 'deleteRelease'];
 const VERSION = /^v\d+\.\d+\.\d+$/;
 const STORY = /^US-\d{4}$/;
 const HASH = /^[0-9a-f]{64}$/;
-const STATES = ['pending', 'committed', 'conflict'];
+// US-0610 FR2.1: `pushed` stays until the base holds the change (FR2.2).
+const STATES = ['pending', 'committed', 'pushed', 'conflict'];
 const sha256 = (text) => createHash('sha256').update(text, 'utf8').digest('hex');
 
 /** US-0607 FR1.1: the record file of one project root. */
@@ -56,7 +58,11 @@ const validPlanning = (a) =>
       (a.from === undefined || typeof a.from === 'string')
     : KINDS.includes(a.kind) && (a.version === null || (typeof a.version === 'string' && VERSION.test(a.version))));
 
-const validAction = (a) => a && typeof a.id === 'string' && STATES.includes(a.state) && (a.kind === 'thadeus' ? validThadeus(a) : validPlanning(a));
+/** US-0610 FR2.1: a pull request is a positive number and an https URL, since the renderer links to it. */
+const validPr = (pr) => pr === undefined || (Number.isInteger(pr?.number) && pr.number > 0 && typeof pr.url === 'string' && pr.url.startsWith('https://'));
+
+const validAction = (a) =>
+  a && typeof a.id === 'string' && STATES.includes(a.state) && validPr(a.pr) && (a.kind === 'thadeus' ? validThadeus(a) : validPlanning(a));
 
 /** US-0607 FR1.1: the project's record; a missing or unreadable file is an empty one, and invalid actions are dropped. */
 export async function readRecord(userData, root) {
@@ -142,6 +148,13 @@ export const removeActions = (userData, root, ids) => update(userData, root, (r)
 /** US-0606 FR2.1: actions whose change is in a local commit. US-0055 FR1: a commit drops the reason it waited for. */
 export const markCommitted = (userData, root, ids) =>
   update(userData, root, (r) => ({ ...r, actions: r.actions.map((a) => (ids.includes(a.id) ? { ...a, state: 'committed', reason: undefined } : a)) })); // undefined is not written
+
+/** US-0610 FR2.1: actions whose commit is pushed, with the pull request (`{number, url}`) when one is open or offered. */
+export const markPushed = (userData, root, ids, pr) =>
+  update(userData, root, (r) => ({
+    ...r,
+    actions: r.actions.map((a) => (ids.includes(a.id) ? { ...a, state: 'pushed', pr: validPr(pr) ? pr : undefined } : a))
+  }));
 
 /** US-0055 FR1: changes that could not be done again wait, each with its reason (`reasons`: id → text). */
 export const markWaiting = (userData, root, ids, reasons) =>

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { listDir, readText } from './projectAccess.js';
 import { DEFAULT_FEATURES_PATH, isValidFeaturesPath, overlayOwn, parseEpic, parseOverview, storyIdsIn } from './parsers/features.js';
 import { isHeadingOnly } from './parsers/releases.js';
-import { listAt, ownStories, planningSource, previewList, previewText, showAt } from './planningSync.js';
+import { listAt, ownStories, planningSource, recordList, recordText, showAt, syncOf } from './planningSync.js';
 import { t } from '../shared/i18n.js';
 
 const posix = path.posix;
@@ -87,11 +87,12 @@ export async function loadPlanningFeatures(ctx) {
     console.warn('Planeringens källa kunde inte avgöras; vyerna läser utcheckningen:', err.message);
     return loadFeatures(ctx.root, ctx.featuresPath);
   }
-  if (source.inPlace || !source.ref) return { ...(await loadFeatures(ctx.root, ctx.featuresPath)), source };
+  const sync = await syncOf(ctx); // US-0610 FR4.1
+  if (source.inPlace || !source.ref) return { ...(await loadFeatures(ctx.root, ctx.featuresPath)), source, sync };
   const own = ownStories(ctx, source.branch ?? '');
   const plans = plansDir(ctx.featuresPath);
   const read = async (root, rel) => {
-    const target = previewText(ctx, rel, await showAt(ctx, source.ref, rel)); // US-0059 FR1: a waiting action shows at once
+    const target = await recordText(ctx, source.ref, rel, await showAt(ctx, source.ref, rel)); // US-0610 FR1.2: the record layer
     const disk = rel.startsWith(`${plans}/`)
       ? null
       : await readText(root, rel).catch((err) => {
@@ -101,8 +102,8 @@ export async function loadPlanningFeatures(ctx) {
     if (target === null && disk === null) throw missing(rel);
     return target === null ? disk : overlayOwn(target, disk, own);
   };
-  const list = async (_root, dir) => previewList(ctx, dir, await listAt(ctx, source.ref, dir));
-  return { ...(await loadFeatures(ctx.root, ctx.featuresPath, { read, list })), source };
+  const list = async (_root, dir) => recordList(ctx, source.ref, dir, await listAt(ctx, source.ref, dir));
+  return { ...(await loadFeatures(ctx.root, ctx.featuresPath, { read, list })), source, sync };
 }
 
 /** US-0605 FR2: the release plans folder beside the overview's own folder, e.g. docs/releases/. */

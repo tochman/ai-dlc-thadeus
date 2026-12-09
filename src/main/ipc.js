@@ -73,8 +73,19 @@ import { deliveryMetrics } from './parsers/delivery.js'; // US-1304
 import { clearBitbucket, hasBitbucket, loadBitbucket, saveBitbucket } from './credentials.js';
 import { collisions, loadMachines, loadOpenQuestions, matchPull, possibleCollisions, storyComments } from './teamActivity.js';
 import { readRuleStatus } from './releases.js';
-import { createScheduler, noteAppWrite, planAction, reapplyLost, recordContent, recordTree, resolvePlanning, runCycle, waitingList } from './planningSync.js';
-import { addThadeus } from './planningRecord.js';
+import {
+  createScheduler,
+  fetchCycle,
+  noteAppWrite,
+  planAction,
+  reapplyLost,
+  recordContent,
+  recordTree,
+  resolvePlanning,
+  runCycle,
+  waitingList
+} from './planningSync.js';
+import { addThadeus, readRecord, recordFile } from './planningRecord.js';
 import { syncCycle, watchThadeus } from './thadeusSync.js';
 import { storyIdsIn } from './parsers/features.js';
 import { runFixed } from './exec.js';
@@ -251,6 +262,9 @@ async function closeWatcher(p) {
   const h = p.headWatcher;
   const k = p.speckitWatcher;
   const th = p.thadeusWatcher;
+  const r = p.refsWatcher;
+  clearTimeout(p.refsTimer);
+  p.refsWatcher = null;
   p.thadeusWatcher = null;
   p.watcher = null;
   p.setupWatcher = null;
@@ -261,7 +275,18 @@ async function closeWatcher(p) {
   p.editorWatcher = null;
   p.headWatcher = null;
   // US-0506 u4 SCD31: the hooks watcher, previews and isCurrent keys go with the project.
-  await Promise.all([w?.close(), s?.close(), f?.close(), c?.close(), e?.close(), h?.close(), k?.close(), th?.close(), installer?.closeProject(p.id)]);
+  await Promise.all([
+    w?.close(),
+    s?.close(),
+    f?.close(),
+    c?.close(),
+    e?.close(),
+    h?.close(),
+    k?.close(),
+    th?.close(),
+    r?.close(),
+    installer?.closeProject(p.id)
+  ]);
 }
 
 /**
@@ -366,6 +391,46 @@ function watchGitHead(projectId) {
     });
   } catch (err) {
     console.error(`Bevakning av grenen kunde inte startas för ${p.root}:`, err); // only the live label stops
+  }
+}
+
+const REFS_DEBOUNCE_MS = 300;
+
+/**
+ * US-0610 FR3.1, FR1.4: the planning views read again when the record changes or a ref they read from moves: local
+ * `main`, `dash/planning`, the docs branch, origin's refs, `packed-refs` and `FETCH_HEAD`. A burst is one
+ * features:changed, 300 ms after its last change. A failure only stops this live reload.
+ * ponytail: the docs branch is read once, at open; a changed planning branch setting is watched from the next open.
+ */
+async function watchPlanningRefs(projectId) {
+  const p = project(projectId);
+  try {
+    const settings = await getProjectSettings(p.root);
+    const git = path.join(p.root, '.git');
+    const heads = ['main', 'dash/planning', settings.planningBranch ?? PLANNING_BRANCH_DEFAULT].map((b) => path.join(git, 'refs', 'heads', b));
+    const record = recordFile(app.getPath('userData'), p.root);
+    // NFR4: `.thadeus` entries share the record file; only a change of the planning entries reloads the views.
+    const planningOf = async () => JSON.stringify((await readRecord(app.getPath('userData'), p.root)).actions.filter((a) => a.kind !== 'thadeus'));
+    p.planningSeen = await planningOf();
+    if (!projects.has(projectId)) return;
+    p.refsWatcher = watchOpenFiles({
+      files: [record, ...heads, path.join(git, 'refs', 'remotes', 'origin'), path.join(git, 'packed-refs'), path.join(git, 'FETCH_HEAD')],
+      onChange: (file) => {
+        p.refsMoved ||= file !== record;
+        clearTimeout(p.refsTimer);
+        p.refsTimer = setTimeout(async () => {
+          const moved = p.refsMoved;
+          p.refsMoved = false;
+          if (moved) sendFeaturesChanged(projectId, p);
+          const seen = await planningOf().catch(() => null);
+          if (!moved && seen !== p.planningSeen) sendFeaturesChanged(projectId, p);
+          p.planningSeen = seen;
+        }, REFS_DEBOUNCE_MS);
+      },
+      onError: (err) => console.error(`Bevakning av planeringens refs misslyckades för ${p.root}:`, err)
+    });
+  } catch (err) {
+    console.error(`Bevakning av planeringens refs kunde inte startas för ${p.root}:`, err);
   }
 }
 
@@ -958,6 +1023,26 @@ const planning = createScheduler({
   intervalMs: () => (settingsNow().planningPushMinutes ?? PLANNING_PUSH_DEFAULT) * 60 * 1000
 });
 
+/**
+ * US-0610 FR3.2, FR3.3: one background fetch per open project every 5 minutes, whether or not anything waits to push,
+ * so a teammate's pushed change shows without a restart. Never "idle", so the interval alone sets the pace (NFR4).
+ * A moved read ref reloads the views; offline or failed keeps the last read and its `fetchedAt`.
+ */
+const FETCH_MS = 5 * 60 * 1000;
+const fetcher = createScheduler({
+  run: async (projectId) => {
+    const p = project(projectId);
+    if (planningOff(await getProjectSettings(p.root))) return {};
+    const res = await fetchCycle(await planningCtx(projectId));
+    if (res.fetchedAt) p.fetchedAt = res.fetchedAt;
+    if (res.moved) sendFeaturesChanged(projectId, p);
+    if (res.fetchedAt) await sendPlanningChanged(projectId, null); // the release list shows the new "last fetched"
+    return res;
+  },
+  idle: () => false,
+  intervalMs: () => FETCH_MS
+});
+
 // US-0609 FR3.1: the app's own files (`.thadeus/`, the harness hook files) get their own scheduler, with planning's
 // push interval and idle rule; the cycle shares planning's record and per-project chain.
 const thadeusCtx = async (projectId) => {
@@ -1010,7 +1095,8 @@ async function planningStatus(projectId, result = null) {
     prOffer: result?.prOffer ?? last.prOffer ?? null,
     error: result?.error ?? last.error ?? null,
     target,
-    entries
+    entries,
+    fetchedAt: project(projectId).fetchedAt ?? null // US-0610 FR3.3: when origin was last fetched
   };
 }
 
@@ -1286,6 +1372,7 @@ const handlers = {
     syncFeaturesWatch(projectId); // not awaited: opening a project never waits on the feature docs
     watchConfig(projectId);
     watchGitHead(projectId);
+    watchPlanningRefs(projectId); // US-0610 FR3.1: not awaited
     watchThadeusFiles(projectId); // US-0609 FR3.1
     // US-0506 u4 PD31: the hooks status is computed after the first render and pushed as agent-hooks:changed.
     agentWiring();
@@ -2185,12 +2272,17 @@ const handlers = {
   'app:openDocsUrl': async () => shell.openExternal(AIDLC_DOCS_URL)
 };
 
+/**
+ * US-0607 FR3.1, FR1.3: the first tick runs every open project (never run is due), which also applies lost actions.
+ * US-0610 FR3.2: the background fetch rides on the same tick. Exported for the tests.
+ */
+export const planningTick = () => {
+  const keys = [...projects.keys()];
+  return Promise.all([planning.tick(keys), thadeusSyncer.tick(keys), fetcher.tick(keys)]); // US-0609 FR3.1
+};
+
 export function registerIpc() {
-  // US-0607 FR3.1, FR1.3: the first tick runs every open project (never run is due), which also applies lost actions.
-  planningTimer = setInterval(() => {
-    planning.tick([...projects.keys()]);
-    thadeusSyncer.tick([...projects.keys()]); // US-0609 FR3.1
-  }, PLANNING_TICK_MS);
+  planningTimer = setInterval(planningTick, PLANNING_TICK_MS);
   planningTimer.unref?.();
   const { handlers: agentHandlers, listeners } = agentWiring();
   for (const [channel, listener] of Object.entries(listeners)) ipcMain.on(channel, listener); // timing only (OD1)

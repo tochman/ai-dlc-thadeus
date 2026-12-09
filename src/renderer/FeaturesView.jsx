@@ -235,16 +235,67 @@ function entryText(t, e) {
   return parts.join(' · ');
 }
 
+// US-0610 FR5.2: the conflict a flagged row asked to open. A PlanningSync already shown hears the event; one that mounts
+// after it (a story detail opened by the same click) reads `wantedEntry`.
+let wantedEntry = null;
+const OPEN_ENTRY = 'planning-open-entry';
+function openPlanningEntry(id) {
+  wantedEntry = id;
+  window.dispatchEvent(new CustomEvent(OPEN_ENTRY, { detail: id }));
+}
+
+const SYNC_STATES = ['pending', 'committed', 'pushed', 'onMain'];
+
+/**
+ * US-0610 FR4.1, FR5.1: one LCARS chip for a changed row: saved here, committed, pushed (the pull request's number,
+ * linked, when there is one), on main, or a conflict, which opens its panel in the planning block (`onConflict` first).
+ */
+function SyncChip({ sync, onConflict }) {
+  const { t } = useTranslation();
+  if (!sync || ![...SYNC_STATES, 'conflict'].includes(sync.state)) return null;
+  const className = `lcars-chip lcars-chip--sync-${sync.state}`;
+  if (sync.state === 'pushed' && sync.pr) {
+    return (
+      <a className={className} href={sync.pr.url} target="_blank" rel="noreferrer" data-testid="features-sync-chip">
+        {t('features.sync.pr', { n: sync.pr.number })}
+      </a>
+    );
+  }
+  if (sync.state === 'conflict') {
+    const open = () => {
+      onConflict?.();
+      openPlanningEntry(sync.id);
+    };
+    return (
+      <button type="button" className={className} onClick={open} data-testid="features-sync-chip">
+        {t('features.sync.conflict')}
+      </button>
+    );
+  }
+  return (
+    <span className={className} data-testid="features-sync-chip">
+      {t(`features.sync.${sync.state}`)}
+    </span>
+  );
+}
+
 /**
  * US-0608 FR5.3: a conflicting change names its file and offers Use mine, Keep theirs and Open both: the file in the
- * editor and the app's text read-only here.
+ * editor and the app's text read-only here. US-0610 FR5.2: `open` (its row's chip was clicked) shows the app's text and
+ * scrolls the panel into view.
  */
-function PlanningConflict({ entry, busy, onResolve }) {
+function PlanningConflict({ entry, busy, onResolve, open = false }) {
   const { t } = useTranslation();
   const editor = useEditor();
-  const [both, setBoth] = useState(false);
+  const [both, setBoth] = useState(open);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    setBoth(true);
+    ref.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [open]);
   return (
-    <>
+    <span ref={ref} className="planning-conflict" data-testid={`planning-conflict-${entry.id}`}>
       <span className="tag-warn" role="note">
         {t('features.planning.conflict', { file: entry.file })}
       </span>{' '}
@@ -271,6 +322,27 @@ function PlanningConflict({ entry, busy, onResolve }) {
         <pre className="code-block" aria-label={t('features.planning.mine')} data-testid="planning-mine">
           {entry.content}
         </pre>
+      )}
+    </span>
+  );
+}
+
+/** US-0610 FR4.2, FR3.3: the four chips explained, and when origin was last fetched. */
+function SyncLegend({ fetchedAt }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <p className="planning-sync-legend" aria-label={t('features.sync.legend')} data-testid="planning-sync-legend">
+        {SYNC_STATES.map((s) => (
+          <span key={s} className={`lcars-chip lcars-chip--sync-${s}`} data-testid="features-sync-legend-chip">
+            {t(`features.sync.${s}`)}
+          </span>
+        ))}
+      </p>
+      {fetchedAt && (
+        <p className="muted" data-testid="planning-fetched-at">
+          {t('features.sync.fetchedAt', { time: new Date(fetchedAt).toLocaleTimeString() })}
+        </p>
       )}
     </>
   );
@@ -300,6 +372,14 @@ function PlanningSync({ projectId, features, reapply = true }) {
     };
   }, [projectId, features]);
   useEffect(() => window.bridge.onPlanningChanged?.((msg) => msg?.projectId === projectId && msg.status && setStatus(msg.status)), [projectId]);
+  // US-0610 FR5.2: the conflict a flagged row opened, asked for before this block mounted or while it is shown.
+  const [openEntryId, setOpenEntryId] = useState(() => wantedEntry);
+  useEffect(() => {
+    wantedEntry = null;
+    const hear = (e) => setOpenEntryId(e.detail);
+    window.addEventListener(OPEN_ENTRY, hear);
+    return () => window.removeEventListener(OPEN_ENTRY, hear);
+  }, []);
 
   async function run(call) {
     setBusy(true);
@@ -315,10 +395,13 @@ function PlanningSync({ projectId, features, reapply = true }) {
   const resolve = (id, choice) => run(() => window.bridge.resolvePlanning(projectId, id, choice));
 
   const entries = status?.entries ?? [];
-  if (!status || !(status.pending > 0 || entries.length > 0 || status.reapplied > 0 || status.prOffer || status.error)) return null;
+  // US-0610 FR4.2: rows with a chip (a pushed or on-main row waits for nothing) show the block too, for its legend.
+  const chips = Object.keys(features?.sync?.stories ?? {}).length + Object.keys(features?.sync?.releases ?? {}).length > 0;
+  if (!status || !(status.pending > 0 || entries.length > 0 || status.reapplied > 0 || status.prOffer || status.error || chips)) return null;
   return (
     <div className="features-release features-planning" data-testid="planning-sync">
       <SectionHeading as="h3" title={t('features.planning.title')} />
+      <SyncLegend fetchedAt={status.fetchedAt} />
       {status.pending > 0 && <p data-testid="planning-pending">{t('features.planning.pending', { n: status.pending })}</p>}
       {entries.length > 0 && (
         <>
@@ -330,7 +413,7 @@ function PlanningSync({ projectId, features, reapply = true }) {
           <ul className="features-release-stories" aria-label={t('features.planning.title')}>
             {entries.map((e) => (
               <li key={e.id} data-testid="planning-entry">
-                {entryText(t, e)} {e.state === 'conflict' && <PlanningConflict entry={e} busy={busy} onResolve={resolve} />}
+                {entryText(t, e)} {e.state === 'conflict' && <PlanningConflict entry={e} busy={busy} onResolve={resolve} open={openEntryId === e.id} />}
               </li>
             ))}
           </ul>
@@ -430,7 +513,7 @@ function ReleasesView({ projectId, space, features, onOpenStory, locked, lockedW
         {releases.length === 0 ? (
           <p className="muted">{t('features.releases.empty')}</p>
         ) : (
-          <ReleaseRows {...{ releases, unassigned, locked, setStory, write, projectId, onOpenStory, costs, shares, delivery }} />
+          <ReleaseRows {...{ releases, unassigned, locked, setStory, write, projectId, onOpenStory, costs, shares, delivery, sync: features.sync }} />
         )}
       </ListDrawer>
     </aside>
@@ -476,8 +559,11 @@ function ReleaseQuality({ delivery, version }) {
   );
 }
 
-/** US-0603 FR3, US-0605: the release rows, square blocks whose strip carries the state (planned live, released done). */
-function ReleaseRows({ releases, unassigned, locked, setStory, write, projectId, onOpenStory, costs, shares, delivery }) {
+/**
+ * US-0603 FR3, US-0605: the release rows, square blocks whose strip carries the state (planned live, released done).
+ * US-0610 FR4.1: a changed release and a changed story each carry their sync chip.
+ */
+function ReleaseRows({ releases, unassigned, locked, setStory, write, projectId, onOpenStory, costs, shares, delivery, sync }) {
   const { t } = useTranslation();
   const bridge = window.bridge;
   return (
@@ -489,6 +575,7 @@ function ReleaseRows({ releases, unassigned, locked, setStory, write, projectId,
             <span className={r.released ? 'tag tag-done' : 'tag'}>
               {!r.released ? t('features.releases.planned') : r.date ? t('features.releases.releasedOn', { date: r.date }) : t('features.releases.released')}
             </span>
+            <SyncChip sync={sync?.releases?.[r.version]} />
             <CostBadge figure={costs?.releases[r.version]} />
             {shares?.releases[r.version]?.share != null && (
               <span className="tag" data-testid="features-view-release-ai-share">
@@ -507,6 +594,7 @@ function ReleaseRows({ releases, unassigned, locked, setStory, write, projectId,
                     {story.id}: {story.title}
                   </button>{' '}
                   <StatusBadge status={story.status} text={story.statusText} focusable />
+                  <SyncChip sync={sync?.stories?.[story.id]} />
                   {stale && <StaleFlag version={r.version} />}
                   {!r.released && (
                     <Pill
@@ -722,6 +810,8 @@ function EpicDetail({ projectId, epic, links, storyId, setStoryId, onOpenIntent,
                       {links[s.id] && <span>{t('features.intentCount', { n: links[s.id].length })}</span>}
                     </span>
                   </button>
+                  {/* US-0610 FR4.1, FR5.2: beside the row button, not in it; a conflict opens the story, where its panel is. */}
+                  <SyncChip sync={features?.sync?.stories?.[s.id]} onConflict={() => setStoryId(s.id)} />
                   {open && (
                     <div className="features-story-reveal">
                       <StoryDetail

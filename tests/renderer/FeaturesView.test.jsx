@@ -551,6 +551,97 @@ describe('FeaturesView: planning sync (US-0607 FR4)', () => {
   });
 });
 
+// US-0610 FR4, FR5: one LCARS chip per changed row, a legend and the last fetch in the planning block, conflicts linked.
+describe('FeaturesView: sync state per row (US-0610 FR4, FR5)', () => {
+  const NONE = { pending: 0, reapplied: 0, noRemote: false, prOffer: null, error: null, target: 'origin/main', entries: [] };
+  const CONFLICT = { id: 'c1', kind: 'content', storyIds: ['US-0603'], version: null, file: 'docs/features/e6.md', state: 'conflict', content: '# mine\n' };
+  const PR = { number: 42, url: 'https://github.com/o/r/pull/42' };
+  const docs = (sync) => ({ ...releaseDocs(undefined, PLANS), sync });
+  const releases = (sync) => render(<FeaturesView projectId="p1" features={docs(sync)} delivery="releases" tab="releases" />);
+  const chipsIn = (version) => inRelease(version).queryAllByTestId('features-sync-chip');
+  afterEach(() => window.bridge.getPlanningStatus.mockResolvedValue({ ...NONE }));
+
+  it('FR4.1: a release row and a story row with a sync state show one chip each, with a modifier per state', async () => {
+    releases({ stories: { 'US-0603': { state: 'committed', id: 'a' } }, releases: { 'v0.2.7': { state: 'pending', id: 'b' } } });
+    const [rel] = chipsIn('v0.2.7');
+    expect(chipsIn('v0.2.7')).toHaveLength(1);
+    expect(rel.className).toBe('lcars-chip lcars-chip--sync-pending');
+    expect(rel.textContent).toBe(t('features.sync.pending'));
+    expect(chipsIn('v0.2.5').map((c) => [c.className, c.textContent])).toEqual([['lcars-chip lcars-chip--sync-committed', t('features.sync.committed')]]);
+    expect(chipsIn('v0.2.8')).toEqual([]);
+  });
+
+  it('FR4.1: the pushed chip shows the pull request number and links to it; without one it says pushed; on main has its own chip', () => {
+    releases({
+      stories: { 'US-0603': { state: 'pushed', id: 'a', pr: PR } },
+      releases: { 'v0.2.7': { state: 'pushed', id: 'b' }, 'v0.2.8': { state: 'onMain' } }
+    });
+    const [pushed] = chipsIn('v0.2.5');
+    expect(pushed.tagName).toBe('A');
+    expect(pushed.getAttribute('href')).toBe(PR.url);
+    expect(pushed.textContent).toBe(t('features.sync.pr', { n: 42 }));
+    expect(chipsIn('v0.2.7')[0].textContent).toBe(t('features.sync.pushed'));
+    expect(chipsIn('v0.2.8')[0].className).toBe('lcars-chip lcars-chip--sync-onMain');
+  });
+
+  it('FR4.1: an epic story row shows its chip beside the row', () => {
+    render(<FeaturesView projectId="p1" features={docs({ stories: { 'US-0604': { state: 'pending', id: 'a' } }, releases: {} })} delivery="releases" />);
+    const row = screen
+      .getAllByTestId('features-view-story')
+      .find((el) => el.textContent.startsWith('US-0604'))
+      .closest('li');
+    expect(
+      within(row)
+        .getAllByTestId('features-sync-chip')
+        .map((c) => c.textContent)
+    ).toEqual([t('features.sync.pending')]);
+  });
+
+  it('FR4.2, FR3.3: the planning block carries a four-chip legend and when origin was last fetched', async () => {
+    const at = new Date(2026, 11, 9, 14, 5).getTime();
+    window.bridge.getPlanningStatus.mockResolvedValue({ ...NONE, fetchedAt: at });
+    releases({ stories: { 'US-0603': { state: 'pushed', id: 'a' } }, releases: {} });
+    const legend = await screen.findByTestId('planning-sync-legend');
+    expect(
+      within(legend)
+        .getAllByTestId('features-sync-legend-chip')
+        .map((c) => c.textContent)
+    ).toEqual(['pending', 'committed', 'pushed', 'onMain'].map((s) => t(`features.sync.${s}`)));
+    expect(screen.getByTestId('planning-fetched-at').textContent).toBe(t('features.sync.fetchedAt', { time: new Date(at).toLocaleTimeString() }));
+  });
+
+  it('FR5.1, FR5.2: a flagged row chip opens and scrolls to that entry conflict panel, with both versions', async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    window.bridge.getPlanningStatus.mockResolvedValue({ ...NONE, pending: 1, entries: [CONFLICT] });
+    releases({ stories: { 'US-0603': { state: 'conflict', id: 'c1' } }, releases: {} });
+    const panel = await screen.findByTestId('planning-conflict-c1');
+    expect(within(panel).queryByTestId('planning-mine')).toBeNull();
+    const [chip] = chipsIn('v0.2.5');
+    expect(chip.textContent).toBe(t('features.sync.conflict'));
+    fireEvent.click(chip);
+    expect((await within(panel).findByTestId('planning-mine')).textContent).toBe('# mine\n');
+    expect(scrollIntoView).toHaveBeenCalled();
+  });
+
+  it('FR5.2: a flagged story in the epic view opens its story, where the conflict panel is open', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    window.bridge.getPlanningStatus.mockResolvedValue({ ...NONE, pending: 1, entries: [CONFLICT] });
+    render(
+      <EditorCtx.Provider value={{ open: vi.fn() }}>
+        <FeaturesView projectId="p1" features={docs({ stories: { 'US-0603': { state: 'conflict', id: 'c1' } }, releases: {} })} delivery="releases" />
+      </EditorCtx.Provider>
+    );
+    const row = screen
+      .getAllByTestId('features-view-story')
+      .find((el) => el.textContent.startsWith('US-0603'))
+      .closest('li');
+    fireEvent.click(within(row).getByTestId('features-sync-chip'));
+    const panel = await screen.findByTestId('planning-conflict-c1');
+    expect(within(panel).getByTestId('planning-mine').textContent).toBe('# mine\n');
+  });
+});
+
 // US-0608: the shared lock, the waiting list with its target and stories, live updates and the conflict choices.
 describe('FeaturesView: every planning change is kept (US-0608)', () => {
   const NONE = { pending: 0, reapplied: 0, noRemote: false, prOffer: null, error: null, target: 'origin/main', entries: [] };
