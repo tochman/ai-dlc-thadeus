@@ -7,7 +7,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { writeAtomic } from './fileWrite.js';
 import { JOURNAL_DIR } from './journal.js';
-import { commitsBetween } from './git.js';
+import { changedFiles as committedFiles, commitsBetween } from './git.js';
 import { matchPull } from './teamActivity.js';
 import { classifyTurns } from '../shared/turnKind.js';
 import { shortPrompt } from '../shared/agentText.js';
@@ -345,7 +345,8 @@ function turnListOf(lines, readings) {
  * and carries `rebuilt: true`; `error` is its last failed rebuild from `errors` (`{[key]: message}`), else null.
  * US-1509 FR4.3, FR4.4, FR6.4: `changedFiles` the written paths only (`files` stays for compatibility), `turnList` per
  * turn (turnListOf) with its costs from `readingsOf(bucket)` (the `free-<key>` token log; none gives no turn costs),
- * and `firstPrompt` the first turn's prompt or command, else null.
+ * and `firstPrompt` the first turn's prompt or command, else null. US-0093 AC1: `files` and `changedFiles` also carry
+ * the files the session's commits changed, after the written paths, each path once.
  */
 /**
  * US-0430 FR5.2 (Step 1: one `git log` per session on every reload, 76% of main's time in Free flight): the commits
@@ -356,14 +357,30 @@ const COMMITS = new Map();
 const COMMITS_CAP = 2000;
 const GIT_POOL = 8; // US-0430 FR5.3: git processes at once on a first load
 const HASH = /^[0-9a-f]{7,64}$/i;
+/**
+ * US-0093 AC1: a range's commits and the repository-relative files they changed (`git diff --name-only from...to`),
+ * so a file a shell command changed and the session committed is listed. No commits asks no diff; a failing diff gives
+ * no files, so the list stays as the written paths make it.
+ */
+async function askRange(root, from, to, exec) {
+  const commits = await commitsBetween(root, from, to, { exec });
+  if (!commits.length) return { commits, files: [] };
+  const files = await committedFiles(root, to, from, { exec }).catch((err) => {
+    console.info(`[free flight] no committed files for ${from}..${to}: ${err.message}`);
+    return [];
+  });
+  return { commits, files };
+}
+
 async function cachedCommits(root, from, to, exec) {
-  if (!HASH.test(from ?? '') || !HASH.test(to ?? '')) return commitsBetween(root, from, to, { exec });
+  if (!HASH.test(from ?? '') || !HASH.test(to ?? '')) return askRange(root, from, to, exec);
   const key = `${root}\0${from}..${to}`;
   if (!COMMITS.has(key)) {
-    // an empty answer may be a failed git (commitsBetween logs it and gives []), so it is asked again next time
-    const asked = commitsBetween(root, from, to, { exec }).then((list) => {
-      if (!list.length) COMMITS.delete(key);
-      return list;
+    // an empty answer may be a failed git (commitsBetween logs it and gives []), so it is asked again next time.
+    // ponytail: a failed diff beside found commits stays cached as no files until the range drops out past COMMITS_CAP.
+    const asked = askRange(root, from, to, exec).then((range) => {
+      if (!range.commits.length) COMMITS.delete(key);
+      return range;
     });
     COMMITS.set(key, asked);
     if (COMMITS.size > COMMITS_CAP) COMMITS.delete(COMMITS.keys().next().value);
@@ -392,7 +409,7 @@ export async function listFreeSessions(
   await Promise.all(Array.from({ length: Math.min(GIT_POOL, free.length) }, worker));
   const out = [];
   for (const [i, { key, harness, sessionId, lines, files, changedFiles, branch, startMs, rebuilt, turns }] of free.entries()) {
-    const commits = ranges[i].map((c) => ({
+    const commits = ranges[i].commits.map((c) => ({
       ...c,
       pull: matchPull(pulls, c.subject.match(/US-\d+/gi) ?? [])
     }));
@@ -411,8 +428,8 @@ export async function listFreeSessions(
       startMs,
       branch,
       turns,
-      files: [...files],
-      changedFiles: [...changedFiles],
+      files: [...new Set([...files, ...ranges[i].files])], // US-0093 AC1: written paths first, then committed ones
+      changedFiles: [...new Set([...changedFiles, ...ranges[i].files])],
       turnList,
       firstPrompt: turnList.find((x) => x.prompt)?.prompt ?? null,
       commits,

@@ -147,22 +147,60 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
     expect(bare.commits.map((c) => c.pull)).toEqual([null, null]);
   });
 
+  it('US-0093 AC1: lists the files the session commits changed, also without any written path', async () => {
+    await journal('claude-s1.jsonl', [...turn(1, { head: 'aaa' }), ...turn(2, { head: 'bbb' })]);
+    const { exec } = fakeExec({ 'log --format=%H%x09%s aaa..bbb': 'c1\tdocs: readme\n', 'diff --name-only aaa...bbb': 'README.md\n' });
+    const [s] = await listFreeSessions(root, { exec });
+    expect(s.changedFiles).toEqual(['README.md']);
+    expect(s.files).toEqual(['README.md']);
+  });
+
+  it('US-0093 AC1: a file both edited and committed is listed once', async () => {
+    await journal('claude-s1.jsonl', [
+      ...turn(1, { head: 'aaa', extra: [{ name: 'toolStart', tool: 'Edit', path: 'src/a.js' }] }),
+      ...turn(2, { head: 'bbb' })
+    ]);
+    const { exec } = fakeExec({ 'log --format=%H%x09%s aaa..bbb': 'c1\tfeat: a\n', 'diff --name-only aaa...bbb': 'src/a.js\nREADME.md\n' });
+    const [s] = await listFreeSessions(root, { exec });
+    expect(s.changedFiles).toEqual(['src/a.js', 'README.md']);
+    expect(s.files).toEqual(['src/a.js', 'README.md']);
+  });
+
+  it('US-0093 AC2: without commits, or when git diff fails, the written files stay as they are', async () => {
+    await journal('claude-s1.jsonl', turn(1, { head: 'aaa', extra: [{ name: 'toolStart', tool: 'Write', path: 'src/w.js' }] }));
+    await journal('claude-s2.jsonl', [
+      ...turn(1, { head: 'aaa', extra: [{ name: 'toolStart', tool: 'Edit', path: 'src/e.js' }] }),
+      ...turn(2, { head: 'bbb' })
+    ]);
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    const { exec, calls } = fakeExec({ 'log --format=%H%x09%s aaa..bbb': 'c1\tfeat: e\n' }); // no diff answer: git fails
+    const [s1, s2] = await listFreeSessions(root, { exec });
+    expect(s1.changedFiles).toEqual(['src/w.js']);
+    expect(s2.changedFiles).toEqual(['src/e.js']);
+    expect(s2.files).toEqual(['src/e.js']);
+    expect(calls.filter((c) => c.startsWith('diff'))).toEqual(['diff --name-only aaa...bbb']);
+  });
+
   it('US-0430 FR5.2: runs git log for a commit range once; a reload asks git only for a session whose range changed', async () => {
     await journal('claude-s1.jsonl', [...turn(1, { head: 'a1b2c3d' }), ...turn(2, { head: 'e4f5a6b' })]);
     await journal('claude-s2.jsonl', [...turn(1, { head: 'e4f5a6b' }), ...turn(2, { head: 'c7d8e9f' })]);
     const { exec, calls } = fakeExec({
       'log --format=%H%x09%s a1b2c3d..e4f5a6b': 'c1\tfeat: one\n',
       'log --format=%H%x09%s e4f5a6b..c7d8e9f': 'c2\tfeat: two\n',
-      'log --format=%H%x09%s e4f5a6b..f0f1f2f': 'c3\tfeat: three\n'
+      'log --format=%H%x09%s e4f5a6b..f0f1f2f': 'c3\tfeat: three\n',
+      'diff --name-only a1b2c3d...e4f5a6b': 'a.js\n',
+      'diff --name-only e4f5a6b...c7d8e9f': 'b.js\n',
+      'diff --name-only e4f5a6b...f0f1f2f': 'c.js\n'
     });
     const first = await listFreeSessions(root, { exec });
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(4); // US-0093: a log and a diff per range
     const again = await listFreeSessions(root, { exec });
-    expect(calls).toHaveLength(2); // nothing changed: no git
+    expect(calls).toHaveLength(4); // nothing changed: no git
     expect(again.map((s) => s.commits)).toEqual(first.map((s) => s.commits));
+    expect(again.map((s) => s.changedFiles)).toEqual([['a.js'], ['b.js']]);
     await journal('claude-s2.jsonl', [...turn(1, { head: 'e4f5a6b' }), ...turn(2, { head: 'f0f1f2f' })]); // s2 went on
     const later = await listFreeSessions(root, { exec });
-    expect(calls).toHaveLength(3);
+    expect(calls).toHaveLength(6);
     expect(later.find((s) => s.key === 'claude-s2').commits.map((c) => c.hash)).toEqual(['c3']);
   });
 
