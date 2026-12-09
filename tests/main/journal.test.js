@@ -42,6 +42,13 @@ describe('fields (FR1)', () => {
     expect(await lines()).toEqual([{ sessionId: 's1', harness: 'claude', atMs: 1000, name: 'toolStart', tool: 'Bash', toolId: 't1' }]);
   });
 
+  it("US-0092 AC1: keeps harnessSessionId, Claude Code's own session id", async () => {
+    make();
+    journal.record(ev('prompt', { harnessSessionId: 'cc-42' }));
+    await journal.flushAll();
+    expect((await lines())[0].harnessSessionId).toBe('cc-42');
+  });
+
   it('US-1503 FR2, FR2.1: keeps a project-relative path and drops an absolute one or one with ..', async () => {
     make();
     journal.record(ev('toolStart', { tool: 'Write', toolId: 't1', path: 'src/a.js' }));

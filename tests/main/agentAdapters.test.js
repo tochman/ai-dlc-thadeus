@@ -289,9 +289,13 @@ describe('activity (US-0214)', () => {
     ];
     for (const [payload, activity] of cases) {
       const out = act('claude', { ...base, ...payload });
-      expect(out).toEqual({ ok: true, kind: 'activity', activity });
+      expect(out).toEqual({ ok: true, kind: 'activity', activity: { ...activity, harnessSessionId: 'cc-1' } });
       expect(JSON.stringify(out)).not.toContain('SECRET');
     }
+  });
+
+  it("US-0092 AC1: claude: an event carries Claude Code's own session id as harnessSessionId", () => {
+    expect(act('claude', { hook_event_name: 'UserPromptSubmit', session_id: 'cc-42' }).activity).toEqual({ name: 'prompt', harnessSessionId: 'cc-42' });
   });
 
   it('claude: a tool event inside a subagent names its agent; an error object gives its type, a free text gives unknown', () => {
@@ -352,7 +356,7 @@ describe('activity (US-0214)', () => {
 // US-0030 FR2.1, FR4.1, FR4.2, FR1.1, NFR1: the two bounded texts (a tool call's description, an agent's task) and the
 // agent id on a permission. Relaxes US-0214 NFR2 on purpose: these two texts, cleaned and cut, and nothing else.
 describe('bounded agent text (US-0030)', () => {
-  const act = (payload) => adapters.claude.parse('activity', Buffer.from(JSON.stringify({ session_id: 'cc-1', cwd: '/Users/dev/proj', ...payload })));
+  const act = (payload) => adapters.claude.parse('activity', Buffer.from(JSON.stringify({ cwd: '/Users/dev/proj', ...payload })));
   const pre = (tool, input) => act({ hook_event_name: 'PreToolUse', tool_name: tool, tool_use_id: 'tu1', tool_input: input }).activity;
 
   it('a tool call with a description gives it as detail; the command itself never passes (FR4.1)', () => {
