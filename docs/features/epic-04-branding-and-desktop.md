@@ -8,7 +8,7 @@
 
 **Stories:** US-0401, US-0402, US-0403, US-0404, US-0405, US-0406, US-0407, US-0408, US-0409, US-0410, US-0411, US-0412, US-0413, US-0414, US-0415, US-0416, US-0417, US-0418, US-0419, US-0420, US-0421, US-0422, US-0423, US-0424, US-0425, US-0426, US-0427, US-0428, US-0429, US-0430
 
-**Status (2026-12-09):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. ✅ US-0421 and US-0422 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0423 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0424 released in v0.3.40. ✅ US-0425 released in v0.3.41. Each story names its release. ✅ US-0426 released in v0.4.2. ✅ US-0427 released in v0.4.3. ✅ US-0428 released in v0.4.4. ✅ US-0429 released in v0.4.4. ✅ US-0430 done, for v0.4.5.
+**Status (2026-12-09):** ✅ US-0401–US-0411 released (v0.1.1–v0.2.5). ✅ US-0412 released in v0.3.1. ✅ US-0413 released in v0.2.7. ✅ US-0414 released in v0.2.8. ✅ US-0415 released in v0.2.13. ✅ US-0416 released in v0.2.14. ✅ US-0417 released in v0.2.14. ✅ US-0418 released in v0.3.3. ✅ US-0419 released in v0.3.31. ✅ US-0420 released in v0.3.32. ✅ US-0421 and US-0422 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0423 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0424 released in v0.3.40. ✅ US-0425 released in v0.3.41. Each story names its release. ✅ US-0426 released in v0.4.2. ✅ US-0427 released in v0.4.3. ✅ US-0428 released in v0.4.4. ✅ US-0429 released in v0.4.4. ✅ US-0430 released in v0.4.5.
 
 ---
 
@@ -631,7 +631,7 @@
 - **Dependencies:** US-0428, US-0079
 - **Outcome (2026-12-08):** Profile in `docs/perf/profile-2026-12.md`, budgets in `docs/perf/budgets.json` (measured + 20%), `npm run perf:check` locally and a steady memory/CPU check blocking in CI. Fixes: macOS project watcher on one `fs.watch` (churn main CPU 1.08% → 0.42%), audit text out of the main heap (32 MB → 4.5 MB), Bridge animations paused while hidden (hidden idle CPU 6.8% → 0.63%, look unchanged). The bolt cache gave no measurable frame gain. Criteria one and three stay open: Free flight was not profiled on its own (by the person's decision, its profile follows the Free flight rework in the next release), and some top costs are not fixed yet (Astrometrics garbage collection and `drawImage`, Bridge's visible animations, the Cost view switch at 74 ms, 4,430 handles in the app's other chokidar watchers).
 
-**US-0430: The perf costs left after US-0429 are fixed, and Free flight is profiled after its rework** ✅ Done, for v0.4.5
+**US-0430: The perf costs left after US-0429 are fixed, and Free flight is profiled after its rework** ✅ Released in v0.4.5
 - As a **developer who keeps THADEUS open all day next to my agents**, in order to **have the whole app within its budgets, not only the parts fixed so far**, I would like **the top costs US-0429 found but did not fix to be fixed at their cause, and Free flight profiled once its rework is done**.
 - **Epic:** EPIC-04
 - **Priority:** High
