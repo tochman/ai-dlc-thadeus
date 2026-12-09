@@ -10,6 +10,10 @@ T.H.A.D.E.U.S. is a desktop bridge console for [AI-DLC](https://github.com/awsla
 
 **[Download the latest release →](https://github.com/tochman/ai-dlc-thadeus/releases/latest)** · [All releases](https://github.com/tochman/ai-dlc-thadeus/releases)
 
+[![Watch the T.H.A.D.E.U.S. video on YouTube](https://img.youtube.com/vi/S7j9ZTPYVm0/maxresdefault.jpg)](https://www.youtube.com/watch?v=S7j9ZTPYVm0)
+
+**[▶ Watch the video on YouTube](https://www.youtube.com/watch?v=S7j9ZTPYVm0)**
+
 ## Why I built this
 
 I'm an agile practitioner. Long before AI came along I worked in epics and user stories, so when I started using AI in my development work I simply kept doing that. It still felt ad hoc, though. The sheer speed of AI coding agents lets you make massive progress, but it takes a good amount of self-discipline to keep that progress pointed in the right direction.
@@ -46,16 +50,27 @@ That isn't AI's fault. An AI coding agent is an incredibly capable tool, and lik
 - **Units and artifacts:** how Construction is split into units and batches, and every document a stage produced, read inside the app.
 - **Fold the list away** (intents, epics, releases, files) to give a wide view, like the unit graph, the whole window.
 - **Activity:** an intent's agents at work and its tokens over time, by stage, agent or model.
+- **Astrometrics:** every working agent in the project, and every file it reads, writes and deletes, live on one tilted LCARS ring, with the harness behind each action.
+- **Waterfall:** stages, units and agents on one time axis, with waiting time and cost. A **live unit graph** shows node states, agents and cost as Construction runs.
+- **Timeline lenses** (Compact, Timeline and Full) and **bridge replay**: scrub through an intent's history and watch it play back.
+
+**See agent work outside the framework (Free flight)**
+- **A journal of every agent session** in every project, each turn marked as AI-DLC, Spec Kit or free, so no framework work counts as free.
+- **The Free flight view:** free sessions with their files, commits and cost, rebuilt from the agents' own transcripts. It also opens plain folders with no framework.
 
 **Talk to the agents without living in the terminal**
-- **Agent terminal:** Claude Code, opencode, Codex or Kiro, chosen per project, plus a shell. Claude Code and opencode can run side by side. The app finds the agent tools even when your login shell is slow to start.
+- **Agent terminal:** Claude Code, opencode, Codex or Kiro, chosen per project, or any harness with a custom command, plus a shell. Claude Code and opencode can run side by side. Start an intent in one harness, park it, and pick it up in another.
+- **Signed in and healthy:** see whether each tool is signed in and sign in from the app; the start screen runs a health check with install commands for what is missing.
 - **Questions as dialogs:** when AI-DLC or the coding tool asks something, or wants permission, you answer in a pop-up, with a system notification.
 - **Agent progress:** plain progress lines per running agent ("6 of 27 steps done").
 
 **Steer AI-DLC from the console**
 - **Resume** an intent where it stopped with one click, and **park** it; resuming a parked intent unparks it.
+- **Go back here:** resume from an earlier stage with a new instruction. **Fix this:** hand a NOT-READY finding or a logged error straight to the agent.
+- **Change the plan** of an intent that has started, and **archive** intents and Spec Kit features you are done with.
+- **Visual plan designer:** drag and drop custom plans for AI-DLC and Spec Kit, or compose one from a sentence.
 - **Set up AI-DLC** in a folder, for any of its harnesses, with a preview before anything changes, and update the framework later.
-- **Configuration:** see and change a project's AI-DLC settings, make your own plans (Configuration → AI-DLC → Plans), and pick a model and effort per agent.
+- **Configuration:** see and change a project's AI-DLC settings and pick a model and effort per agent.
 - **Editor:** edit project files, docs and code in the app.
 
 **Or use Spec Kit instead**
@@ -68,6 +83,7 @@ That isn't AI's fault. An AI coding agent is an incredibly capable tool, and lik
 
 **Know what it costs, and spend less**
 - **Cost** per intent, stage, agent and model, live while a workflow runs, with token charts. These are estimates at API prices, not invoices; recorded tokens can be repriced with a current price table.
+- **Insights:** rework cost (what went on work that was thrown away), savings hints, cost per story, epic and release, quality signals next to cost, the AI share of delivered code, and large files the agents read again and again.
 - **Spend less:** a cost rule pack on top of AI-DLC, a prompt to compact or start fresh when the context grows (it asks AI-DLC to park at its next safe point, then clears and resumes), and a stronger model profile only for the intents that need it.
 
 ### For your team
@@ -76,10 +92,11 @@ That isn't AI's fault. An AI coding agent is an incredibly capable tool, and lik
 - **Feature docs:** the app offers `docs/FEATURES.md` and epic files at setup and shows your epics and user stories with their status. Every agent keeps them current through a rule in AI-DLC's memory.
 - **Release planning:** plan stories into releases, or ship continuously. Planning changes are committed on their own branch, pushed when there is time and never lost. A story branch still shows `main`'s releases. The app's own files and hook settings stay in sync with `main`.
 - **Pull requests and reviews:** a panel for GitHub, GitLab and Bitbucket shows who works on what and warns when a branch is behind `main` or overlaps another open pull request. Each intent's **Review** tab leads with what needs you (questions, NOT-READY findings, change requests, open threads), then the pull request's review threads.
-- **Velocity:** metrics per intent, story and project, from the records AI-DLC already keeps.
+- **Velocity and delivery metrics:** per intent, story and project, plus lead time, release frequency, failure rate and recovery time, from AI-DLC's records and git. Insights can be split per person and per machine.
 
 ### Everywhere
 
+- **Fast and light:** views load when first opened, nothing runs while nothing happens, and memory, startup time and idle CPU are measured against a baseline.
 - **In-app updates** from the public GitHub releases, on macOS and Linux, in one update dialog (**Settings → Tools → Check for updates**).
 - **An LCARS interface** with one set of rules: nested and diagonal frames, quiet colour, readouts that never look like controls, and a short entrance animation that respects reduced motion.
 - **English and Swedish:** the interface language follows the operating system, or you choose it in Settings.
@@ -129,9 +146,9 @@ Open projects are restored on the next start. **Full screen:** `Ctrl+Cmd+F` on m
 
 Plans can change; [docs/FEATURES.md](docs/FEATURES.md) and [docs/releases/](docs/releases/) always have the current state.
 
-- **v0.3.1, steer the work, and a livelier console:** change the plan of an intent that has started; archive intents and Spec Kit features you are done with; see whether your tools are signed in and sign in from the app; a start-screen health check; motion in every view and on the pipeline cards.
-- **v0.3.2, what the work cost and what it delivered:** rework cost, hints on where to save, cost per story, epic and release, delivery metrics (lead time, release frequency, failure rate, recovery time), quality next to cost, and any harness in the agent terminal.
-- **v0.3.3, shape the plan, and insights for a team:** a visual plan designer, the AI's share of delivered code, and insights per person and machine.
+- **v0.4.6, Free flight, complete:** the waterfall, graph and replay for free sessions, promoting a free session to an intent or a feature, and marking planning sessions.
+- **v0.5.0 to v0.5.2, worktrees:** run agents in parallel without collisions, in every framework and harness. First see and prevent (a worktree inventory, drift and overlap warnings), then prepare each new worktree from a recipe, then worktrees for free flight and Spec Kit with help merging and cleaning up.
+- **v1.0.0, a proven interface:** every control enabled at the right time and explained when it is not, no dead ends, keyboard and screen reader access, and tested with real users.
 - **Later:** add your own language with a translation file.
 
 ## Development
