@@ -40,7 +40,7 @@ import { opencodeActivityEvents } from './opencodeActivity.js';
 import { getConfiguredModels } from './models.js';
 import { loadRates } from './modelRates.js';
 import { readReadings, readingOf, recordReading, tokenTotals } from './tokenReadings.js';
-import { lastTurnFree, listFreeSessions, readTitles, writeTitle } from './freeSessions.js'; // US-1503
+import { lastTurnBucket, listFreeSessions, readTitles, writeTitle } from './freeSessions.js'; // US-1503
 import { createAuditTurns } from './auditTurns.js'; // US-1508 FR1.1
 import { createSpeckitTokens } from './speckitTokens.js';
 import { USAGE_DIR, localClone, snapshotOf, writeSnapshot } from './usageSnapshot.js';
@@ -703,8 +703,9 @@ function agentWiring() {
     try {
       // US-1508 FR4.1: the turn end classifies with the same context as the list, audit turns included.
       await journalOf(p.root)?.flushAll();
-      const free = await lastTurnFree(p.root, note.harness, note.sessionId, { ...(await turnContext(p)), indexDir: path.join(userData, 'free-flight') }); // US-0081 FR3.2
-      const bucket = free ? `free-${note.harness}-${note.sessionId}` : p.framework === 'speckit' ? undefined : null;
+      // US-0081 FR3.2; US-0089 AC3: a free session that wrote user stories credits `stories-<harness>-<sessionId>`.
+      const free = await lastTurnBucket(p.root, note.harness, note.sessionId, { ...(await turnContext(p)), indexDir: path.join(userData, 'free-flight') });
+      const bucket = free ?? (p.framework === 'speckit' ? undefined : null);
       // A null bucket only moves the transcript cursor, so a later free turn is not credited with this turn's tokens.
       await speckitTokens.onTurn({ root: p.root, harness: note.harness, sessionId: note.sessionId, transcriptPath, usage, bucket });
     } catch (err) {

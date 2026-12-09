@@ -15,6 +15,14 @@ import { shortPrompt } from '../shared/agentText.js';
 const TITLES_FILE = '.thadeus/sessions.json';
 const KEY = /^[a-z]+-[\w.-]+$/;
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+// US-0089 AC2: a free session that wrote an epic file creates user stories.
+const EPIC_FILE = /^docs\/features\/epic-[^/]*\.md$/;
+const subOfWritten = (written) => ((written ?? []).some((p) => EPIC_FILE.test(p)) ? 'stories' : null);
+/** US-1503 FR4.1, US-0089 AC3: a session's dollars over its `free-` and `stories-` buckets, or null when it has neither. */
+function costOf(costs, key) {
+  const usd = ['free', 'stories'].map((b) => costs[`${b}-${key}`]?.usd).filter((v) => v != null);
+  return usd.length ? usd.reduce((a, b) => a + b, 0) : null;
+}
 
 // US-0081 FR1, FR4.1, NFR2: per project root, per journal file `{ino, mtimeMs, size, summary}`, where `size` is the byte
 // offset after the last complete line read and `summary` the session summary (see addLine). It lives until the app quits.
@@ -294,9 +302,18 @@ export async function writeTitle(root, key, title) {
  * the index is loaded after a restart. It never writes the index (loop-back 1): only the list saves it, so a turn end
  * does no more file work than the read. No journal for the session gives false.
  */
-export async function lastTurnFree(root, harness, sessionId, { auditTurns, activeIntent, activeFeature, indexDir } = {}) {
-  const name = `${harness}-${sessionId}.jsonl`;
-  if (!KEY.test(name.slice(0, -'.jsonl'.length)) || name.includes('..')) return false;
+export async function lastTurnFree(root, harness, sessionId, context = {}) {
+  return (await lastTurnBucket(root, harness, sessionId, context)) !== null;
+}
+
+/**
+ * US-0089 AC3: the token bucket a turn end credits: `stories-<harness>-<sessionId>` when the last turn is free and the
+ * session wrote an epic file, `free-<harness>-<sessionId>` when it is free otherwise, else null (lastTurnFree's rules).
+ */
+export async function lastTurnBucket(root, harness, sessionId, { auditTurns, activeIntent, activeFeature, indexDir } = {}) {
+  const key = `${harness}-${sessionId}`;
+  const name = `${key}.jsonl`;
+  if (!KEY.test(key) || name.includes('..')) return null;
   const cache = await cacheOf(root, indexDir);
   const prev = cache.get(name);
   let entry;
@@ -305,10 +322,12 @@ export async function lastTurnFree(root, harness, sessionId, { auditTurns, activ
   } catch (err) {
     if (err.code !== 'ENOENT') console.warn(`[free flight] ${name} unreadable: ${err.message}`);
     cache.delete(name);
-    return false;
+    return null;
   }
   cache.set(name, entry);
-  return classifyTurns(summaryLines(entry.summary), { sessionId, auditTurns, activeIntent, activeFeature }).at(-1)?.kind === 'free'; // US-1508 FR4.1
+  const free = classifyTurns(summaryLines(entry.summary), { sessionId, auditTurns, activeIntent, activeFeature }).at(-1)?.kind === 'free'; // US-1508 FR4.1
+  if (!free) return null;
+  return `${subOfWritten(entry.summary.changed) ?? 'free'}-${key}`;
 }
 
 /**
@@ -413,8 +432,10 @@ export async function listFreeSessions(
       ...c,
       pull: matchPull(pulls, c.subject.match(/US-\d+/gi) ?? [])
     }));
+    const sub = subOfWritten(changedFiles); // US-0089 AC2
+    // ponytail: turn costs read the session's current bucket only, so turns before its first epic write show no cost.
     const readings = readingsOf
-      ? await Promise.resolve(readingsOf(`free-${key}`)).catch((err) => {
+      ? await Promise.resolve(readingsOf(`${sub ?? 'free'}-${key}`)).catch((err) => {
           console.warn(`[free flight] no turn costs for ${key}: ${err.message}`);
           return [];
         })
@@ -428,12 +449,13 @@ export async function listFreeSessions(
       startMs,
       branch,
       turns,
+      sub,
       files: [...new Set([...files, ...ranges[i].files])], // US-0093 AC1: written paths first, then committed ones
       changedFiles: [...new Set([...changedFiles, ...ranges[i].files])],
       turnList,
       firstPrompt: turnList.find((x) => x.prompt)?.prompt ?? null,
       commits,
-      cost: costs[`free-${key}`]?.usd ?? null,
+      cost: costOf(costs, key), // US-0089 AC3: a stories session's turns before its epic write stayed in free-
       rebuilt,
       error: errors[key] ?? null
     });

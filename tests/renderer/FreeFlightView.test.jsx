@@ -119,6 +119,19 @@ describe('rebuilt sessions (US-1504 FR6.2, FR5.2, FR7.2, FR2.2)', () => {
     expect(hoverTip(badges[1])).toContain(t('freeFlight.rebuiltTitle')); // the detail's chip explains it; the row keeps the row tooltip
   });
 
+  it('US-0089 AC3, AC5: a stories session shows its kind mark and stays out of the total; a plain one has no mark', async () => {
+    setup({
+      sessions: [
+        { ...SESSION, sub: 'stories' },
+        { ...LATER, cost: 0.25 }
+      ]
+    });
+    await screen.findAllByTestId('free-flight-open');
+    expect(within(rows()[1]).getByTestId('free-flight-kind').textContent).toBe(t('freeFlight.kind.stories'));
+    expect(within(rows()[0]).queryByTestId('free-flight-kind')).toBeNull();
+    expect(screen.getByTestId('free-flight-total').textContent).toContain('$0.25');
+  });
+
   it('shows the error of a session whose rebuild failed', async () => {
     setup({ sessions: [{ ...SESSION, rebuilt: true, error: 'line 2 is not JSON' }] });
     expect((await screen.findByTestId('free-flight-rebuild-error')).textContent).toBe(t('freeFlight.rebuildError', { reason: 'line 2 is not JSON' }));

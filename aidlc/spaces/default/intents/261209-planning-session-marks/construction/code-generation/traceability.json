@@ -1,0 +1,45 @@
+{
+  "story": "US-0089",
+  "criteria": {
+    "AC1": {
+      "files": ["src/main/auditTurns.js", "src/shared/turnKind.js"],
+      "tests": [
+        "tests/main/auditTurns.test.js > US-0089 AC1: a turn carries the Stage last seen earlier in its shard; with none before it, null",
+        "tests/main/turnKind.test.js > US-0089 sub marks > AC1, AC2: an audit turn in a planning stage is planning, in user-stories stories, in a build stage none"
+      ]
+    },
+    "AC2": {
+      "files": ["src/shared/turnKind.js", "src/main/freeSessions.js"],
+      "tests": [
+        "tests/main/turnKind.test.js > US-0089 sub marks > AC1, AC2: an audit turn in a planning stage is planning, in user-stories stories, in a build stage none",
+        "tests/main/freeSessions.test.js > US-0089 AC2, AC4: a session that wrote an epic file is stories; one without is listed as before with no sub"
+      ]
+    },
+    "AC3": {
+      "files": ["src/main/freeSessions.js", "src/main/ipc.js", "src/main/tokenReadings.js", "src/main/speckitTokens.js", "src/renderer/FreeFlightView.jsx"],
+      "tests": [
+        "tests/main/freeSessions.test.js > US-0089 AC3: a stories session credits its own stories- bucket, which counts apart from the free sum",
+        "tests/main/freeSessions.test.js > US-0089 AC3: the turn end bucket is stories- for a session that wrote an epic file, free- for another, null when not free",
+        "tests/renderer/FreeFlightView.test.jsx > US-0089 AC3, AC5: a stories session shows its kind mark and stays out of the total; a plain one has no mark"
+      ]
+    },
+    "AC4": {
+      "files": ["src/shared/turnKind.js", "src/main/freeSessions.js"],
+      "tests": [
+        "tests/main/turnKind.test.js > US-0089 sub marks > AC4: free and speckit turns keep their kind with no sub",
+        "tests/main/freeSessions.test.js > US-0089 AC2, AC4: a session that wrote an epic file is stories; one without is listed as before with no sub"
+      ]
+    },
+    "AC5": {
+      "files": ["src/renderer/FreeFlightView.jsx", "src/shared/locales/sv.json", "src/shared/locales/en.json"],
+      "tests": [
+        "tests/renderer/FreeFlightView.test.jsx > US-0089 AC3, AC5: a stories session shows its kind mark and stays out of the total; a plain one has no mark",
+        "tests/main/i18nKeys.test.js"
+      ]
+    },
+    "AC6": {
+      "files": [],
+      "tests": ["Red seen for every new test before the code; the touched test files, ipc, speckitTokens and i18nKeys pass (288 main, 25 renderer)"]
+    }
+  }
+}

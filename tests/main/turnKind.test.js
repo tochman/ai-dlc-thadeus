@@ -31,23 +31,23 @@ describe('classifyTurns', () => {
       ...turn(5)
     ];
     expect(classifyTurns(lines, ctx())).toEqual([
-      { turn: 1, kind: 'aidlc', ref: 'i-1', rule: 'command' },
-      { turn: 2, kind: 'aidlc', ref: 'i-1', rule: 'command' },
-      { turn: 3, kind: 'aidlc', ref: 'i-1', rule: 'command' },
-      { turn: 4, kind: 'aidlc', ref: 'i-1', rule: 'session' },
-      { turn: 5, kind: 'aidlc', ref: 'i-1', rule: 'session' }
+      { turn: 1, kind: 'aidlc', ref: 'i-1', rule: 'command', sub: null },
+      { turn: 2, kind: 'aidlc', ref: 'i-1', rule: 'command', sub: null },
+      { turn: 3, kind: 'aidlc', ref: 'i-1', rule: 'command', sub: null },
+      { turn: 4, kind: 'aidlc', ref: 'i-1', rule: 'session', sub: null },
+      { turn: 5, kind: 'aidlc', ref: 'i-1', rule: 'session', sub: null }
     ]);
   });
 
   it('FR2.2: /speckit-plan gives speckit with the active feature, even when an audit turn falls in its window', () => {
     const lines = turn(1, { command: '/speckit-plan' });
     const got = classifyTurns(lines, ctx({ auditTurns: [{ session: 's1', atMs: 120, intent: 'i-2' }] }));
-    expect(got).toEqual([{ turn: 1, kind: 'speckit', ref: '001-login', rule: 'command' }]);
+    expect(got).toEqual([{ turn: 1, kind: 'speckit', ref: '001-login', rule: 'command', sub: null }]);
   });
 
   it('FR3: an audit turn of the same session inside the window gives aidlc with its intent', () => {
     const got = classifyTurns(turn(1), ctx({ auditTurns: [{ session: 's1', atMs: 125, intent: 'i-2' }] }));
-    expect(got).toEqual([{ turn: 1, kind: 'aidlc', ref: 'i-2', rule: 'audit' }]);
+    expect(got).toEqual([{ turn: 1, kind: 'aidlc', ref: 'i-2', rule: 'audit', sub: null }]);
   });
 
   it('FR3: an audit turn of another session, or outside the window, does not match', () => {
@@ -60,7 +60,7 @@ describe('classifyTurns', () => {
   });
 
   it('FR4: a shard that grew between start and end gives aidlc with the shard intent', () => {
-    expect(classifyTurns(turn(1, { shard: 100, endShard: 180 }), ctx())).toEqual([{ turn: 1, kind: 'aidlc', ref: 'i-shard', rule: 'shard' }]);
+    expect(classifyTurns(turn(1, { shard: 100, endShard: 180 }), ctx())).toEqual([{ turn: 1, kind: 'aidlc', ref: 'i-shard', rule: 'shard', sub: null }]);
   });
 
   it('FR4: an equal or missing shard size does not match', () => {
@@ -76,9 +76,9 @@ describe('classifyTurns', () => {
       ...turn(4)
     ];
     expect(classifyTurns(lines, ctx()).slice(1)).toEqual([
-      { turn: 2, kind: 'aidlc', ref: 'i-1', rule: 'carry' },
-      { turn: 3, kind: 'speckit', ref: '001-login', rule: 'command' },
-      { turn: 4, kind: 'speckit', ref: '001-login', rule: 'carry' }
+      { turn: 2, kind: 'aidlc', ref: 'i-1', rule: 'carry', sub: null },
+      { turn: 3, kind: 'speckit', ref: '001-login', rule: 'command', sub: null },
+      { turn: 4, kind: 'speckit', ref: '001-login', rule: 'carry', sub: null }
     ]);
   });
 
@@ -89,12 +89,18 @@ describe('classifyTurns', () => {
   });
 
   it('US-1508 FR2.1: a plain reply right after /aidlc is aidlc by session', () => {
-    expect(classifyTurns([...turn(1, { command: '/aidlc' }), ...turn(2)], ctx())[1]).toEqual({ turn: 2, kind: 'aidlc', ref: 'i-1', rule: 'session' });
+    expect(classifyTurns([...turn(1, { command: '/aidlc' }), ...turn(2)], ctx())[1]).toEqual({
+      turn: 2,
+      kind: 'aidlc',
+      ref: 'i-1',
+      rule: 'session',
+      sub: null
+    });
   });
 
   it('US-1508 FR2.2: a turn several turns after the work finished is still aidlc', () => {
     const lines = [...turn(1, { command: '/aidlc' }), ...turn(2), ...turn(3), ...turn(4), ...turn(5), ...turn(6)];
-    expect(classifyTurns(lines, ctx()).at(-1)).toEqual({ turn: 6, kind: 'aidlc', ref: 'i-1', rule: 'session' });
+    expect(classifyTurns(lines, ctx()).at(-1)).toEqual({ turn: 6, kind: 'aidlc', ref: 'i-1', rule: 'session', sub: null });
   });
 
   it('US-1508 FR2.2: two plain turns before /aidlc take its kind', () => {
@@ -111,7 +117,8 @@ describe('classifyTurns', () => {
       turn: 2,
       kind: 'speckit',
       ref: '001-login',
-      rule: 'session'
+      rule: 'session',
+      sub: null
     });
   });
 
@@ -133,7 +140,7 @@ describe('classifyTurns', () => {
 
   it('FR1.1: when the command and the audit rule both match, the command decides', () => {
     const got = classifyTurns(turn(1, { command: '/aidlc', shard: 1, endShard: 2 }), ctx({ auditTurns: [{ session: 's1', atMs: 120, intent: 'i-2' }] }));
-    expect(got[0]).toEqual({ turn: 1, kind: 'aidlc', ref: 'i-1', rule: 'command' });
+    expect(got[0]).toEqual({ turn: 1, kind: 'aidlc', ref: 'i-1', rule: 'command', sub: null });
   });
 
   it('FR1.2: the same input gives the same output, and the input is not changed', () => {
@@ -177,5 +184,26 @@ describe('classifyTurns', () => {
     }
     expect(got).toHaveLength(turns);
     expect(ms).toBeLessThan(100);
+  });
+});
+
+describe('US-0089 sub marks', () => {
+  const at = (stage) => classifyTurns(turn(1), ctx({ auditTurns: [{ session: 's1', atMs: 125, intent: 'i-2', stage }] }))[0];
+
+  it('AC1, AC2: an audit turn in a planning stage is planning, in user-stories stories, in a build stage none', () => {
+    expect(at('requirements-analysis')).toEqual({ turn: 1, kind: 'aidlc', ref: 'i-2', rule: 'audit', sub: 'planning' });
+    expect(at('user-stories').sub).toBe('stories');
+    expect(at('code-generation').sub).toBeNull();
+    expect(at('build-and-test').sub).toBeNull();
+    expect(at(null).sub).toBeNull();
+  });
+
+  it('AC4: free and speckit turns keep their kind with no sub', () => {
+    const got = classifyTurns([...turn(1, { command: '/speckit-plan' }), ...turn(2, { atMs: 1000 })], ctx({ activeFeature: null }));
+    expect(got.map((t) => [t.kind, t.sub])).toEqual([
+      ['speckit', null],
+      ['speckit', null]
+    ]);
+    expect(classifyTurns(turn(1), ctx())[0]).toMatchObject({ kind: 'free', sub: null });
   });
 });

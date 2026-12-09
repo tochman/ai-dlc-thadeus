@@ -39,7 +39,31 @@ function byAudit({ lines }, _ctx, _prev, audits) {
     else hi = mid;
   }
   const hit = audits[lo];
-  return hit && hit.atMs <= lines.at(-1).atMs ? { kind: 'aidlc', ref: hit.intent ?? null } : null;
+  return hit && hit.atMs <= lines.at(-1).atMs ? { kind: 'aidlc', ref: hit.intent ?? null, sub: subOf(hit.stage) } : null;
+}
+
+// US-0089 AC1, AC2: the stages that are not planning: setup, building and running. Any other known stage is planning.
+const BUILD_STAGES = new Set([
+  'workspace-scaffold',
+  'workspace-detection',
+  'state-init',
+  'code-generation',
+  'build-and-test',
+  'ci-pipeline',
+  'deployment-pipeline',
+  'environment-provisioning',
+  'deployment-execution',
+  'observability-setup',
+  'incident-response',
+  'performance-validation',
+  'feedback-optimization'
+]);
+
+/** US-0089 AC1, AC2: `'stories'` for user-stories, `'planning'` for another known non-build stage, else null. */
+export function subOf(stage) {
+  if (typeof stage !== 'string' || !stage) return null;
+  if (stage === 'user-stories') return 'stories';
+  return BUILD_STAGES.has(stage) ? null : 'planning';
 }
 
 // US-1502 FR4: this clone's audit shard grew between the turn's start and end edges.
@@ -72,8 +96,9 @@ const RULES = [
 /**
  * US-1502 FR1–FR6, US-1508 FR2: classify one session's journal lines, one entry per turn.
  * @param {object[]} lines journal lines of one session
- * @param {{sessionId?: string, activeIntent?: string, activeFeature?: string, auditTurns?: {session: string, atMs: number, intent: string}[], shardIntent?: string}} context
- * @returns {{turn: number, kind: 'aidlc'|'speckit'|'free', ref: string|null, rule: string}[]}
+ * US-0089 AC1, AC2: `sub` is subOf(the audit turn's stage) for a turn the audit rule decides, else null.
+ * @param {{sessionId?: string, activeIntent?: string, activeFeature?: string, auditTurns?: {session: string, atMs: number, intent: string, stage?: string|null}[], shardIntent?: string}} context
+ * @returns {{turn: number, kind: 'aidlc'|'speckit'|'free', ref: string|null, rule: string, sub: 'planning'|'stories'|null}[]}
  */
 export function classifyTurns(lines, context = {}) {
   const audits = (context.auditTurns ?? []).filter((a) => a.session === context.sessionId && Number.isFinite(a.atMs)).sort((a, b) => a.atMs - b.atMs);
@@ -84,11 +109,11 @@ export function classifyTurns(lines, context = {}) {
   let prev = null;
   for (const t of turns) {
     command = byCommand(t, context) ?? command;
-    let result = { kind: 'free', ref: null, rule: 'free' }; // FR6
+    let result = { kind: 'free', ref: null, rule: 'free', sub: null }; // FR6
     for (const [rule, match] of RULES) {
       const hit = match(t, context, prev, audits, command);
       if (hit) {
-        result = { ...hit, rule };
+        result = { ...hit, rule, sub: hit.sub ?? null }; // US-0089: only an audit hit knows its stage
         break;
       }
     }

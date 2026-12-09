@@ -84,6 +84,11 @@ const FreeRow = memoByValue(function FreeRow({ s, n, live, selected, onSelect })
                 {t('freeFlight.rebuilt')}
               </span>
             )}
+            {s.sub && (
+              <span className="intent-badge" data-testid="free-flight-kind">
+                {t(`freeFlight.kind.${s.sub}`)}
+              </span>
+            )}
             <Tooltip text={costTip}>
               <span className="intent-cost">{formatUsd(s.cost)}</span>
             </Tooltip>
@@ -344,7 +349,8 @@ export default function FreeFlightView({ projectId, hidden = false, onMeta }) {
 
   const visible = filterSessions(sortSessions(sessions, sort), { status, source, query }, live);
   const chosen = visible.find((s) => s.key === selected) ?? visible[0] ?? null;
-  const total = visible.reduce((sum, s) => sum + (s.cost ?? 0), 0); // FR7.2: the listed sessions only
+  // FR7.2: the listed sessions only; US-0089 AC3: a stories session's cost is story work, not free flight.
+  const total = visible.reduce((sum, s) => sum + (s.sub ? 0 : (s.cost ?? 0)), 0);
   const select = useCallback((key) => setSelected(key), []);
 
   // The heading row holds only the sort, as the intents list's does; the total sits in the Select bar under the filters.
