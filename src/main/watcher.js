@@ -2,6 +2,7 @@
 import chokidar from 'chokidar';
 import fsSync from 'node:fs';
 import { execFile, spawn } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { isOwnSnapshotWrite } from './usageSnapshot.js';
@@ -40,6 +41,48 @@ function debounce(flush, debounceMs, maxWaitMs) {
     },
     cancel: () => clearTimeout(timer)
   };
+}
+
+/**
+ * US-0430 FR4.2: a chokidar-shaped watcher on `base` (`on('all' | 'add' | 'change' | 'unlink' | 'addDir', ...)`,
+ * `once('ready')`, `close()`) that sees the paths `keep(absPath)` takes, at most `depth` folders below `base`. On macOS
+ * it is one recursive fs.watch, one FSEvents stream, where chokidar held one handle per folder (4,500 on this
+ * repository); FSEvents cannot exclude paths, so `keep` and `depth` filter each event and only a kept path is stat'ed.
+ * An event is `addDir` for a folder, `unlink` for a missing path and `change` for a file (FSEvents does not tell an
+ * added file from a changed one). Linux, polling, and a `base` fs.watch cannot open keep chokidar.
+ * ponytail: `keep` sees only the changed path, not each folder on the way down as chokidar's `ignored` does, so it must
+ * take a kept file on its own; every caller's does.
+ */
+export function watchRecursive(base, { keep = () => true, depth = Infinity, ignoreInitial = true } = {}) {
+  const chokidarWatch = () => chokidar.watch(base, { ignoreInitial, ...(Number.isFinite(depth) ? { depth } : {}), ignored: (p) => !keep(path.resolve(p)) });
+  if (process.platform !== 'darwin' || !ignoreInitial) return chokidarWatch();
+  const root = path.resolve(base);
+  let fsw;
+  try {
+    fsw = fsSync.watch(root, { recursive: true });
+  } catch {
+    return chokidarWatch(); // a missing base: chokidar waits for it
+  }
+  const emitter = new EventEmitter();
+  let closed = false;
+  fsw.on('change', (_event, name) => {
+    if (!name) return;
+    const abs = path.join(root, name);
+    if (name.split(path.sep).length > depth + 1 || !keep(abs)) return;
+    fsSync.stat(abs, (err, st) => {
+      if (closed) return;
+      const event = err ? 'unlink' : st.isDirectory() ? 'addDir' : 'change';
+      emitter.emit(event, abs);
+      emitter.emit('all', event, abs);
+    });
+  });
+  fsw.on('error', (err) => emitter.emit('error', err));
+  setImmediate(() => emitter.emit('ready'));
+  emitter.close = async () => {
+    closed = true;
+    fsw.close();
+  };
+  return emitter;
 }
 
 /**
@@ -83,7 +126,7 @@ export function watchFiles({ root, paths, onChange, onError = console.error, deb
   );
 
   const depth = Math.max(...targets.map((t) => t.split('/').length + (isFile(t) ? 0 : 1)), ...trees.map((t) => t.split('/').length + TREE_DEPTH));
-  const watcher = chokidar.watch(base, { ignoreInitial: true, depth, ignored: (p) => !keep(relOf(p)) });
+  const watcher = watchRecursive(base, { depth, keep: (p) => keep(relOf(p)) }); // US-0430 FR4.2
   watcher.on('all', (_event, p) => {
     const rel = relOf(p);
     if (!matches(rel)) return;
@@ -304,7 +347,7 @@ function watchWorktreePlans(worktreesDir, intentsDir, onPlan) {
   const fits = (parts) => parts.length <= steps.length && parts.every((p, i) => (typeof steps[i] === 'string' ? p === steps[i] : steps[i](p)));
   const partsOf = (p) => path.relative(root, path.resolve(p)).split(path.sep).filter(Boolean);
   const dirAt = steps.length - 5;
-  const watcher = chokidar.watch(root, { ignoreInitial: true, depth: steps.length, ignored: (p) => !fits(partsOf(p)) });
+  const watcher = watchRecursive(root, { depth: steps.length, keep: (p) => fits(partsOf(p)) }); // US-0430 FR4.2
   watcher.on('all', (_event, p) => {
     const parts = partsOf(p);
     if (parts.length === steps.length && fits(parts)) onPlan(parts[dirAt]);
@@ -321,14 +364,7 @@ function watchFilesIn(dir, accept, onHit) {
   const inner = path.resolve(dir);
   const chain = new Set([inner, path.dirname(inner), path.dirname(path.dirname(inner))]);
   const hit = (p) => path.dirname(p) === inner && accept(p);
-  const w = chokidar.watch(path.dirname(path.dirname(inner)), {
-    ignoreInitial: true,
-    depth: 2,
-    ignored: (p) => {
-      const abs = path.resolve(p);
-      return !chain.has(abs) && !hit(abs);
-    }
-  });
+  const w = watchRecursive(path.dirname(path.dirname(inner)), { depth: 2, keep: (abs) => chain.has(abs) || hit(abs) }); // US-0430 FR4.2
   w.on('all', (_event, p) => {
     const abs = path.resolve(p);
     if (hit(abs)) onHit(abs);
@@ -375,7 +411,7 @@ export function watchIntents({ intentsDir, ledgerFile, usageDir, worktreesDir, o
     costChanged = true;
     schedule();
   };
-  const watchers = [chokidar.watch(intentsDir, { ignoreInitial: true, ignored: isIgnored })];
+  const watchers = [watchRecursive(intentsDir, { keep: (p) => !isIgnored(p) })]; // US-0430 FR4.2: one stream, not a handle per folder
   if (ledgerFile) {
     const ledger = path.resolve(ledgerFile);
     watchers.push(watchFilesIn(path.dirname(ledger), (p) => p === ledger, onCost));

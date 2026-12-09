@@ -132,6 +132,44 @@ describe('endless glows run on the compositor (US-0071 AC1, AC4)', () => {
     });
     expect(painted).toEqual([]);
   });
+
+  // US-0430 FR2.1: nor filter or stroke-dashoffset (the Bridge idle profile: lcars-glow-steel's drop-shadow and the token
+  // wave's dash repainted every frame on the GPU); only opacity and transform run endlessly.
+  const infinite = [...new Set([...css.matchAll(/animation(?:-name)?:\s*([\w-]+)[^;]*infinite/g)].map((m) => m[1]))];
+  const bodyOf = (name) => new RegExp(`@keyframes ${name}\\s*\\{([\\s\\S]*?)\\}\\s*(?:\\}|\\n)`).exec(css)?.[0] ?? '';
+  it.each(['filter', 'box-shadow', 'stroke-dashoffset'])('never animates %s in an endless animation', (prop) => {
+    expect(infinite.filter((name) => new RegExp(`${prop}\\s*:`).test(bodyOf(name)))).toEqual([]);
+  });
+
+  it('draws the steel glow once and fades it by opacity on the lit segment, the running unit and the live rate line', () => {
+    expect(css).toMatch(/\.token-seg\.is-lit::after\s*\{[^}]*animation:\s*lcars-pulse[^}]*infinite/);
+    expect(css).toMatch(/\.dag-node\.unit-running \.dag-glow\s*\{[^}]*animation:\s*lcars-pulse[^}]*infinite/);
+    expect(css).toMatch(/\.token-detail-rate-glow\s*\{[^}]*animation:\s*lcars-pulse[^}]*infinite/);
+  });
+
+  it('hides the kept Bridge and Cost views by content-visibility, so their styles survive a switch (US-0430 FR3.2)', () => {
+    const rule = /\.project-body\[hidden\], \.cost-panel\[hidden\] \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(rule).toMatch(/display: flex !important/);
+    expect(rule).toMatch(/content-visibility: hidden/);
+    expect(rule).toMatch(/position: absolute/);
+    expect(rule).toMatch(/pointer-events: none/);
+    expect(css).toMatch(/\.intent-rows > li \{ content-visibility: auto; contain-intrinsic-size: auto \d+px; \}/);
+  });
+
+  it('skips the Cost charts and tables below the fold until they scroll near (US-0430 FR3.2 revision)', () => {
+    const rule = /\.cost-panel-body > \*, \.cost-quality-chart > \* \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(rule).toMatch(/content-visibility: auto/);
+    expect(rule).toMatch(/contain-intrinsic-size: auto \d+px/);
+  });
+
+  it('moves the token wave by transform, not by its dash offset', () => {
+    expect(css).toMatch(/@keyframes token-wave-flow\s*\{[^}]*transform:\s*translateX/);
+  });
+
+  it('keeps pausing every animation while the window is hidden, and the static glow under reduced motion', () => {
+    expect(css).toMatch(/:root\[data-hidden\] \*[^{]*\{[^}]*animation-play-state: paused/);
+    expect(css).toMatch(/\[data-motion='reduced'\], \[data-motion='off'\]\) \.dag-node\.unit-running \{ filter: drop-shadow/);
+  });
 });
 
 describe('the terminal arm (US-0017)', () => {
@@ -177,7 +215,8 @@ describe('the token detail view (US-0208 FR7)', () => {
   it('draws in, grows and eases only with full motion', () => {
     expect(css).toMatch(/:root\[data-motion='full'\] \.token-detail-areas\s*\{[^}]*animation:\s*lcars-draw/);
     expect(css).toMatch(/:root\[data-motion='full'\] \.token-detail-bar-grow\s*\{[^}]*animation:\s*token-detail-grow[^}]*transition:\s*transform 300ms/);
-    expect(css).toMatch(/:root\[data-motion='full'\] \.token-detail-rate-line\.is-live\s*\{[^}]*animation:\s*lcars-glow-steel/);
+    // US-0430 FR2.1: the live line's glow is its copy's opacity, not an animated filter
+    expect(css).toMatch(/:root\[data-motion='full'\] \.token-detail-rate-glow\s*\{[^}]*animation:\s*lcars-pulse/);
     // No easing outside full motion: the transitions live only under the full-motion selector.
     const unguarded = css.split('\n').filter((line) => /^\.token-detail[^{]*\{[^}]*(transition|animation):/.test(line));
     expect(unguarded).toEqual([]);

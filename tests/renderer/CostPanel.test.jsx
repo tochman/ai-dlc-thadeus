@@ -260,6 +260,27 @@ describe('CostPanel savings hints (US-1302 FR2.5, FR4–FR7, NFR1–NFR3)', () =
     expect(window.bridge.getSavings).toHaveBeenCalledOnce();
   });
 
+  it('stays mounted while hidden, frozen, and shows the newest cost and savings when shown again (US-0430 FR3.2)', async () => {
+    const r = renderPanel({ hints: [priced], dismissed: [] });
+    await screen.findAllByTestId('cost-savings-hint');
+    const panel = screen.getByTestId('cost-panel');
+    const props = { models, projectId: 'p1', space: 'default', onView };
+    r.rerender(<CostPanel cost={cost} shown={false} {...props} />);
+    expect(screen.getByTestId('cost-panel')).toBe(panel); // kept, not mounted again
+    expect(panel.hidden).toBe(true);
+    const newer = { ...cost, project: { ...cost.project, total: { ...cost.project.total, usd: 1234.5 } } };
+    r.rerender(<CostPanel cost={newer} shown={false} {...props} />);
+    expect(panel.textContent).not.toContain('1,234.50'); // frozen while hidden
+    expect(window.bridge.getSavings).toHaveBeenCalledOnce();
+    r.rerender(<CostPanel cost={newer} shown {...props} />);
+    expect(panel.hidden).toBe(false);
+    expect(panel.textContent).toMatch(/1[\s,.]?234/);
+    await waitFor(() => expect(window.bridge.getSavings).toHaveBeenCalledTimes(2)); // the cost changed: savings again
+    r.rerender(<CostPanel cost={newer} shown={false} {...props} />);
+    r.rerender(<CostPanel cost={newer} shown {...props} />);
+    expect(window.bridge.getSavings).toHaveBeenCalledTimes(2); // unchanged: not asked again
+  });
+
   it('shows no section without a project id (the panel alone)', () => {
     render(<CostPanel cost={cost} models={models} />);
     expect(screen.queryByTestId('cost-savings')).toBeNull();
@@ -302,9 +323,28 @@ describe('CostPanel: not linked to a story (US-1303 FR5)', () => {
     expect(rows.map((r) => r.dataset.intent)).toEqual(['261110-epic02-finish']);
   });
 
+  // US-0430 FR3.2: each picker listed every story (7 pickers x 253 options were half the Cost view's nodes), so the
+  // options are drawn only once the picker is focused or pressed; closed, it shows the same placeholder as before
+  it('a story picker holds only its placeholder until it is focused or pressed', () => {
+    renderLinks();
+    const picker = screen.getByTestId('story-cost-link-picker');
+    expect([...picker.options].map((o) => o.value)).toEqual(['']);
+    fireEvent.pointerDown(picker);
+    expect([...picker.options].map((o) => o.value)).toEqual(['', 'US-1303', 'US-1304']);
+  });
+
+  it('a story picker reached by keyboard lists the stories on focus', () => {
+    renderLinks();
+    const picker = screen.getByTestId('story-cost-link-picker');
+    fireEvent.focus(picker);
+    expect(picker.options).toHaveLength(3);
+    expect(picker.value).toBe('');
+  });
+
   it('picking a story links the intent through the bridge', async () => {
     renderLinks();
     const picker = screen.getByTestId('story-cost-link-picker');
+    fireEvent.focus(picker);
     expect([...picker.options].map((o) => o.value)).toEqual(['', 'US-1303', 'US-1304']);
     fireEvent.change(picker, { target: { value: 'US-1304' } });
     await waitFor(() => expect(window.bridge.setStoryLink).toHaveBeenCalledWith('p1', 'default', '261110-epic02-finish', ['US-1304']));
@@ -319,6 +359,7 @@ describe('CostPanel: not linked to a story (US-1303 FR5)', () => {
   it('says so in one line when a link cannot be saved', async () => {
     renderLinks();
     window.bridge.setStoryLink.mockRejectedValueOnce(new Error('disk full'));
+    fireEvent.focus(screen.getByTestId('story-cost-link-picker'));
     fireEvent.change(screen.getByTestId('story-cost-link-picker'), { target: { value: 'US-1303' } });
     expect((await screen.findByRole('alert')).textContent).toBe('Länken kunde inte sparas: disk full');
   });

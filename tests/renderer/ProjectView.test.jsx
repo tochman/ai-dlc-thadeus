@@ -176,6 +176,20 @@ describe('ProjectView: one view at a time', () => {
     expect(onView).toHaveBeenLastCalledWith('intents');
   });
 
+  it('mounts Cost on its first opening only, then keeps it hidden behind the other views (US-0430 FR3.2)', async () => {
+    const { show } = renderView('intents');
+    await screen.findByTestId('intent-list');
+    expect(screen.queryByTestId('cost-panel')).toBeNull(); // never opened: not mounted
+    show('cost');
+    const panel = screen.getByTestId('cost-panel');
+    show('intents');
+    expect(screen.getByTestId('cost-panel')).toBe(panel);
+    expect(shown('cost-panel')).toBe(false);
+    show('cost');
+    expect(screen.getByTestId('cost-panel')).toBe(panel);
+    expect(shown('cost-panel')).toBe(true);
+  });
+
   it('mounts Konfiguration only once chosen, so its CLI reads wait until then, and never stacks it with another view', async () => {
     const { show } = renderView('intents', { section: 'aidlc' }); // Configuration › AI-DLC (US-0012)
     await screen.findByTestId('intent-list');

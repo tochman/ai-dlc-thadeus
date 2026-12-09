@@ -160,6 +160,36 @@ export function AiShareDetail({ figure, list = false, testId = 'ai-share-detail'
   );
 }
 
+/**
+ * US-0430 FR3.2: one intent's story picker. Closed it holds only its placeholder, which is all a closed select shows;
+ * the story options are drawn once it is pressed or focused, before its list opens. Every picker listing every story
+ * made up half the Cost view's elements, and the browser restyled them on each switch to Cost.
+ * @param {{label: string, stories: {id: string, title: string}[], onPick: (id: string) => void}} props
+ */
+function StoryPicker({ label, stories, onPick }) {
+  const [open, setOpen] = useState(false);
+  const draw = () => setOpen(true);
+  return (
+    <select
+      className="lcars-select"
+      value=""
+      aria-label={label}
+      onPointerDown={draw}
+      onFocus={draw}
+      onChange={(e) => e.target.value && onPick(e.target.value)}
+      data-testid="story-cost-link-picker"
+    >
+      <option value="">{label}</option>
+      {open &&
+        stories.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.id}: {s.title}
+          </option>
+        ))}
+    </select>
+  );
+}
+
 const allStories = (features) => (features?.available ? features.epics : []).flatMap((e) => e.parsed?.stories ?? []);
 
 /**
@@ -192,20 +222,7 @@ export function NotLinked({ projectId, space, delivered, features }) {
         {notLinked.map((dir) => (
           <li key={dir} className="story-cost-link-row" data-intent={dir} data-testid="story-cost-not-linked-intent">
             <span className="intent-slug">{dir}</span>
-            <select
-              className="lcars-select"
-              value=""
-              aria-label={t('storyCost.notLinked.pick')}
-              onChange={(e) => e.target.value && link(dir, [e.target.value])}
-              data-testid="story-cost-link-picker"
-            >
-              <option value="">{t('storyCost.notLinked.pick')}</option>
-              {stories.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.id}: {s.title}
-                </option>
-              ))}
-            </select>
+            <StoryPicker label={t('storyCost.notLinked.pick')} stories={stories} onPick={(id) => link(dir, [id])} />
           </li>
         ))}
       </ul>

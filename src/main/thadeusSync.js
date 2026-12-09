@@ -5,7 +5,6 @@
 // docs branch when `main` is protected). The story's checkout, index and branch are never touched (FR3.4). Token logs
 // are merged with origin's copy (FR3.6); `.claude/settings.json` is committed as origin's copy with only the app's spans
 // changed (ADR-003). Git runs without a shell, with fixed arguments and a timeout (NFR4, NFR5).
-import chokidar from 'chokidar';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { runFixed } from './exec.js';
@@ -13,6 +12,7 @@ import { writeAtomic } from './fileWrite.js';
 import { originUrl } from './git.js';
 import { readText, resolveInRoot } from './projectAccess.js';
 import { splice } from './agentHooks.js';
+import { watchRecursive } from './watcher.js';
 import { MAX_READINGS, TOKENS_DIR } from './tokenReadings.js';
 import { HARNESS_FILES, JOURNAL_PREFIX, isThadeusPath, readRecord, removeActions, setProtectedMain } from './planningRecord.js';
 import { detectProtection, openPull, pushFrom, remoteBase, serial, targetOf, withWorktree } from './planningSync.js';
@@ -217,7 +217,7 @@ export function watchThadeus(root, onChange, { onError = console.error, debounce
     HARNESS_FILES.some((h) => h.path === rel || h.path.startsWith(`${rel}/`));
   const seen = new Set();
   let timer = null;
-  const watcher = chokidar.watch(base, { ignoreInitial: true, ignored: (p) => !keep(relOf(p)) });
+  const watcher = watchRecursive(base, { keep: (p) => keep(relOf(p)) }); // US-0430 FR4.2: one FSEvents stream on macOS
   watcher.on('all', (event, p) => {
     const rel = relOf(p);
     if (event === 'addDir' || event === 'unlinkDir' || !ours(rel)) return; // US-0070 AC2: files only

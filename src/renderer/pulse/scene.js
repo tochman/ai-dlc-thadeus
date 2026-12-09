@@ -596,12 +596,13 @@ function hitGlow(f, now, strike = f.lastAt) {
  * Step 12, FR7.1: one mark per file in the ring band, in its kind's colour (coral once deleted); a fresh one is larger and
  * glows. US-0426 glow pass: a struck mark flares with a halo and more glow, and its energy lingers (hitGlow).
  */
-export function drawMarks(ctx, files, now, geo, themes, P = FLAT, motion = true, strikeOf = (f) => f.lastAt, sprites = false) {
+export function drawMarks(ctx, files, now, geo, themes, P = FLAT, motion = true, strikeOf = (f) => f.lastAt, sprites = false, which = 'all') {
   for (const f of files) {
     const age = Math.max(0, now - f.lastAt);
     if (age > FADE) continue;
     const fresh = 1 - age / FADE;
     const hit = motion ? hitGlow(f, now, strikeOf(f)) : 0; // NFR3: no flare when still
+    if (which !== 'all' && (which === 'old') !== isOldMark(age, hit)) continue; // US-0430 FR1.2: the mark layer's split
     const rgb = colourOf(f, themes);
     const [x, y, depth] = P(...markPoint(geo, f.angle)); // US-0424 FR2.2: a near mark is larger
     const s = depth * shrink(geo); // glow pass: and smaller below 100% zoom, afterglow and all
@@ -733,12 +734,16 @@ const free = (entry) => entry?.canvas && (entry.canvas.width = entry.canvas.heig
  * size and when Astrometrics closes, so no sprite outlives the ring it was drawn for.
  */
 export function releaseSprites() {
-  for (const map of [GLOWS, NAMES_CACHE, RING_CACHE, LABELS, BOLT_LAYERS]) {
+  for (const map of [GLOWS, NAMES_CACHE, RING_CACHE, LABELS, BOLT_LAYERS, GRADS, NETS]) {
     map.forEach(free);
     map.clear();
   }
   free(FX);
   FX = null;
+  free(MARK_LAYER);
+  MARK_LAYER = null;
+  lastMarkSig = null;
+  PLACED = new WeakMap();
 }
 
 /**
@@ -749,6 +754,8 @@ export function releaseSprites() {
  * 22.8 MB at device scale 2). Returns its context, cleared and translated to the ring centre like the screen canvas.
  */
 let FX = null;
+let MARK_LAYER = null; // US-0430 FR1.2: the resting marks and names (markLayer)
+let PLACED = new WeakMap(); // US-0430 FR1.2: per canvas, the last settled placement (drawFrame)
 function effectsLayer(geo, ox, oy) {
   const [w, h] = [Math.ceil(geo.w), Math.ceil(geo.h)];
   if (FX?.w !== w || FX?.h !== h) {
@@ -817,6 +824,69 @@ function drawFileNames(ctx, files, now, geo, themes, P) {
     ctx.fillText(fileLabel(ctx, f, band), 0, 0);
     ctx.restore();
   }
+}
+
+/**
+ * US-0430 FR1.2: a mark the layer holds: no strike glow and untouched for longer than a bolt and its afterglow last, so
+ * it changes only at a fade step. A newer one is drawn live, so a busy session's touches do not rebuild the layer.
+ */
+const OLD_MARK_MS = WORD_LIFE + HIT_LINGER_MS;
+const isOldMark = (age, hit) => !hit && age > OLD_MARK_MS;
+
+/** US-0430 FR1.2: a mark's freshness in the 1/16 steps glowDot draws it in. */
+const freshStep = (age) => Math.round((1 - Math.max(0, age) / FADE) * 16) / 16;
+
+/**
+ * US-0430 FR1.2 (the US-0430 profile: `drawImage` 9% of the heavy frame, one stamp per resting mark): the old resting
+ * marks (isOldMark) are drawn into one layer the size of the canvas and stamped with one drawImage. It is drawn again
+ * only when what it shows changes: a mark aged in or out, a fade step (FADE / 16), the tilt, zoom, pan, size, scale or
+ * colours. The signature is a number mixed from those, so a frame builds no key string. The file names stay live: they
+ * follow every new touch, so in the layer they would rebuild it with each one (their fillText was 1.5% of the frame).
+ * ponytail: one layer at device scale, the canvas's size (1500 x 950 CSS px at scale 2 is about 23 MB), freed by
+ * releaseSprites when the canvas changes size or the view closes.
+ */
+let markLayerBuilds = 0;
+let lastMarkSig = null;
+const THEME_IDS = new WeakMap();
+let themeSeq = 0;
+const mix = (h, v) => Math.imul(h ^ (v | 0), 16777619) >>> 0;
+const KIND_IDS = { read: 1, write: 2, delete: 3 };
+function markLayer(ctx, files, now, geo, themes, P, motion, strikeOf, view) {
+  const dpr = deviceScale(ctx);
+  const [w, h] = [Math.ceil(geo.w), Math.ceil(geo.h)];
+  if (!THEME_IDS.has(themes)) THEME_IDS.set(themes, ++themeSeq);
+  let sig = 2166136261;
+  for (const v of [w, h, dpr * 100, geo.ri * 100, geo.ro * 100, (geo.zoom ?? 1) * 1000, view.ox * 10, view.oy * 10, view.yaw * 1000, view.pitch * 1000])
+    sig = mix(sig, v);
+  sig = mix(sig, THEME_IDS.get(themes) * 7919);
+  for (const f of files) {
+    const age = now - f.lastAt;
+    if (age > FADE || !isOldMark(age, motion ? hitGlow(f, now, strikeOf(f)) : 0)) continue;
+    sig = mix(sig, f.angle * 1e5);
+    sig = mix(sig, (KIND_IDS[f.kind] ?? 0) * 4 + (f.deleted ? 2 : 0) + (f.outside ? 1 : 0));
+    sig = mix(sig, freshStep(age) * 16);
+  }
+  // A signature seen for the first time is drawn straight onto the canvas; the layer is built only once the same one
+  // comes again, so a busy session whose marks change every frame (the heavy scenario) never pays to build it.
+  const seen = lastMarkSig === sig;
+  lastMarkSig = sig;
+  if (MARK_LAYER?.sig !== sig && !seen) return false;
+  if (!MARK_LAYER || MARK_LAYER.w !== w || MARK_LAYER.h !== h || MARK_LAYER.dpr !== dpr) {
+    free(MARK_LAYER);
+    const canvas = offscreen(w * dpr, h * dpr);
+    MARK_LAYER = { canvas, w, h, dpr, ctx: canvas.getContext('2d'), sig: null };
+  }
+  if (MARK_LAYER.sig !== sig) {
+    markLayerBuilds++;
+    const off = MARK_LAYER.ctx;
+    off.setTransform(1, 0, 0, 1, 0, 0);
+    off.clearRect(0, 0, w * dpr, h * dpr);
+    off.setTransform(dpr, 0, 0, dpr, dpr * view.ox, dpr * view.oy);
+    drawMarks(off, files, now, geo, themes, P, motion, strikeOf, true, 'old');
+    MARK_LAYER.sig = sig;
+  }
+  ctx.drawImage(MARK_LAYER.canvas, -view.ox, -view.oy, w, h);
+  return true;
 }
 
 /** A filled band between two circles at (x, y): a rim ring that is filled, never stroked (a stroke is a bolt). */
@@ -1045,6 +1115,48 @@ const sphereColour = (s, themes) =>
     : (themes.harness?.[s.harness] ?? themes.harness?.unknown ?? themes.base.ink);
 
 /**
+ * US-0430 FR1.2: a sphere's gradients, built at the origin and drawn translated, so a sphere that floats keeps them.
+ * Keyed by everything their stops read: colour, radius (to half a pixel), alpha (1/32) and pulse (1/16).
+ * ponytail: bounded LRU of GRAD_CAP gradients, about four per sphere look; the quantised pulse steps the halo's
+ * brightness by at most 0.3% of a channel.
+ */
+const GRADS = new Map();
+const GRAD_CAP = 128;
+const fillGradient = (ctx, key, x, y, r, build) => {
+  ctx.translate(x, y);
+  ctx.fillStyle = remember(GRADS, key, GRAD_CAP, build);
+  dot(ctx, [0, 0], r);
+  ctx.translate(-x, -y);
+};
+
+/** US-0430 FR1.2: a sphere's rays as [cos, sin, length per radius], from its name's seed, worked out once per name. */
+const RAY_DIRS = new Map();
+const RAYS_CAP = 64;
+const raysOf = (name) =>
+  remember(RAY_DIRS, name, RAYS_CAP, () => {
+    const rnd = createRandom(strHash(name) ^ 0x5bd1e995);
+    return Array.from({ length: RAYS }, (_, i) => {
+      const ang = (TAU * (i + rnd.range(-0.3, 0.3))) / RAYS;
+      return [Math.cos(ang), Math.sin(ang), rnd.range(0.4, 1.3)];
+    });
+  });
+
+/**
+ * US-0430 FR1.2: a still sphere's net (reduced motion, or an idle agent) tipped by the ring's tilt, once per name and tilt;
+ * a live one wanders and turns, so it is worked out each frame as before.
+ */
+const NETS = new Map();
+const NETS_CAP = 64;
+const netOf = (name, live, t, tilt) => {
+  const make = () => {
+    const layers = sphereNet(strHash(name), t);
+    const tipped = tipper(tilt);
+    return { nodes: layers.nodes.map(tipped), edges: layers.edges, dots: layers.dots.map(tipped) };
+  };
+  return live ? make() : remember(NETS, `${name}|${tilt.yaw ?? 0}|${tilt.pitch ?? 0}`, NETS_CAP, make);
+};
+
+/**
  * US-0426 FR2.1–FR2.3, NFR6, glow pass: one agent as a plasma ball, drawn additively so overlapping spheres blend: a wide
  * soft halo and a faint starburst of rays past its rim, a see-through body (its glow from the halo, US-0427: no blur), a
  * brighter fresnel edge, a turning geodesic wireframe with bright front nodes (the person's sphere picture), a thick
@@ -1063,40 +1175,42 @@ function drawSphere(ctx, s, themes, now, motion, P, zoom = 1, tilt = {}, sprites
   const live = motion && s.active;
   const pulse = live ? 0.5 + 0.5 * Math.sin((now / 1000) * TAU * SPHERE_PULSE_HZ) : 0.5;
   const glow = s.active ? 1 : 0.6;
+  // US-0430 FR1.2: the gradients come from GRADS, keyed by what their stops read (quantised alpha and pulse)
+  const [rq, aq, pq] = [Math.round(r * 2) / 2, Math.round(a * 32) / 32, Math.round(pulse * 16) / 16];
+  const look = `${rgb}|${rq}|${aq}|${pq}|${glow}`;
   ctx.globalCompositeOperation = 'lighter';
   // The halo: the sphere's light spilling out into the dark, past its rim.
-  ctx.fillStyle = radial(ctx, x, y, 0, x, y, r * SPHERE_HALO, [
-    [0, rgba(rgb, 0.15 * glow * a)],
-    [1 / SPHERE_HALO, rgba(rgb, (0.1 + 0.05 * pulse) * glow * a)],
-    [0.7, rgba(rgb, 0.03 * glow * a)],
-    [1, rgba(rgb, 0)]
-  ]);
-  dot(ctx, [x, y], r * SPHERE_HALO);
+  fillGradient(ctx, `halo|${look}`, x, y, r * SPHERE_HALO, () =>
+    radial(ctx, 0, 0, 0, 0, 0, rq * SPHERE_HALO, [
+      [0, rgba(rgb, 0.15 * glow * aq)],
+      [1 / SPHERE_HALO, rgba(rgb, (0.1 + 0.05 * pq) * glow * aq)],
+      [0.7, rgba(rgb, 0.03 * glow * aq)],
+      [1, rgba(rgb, 0)]
+    ])
+  );
   // The body: see-through, breathing with the pulse. US-0427 FR3.3: no blur; the halo above carries its glow.
   ctx.fillStyle = rgba(rgb, (0.12 + 0.04 * pulse) * a);
   dot(ctx, [x, y], r);
   // The fresnel edge: a glass ball is brightest where you look along its surface.
-  ctx.fillStyle = radial(ctx, x, y, r * 0.55, x, y, r, [
-    [0, rgba(rgb, 0)],
-    [0.75, rgba(rgb, 0.16 * a)],
-    [1, rgba(towardWhite(rgb, 0.3), 0.5 * a)]
-  ]);
-  dot(ctx, [x, y], r);
+  fillGradient(ctx, `fresnel|${look}`, x, y, r, () =>
+    radial(ctx, 0, 0, rq * 0.55, 0, 0, rq, [
+      [0, rgba(rgb, 0)],
+      [0.75, rgba(rgb, 0.16 * aq)],
+      [1, rgba(towardWhite(rgb, 0.3), 0.5 * aq)]
+    ])
+  );
   if (a > 0) {
     // The rays: a faint starburst out past the rim, each fading in three steps, twinkling slowly while active.
-    // US-0427 FR3.3: one path per fading step, all rays in it.
+    // US-0427 FR3.3: one path per fading step, all rays in it. US-0430 FR1.2: their directions once per name (raysOf).
     // ponytail: the rays twinkle together now, not each on its own phase; per-ray paths cost RAYS x 3 strokes.
-    const rnd = createRandom(strHash(s.name) ^ 0x5bd1e995);
-    const rays = Array.from({ length: RAYS }, (_, i) => {
-      const ang = (TAU * (i + rnd.range(-0.3, 0.3))) / RAYS;
-      return [Math.cos(ang), Math.sin(ang), r * rnd.range(0.4, 1.3)];
-    });
+    const rays = raysOf(s.name);
     const tw = live ? 0.6 + 0.4 * Math.sin((now / 1000) * TAU * SPHERE_PULSE_HZ + (strHash(s.name) % 7)) : 0.8;
     ctx.lineWidth = Math.max(0.5, 0.7 * k);
     for (let j = 0; j < 3; j++) {
       ctx.strokeStyle = rgba(towardWhite(rgb, 0.4), 0.16 * (1 - j / 3) * tw * glow * a);
       ctx.beginPath();
-      for (const [cx, cy, len] of rays) {
+      for (const [cx, cy, per] of rays) {
+        const len = r * per;
         ctx.moveTo(x + cx * (r + (len * j) / 3), y + cy * (r + (len * j) / 3));
         ctx.lineTo(x + cx * (r + (len * (j + 1)) / 3), y + cy * (r + (len * (j + 1)) / 3));
       }
@@ -1105,9 +1219,8 @@ function drawSphere(ctx, s, themes, now, motion, P, zoom = 1, tilt = {}, sprites
     // The geodesic wireframe: thin lines between nodes, the front ones bright, the back ones faint, and a bright dot on
     // each front node, like the person's sphere picture. Nothing invisible is stroked.
     // US-0427 FR2: two layers that move against each other, the nodes wandering; still under reduced motion.
-    const layers = sphereNet(strHash(s.name), live ? now / 1000 : 0);
-    const tipped = tipper(tilt); // US-0427: both layers follow the ring's tilt; depth shading follows the turned positions
-    const net = { nodes: layers.nodes.map(tipped), edges: layers.edges };
+    // US-0427: both layers follow the ring's tilt; depth shading follows the turned positions. US-0430: a still net is cached.
+    const net = netOf(s.name, live, live ? now / 1000 : 0, tilt);
     const at = (p) => [x + p[0] * r * 0.97, y + p[1] * r * 0.97];
     // US-0427 FR3.3: the edges in NET_BANDS depth bands, one path each, shaded by the band's middle depth
     ctx.lineWidth = Math.max(0.4, 0.5 * k);
@@ -1141,7 +1254,7 @@ function drawSphere(ctx, s, themes, now, motion, P, zoom = 1, tilt = {}, sprites
     // the free dots: smaller and dimmer, front half only, in one path
     ctx.fillStyle = rgba(towardWhite(rgb, 0.6), 0.45 * a);
     ctx.beginPath();
-    for (const p of layers.dots.map(tipped)) {
+    for (const p of net.dots) {
       if (p[2] <= 0) continue;
       const [dx, dy] = at(p);
       const dr = Math.max(0.4, 0.6 * k);
@@ -1191,17 +1304,19 @@ function drawSphere(ctx, s, themes, now, motion, P, zoom = 1, tilt = {}, sprites
     arcs(r - w / 2);
   });
   // A faint core: the centre stays dark enough for the name to read.
-  ctx.fillStyle = radial(ctx, x, y, 0, x, y, r * 0.5, [
-    [0, rgba(rgb, (0.12 + 0.06 * pulse) * glow * a)],
-    [1, rgba(rgb, 0)]
-  ]);
-  dot(ctx, [x, y], r * 0.5);
+  fillGradient(ctx, `core|${look}`, x, y, r * 0.5, () =>
+    radial(ctx, 0, 0, 0, 0, 0, rq * 0.5, [
+      [0, rgba(rgb, (0.12 + 0.06 * pq) * glow * aq)],
+      [1, rgba(rgb, 0)]
+    ])
+  );
   const [hx, hy] = [x - 0.38 * r, y - 0.42 * r];
-  ctx.fillStyle = radial(ctx, hx, hy, 0, hx, hy, r * 0.3, [
-    [0, rgba('255,255,255', 0.28 * a)],
-    [1, 'rgba(255,255,255,0)']
-  ]);
-  dot(ctx, [hx, hy], r * 0.3);
+  fillGradient(ctx, `light|${rq}|${aq}`, hx, hy, r * 0.3, () =>
+    radial(ctx, 0, 0, 0, 0, 0, rq * 0.3, [
+      [0, rgba('255,255,255', 0.28 * aq)],
+      [1, 'rgba(255,255,255,0)']
+    ])
+  );
   ctx.globalCompositeOperation = 'source-over';
   // The name, crisp and lit by its sphere. US-0427 FR1: a card in 3D at the sphere's centre, in perspective.
   const z = k * (s.u ?? 1) * (s.fs ?? 1); // glow pass: the name follows the sphere's zoom, in its fitted size
@@ -1694,12 +1809,30 @@ const strokePath = (ctx, pts) => {
   ctx.stroke();
 };
 
-/** US-0425 FR2: a colour mixed `k` of the way towards white, for the hot core of a bolt. */
-const towardWhite = (rgb, k) =>
-  rgb
-    .split(',')
-    .map((v) => Math.round(+v + (255 - v) * k))
-    .join(',');
+/**
+ * US-0425 FR2: a colour mixed `k` of the way towards white, for the hot core of a bolt.
+ * US-0430 FR1.2: kept by colour and share in WHITE, a bounded LRU of WHITE_CAP strings, so a frame does not split, map and
+ * join the same colour again for every sphere band, ray step and mark.
+ */
+const WHITE = new Map();
+const WHITE_CAP = 512;
+export const towardWhite = (rgb, k) =>
+  remember(WHITE, `${rgb}|${k}`, WHITE_CAP, () =>
+    rgb
+      .split(',')
+      .map((v) => Math.round(+v + (255 - v) * k))
+      .join(',')
+  );
+
+/** US-0430 FR1.2: the sizes of the per-frame caches (for the tests). */
+export const sceneCacheSizes = () => ({
+  white: WHITE.size,
+  gradients: GRADS.size,
+  rays: RAY_DIRS.size,
+  nets: NETS.size,
+  markLayers: MARK_LAYER ? 1 : 0,
+  markLayerBuilds
+});
 
 /** US-0426 FR3, NFR6: a tendril's sparks shimmer this often a second (at most 3). */
 export const SPARK_HZ = 2;
@@ -2133,6 +2266,12 @@ function liveLinks(scene, now, start = (t) => t.at) {
  */
 function drawLinks(ctx, links, placed, geo, themes, now, motion, P, start, sprites = false) {
   boltFrame++;
+  const after = [];
+  if (!links.length) {
+    // US-0430 FR1.2: no live link, no sphere maps; the layers of bolts that ended are still let go
+    dropOldBoltLayers();
+    return after;
+  }
   const byName = new Map(placed.map((w) => [w.name, w]));
   const discs = new Map(
     placed.map((w) => {
@@ -2140,7 +2279,6 @@ function drawLinks(ctx, links, placed, geo, themes, now, motion, P, start, sprit
       return [w.name, { x, y, r: w.r * k }];
     })
   );
-  const after = [];
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   for (const [key, b] of links) {
@@ -2208,12 +2346,17 @@ function drawLinks(ctx, links, placed, geo, themes, now, motion, P, start, sprit
     draw();
     ctx.restore();
   }
+  dropOldBoltLayers();
+  return after;
+}
+
+/** US-0429 FR2.3: frees the layers of bolts not drawn this frame. */
+function dropOldBoltLayers() {
   for (const [k, layer] of BOLT_LAYERS) {
     if (layer.frame === boltFrame) continue;
     free(layer);
     BOLT_LAYERS.delete(k);
   }
-  return after;
 }
 
 /** US-0428: the box [x0, y0, x1, y1] round a bolt's channel, forks and sparks, grown by `pad` on every side. */
@@ -2429,6 +2572,9 @@ function sphereMeasure(ctx) {
  * US-0428 FR3: `sprites` stamps sphere names and resting marks from cached sprites (the view turns it on; off, the
  * direct drawing, the same picture, which the older tests read call by call).
  */
+/** US-0430 FR1.2: a placed sphere at rest: at its alpha and size targets and not floating. */
+const restingSphere = (p) => p.alpha === p.target && !(p.fl > 0) && (p.rt == null || Math.abs(p.r / (p.u ?? 1) - p.rt) <= 1e-6);
+
 export function drawFrame(
   ctx,
   scene,
@@ -2463,23 +2609,35 @@ export function drawFrame(
   // US-0426 glow pass: the spheres follow the ring's zoom. They are fitted and placed on a ring of SPHERE_BASE_RI, then
   // scaled by `u` to the zoomed ring, names and all; `u` rides on each placed sphere so the next frame can undo it.
   const u = geo.ri / SPHERE_BASE_RI;
-  const spheres = cloudSpheres(scene, now, prev, motion).map((s) => fitSphere(s, sphereFont));
-  // the last frame's resting places (`rx`, `ry`), not where they had floated to, so the float never creeps into the cluster
-  const base = prev.map((p) => ({ ...p, x: (p.rx ?? p.x) / (p.u ?? 1), y: (p.ry ?? p.y) / (p.u ?? 1) }));
-  const stageBase = { x0: stage.x0 / u, y0: stage.y0 / u, x1: stage.x1 / u, y1: stage.y1 / u };
-  // US-0426 glow pass: one agent alone always sits on the centre; several keep their places in the cluster (FR1.5).
-  const rest = placeCloud(spheres, SPHERE_BASE_RI, null, stageBase, spheres.length > 1 ? base : []);
-  const placed = (motion ? floatSpheres(rest, now, prev, isBusy) : floatSpheres(rest, now)).map((p) => ({
-    ...p,
-    x: p.x * u,
-    y: p.y * u,
-    rx: p.rx * u,
-    ry: p.ry * u,
-    r: p.r * u,
-    w: p.w * u,
-    h: p.h * u,
-    u
-  }));
+  // US-0430 FR1.2: a settled layout (no ease, nothing floating, fading or growing, the same scene, stage and live links)
+  // hands back the last frame's spheres as they are, so a quiet frame builds no sphere list, placement or copies.
+  const placeKey = `${u}|${stage.x0}|${stage.y0}|${stage.x1}|${stage.y1}|${motion}|${links.length}|${recentFrom(scene.bundles, now, MIN)}`;
+  const memo = PLACED.get(ctx);
+  const easing = scene !== given;
+  let placed;
+  if (memo && memo.placed === prev && memo.scene === given && memo.key === placeKey && !easing && (!motion || !isBusy) && prev.every(restingSphere)) {
+    placed = prev;
+    for (const p of placed) p.at = now; // a later fade or growth eases from this frame, as if it had been worked out
+  } else {
+    const spheres = cloudSpheres(scene, now, prev, motion).map((s) => fitSphere(s, sphereFont));
+    // the last frame's resting places (`rx`, `ry`), not where they had floated to, so the float never creeps into the cluster
+    const base = prev.map((p) => ({ ...p, x: (p.rx ?? p.x) / (p.u ?? 1), y: (p.ry ?? p.y) / (p.u ?? 1) }));
+    const stageBase = { x0: stage.x0 / u, y0: stage.y0 / u, x1: stage.x1 / u, y1: stage.y1 / u };
+    // US-0426 glow pass: one agent alone always sits on the centre; several keep their places in the cluster (FR1.5).
+    const rest = placeCloud(spheres, SPHERE_BASE_RI, null, stageBase, spheres.length > 1 ? base : []);
+    placed = (motion ? floatSpheres(rest, now, prev, isBusy) : floatSpheres(rest, now)).map((p) => ({
+      ...p,
+      x: p.x * u,
+      y: p.y * u,
+      rx: p.rx * u,
+      ry: p.ry * u,
+      r: p.r * u,
+      w: p.w * u,
+      h: p.h * u,
+      u
+    }));
+    PLACED.set(ctx, { placed, scene: given, key: placeKey });
+  }
   ctx.save();
   // US-0426: cleared, not filled: an opaque background cut a square out of the LCARS elbow's inner curve, which the
   // canvas's top-left corner overlaps; the page's own background shows through instead
@@ -2501,7 +2659,10 @@ export function drawFrame(
   ctx.globalAlpha = k;
   drawRing(ctx, ring, geo, themes, P, flat, tiltKey); // US-0419: with a soft instrument shadow for depth
   ctx.globalAlpha = 1;
-  drawMarks(ctx, scene.files, now, geo, themes, P, motion, (f) => fileStrike(scene, f, start), sprites);
+  const strikeOf = (f) => fileStrike(scene, f, start);
+  // US-0430 FR1.2: the old resting marks in one stamped layer once they hold still; newer and struck marks are drawn live
+  const layered = sprites && markLayer(ctx, scene.files, now, geo, themes, P, motion, strikeOf, { ox, oy, yaw: tilt.yaw ?? 0, pitch: tilt.pitch ?? 0 });
+  drawMarks(ctx, scene.files, now, geo, themes, P, motion, strikeOf, sprites, layered ? 'new' : 'all');
   if (motion && links.length) drawPulse(ctx, geo, themes, t, Math.min(1, links.length / FLASH_CAP), P);
   drawFileNames(ctx, scene.files, now, geo, themes, P);
   // US-0428 option 3: with `lowFx` the bolts, build-ups, asteroids and flashes are drawn at device scale 1 into one effects
@@ -2509,9 +2670,8 @@ export function drawFrame(
   const fx = lowFx && motion ? effectsLayer(geo, ox, oy) : null;
   const buildUps = drawLinks(fx ?? ctx, links, placed, geo, themes, now, motion, P, start, sprites); // US-0424 FR7.1: still bolts under reduced motion
   if (fx) stampEffects(ctx, fx, geo, ox, oy);
-  // US-0426 glow pass: the main agent is drawn last, on top of the cluster.
-  for (const s of [...placed].sort((p, q) => Number(Boolean(p.main)) - Number(Boolean(q.main))))
-    drawSphere(ctx, s, themes, now, motion, P, geo.zoom, tilt, sprites);
+  // US-0426 glow pass: the main agent is drawn last, on top of the cluster. US-0430 FR1.2: two passes, no sorted copy.
+  for (const main of [false, true]) for (const s of placed) if (Boolean(s.main) === main) drawSphere(ctx, s, themes, now, motion, P, geo.zoom, tilt, sprites);
   // glow pass: the build-ups and launch flashes go over the spheres (under them, the edge washed them out: "I do not see
   // any build up effect")
   for (const draw of buildUps) draw();

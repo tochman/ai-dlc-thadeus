@@ -242,18 +242,44 @@ export async function sessionCalls({ ledger, uuid, projectsDir }) {
   const files = Object.keys(wf?.sessions ?? {})
     .filter((k) => k.startsWith(SESSION_KEY))
     .map((k) => k.slice(SESSION_KEY.length));
-  const read = await Promise.all(files.map((f) => readTranscriptCalls(f, projectsDir)));
+  const read = await Promise.all(files.map((f) => cachedTranscriptCalls(f, projectsDir)));
   return read.flatMap((c) => c ?? []);
+}
+
+/**
+ * US-0430 FR3.2: a transcript's calls, read again only when its size or mtime changed (a finished session's never do).
+ * ponytail: one entry per transcript path, the oldest dropped past TRANSCRIPT_CAP; an LRU if a project ever has more.
+ */
+const TRANSCRIPTS = new Map();
+/** US-0430 FR3.2: an audit's stage runs, worked out once per timeline (loadAuditEvents hands back the same one unchanged). */
+const ATTEMPTS = new WeakMap();
+const attemptsOf = (events) => {
+  if (!ATTEMPTS.has(events)) ATTEMPTS.set(events, stageAttempts(events));
+  return ATTEMPTS.get(events);
+};
+const TRANSCRIPT_CAP = 512;
+async function cachedTranscriptCalls(file, projectsDir) {
+  const st = await fs.stat(file).catch(() => null);
+  const key = `${projectsDir}\0${file}`;
+  const old = TRANSCRIPTS.get(key);
+  if (st && old && old.size === st.size && old.mtimeMs === st.mtimeMs) return old.calls;
+  const calls = await readTranscriptCalls(file, projectsDir);
+  TRANSCRIPTS.delete(key);
+  if (st && calls) {
+    TRANSCRIPTS.set(key, { size: st.size, mtimeMs: st.mtimeMs, calls });
+    if (TRANSCRIPTS.size > TRANSCRIPT_CAP) TRANSCRIPTS.delete(TRANSCRIPTS.keys().next().value);
+  }
+  return calls;
 }
 
 /**
  * US-1302 NFR4: the project:savings handler's body. The runs come from each intent's audit (US-1301 stageAttempts),
  * the turns from `loadCalls(intent)`; a failed read is logged and that intent counts no turns.
- * ponytail: every intent's transcripts are read each time the Savings section opens; a cache per finished intent if it shows.
+ * US-0430 FR3.2: an unchanged transcript comes from cachedTranscriptCalls, and an unchanged audit's runs from ATTEMPTS.
  * @returns {Promise<{hints: object[], dismissed: string[]}>}
  */
 export async function loadSavings({ root, intents, perIntent, eventsByIntent, rates, loadCalls, readDismissed: readIds = readDismissed }) {
-  const attemptsByIntent = Object.fromEntries(intents.map((i) => [i.dirName, stageAttempts(eventsByIntent?.[i.dirName] ?? [])]));
+  const attemptsByIntent = Object.fromEntries(intents.map((i) => [i.dirName, attemptsOf(eventsByIntent?.[i.dirName] ?? [])]));
   const calls = await Promise.all(
     intents.map((i) =>
       Promise.resolve()

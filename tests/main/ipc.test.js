@@ -240,6 +240,7 @@ vi.mock('../../src/main/platforms/index.js', () => ({
   listComments: m.svc.listComments,
   listReviews: m.svc.listReviews,
   listMergedPulls: m.svc.listMergedPulls,
+  cachedMergedPulls: m.svc.listMergedPulls, // US-0430 FR5.2: the Free flight view's cached read
   listReleases: m.svc.listReleases
 }));
 vi.mock('../../src/main/credentials.js', () => ({

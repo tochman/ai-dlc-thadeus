@@ -68,7 +68,7 @@ import {
   userEmail
 } from './git.js';
 import { detectPlatform } from './platforms/detect.js';
-import { listComments, listMergedPulls, listPulls, listReleases, listReviews } from './platforms/index.js';
+import { cachedMergedPulls, listComments, listMergedPulls, listPulls, listReleases, listReviews } from './platforms/index.js';
 import { deliveryMetrics } from './parsers/delivery.js'; // US-1304
 import { clearBitbucket, hasBitbucket, loadBitbucket, saveBitbucket } from './credentials.js';
 import { collisions, loadMachines, loadOpenQuestions, matchPull, possibleCollisions, storyComments } from './teamActivity.js';
@@ -757,7 +757,7 @@ const freeFlightHandlers = {
   'freeflight:list': async (_event, projectId) => {
     const p = project(projectId);
     const [pulls, { byKey }, titles] = await Promise.all([
-      platformOf(p).then((platform) => asValue(() => listMergedPulls(platform, PLATFORM_DEPS))),
+      platformOf(p).then((platform) => asValue(() => cachedMergedPulls(platform, PLATFORM_DEPS))), // US-0430 FR5.2: once a minute
       tokenTotals(p.root),
       readTitles(p.root)
     ]);

@@ -19,9 +19,14 @@ import {
   checkBudgets,
   combineRuns,
   compare,
+  countResources,
   cpuOf,
+  ipcStats,
+  makeBridgeFixture,
   makeFixture,
+  makeFreeFlightFixture,
   memoryOf,
+  SCENARIOS,
   readBaseline,
   renderSection,
   screenAndGpuCpu,
@@ -69,7 +74,8 @@ const LIGHT = { files: 150, agents: 8, active: 6, history: 4000, pushMs: 1000, p
 const HEAVY = { files: 400, agents: 8, active: 8, history: 4800, pushMs: 250, perPush: 5 };
 // US-0428 FR5: the heavy session gone quiet: all 8 agents still active, but no new snapshot after the first and no pointer
 const QUIET = { ...HEAVY, pushMs: 24 * 3600 * 1000 };
-const SCENARIOS = ['astrometrics-heavy', 'astrometrics-quiet', 'watcher-churn', 'bridge-hidden'];
+const FREE_SESSIONS = 200; // US-0430 FR5.1: the Free flight scenario's session count
+const RELOADS = 5; // US-0430 FR5.1: list reloads after the first load
 const BRIDGE_MS = 20 * 1000; // US-0429 Step 11b: how long Bridge idles in each state
 const CHURN_MS = 15 * 1000; // US-0429 FR2.5: how long the watcher-churn scenario writes
 
@@ -462,7 +468,187 @@ const watcherChurn = async (app, page, projectDir) => {
   return { churnFiles: n, churnMainCpu: cpuOf(samples.map(mainRows)), churnMainMemory: memory.main };
 };
 
-const runOnce = async ({ userData, projectDir }) => {
+/**
+ * US-0430 FR3.1, FR5.1: times every IPC handler in the main process from here on, as `{channel, ms}` records, and keeps
+ * each channel's last arguments so a scenario can call a handler again itself.
+ * ponytail: reads Electron's private `ipcMain._invokeHandlers` map; if a later Electron renames it, this throws and the
+ * scenario fails loudly rather than reporting no IPC time.
+ */
+const timeIpc = (app) =>
+  app.evaluate(({ ipcMain }) => {
+    if (globalThis.__perfIpc) return;
+    const handlers = ipcMain._invokeHandlers;
+    if (!(handlers instanceof Map)) throw new Error('ipcMain._invokeHandlers is not a Map in this Electron');
+    globalThis.__perfIpc = [];
+    globalThis.__perfIpcArgs = {};
+    globalThis.__perfIpcFn = {};
+    for (const [channel, fn] of handlers) {
+      globalThis.__perfIpcFn[channel] = fn;
+      handlers.set(channel, async (event, ...args) => {
+        globalThis.__perfIpcArgs[channel] = args;
+        const t = performance.now();
+        try {
+          return await fn(event, ...args);
+        } finally {
+          globalThis.__perfIpc.push({ channel, ms: performance.now() - t });
+        }
+      });
+    }
+  });
+
+/** US-0430: the IPC records since the last read, and clears them. */
+const readIpc = (app) => app.evaluate(() => globalThis.__perfIpc.splice(0));
+
+const medianOf = (records, channel) => ipcStats(records).find((s) => s.channel === channel)?.medianMs ?? 0;
+
+const printIpc = (title, records) => {
+  console.log(`${title} (slowest IPC handlers, median ms x calls):`);
+  for (const s of ipcStats(records).slice(0, 8)) console.log(`    ${s.medianMs.toFixed(1)} ms x${s.count} ${s.channel}`);
+};
+
+/** US-0430 FR2.1, FR2.3: Bridge (the intents list) shown and left idle; CPU of each process over BRIDGE_MS. Never shown on screen. */
+const bridgeShown = async (app, page, cdp, bridge) => {
+  await page.getByTestId('project-view-switch-intents').click();
+  if (bridge) await page.getByTestId('intent-list-row').filter({ hasText: bridge.slug }).first().click();
+  await sleep(3000);
+  const running = await page.evaluate(() => document.getAnimations().map((a) => a.animationName ?? a.constructor.name));
+  console.log(`Animations on Bridge (${running.length}): ${[...new Set(running)].join(', ') || 'none'}`);
+  const samples = [];
+  await profiled(app, cdp, 'bridge-shown', async () => {
+    for (const end = Date.now() + BRIDGE_MS; Date.now() < end; await sleep(1000)) samples.push(await app.evaluate(({ app: a }) => a.getAppMetrics()));
+  });
+  const split = screenAndGpuCpu(samples);
+  return {
+    bridgeShownCpu: cpuOf(samples),
+    bridgeShownRendererCpu: split.screen,
+    bridgeShownGpuCpu: split.gpu,
+    bridgeShownMainCpu: cpuOf(samples.map((rows) => rows.filter((r) => r.type === 'Browser'))),
+    bridgeAnimations: running.length
+  };
+};
+
+/**
+ * US-0430 FR3.1: Bridge (intents) and Cost switched to in turn, VIEW_ROUNDS times each: the click-to-painted time, and
+ * the main-process time of each IPC handler the views call (the loads that land after the first paint).
+ */
+const viewSwitch = async (app, page, cdp) => {
+  await timeIpc(app);
+  const times = { intents: [], cost: [] };
+  const ids = { intents: 'project-view-switch-intents', cost: 'arm-cost' };
+  await page.getByTestId(ids.intents).click();
+  await sleep(2000);
+  await readIpc(app); // the first open is not a switch
+  const records = { intents: [], cost: [] };
+  // US-0430 FR3.2 (Step 17): with --profile, Blink's own style and layout time per switch, and the page's node count
+  const blink = { intents: [], cost: [] };
+  const metrics = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]));
+  if (cdp) await cdp.send('Performance.enable');
+  await profiled(app, cdp, 'view-switch', async () => {
+    for (let round = 0; round < VIEW_ROUNDS; round++) {
+      for (const view of ['cost', 'intents']) {
+        const before = cdp && (await metrics());
+        times[view].push(await switchMs(page, ids[view]));
+        if (cdp) {
+          const after = await metrics();
+          const d = (k) => after[k] - before[k];
+          blink[view].push({
+            styleMs: d('RecalcStyleDuration') * 1000,
+            layoutMs: d('LayoutDuration') * 1000,
+            styles: d('RecalcStyleCount'),
+            layouts: d('LayoutCount'),
+            nodes: after.Nodes
+          });
+        }
+        await sleep(1500); // the view's loads land
+        records[view].push(...(await readIpc(app)));
+      }
+    }
+  });
+  for (const [view, rows] of Object.entries(blink)) {
+    const med = (k) => +viewSwitchStats(rows.map((r) => r[k])).median.toFixed(1);
+    if (rows.length)
+      console.log(
+        `Blink on switch to ${view}: style ${med('styleMs')} ms x${med('styles')}, layout ${med('layoutMs')} ms x${med('layouts')}, ${med('nodes')} nodes`
+      );
+  }
+  printIpc('Switch to Cost', records.cost);
+  printIpc('Switch to Bridge', records.intents);
+  return {
+    switchCostMs: viewSwitchStats(times.cost).median,
+    switchIntentsMs: viewSwitchStats(times.intents).median,
+    ipcSavingsMs: medianOf(records.cost, 'project:savings'),
+    ipcCostMs: medianOf(records.cost, 'project:cost'),
+    ipcIntentsMs: medianOf(records.intents, 'project:intents'),
+    ipcCostViewMs: records.cost.reduce((a, r) => a + r.ms, 0) / VIEW_ROUNDS, // the handlers' summed time per switch
+    ipcIntentsViewMs: records.intents.reduce((a, r) => a + r.ms, 0) / VIEW_ROUNDS
+  };
+};
+
+/** US-0430 FR4.1: the main process's fs.watch handles once every view has been opened and Astrometrics watches. */
+const watcherHandles = async (app, page) => {
+  for (const id of [...VIEW_IDS, 'arm-pulse']) {
+    const loc = page.getByTestId(id);
+    if ((await loc.count()) && (await loc.isEnabled())) {
+      await loc.click();
+      await sleep(1000);
+    }
+  }
+  await sleep(5000); // the watchers settle
+  const { fsEvents, statWatchers } = countResources(await app.evaluate(() => process.getActiveResourcesInfo()));
+  return { watcherFsEvents: fsEvents, watcherStatWatchers: statWatchers };
+};
+
+/**
+ * US-0430 FR5.1: Free flight on FREE_SESSIONS sessions: the first list load, RELOADS reloads of the list's handler (as an
+ * agent's turn ends trigger them), a session's detail, the `gh` calls per reload and the main heap after.
+ */
+const freeFlight = async (app, page, cdp, ghRan) => {
+  await timeIpc(app);
+  const first = [];
+  const ghCalls = async () => (await fs.readFile(ghRan, 'utf8').catch(() => '')).split('\n').filter((l) => l.startsWith('api')).length;
+  // The view's first load ran at startup, before the timing; shown again it loads again, which is timed here.
+  await page
+    .getByTestId('free-flight-session')
+    .nth(FREE_SESSIONS - 1)
+    .waitFor({ state: 'attached', timeout: 120 * 1000 });
+  await page.getByTestId('project-view-switch-config').click();
+  await sleep(1000);
+  await readIpc(app);
+  await page.getByTestId('project-view-switch-freeflight').click();
+  for (let i = 0; i < 600 && !(await readIpc(app).then((r) => (first.push(...r.filter((x) => x.channel === 'freeflight:list')), first.length))); i++)
+    await sleep(100);
+  const before = await ghCalls();
+  const reloads = await profiled(app, cdp, 'free-flight-reload', () =>
+    app.evaluate(async (_e, n) => {
+      const out = [];
+      for (let i = 0; i < n; i++) {
+        const t = performance.now();
+        await globalThis.__perfIpcFn['freeflight:list']({}, ...globalThis.__perfIpcArgs['freeflight:list']);
+        out.push(performance.now() - t);
+      }
+      return out;
+    }, RELOADS)
+  );
+  const ghPerReload = ((await ghCalls()) - before) / RELOADS;
+  const t = Date.now();
+  await page.getByTestId('free-flight-open').nth(1).click();
+  await page
+    .getByTestId('free-flight-turn')
+    .nth(2)
+    .waitFor({ state: 'visible', timeout: 30 * 1000 });
+  const detailMs = Date.now() - t;
+  const heap = await app.evaluate(() => process.memoryUsage().heapUsed / 1024 / 1024);
+  await snapshots(app, cdp, 'free-flight');
+  return {
+    freeFlightShowMs: first.length ? first[0].ms : 0,
+    freeFlightReloadMs: viewSwitchStats(reloads).median,
+    freeFlightDetailMs: detailMs,
+    freeFlightGhPerReload: ghPerReload,
+    freeFlightMainHeapMb: heap
+  };
+};
+
+const runOnce = async ({ userData, projectDir, ghRan, bridge, scenario = ONLY }) => {
   // US-0427: retina, as the person's Mac, so the Astrometrics figures count the pixels the app really draws; and hidden,
   // so a run never puts a window on the screen or takes focus
   const env = { ...process.env, THADEUS_E2E_USER_DATA: userData, THADEUS_PERF_HIDDEN: '1' };
@@ -479,7 +665,9 @@ const runOnce = async ({ userData, projectDir }) => {
 
     if (ONLY === 'astrometrics-heavy') {
       step = 'astrometrics-heavy';
-      return { figures: { startupMs, ...(await measurePulse(app, page, { scenario: HEAVY, ms: HEAVY_MS, pointer: true })) } };
+      const hcdp = PROFILE ? await page.context().newCDPSession(page) : null; // US-0430 FR1.1: its profile with --profile
+      const measured = await profiled(app, hcdp, 'astrometrics-heavy', () => measurePulse(app, page, { scenario: HEAVY, ms: HEAVY_MS, pointer: true }));
+      return { figures: { startupMs, ...measured } };
     }
     if (ONLY === 'astrometrics-quiet') {
       step = 'astrometrics-quiet';
@@ -492,6 +680,19 @@ const runOnce = async ({ userData, projectDir }) => {
     if (ONLY === 'bridge-hidden') {
       step = 'bridge-hidden';
       return { figures: { startupMs, ...(await bridgeHidden(app, page)) } };
+    }
+    // US-0430 NFR1: the four scenarios of this story, each profiled with --profile
+    if (['bridge-shown', 'view-switch', 'watcher-handles', 'free-flight'].includes(scenario)) {
+      step = scenario;
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.setBackgroundThrottling(false)));
+      const scdp = PROFILE ? await page.context().newCDPSession(page) : null;
+      const run = {
+        'bridge-shown': () => bridgeShown(app, page, scdp, bridge),
+        'view-switch': () => viewSwitch(app, page, scdp),
+        'watcher-handles': () => watcherHandles(app, page),
+        'free-flight': () => freeFlight(app, page, scdp, ghRan)
+      }[scenario];
+      return { figures: { startupMs, ...(await run()) } };
     }
 
     step = 'memory:start';
@@ -618,31 +819,38 @@ const main = async () => {
   try {
     currentStep = 'fixture';
     let projectDir = tmp;
+    let bridge = null;
     if (PROJECT) {
       // US-0429 FR1.1: a clone, with its remote removed, so the app's own sync can never commit or push to the real
       // project or its origin. ponytail: committed history only; uncommitted files are not in the clone.
       projectDir = path.join(tmp, 'project');
       execFileSync('git', ['clone', '--quiet', path.resolve(PROJECT), projectDir]);
       execFileSync('git', ['-C', projectDir, 'remote', 'remove', 'origin']);
+    } else if (ONLY === 'bridge-shown') {
+      projectDir = path.join(tmp, 'bridge'); // US-0430 FR2.3: an in-flight intent with live tokens
+      bridge = await makeBridgeFixture(projectDir, path.resolve('tests/fixtures/project'));
+      execFileSync('git', ['init', '-q'], { cwd: projectDir });
+    } else if (ONLY === 'free-flight') {
+      projectDir = path.join(tmp, 'free-flight'); // US-0430 FR5.1: a no-framework project with FREE_SESSIONS sessions
+      await makeFreeFlightFixture(projectDir, { sessions: FREE_SESSIONS });
     } else {
       await makeFixture(tmp); // ~120 intents, ~25 journals of ~4 MB, default seed
     }
 
     currentStep = 'stand-in tools';
     const tools = standInTools(tmp);
+    const ghRan = `${tools.gh}.ran`; // US-0430 FR5.1: the gh stand-in notes each call here
 
     currentStep = 'settings';
-    const userData = path.join(tmp, 'userData');
-    await fs.mkdir(userData, { recursive: true });
-    tempFolders.push(userData);
-    const settings = {
-      openProjects: [projectDir],
-      activeProject: projectDir,
-      language: 'en',
-      updates: { lastCheckMs: Date.now() },
-      toolPaths: tools
+    const userDataFor = async (name, dir) => {
+      const folder = path.join(tmp, name);
+      await fs.mkdir(folder, { recursive: true });
+      tempFolders.push(folder);
+      const settings = { openProjects: [dir], activeProject: dir, language: 'en', updates: { lastCheckMs: Date.now() }, toolPaths: tools };
+      await fs.writeFile(path.join(folder, 'settings.json'), JSON.stringify(settings, null, 2));
+      return folder;
     };
-    await fs.writeFile(path.join(userData, 'settings.json'), JSON.stringify(settings, null, 2));
+    const userData = await userDataFor('userData', projectDir);
 
     const meta = {
       date: new Date().toISOString(),
@@ -653,8 +861,16 @@ const main = async () => {
 
     currentStep = 'runs';
     const runs = [];
-    for (let i = 0; i < RUN_COUNT; i++) runs.push((await runOnce({ userData, projectDir })).figures);
+    for (let i = 0; i < RUN_COUNT; i++) runs.push((await runOnce({ userData, projectDir, ghRan, bridge })).figures);
     const result = { figures: combineRuns(runs) };
+    if (CHECK && !STEADY && !ONLY && !PROJECT) {
+      // US-0430 FR5.4: the check also runs the Free flight scenario, on its own no-framework fixture, for its budgets
+      currentStep = 'free-flight';
+      const ffDir = path.join(tmp, 'free-flight');
+      await makeFreeFlightFixture(ffDir, { sessions: FREE_SESSIONS });
+      const ff = await runOnce({ userData: await userDataFor('userData-free-flight', ffDir), projectDir: ffDir, ghRan, scenario: 'free-flight' });
+      for (const [k, v] of Object.entries(ff.figures)) if (k.startsWith('freeFlight')) result.figures[k] = v;
+    }
 
     if (ONLY) {
       // US-0427: the heavy scenario alone; each run and the medians, no baseline comparison

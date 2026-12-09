@@ -9,7 +9,12 @@
       "viewSwitchMs": 21,
       "viewSwitchP95Ms": 95,
       "pulseFrameMs": 10.5,
-      "pulseFrameP95Ms": 21
+      "pulseFrameP95Ms": 21,
+      "freeFlightShowMs": 33,
+      "freeFlightReloadMs": 31,
+      "freeFlightDetailMs": 88,
+      "freeFlightGhPerReload": 0,
+      "freeFlightMainHeapMb": 12
     },
     "development": {
       "startupMs": 330,
@@ -20,7 +25,12 @@
       "viewSwitchMs": 19,
       "viewSwitchP95Ms": 88,
       "pulseFrameMs": 11.1,
-      "pulseFrameP95Ms": 21.3
+      "pulseFrameP95Ms": 21.3,
+      "freeFlightShowMs": 64,
+      "freeFlightReloadMs": 61,
+      "freeFlightDetailMs": 612,
+      "freeFlightGhPerReload": 0,
+      "freeFlightMainHeapMb": 12
     }
   },
   "linux": {

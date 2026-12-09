@@ -2,7 +2,7 @@
 // the token mix as flat meters and the share per scope as a segmented meter, all read-only.
 // US-0211 FR3.2: totals show "recorded · at current prices"; chart points carry the current figure in their tooltip.
 // US-1305 FR4: the cost-and-quality scatter plot with its table.
-import { useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CostLabel, CostNotes, CostTable, MachinesLine, ModelTable, SavingsSection } from './CostTab.jsx'; // US-1302: SavingsSection
 import { DiagonalFrame, Meter, Pill, Readout, ReadoutTable, SectionHeading, SegMeter, useEntrance } from './Lcars.jsx';
@@ -202,13 +202,26 @@ function readoutRows(project) {
  * drive it (FR2.2); without them the panel keeps its own state. US-1303 FR5: `features` and `delivered` (the stories each
  * intent delivered, from useFeatures) give the "Not linked to a story" list.
  */
-export default function CostPanel({ cost, models, open: openProp, onToggle, projectId = null, space, onView, features = null, delivered = null }) {
+export default function CostPanel({ shown = true, ...props }) {
+  // US-0430 FR3.2 (Step 1: a switch to Cost mounted the whole panel again, 74-84 ms on this repository): the Cost view
+  // keeps the panel mounted and hides it. While hidden its body keeps the props it was last shown with, so a cost update
+  // does not render it; shown again, it renders once if they changed. ponytail: the hidden DOM stays in memory.
+  const frozen = useRef(props);
+  if (shown) frozen.current = props;
+  const entering = useEntrance(shown ? 'cost' : null); // US-0417: the shared entrance on entering Cost
+  if (!props.cost) return null;
+  return (
+    <section className={`cost-panel${entering && shown ? ' is-entering' : ''}`} hidden={!shown} data-testid="cost-panel">
+      <CostBody {...frozen.current} />
+    </section>
+  );
+}
+
+const CostBody = memo(function CostBody({ cost, models, open: openProp, onToggle, projectId = null, space, onView, features = null, delivered = null }) {
   const { t } = useTranslation();
   const [ownOpen, setOwnOpen] = useState(false);
-  const entering = useEntrance('cost'); // US-0417: the shared entrance on entering Cost
   const open = openProp ?? ownOpen;
   const toggle = onToggle ?? (() => setOwnOpen((o) => !o));
-  if (!cost) return null;
   const project = cost.available ? cost.project : null;
   const scopes = sortedScopes(cost.byScope);
   const n = Object.keys(cost.perIntent ?? {}).length;
@@ -223,7 +236,7 @@ export default function CostPanel({ cost, models, open: openProp, onToggle, proj
     : [];
 
   return (
-    <section className={`cost-panel${entering ? ' is-entering' : ''}`} data-testid="cost-panel">
+    <>
       <DiagonalFrame
         title={t('cost.title')}
         sub={t('cost.estimateMeta')}
@@ -263,7 +276,7 @@ export default function CostPanel({ cost, models, open: openProp, onToggle, proj
             <Readout rows={readoutRows(project)} totalUsd={project.total.usd} />
             <Mix total={project.total} scopes={scopes} totalUsd={project.total.usd} />
             {/* US-1302 FR7: every hint of the project, largest saving first. */}
-            <SavingsSection projectId={projectId} space={space} onView={onView} />
+            <SavingsSection projectId={projectId} space={space} onView={onView} stamp={cost} />
             <NotLinked projectId={projectId} space={space} delivered={delivered} features={features} />
           </>
         )}
@@ -300,6 +313,6 @@ export default function CostPanel({ cost, models, open: openProp, onToggle, proj
           </div>
         )}
       </DiagonalFrame>
-    </section>
+    </>
   );
-}
+});

@@ -533,6 +533,7 @@ function RateLine({ readings, live, shown }) {
           role="img"
           aria-label={t('tokenDetail.rateLabel', { n: rates.length })}
         >
+          {live && <LinePath data={steps} x={(d) => x(d.t)} y={(d) => y(d.rate)} className="token-detail-rate-glow" aria-hidden="true" />}
           <LinePath data={steps} x={(d) => x(d.t)} y={(d) => y(d.rate)} className={`token-detail-rate-line${live ? ' is-live' : ''}`} />
           <line className="token-detail-rate-base" x1={0} x2={200} y1={46} y2={46} />
         </svg>

@@ -62,7 +62,9 @@ import {
   netAxes,
   NET_WANDER,
   boltLayerCount,
-  releaseSprites
+  releaseSprites,
+  towardWhite,
+  sceneCacheSizes
 } from '../../src/renderer/pulse/scene.js';
 import { createRing } from '../../src/renderer/pulse/vendor/components/ring.js';
 import { drawCallouts } from '../../src/renderer/pulse/vendor/components/callouts.js';
@@ -2145,6 +2147,7 @@ describe('Astrometrics fifth pass (US-0426)', () => {
     const scene = buildScene(one, { name });
     const frame = (now, motion) => {
       const ctx = stubCtx();
+      releaseSprites(); // US-0430: every frame builds its sphere gradients, so only the charge changes the sum
       drawFrame(ctx, scene, still, geo5, theme5, now, { motion });
       return ctx;
     };
@@ -2278,6 +2281,7 @@ describe('Astrometrics glow pass (US-0426)', () => {
     const first = drawFrame(stubCtx(), scene, still, geo, theme, now, { motion: true });
     const prev = first.map((s) => ({ ...s, alpha: 1, at: now }));
     const ctx = stubCtx();
+    releaseSprites(); // US-0430: the measured frame builds its gradients, not the cache
     return { ctx, scene, prev, placed: drawFrame(ctx, scene, still, geo, theme, now, { motion: true, prev }) };
   };
   const snapOf = (agents, touches = [], files = []) => ({ agents, files, touches });
@@ -2382,6 +2386,7 @@ describe('Astrometrics sixth pass (US-0427)', () => {
     const scene = buildScene(one, { name: nm6 });
     const first = drawFrame(stubCtx(), scene, still6, geo6, theme6, now, { motion: true });
     const ctx = stubCtx();
+    releaseSprites(); // US-0430: the measured frame builds its gradients, not the cache
     const placed = drawFrame(ctx, scene, still6, geo6, theme6, now, { motion: true, prev: first.map((s) => ({ ...s, alpha: 1, at: now })) });
     return { ctx, s: placed[0] };
   };
@@ -2472,8 +2477,9 @@ describe('Astrometrics sixth pass (US-0427)', () => {
     it('keeps the sphere’s halo, fresnel edge and rim as approved in US-0426 (FR3.3)', () => {
       const { ctx, s } = oneFrame();
       const grads = ctx.calls.filter((c) => c[0] === 'createRadialGradient');
-      expect(grads.some((g) => Math.abs(g[6] - s.r * 2.4) < 1e-6)).toBe(true); // the halo
-      expect(grads.some((g) => Math.abs(g[3] - s.r * 0.55) < 1e-6 && Math.abs(g[6] - s.r) < 1e-6)).toBe(true); // the fresnel edge
+      // US-0430 FR1.2: a cached gradient's radius is the sphere's to half a pixel
+      expect(grads.some((g) => Math.abs(g[6] - s.r * 2.4) <= 0.6)).toBe(true); // the halo
+      expect(grads.some((g) => Math.abs(g[3] - s.r * 0.55) <= 0.14 && Math.abs(g[6] - s.r) <= 0.25)).toBe(true); // the fresnel edge
       expect(ctx.calls.some((c) => c[0] === 'arc' && c[6] === true && Math.abs(c[3] - s.r * (1 - 0.8 / s.r)) < 1)).toBe(true); // the rim band
     });
 
@@ -2855,5 +2861,146 @@ describe('cached bolt layers (US-0429 FR2.3)', () => {
     expect(stamps[0]).toBeCloseTo(1, 5);
     expect(stamps[1]).toBeLessThan(1);
     expect(stamps[1]).toBeGreaterThan(0);
+  });
+});
+
+// US-0430 FR1.2: Astrometrics allocates less per frame. A sphere's gradients, rays and net are built once per size,
+// colour and layout; a settled layout makes no new placed list, draw order or link maps; resting marks and names are one
+// stamped layer, redrawn only when they change.
+describe('per-frame allocation (US-0430 FR1.2)', () => {
+  const geo = frameGeometry({ width: 1080, height: 720, hero: 'orbit', panels: '0' });
+  const theme = lcarsTheme(() => '#808080');
+  const QUIET = { ...SNAP, files: SNAP.files.map((f) => ({ ...f, lastAt: NOW - 3 * MIN })), touches: SNAP.touches.map((t) => ({ ...t, at: NOW - 3 * MIN })) };
+  /** Draws `n` frames 16 ms apart, each handed the last one's spheres; returns each frame's context and result. */
+  const frames = (snap, n, opts = {}) => {
+    releaseSprites();
+    const scene = buildScene(snap, { name });
+    const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
+    const out = [];
+    let prev = [];
+    for (let i = 0; i < n; i++) {
+      const ctx = stubCtx();
+      prev = drawFrame(ctx, scene, ring, geo, theme, NOW + i * 16, { motion: false, prev, ...opts });
+      out.push({ ctx, placed: prev });
+    }
+    return out;
+  };
+
+  it('builds a sphere’s gradients once and reuses them on the next frame', () => {
+    const [first, second] = frames(QUIET, 2);
+    expect(count(first.ctx, 'createRadialGradient')).toBeGreaterThan(0);
+    expect(count(second.ctx, 'createRadialGradient')).toBe(0);
+  });
+
+  it('builds them again for another colour or size', () => {
+    frames(QUIET, 1);
+    const scene = buildScene(QUIET, { name });
+    const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
+    const other = lcarsTheme(() => '#20a0f0');
+    const ctx = stubCtx();
+    drawFrame(ctx, scene, ring, geo, other, NOW, { motion: false });
+    expect(count(ctx, 'createRadialGradient')).toBeGreaterThan(0);
+    const zoomed = stubCtx();
+    drawFrame(zoomed, scene, ring, geo, theme, NOW, { motion: false, view: { zoom: 2, pan: { x: 0, y: 0 } } });
+    expect(count(zoomed, 'createRadialGradient')).toBeGreaterThan(0);
+  });
+
+  it('draws the same rays, net and fills from the cache as when it was built', () => {
+    const [first, second] = frames(QUIET, 2);
+    const strokes = (ctx) => ctx.calls.filter((c) => c[0] === 'moveTo' || c[0] === 'lineTo').map((c) => c.slice(1).map((v) => Math.round(v * 100)));
+    expect(strokes(second.ctx)).toEqual(strokes(first.ctx));
+  });
+
+  it('mixes a colour towards white once and keeps the string', () => {
+    expect(towardWhite('0,0,0', 0.5)).toBe('128,128,128');
+    expect(towardWhite('0,0,0', 0.5)).toBe(towardWhite('0,0,0', 0.5));
+    const before = sceneCacheSizes().white;
+    towardWhite('0,0,0', 0.5);
+    expect(sceneCacheSizes().white).toBe(before);
+    towardWhite('10,20,30', 0.25);
+    expect(sceneCacheSizes().white).toBe(before + 1);
+  });
+
+  it('keeps the colour cache bounded', () => {
+    for (let i = 0; i < 2000; i++) towardWhite('1,2,3', i / 2000);
+    expect(sceneCacheSizes().white).toBeLessThanOrEqual(512);
+  });
+
+  it('hands back the same placed spheres on a settled layout, with no new link maps', () => {
+    const [, second] = frames(QUIET, 2);
+    const scene = buildScene(QUIET, { name });
+    const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
+    const canvas = stubCtx(); // one canvas, as the view draws every frame on its own
+    const prev = drawFrame(canvas, scene, ring, geo, theme, NOW, { motion: false });
+    const Real = globalThis.Map;
+    let maps = 0;
+    globalThis.Map = class extends Real {
+      constructor(...a) {
+        super(...a);
+        maps++;
+      }
+    };
+    let again;
+    try {
+      again = drawFrame(canvas, scene, ring, geo, theme, NOW + 16, { motion: false, prev });
+    } finally {
+      globalThis.Map = Real;
+    }
+    expect(again).toBe(prev);
+    expect(maps).toBe(0);
+    expect(second.placed.length).toBeGreaterThan(0);
+  });
+
+  it('places the spheres again when the scene changes', () => {
+    const scene = buildScene(QUIET, { name });
+    const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
+    const prev = drawFrame(stubCtx(), scene, ring, geo, theme, NOW, { motion: false });
+    const next = drawFrame(stubCtx(), buildScene(QUIET, { name }), ring, geo, theme, NOW + 16, { motion: false, prev });
+    expect(next).not.toBe(prev);
+    expect(next.map((p) => p.name)).toEqual(prev.map((p) => p.name));
+  });
+
+  it('draws the main agent last without copying the list', () => {
+    const [{ ctx, placed }] = frames(QUIET, 1);
+    expect(placed.some((p) => p.main)).toBe(false); // the fixture's agents are not main sessions: order kept
+    expect(count(ctx, 'arc')).toBeGreaterThan(0);
+  });
+
+  it('stamps the old resting marks as one layer, redrawn only when they change', () => {
+    const [first, second] = frames(QUIET, 2, { sprites: true });
+    const stamps = (ctx) => count(ctx, 'drawImage');
+    expect(stamps(second.ctx)).toBeLessThan(stamps(first.ctx)); // three mark stamps became one layer stamp
+    expect(count(second.ctx, 'fillText')).toBeGreaterThan(0); // the names stay live
+    expect(sceneCacheSizes().markLayers).toBe(1);
+    const before = sceneCacheSizes().markLayerBuilds;
+    frames(QUIET, 3, { sprites: true });
+    expect(sceneCacheSizes().markLayerBuilds - before).toBe(1); // built once in three frames
+  });
+
+  it('builds the layer again once a changed mark holds still, and not for a frame a few seconds on', () => {
+    frames(QUIET, 2, { sprites: true });
+    const scene = buildScene(
+      { ...QUIET, files: [...QUIET.files, { path: 'src/new.js', kind: 'write', weight: 1, deleted: false, lastAt: NOW - 3 * MIN, agents: ['a1'] }] },
+      { name }
+    );
+    const ring = createRing(geo, scene.layout, theme.base, createRandom(7));
+    const before = sceneCacheSizes().markLayerBuilds;
+    const direct = stubCtx();
+    drawFrame(direct, scene, ring, geo, theme, NOW, { motion: false, sprites: true });
+    expect(sceneCacheSizes().markLayerBuilds - before).toBe(0); // first seen: drawn straight onto the canvas
+    expect(count(direct, 'fillText')).toBeGreaterThan(0);
+    drawFrame(stubCtx(), scene, ring, geo, theme, NOW + 2000, { motion: false, sprites: true }); // no fade step passed
+    expect(sceneCacheSizes().markLayerBuilds - before).toBe(1);
+    drawFrame(stubCtx(), scene, ring, geo, theme, NOW + 4000, { motion: false, sprites: true });
+    expect(sceneCacheSizes().markLayerBuilds - before).toBe(1);
+    const tilt = { yaw: 20, pitch: -10 };
+    drawFrame(stubCtx(), scene, ring, geo, theme, NOW, { motion: false, sprites: true, tilt });
+    drawFrame(stubCtx(), scene, ring, geo, theme, NOW, { motion: false, sprites: true, tilt });
+    expect(sceneCacheSizes().markLayerBuilds - before).toBe(2); // a tilt moves every mark
+  });
+
+  it('draws marks and names straight onto the canvas without sprites, as before', () => {
+    const [first] = frames(QUIET, 1);
+    expect(count(first.ctx, 'fillText')).toBeGreaterThan(0);
   });
 });

@@ -420,7 +420,7 @@ function SavingsHint({ hint: h, open, onOpen, onView, onDismiss }) {
  * with `intent`, only that intent's hints and the stage hints of the `stages` it ran. Dismissed hints hide; "show
  * dismissed" lists them, each with a way back. Nothing shows without a project id.
  */
-export function SavingsSection({ projectId, space, intent = null, stages = [], onView }) {
+export function SavingsSection({ projectId, space, intent = null, stages = [], onView, stamp = null }) {
   const { t } = useTranslation();
   const [hints, setHints] = useState(null);
   const [dismissed, setDismissed] = useState([]);
@@ -440,7 +440,7 @@ export function SavingsSection({ projectId, space, intent = null, stages = [], o
     return () => {
       live = false;
     };
-  }, [projectId, space]);
+  }, [projectId, space, stamp]); // US-0430 FR3.2: `stamp` (the cost) asks again when the figures behind the hints changed
   if (!projectId) return null;
   const dismiss = (id, on) => {
     setDismissed((d) => (on ? [...d, id] : d.filter((x) => x !== id)));

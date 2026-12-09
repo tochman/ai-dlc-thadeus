@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { detectPlatform } from '../../src/main/platforms/detect.js';
 import { matchPull } from '../../src/main/teamActivity.js';
-import { PLATFORM_TIMEOUT_MS, listComments, listMergedPulls, listPulls, listReleases, listReviews } from '../../src/main/platforms/index.js';
+import { PLATFORM_TIMEOUT_MS, cachedMergedPulls, listComments, listMergedPulls, listPulls, listReleases, listReviews } from '../../src/main/platforms/index.js';
 
 const fixture = (name) => JSON.parse(readFileSync(path.resolve(__dirname, `../fixtures/platforms/${name}.json`), 'utf8'));
 
@@ -238,6 +238,52 @@ describe('listPulls, listComments, listReviews (US-1201 AC-1)', () => {
     await expect(listReviews(github, -1, { exec })).rejects.toThrow();
     await expect(listPulls(null, { exec })).rejects.toMatchObject({ code: 'unknown-platform' });
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe('cachedMergedPulls (US-0430 FR5.2)', () => {
+  afterEach(() => vi.useRealTimers());
+  const github = detectPlatform('git@github.com:perf/cache.git');
+  const answer = (number) => ({
+    graphql: {
+      data: {
+        repository: {
+          defaultBranchRef: { name: 'main' },
+          pullRequests: {
+            nodes: [{ number, title: 't', headRefName: 'b', url: 'u', createdAt: 'c', mergedAt: 'm', baseRefName: 'main', reviews: { totalCount: 0 } }]
+          }
+        }
+      }
+    }
+  });
+
+  it('asks the platform once a minute per remote, and keeps the last good list on a failure', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-08T10:00:00Z'), toFake: ['Date'] });
+    const first = cliExec('gh', answer(1));
+    expect((await cachedMergedPulls(github, { exec: first.exec })).map((p) => p.number)).toEqual([1]);
+    expect((await cachedMergedPulls(github, { exec: first.exec })).map((p) => p.number)).toEqual([1]);
+    expect(first.calls).toHaveLength(1);
+    vi.setSystemTime(new Date('2026-12-08T10:01:01Z'));
+    const second = cliExec('gh', answer(2));
+    expect((await cachedMergedPulls(github, { exec: second.exec })).map((p) => p.number)).toEqual([2]);
+    vi.setSystemTime(new Date('2026-12-08T10:02:02Z'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const failing = cliExec('gh', {});
+    expect((await cachedMergedPulls(github, { exec: failing.exec })).map((p) => p.number)).toEqual([2]);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('throws on a failure when there is no earlier list, and does not ask again within the minute', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-08T11:00:00Z'), toFake: ['Date'] });
+    const other = detectPlatform('git@github.com:perf/none.git');
+    const failing = cliExec('gh', {});
+    await expect(cachedMergedPulls(other, { exec: failing.exec })).rejects.toThrow();
+    await expect(cachedMergedPulls(other, { exec: failing.exec })).rejects.toThrow();
+    expect(failing.calls).toHaveLength(1);
+    vi.setSystemTime(new Date('2026-12-08T11:01:01Z'));
+    const ok = cliExec('gh', answer(3));
+    expect((await cachedMergedPulls(other, { exec: ok.exec })).map((p) => p.number)).toEqual([3]);
   });
 });
 

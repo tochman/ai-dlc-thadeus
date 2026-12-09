@@ -272,6 +272,7 @@ export default function BoltDag({ dag, statuses, info, live = false, onOpenFile 
               >
                 <title>{`${u.name} (${u.kind ?? t('intents.units.unknownKind')}): ${label}`}</title>
                 {/* An LCARS block: kind and state at the top, stage and agent below, the name at the bottom right. */}
+                {state === 'running' && <rect className="dag-glow" width={NODE_W} height={NODE_H} />}
                 <rect width={NODE_W} height={NODE_H} />
                 <text x="10" y="18" className="dag-meta">
                   {u.kind ?? '–'} · <tspan data-testid="dag-state">{label}</tspan>

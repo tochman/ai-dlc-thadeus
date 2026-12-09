@@ -16,6 +16,18 @@ Measured 2026-12-08 on a MacBookPro15,1 (12 CPUs, 16 GB), commit 2ebbf24e with t
 | pulseFrameMs (heavy, median) | 8.7 | 10.5 | 9.2 | 11.1 |
 | pulseFrameP95Ms (heavy) | 17.0 | 21 | 17.7 | 21.3 |
 
+US-0430 FR5.4 added the Free flight figures (the check runs the `free-flight` scenario on its own fixture: 200 free sessions over 40 commits). Measured 2026-12-08, same machine; production from three `--only free-flight` runs (median), development from one check run. Budget = figure plus 20%, rounded up.
+
+| Figure | Production | Budget | Development | Budget |
+|---|---|---|---|---|
+| freeFlightShowMs (list loaded when the view is shown) | 27.0 | 33 | 52.7 | 64 |
+| freeFlightReloadMs (median of 5) | 25.5 | 31 | 50.7 | 61 |
+| freeFlightDetailMs (a session opened to its turns) | 73 | 88 | 510 | 612 |
+| freeFlightGhPerReload (merged-PR asks per reload, within a minute) | 0 | 0 | 0 | 0 |
+| freeFlightMainHeapMb | 9.6 | 12 | 10.0 | 12 |
+
+`freeFlightDetailMs` is bimodal on this machine (63-74 ms in most runs, about 510 ms in some); the development budget is set from the run that was measured, as the rule says, and the cause is open.
+
 Two figures are too close to zero for a 20% margin to mean anything, so they have a fixed floor instead:
 
 - `idleCpu`: measured 0.06% (hour soak 0.05%). Budget 0.5%: still catches any animation or timer running at idle (the Bridge animations cost 6.4%).

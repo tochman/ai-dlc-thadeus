@@ -484,3 +484,100 @@ describe('checkBudgets (US-0429 FR3.1, FR4.1-FR4.3)', () => {
     expect(lib.compare({ figures: {} }, null).exitCode).toBe(0);
   });
 });
+
+// US-0430 NFR1, FR5.4: the scenarios `--only` accepts, the Free flight fixture, and the counting helpers.
+describe('SCENARIOS (US-0430 NFR1)', () => {
+  it('names the US-0430 scenarios next to the older ones', () => {
+    for (const s of [
+      'astrometrics-heavy',
+      'astrometrics-quiet',
+      'watcher-churn',
+      'bridge-hidden',
+      'bridge-shown',
+      'view-switch',
+      'watcher-handles',
+      'free-flight'
+    ])
+      expect(lib.SCENARIOS).toContain(s);
+  });
+});
+
+describe('makeFreeFlightFixture (US-0430 FR5.1)', () => {
+  it('writes one journal per session, each a free session whose HEADs span real commits', async () => {
+    const dir = await tmpDir();
+    const out = await lib.makeFreeFlightFixture(dir, { sessions: 6, commits: 4 });
+    const names = (await fs.readdir(path.join(dir, '.thadeus/journal'))).sort();
+    expect(names).toHaveLength(6);
+    for (const n of names) expect(n).toMatch(/^claude-ff\d+\.jsonl$/);
+    const lines = (await fs.readFile(path.join(dir, '.thadeus/journal', names[0]), 'utf8'))
+      .trim()
+      .split('\n')
+      .map((l) => JSON.parse(l));
+    const heads = lines.filter((l) => l.git).map((l) => l.git.head);
+    expect(new Set(heads).size).toBe(2);
+    expect(out.commits).toHaveLength(4);
+    for (const h of heads) expect(out.commits).toContain(h);
+    expect(lines.every((l) => !l.command)).toBe(true); // no /aidlc command: every turn is free
+  });
+
+  it('marks the project as no framework with a GitHub origin, so the merged pull requests are asked for', async () => {
+    const dir = await tmpDir();
+    await lib.makeFreeFlightFixture(dir, { sessions: 1, commits: 2 });
+    expect(JSON.parse(await fs.readFile(path.join(dir, '.thadeus/project.json'), 'utf8')).framework).toBe('none');
+    expect(readFileSync(path.join(dir, '.git/config'), 'utf8')).toMatch(/github\.com/);
+  });
+
+  it('needs at least two commits for a range', async () => {
+    await expect(lib.makeFreeFlightFixture(await tmpDir(), { sessions: 1, commits: 1 })).rejects.toThrow(/two commits/);
+  });
+});
+
+describe('makeBridgeFixture (US-0430 FR2.3)', () => {
+  it('copies the fixture project with its in-flight intent, live token readings and a saved AI-DLC framework', async () => {
+    const dir = path.join(await tmpDir(), 'p');
+    const out = await lib.makeBridgeFixture(dir, path.resolve('tests/fixtures/project'), { now: 1_000_000_000 });
+    expect(out.intent).toBe('261112-epic29-small-k2-fixes');
+    expect(JSON.parse(readFileSync(path.join(dir, '.thadeus/project.json'), 'utf8')).framework).toBe('aidlc');
+    const readings = JSON.parse(readFileSync(path.join(dir, `.thadeus/tokens/${out.intent}.json`), 'utf8'));
+    expect(readings.length).toBeGreaterThan(2);
+    expect(readings.at(-1).at).toBeLessThan(1_000_000_000);
+    expect(readings.every((r, i) => i === 0 || r.usd > readings[i - 1].usd)).toBe(true);
+    expect(readFileSync(path.join(dir, 'aidlc/.aidlc-sessions/usage-ledger.json'), 'utf8')).toMatch(/01a1d000-0000-7000-8000-000000000003/);
+  });
+
+  it('throws when the source has no in-flight intent', async () => {
+    const src = await tmpDir();
+    await fs.mkdir(path.join(src, 'aidlc/spaces/default/intents'), { recursive: true });
+    await fs.writeFile(path.join(src, 'aidlc/spaces/default/intents/intents.json'), '[]');
+    await expect(lib.makeBridgeFixture(path.join(await tmpDir(), 'p'), src)).rejects.toThrow(/in-flight/);
+  });
+});
+
+describe('countResources (US-0430 FR4.1)', () => {
+  it('counts the fs.watch and fs.watchFile handles in process.getActiveResourcesInfo()', () => {
+    expect(lib.countResources(['FSEventWrap', 'TTYWrap', 'FSEventWrap', 'StatWatcher', 'Timeout'])).toEqual({ fsEvents: 2, statWatchers: 1 });
+  });
+  it('gives zeros for none or a bad list', () => {
+    expect(lib.countResources([])).toEqual({ fsEvents: 0, statWatchers: 0 });
+    expect(lib.countResources(null)).toEqual({ fsEvents: 0, statWatchers: 0 });
+  });
+});
+
+describe('ipcStats (US-0430 FR3.1)', () => {
+  it('gives each channel its call count and median handler time, slowest first', () => {
+    const s = lib.ipcStats([
+      { channel: 'a', ms: 1 },
+      { channel: 'b', ms: 40 },
+      { channel: 'b', ms: 60 },
+      { channel: 'a', ms: 3 },
+      { channel: 'b', ms: 50 }
+    ]);
+    expect(s).toEqual([
+      { channel: 'b', count: 3, medianMs: 50, totalMs: 150 },
+      { channel: 'a', count: 2, medianMs: 2, totalMs: 4 }
+    ]);
+  });
+  it('gives an empty list for no records', () => {
+    expect(lib.ipcStats([])).toEqual([]);
+  });
+});
