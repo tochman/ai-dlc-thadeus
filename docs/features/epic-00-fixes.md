@@ -1379,3 +1379,16 @@
   - [x] A failing test shows the copy before the fix and passes after it; the existing suite stays green.
 - **Notes:** The hook journal keeps the channel id as its key, since the cost bucket and channel routing use it. Copies already written are left as they are. Runs on the `quick-fix` plan.
 - **Dependencies:** US-1501, US-1504
+
+**US-0093: Free flight lists the files a session changed through shell commands** 📋 Planned, for v0.4.6
+- As a **developer following free sessions**, in order to **see every file a session changed**, I would like **files changed by shell commands, not only by Edit and Write, to show in the session's file list**.
+- **Epic:** EPIC-00
+- **Priority:** Medium
+- **Complexity:** Small
+- **Background:** Reported 2026-12-09: a session that edited `README.md` through a Bash script and committed it listed no files. Free flight takes files only from `line.path` (`src/main/freeSessions.js`), which is set only for tools that write a file.
+- **Acceptance Criteria:**
+  - [ ] **Given** a session whose commits change files, **then** those files show in its file list, without duplicates.
+  - [ ] **Given** a session that changed files with Edit or Write, **then** they show as today.
+  - [ ] A failing test shows the missing file before the fix and passes after it; the existing suite stays green.
+- **Notes:** Proposed fix: fill the list from the commits in the session's head range. Runs on the `quick-fix` plan.
+- **Dependencies:** US-1503, US-0092
