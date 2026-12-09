@@ -20,7 +20,7 @@ Overview of all epics. Each epic lives in its own file under [features/](feature
 | [EPIC-13](features/epic-13-insights.md) | Insights: what the AI work cost, what it delivered, and where it was wasted | ✅ US-1301, US-1302, US-1303, US-1304 and US-1305 released in v0.3.2 · ✅ US-1306 released in v0.3.39 · ✅ US-1307 released in v0.3.40 |
 | [EPIC-14](features/epic-14-spec-kit.md) | Spec Kit: follow and drive Spec Kit projects, as an alternative to AI-DLC (one framework per project) | ✅ US-1401, US-1402, US-1403, US-1404, US-1405, US-1406, US-1407, US-1408, US-1409, US-1410 released in v0.3.0 · ✅ US-1411 released in v0.3.1 |
 | [EPIC-15](features/epic-15-free-flight.md) | Free flight: see agent work done outside the framework, in every project (a layer, not a third framework) | ✅ US-1501, US-1502 and US-1503 released in v0.4.0 · ✅ US-1504 released in v0.4.5 · 📋 US-1505–US-1506 planned, for v0.4.6 · ✅ US-1507 released in v0.4.2 · ✅ US-1508 released in v0.4.3 · ✅ US-1509 released in v0.4.5 |
-| [EPIC-16](features/epic-16-worktrees.md) | Worktrees: run agents in parallel without collisions, in every framework and harness | 📋 US-1601–US-1611 planned, for v0.5.0 |
+| [EPIC-16](features/epic-16-worktrees.md) | Worktrees: run agents in parallel without collisions, in every framework and harness | 📋 US-1601–US-1604 planned, for v0.5.0 · 📋 US-1605–US-1607 planned, for v0.5.1 · 📋 US-1608–US-1611 planned, for v0.5.2 |
 | [EPIC-17](features/epic-17-usability.md) | Usability review: prove the app is clear, consistent and correct before v1.0.0 | 📋 US-1701–US-1712 planned, for v1.0.0 |
 
 ## Story numbering
