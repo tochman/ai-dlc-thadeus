@@ -1365,3 +1365,16 @@
   - [x] A failing test with the reported fragments shows the bug before the fix and passes after it; the existing suite stays green.
 - **Notes:** Cause found 2026-12-06: the shell branch of `pulsePaths` in `src/main/pulse.js` splits `input.command` into words, and `pathLike` accepts any word holding a `/` or ending in `.word`, so code inside `node -e "…"` becomes a path. Fix: reject words with code characters (`${`, `(`, `)`, `+`, `'`, `"`, `=`, `;`); Decided 2026-12-08: no known-extension rule, so `src/main` and other paths with a slash keep working; a word without a slash needs a short lowercase extension (a letter, then up to four letters or digits) on a stem longer than one character, which drops JavaScript member access such as `g.map` and `x.ch`. Known limit: a member call shaped like a file (`console.log`) still counts. Runs on the `quick-fix` plan.
 - **Dependencies:** US-0426
+
+**US-0093: Free flight lists the files a session changed through shell commands** 📋 Planned, for v0.4.6
+- As a **developer following free sessions**, in order to **see every file a session changed**, I would like **files changed by shell commands, not only by Edit and Write, to show in the session's file list**.
+- **Epic:** EPIC-00
+- **Priority:** Medium
+- **Complexity:** Small
+- **Background:** Reported 2026-12-09: a session that edited `README.md` through a Bash script and committed it listed no files. Free flight takes files only from `line.path` (`src/main/freeSessions.js`), which is set only for tools that write a file.
+- **Acceptance Criteria:**
+  - [ ] **Given** a session whose commits change files, **then** those files show in its file list, without duplicates.
+  - [ ] **Given** a session that changed files with Edit or Write, **then** they show as today.
+  - [ ] A failing test shows the missing file before the fix and passes after it; the existing suite stays green.
+- **Notes:** Proposed fix: fill the list from the commits in the session's head range. Runs on the `quick-fix` plan.
+- **Dependencies:** US-1503, US-0092
