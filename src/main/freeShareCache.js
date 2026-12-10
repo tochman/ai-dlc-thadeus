@@ -1,7 +1,7 @@
-// US-1506 NFR2, FR4.1 (loop-backs 1 and 2): the free share's turns per journal, kept in memory per project root so a
-// journal is read and classified again only when its size or modified time changes. With an `indexDir` (the list's
-// own `free-flight` folder in the app's user data, never the repository) the entries are also saved, one file per
-// root, so the first load after a restart reads no unchanged journal.
+// US-1506 NFR2, FR4.1 (loop-backs 1 and 2): the free share's turns per journal, saved in an `indexDir` (the list's
+// own `free-flight` folder in the app's user data, never the repository), one file per root, so a journal is read and
+// classified again only when its size or modified time changes. US-0094: nothing is held in memory between calls (it
+// kept every journal's turns for the app's life); without an `indexDir` every call reads every journal.
 // ponytail: a cached session keeps the context and `now` of its last read (an unchanged file's turns do not move).
 import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
@@ -12,17 +12,14 @@ import { writeAtomic } from './fileWrite.js';
 import { turnsOfSession } from '../shared/freeShare.js';
 
 const INDEX_VERSION = 1;
-const caches = new Map(); // root -> Map(key -> {size, mtimeMs, turns})
 
 // `share-` keeps it apart from the list's own `<hash>.json` index in the same folder.
 const indexFile = (indexDir, root) => path.join(indexDir, `share-${createHash('sha1').update(root).digest('hex')}.json`);
 const validEntry = (e) => e && typeof e === 'object' && Number.isInteger(e.size) && Number.isFinite(e.mtimeMs) && Array.isArray(e.turns);
 
-/** US-1506 NFR2: a root's cache, from memory, else from its saved index. A missing, broken or other-version index gives an empty cache. */
+/** US-1506 NFR2, US-0094: a root's cache, from its saved index. No `indexDir`, or a missing, broken or other-version index, gives an empty cache. */
 async function cacheOf(root, indexDir) {
-  let cache = caches.get(root);
-  if (cache) return cache;
-  cache = new Map();
+  const cache = new Map(); // key -> {size, mtimeMs, turns}
   if (indexDir) {
     try {
       const saved = JSON.parse(await fs.readFile(indexFile(indexDir, root), 'utf8'));
@@ -32,7 +29,6 @@ async function cacheOf(root, indexDir) {
       if (err.code !== 'ENOENT') console.warn(`[free flight] share index unreadable, reading the journals: ${err.message}`);
     }
   }
-  caches.set(root, cache);
   return cache;
 }
 

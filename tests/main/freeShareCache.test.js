@@ -20,6 +20,7 @@ let reads;
 const write = (key, text) => fs.writeFileSync(path.join(root, JOURNAL, `${key}.jsonl`), text);
 const journal = (key) => ({ key, sessionId: key.slice(key.indexOf('-') + 1) });
 const readsOf = (key) => reads.mock.calls.filter(([file]) => String(file).endsWith(`${key}.jsonl`)).length;
+const idx = () => ({ indexDir: path.join(root, 'index') }); // US-0094: the cache between calls is the saved index
 
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'free-share-cache-'));
@@ -35,8 +36,8 @@ afterEach(() => {
 describe('cachedTurns (US-1506 NFR2, FR4.1)', () => {
   it('reads a journal once and gives the same turns from the cache on a second call', async () => {
     write('claude-s1', turnLines(1000));
-    const first = await cachedTurns(root, [journal('claude-s1')], {}, 10000);
-    const second = await cachedTurns(root, [journal('claude-s1')], {}, 10000);
+    const first = await cachedTurns(root, [journal('claude-s1')], {}, 10000, idx());
+    const second = await cachedTurns(root, [journal('claude-s1')], {}, 10000, idx());
     expect(first).toEqual([{ kind: 'free', start: 1000, workingMs: 4000, cost: 0 }]);
     expect(second).toEqual(first);
     expect(readsOf('claude-s1')).toBe(1);
@@ -44,27 +45,27 @@ describe('cachedTurns (US-1506 NFR2, FR4.1)', () => {
 
   it('reads it again when its size or modified time changes', async () => {
     write('claude-s1', turnLines(1000));
-    await cachedTurns(root, [journal('claude-s1')], {}, 10000);
+    await cachedTurns(root, [journal('claude-s1')], {}, 10000, idx());
     write('claude-s1', turnLines(2000) + turnLines(2000).replace(/"turn":1/g, '"turn":2'));
-    const grown = await cachedTurns(root, [journal('claude-s1')], {}, 10000);
+    const grown = await cachedTurns(root, [journal('claude-s1')], {}, 10000, idx());
     expect(grown.map((t) => t.start)).toEqual([2000, 2000]);
     const file = path.join(root, JOURNAL, 'claude-s1.jsonl');
     fs.utimesSync(file, new Date(), new Date(Date.now() + 60000));
-    await cachedTurns(root, [journal('claude-s1')], {}, 10000);
+    await cachedTurns(root, [journal('claude-s1')], {}, 10000, idx());
     expect(readsOf('claude-s1')).toBe(3);
   });
 
   it('reads a new journal and drops the turns of a removed one', async () => {
     write('claude-s1', turnLines(1000));
-    await cachedTurns(root, [journal('claude-s1')], {}, 10000);
+    await cachedTurns(root, [journal('claude-s1')], {}, 10000, idx());
     write('claude-s2', turnLines(5000));
-    const both = await cachedTurns(root, [journal('claude-s1'), journal('claude-s2')], {}, 10000);
+    const both = await cachedTurns(root, [journal('claude-s1'), journal('claude-s2')], {}, 10000, idx());
     expect(both.map((t) => t.start)).toEqual([1000, 5000]);
     expect(readsOf('claude-s2')).toBe(1);
-    const left = await cachedTurns(root, [journal('claude-s2')], {}, 10000);
+    const left = await cachedTurns(root, [journal('claude-s2')], {}, 10000, idx());
     expect(left.map((t) => t.start)).toEqual([5000]);
     // s1 was dropped: listing it again reads it again
-    await cachedTurns(root, [journal('claude-s1'), journal('claude-s2')], {}, 10000);
+    await cachedTurns(root, [journal('claude-s1'), journal('claude-s2')], {}, 10000, idx());
     expect(readsOf('claude-s1')).toBe(2);
   });
 
@@ -73,6 +74,17 @@ describe('cachedTurns (US-1506 NFR2, FR4.1)', () => {
     expect(await cachedTurns(root, [journal('claude-gone')], {}, 10000)).toEqual([]);
     write('claude-gone', turnLines(3000));
     expect((await cachedTurns(root, [journal('claude-gone')], {}, 10000)).map((t) => t.start)).toEqual([3000]);
+  });
+
+  it('US-0094: without an index it holds no turns in memory between calls', async () => {
+    const file = path.join(root, JOURNAL, 'claude-s1.jsonl');
+    const old = new Date(2026, 0, 1);
+    write('claude-s1', turnLines(1000));
+    fs.utimesSync(file, old, old);
+    expect((await cachedTurns(root, [journal('claude-s1')], {}, 10000)).map((t) => t.start)).toEqual([1000]);
+    write('claude-s1', turnLines(2000)); // same size
+    fs.utimesSync(file, old, old); // same modified time
+    expect((await cachedTurns(root, [journal('claude-s1')], {}, 10000)).map((t) => t.start)).toEqual([2000]);
   });
 
   it('keeps one cache per project root', async () => {

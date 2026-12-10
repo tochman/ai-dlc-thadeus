@@ -1,0 +1,9 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": ["US-0094-AC1", "US-0094-AC2", "US-0094-AC3"],
+  "coverage": [
+    { "id": "US-0094-AC1", "status": "PARTIAL", "target": "src/main/freeShareCache.js", "note": "macOS perf run 342 -> 270 MB; Linux CI figure measured in Build and Test" },
+    { "id": "US-0094-AC2", "status": "OK", "target": "tests/main/freeShareCache.test.js" },
+    { "id": "US-0094-AC3", "status": "OK", "target": "tests/renderer/FreeFlightView.test.jsx" }
+  ]
+}

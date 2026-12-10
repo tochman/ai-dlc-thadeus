@@ -1,0 +1,1 @@
+"US-0094: The app stays within the Linux memory budget again after US-1506 (EPIC-00, docs/features/epic-00-fixes.md, for v0.4.6). The v0.4.6 release perf check shows memoryMb 398-401 MB against the 381 MB Linux budget; US-1506 (#270) most likely added about 20 MB."
