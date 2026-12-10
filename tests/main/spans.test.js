@@ -5,6 +5,7 @@ import { mergeAudits } from '../../src/main/parsers/audit.js';
 import { categoryOf } from '../../src/main/parsers/audit.js';
 import { buildSpans, timeShare, stateAt } from '../../src/main/parsers/spans.js';
 import { parseState } from '../../src/main/parsers/state.js';
+import { buildJournalSpans } from '../../src/main/parsers/journalSpans.js';
 
 describe('spans', () => {
   it('builds spans', async () => {
@@ -281,5 +282,191 @@ describe('buildSpans for the waterfall (US-0310)', () => {
       [1, 0, 'a.md#0'],
       [2, 4, 'a.md#4']
     ]);
+  });
+});
+
+// US-1505 FR1, FR2.2, NFR3, NFR4: spans from one free session's journal lines.
+describe('buildJournalSpans (US-1505)', () => {
+  const FIX = path.resolve(__dirname, '../fixtures/journal/spans');
+  const L = (name, atMs, extra = {}) => ({ sessionId: 's1', harness: 'claude', name, atMs, ...extra });
+  // n sequential calls of one tool, each `dur` ms long, `gap` ms apart, from `t0`.
+  const calls = (tool, n, { t0 = 100, dur = 100, gap = 10, turn = 1, agentId, id = tool } = {}) =>
+    Array.from({ length: n }, (_, i) => {
+      const s = t0 + i * (dur + gap);
+      return [L('toolStart', s, { tool, toolId: `${id}${i}`, turn, agentId }), L('toolEnd', s + dur, { toolId: `${id}${i}`, turn, agentId })];
+    }).flat();
+  const tools = (spans) => spans.filter((s) => s.kind === 'tool');
+
+  it('gives exactly the fixture expected spans, with the kinds turn, tool, agent and wait-permission (FR1.1, FR1.2)', async () => {
+    const text = await fs.readFile(path.join(FIX, 'two-turns.jsonl'), 'utf8');
+    const expected = JSON.parse(await fs.readFile(path.join(FIX, 'two-turns.expected.json'), 'utf8'));
+    const lines = text
+      .split('\n')
+      .filter(Boolean)
+      .map((l) => JSON.parse(l));
+    const { spans, skipped } = buildJournalSpans(lines, 99999);
+    expect(spans).toEqual(expected);
+    expect(skipped).toBe(0);
+    expect(new Set(spans.map((s) => s.kind))).toEqual(new Set(['turn', 'tool', 'agent', 'wait-permission']));
+  });
+
+  it('merges 300 consecutive Read calls under 500 ms into one span with count 300 (FR1.3)', () => {
+    const lines = [L('prompt', 0, { turn: 1 }), ...calls('Read', 300), L('stop', 40000, { turn: 1 })];
+    const t = tools(buildJournalSpans(lines, 50000).spans);
+    expect(t).toHaveLength(1);
+    expect(t[0]).toMatchObject({ name: 'Read', count: 300, totalMs: 30000, startMs: 100, open: false });
+  });
+
+  it('starts a new span for a call of exactly 500 ms, another tool, another agent or the next turn (FR1.3)', () => {
+    const long = [
+      L('prompt', 0, { turn: 1 }),
+      ...calls('Read', 2),
+      ...calls('Read', 1, { t0: 500, dur: 500, id: 'L' }),
+      ...calls('Read', 2, { t0: 1100, id: 'M' })
+    ];
+    expect(tools(buildJournalSpans(long, 9000).spans).map((s) => s.count)).toEqual([2, 1, 2]);
+    const other = [L('prompt', 0, { turn: 1 }), ...calls('Read', 2), ...calls('Grep', 1, { t0: 400 }), ...calls('Read', 2, { t0: 600, id: 'R' })];
+    expect(tools(buildJournalSpans(other, 9000).spans).map((s) => `${s.name}×${s.count}`)).toEqual(['Read×2', 'Grep×1', 'Read×2']);
+    const agent = [L('prompt', 0, { turn: 1 }), ...calls('Read', 2), ...calls('Read', 2, { t0: 400, agentId: 'a1', id: 'A' })];
+    expect(tools(buildJournalSpans(agent, 9000).spans).map((s) => [s.agentId, s.count])).toEqual([
+      [null, 2],
+      ['a1', 2]
+    ]);
+    const turns = [
+      L('prompt', 0, { turn: 1 }),
+      ...calls('Read', 2),
+      L('stop', 320, { turn: 1 }),
+      L('prompt', 350, { turn: 2 }),
+      ...calls('Read', 2, { t0: 400, turn: 2, id: 'T' })
+    ];
+    expect(tools(buildJournalSpans(turns, 9000).spans).map((s) => [s.turn, s.count])).toEqual([
+      [1, 2],
+      [2, 2]
+    ]);
+  });
+
+  it('keeps a running session last turn, an unfinished tool and an unfinished wait open up to nowMs (FR1.4)', () => {
+    const lines = [
+      L('prompt', 0, { turn: 1 }),
+      L('toolStart', 100, { tool: 'Bash', toolId: 'b', turn: 1 }),
+      L('waiting', 200, { reason: 'permission', toolId: 'b', turn: 1 })
+    ];
+    const { spans } = buildJournalSpans(lines, 5000);
+    expect(spans.map((s) => [s.kind, s.open, s.endMs])).toEqual([
+      ['turn', true, 5000],
+      ['tool', true, 5000],
+      ['wait-permission', true, 5000]
+    ]);
+    expect(buildJournalSpans(lines, 8000).spans[0].endMs).toBe(8000);
+  });
+
+  it('ends what is still open at the last line once the session is no longer running (FR1.4)', () => {
+    const lines = [L('prompt', 0, { turn: 1 }), L('agentStart', 100, { agentId: 'a1', agentType: 'Explore', turn: 1 }), L('stop', 900, { turn: 1 })];
+    const { spans } = buildJournalSpans(lines, 5000);
+    expect(spans.find((s) => s.kind === 'turn')).toMatchObject({ open: false, endMs: 900 });
+    expect(spans.find((s) => s.kind === 'agent')).toMatchObject({ open: true, endMs: 900 });
+  });
+
+  it('skips and counts an unpaired toolEnd, a toolEnd before its start and a malformed line; orders by start, then line order (FR1.5)', () => {
+    const lines = [
+      L('prompt', 0, { turn: 1 }),
+      L('toolStart', 0, { tool: 'Read', toolId: 'r', turn: 1 }),
+      L('toolEnd', 50, { toolId: 'nobody', turn: 1 }),
+      '{not json',
+      { name: 'toolStart', tool: 'Read', toolId: 'x' },
+      L('toolEnd', 80, { toolId: 'r', turn: 1 }),
+      L('toolStart', 300, { tool: 'Grep', toolId: 'g', turn: 1 }),
+      L('toolEnd', 200, { toolId: 'g', turn: 1 }),
+      L('agentEnd', 350, { agentId: 'ghost', turn: 1 }),
+      L('stop', 400, { turn: 1 })
+    ];
+    const { spans, skipped } = buildJournalSpans(lines, 1000);
+    expect(skipped).toBe(5);
+    expect(spans.map((s) => s.kind + ':' + s.name)).toEqual(['turn:1', 'tool:Read', 'tool:Grep']);
+    expect(spans[2]).toMatchObject({ open: true, endMs: 400 });
+  });
+
+  it('does not throw on a non-array or on empty input (FR1.5)', () => {
+    expect(buildJournalSpans(null, 0)).toEqual({ spans: [], skipped: 0 });
+    expect(buildJournalSpans([], 0)).toEqual({ spans: [], skipped: 0 });
+  });
+
+  it('ends a wait at the next line from the same agent, never after its tool end, and at the turn end when denied (FR2.2)', () => {
+    const next = [
+      L('prompt', 0, { turn: 1 }),
+      L('toolStart', 10, { tool: 'Bash', toolId: 'b', turn: 1 }),
+      L('waiting', 20, { reason: 'permission', toolId: 'b', turn: 1 }),
+      L('toolStart', 30, { tool: 'Read', toolId: 'sub', agentId: 'a1', turn: 1 }),
+      L('text', 70, { turn: 1 }),
+      L('toolEnd', 90, { toolId: 'b', turn: 1 }),
+      L('stop', 100, { turn: 1 })
+    ];
+    expect(buildJournalSpans(next, 999).spans.find((s) => s.kind === 'wait-permission')).toMatchObject({ startMs: 20, endMs: 70, open: false });
+    const toolEnd = [
+      L('prompt', 0, { turn: 1 }),
+      L('toolStart', 10, { tool: 'Bash', toolId: 'b', agentId: 'a1', turn: 1 }),
+      L('waiting', 20, { reason: 'permission', toolId: 'b', turn: 1 }),
+      L('toolEnd', 40, { toolId: 'b', agentId: 'a1', turn: 1 }),
+      L('stop', 100, { turn: 1 })
+    ];
+    expect(buildJournalSpans(toolEnd, 999).spans.find((s) => s.kind === 'wait-permission')).toMatchObject({ endMs: 40, open: false });
+    const denied = [
+      L('prompt', 0, { turn: 1 }),
+      L('toolStart', 10, { tool: 'Bash', toolId: 'b', turn: 1 }),
+      L('waiting', 20, { reason: 'permission', toolId: 'b', turn: 1 }),
+      L('stop', 60, { turn: 1 })
+    ];
+    expect(buildJournalSpans(denied, 999).spans.find((s) => s.kind === 'wait-permission')).toMatchObject({ endMs: 60, open: false });
+  });
+
+  it('timeShare counts wait-permission time as waiting', () => {
+    const { spans } = buildJournalSpans(
+      [
+        L('prompt', 0, { turn: 1 }),
+        L('toolStart', 100, { tool: 'Bash', toolId: 'b', turn: 1 }),
+        L('waiting', 200, { reason: 'permission', toolId: 'b', turn: 1 }),
+        L('toolEnd', 600, { toolId: 'b', turn: 1 }),
+        L('stop', 1000, { turn: 1 })
+      ],
+      2000
+    );
+    const turn = spans.find((s) => s.kind === 'turn');
+    expect(timeShare(turn, spans).map((x) => x.ms)).toEqual([600, 400, 0]);
+  });
+
+  it('builds a 5 MB journal in under 500 ms (NFR3)', () => {
+    const lines = [];
+    let bytes = 0;
+    let t = 0;
+    for (let turn = 1; bytes < 5 * 1024 * 1024; turn++) {
+      for (const l of [
+        L('prompt', t, { turn }),
+        ...calls(turn % 2 ? 'Read' : 'Edit', 50, { t0: t + 1, turn, id: `c${turn}-` }),
+        L('stop', t + 6000, { turn })
+      ]) {
+        bytes += JSON.stringify(l).length + 1;
+        lines.push(l);
+      }
+      t += 7000;
+    }
+    const started = performance.now();
+    const { spans } = buildJournalSpans(lines, t);
+    expect(performance.now() - started).toBeLessThan(500);
+    expect(spans.length).toBeGreaterThan(100);
+  });
+
+  it('keeps no field outside the journal whitelist, so no prompt or tool text reaches a span (NFR4)', () => {
+    const lines = [
+      L('prompt', 0, { turn: 1, prompt: 'SECRET prompt', message: 'SECRET message' }),
+      L('toolStart', 10, { tool: 'Bash', toolId: 'b', turn: 1, detail: 'SECRET detail', input: { command: 'SECRET' }, path: 'src/a.js' }),
+      L('waiting', 20, { reason: 'permission', toolId: 'b', turn: 1, text: 'SECRET' }),
+      L('toolEnd', 30, { toolId: 'b', turn: 1, output: 'SECRET output' }),
+      L('agentStart', 40, { agentId: 'a1', agentType: 'Explore', turn: 1, task: 'SECRET task' }),
+      L('stop', 50, { turn: 1 })
+    ];
+    const { spans } = buildJournalSpans(lines, 60);
+    expect(JSON.stringify(spans)).not.toContain('SECRET');
+    const allowed = new Set(['kind', 'name', 'turn', 'startMs', 'endMs', 'open', 'tool', 'toolId', 'agentId', 'agent', 'count', 'totalMs']);
+    for (const s of spans) for (const k of Object.keys(s)) expect(allowed.has(k), k).toBe(true);
   });
 });

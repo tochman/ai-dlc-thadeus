@@ -40,7 +40,8 @@ import { opencodeActivityEvents } from './opencodeActivity.js';
 import { getConfiguredModels } from './models.js';
 import { loadRates } from './modelRates.js';
 import { readReadings, readingOf, recordReading, tokenTotals } from './tokenReadings.js';
-import { lastTurnBucket, listFreeSessions, readTitles, writeTitle } from './freeSessions.js'; // US-1503
+import { lastTurnBucket, listFreeSessions, readSessionLines, readTitles, writeTitle } from './freeSessions.js'; // US-1503
+import { buildJournalSpans } from './parsers/journalSpans.js'; // US-1505
 import { createAuditTurns } from './auditTurns.js'; // US-1508 FR1.1
 import { createSpeckitTokens } from './speckitTokens.js';
 import { USAGE_DIR, localClone, snapshotOf, writeSnapshot } from './usageSnapshot.js';
@@ -54,6 +55,7 @@ import { createUpdater } from './updater.js';
 import {
   behindCount,
   changedFiles,
+  commitsBetween,
   fetchRemote,
   getGitStatus,
   getRemoteChanges,
@@ -841,8 +843,31 @@ const freeFlightHandlers = {
     const sources = backfillSources(installed).filter((s) => !s.available);
     return { sessions, sources }; // US-1507 FR8: the view sums the total over these sessions only
   },
-  'freeflight:rename': async (_event, projectId, key, title) => writeTitle(project(projectId).root, key, title)
+  'freeflight:rename': async (_event, projectId, key, title) => writeTitle(project(projectId).root, key, title),
+  'freeflight:timeline': async (_event, projectId, key) => freeTimeline(project(projectId).root, key)
 };
+
+/**
+ * US-1505 FR3, FR4.3–FR4.5: one free session's timeline, `{status, spans, commits, rebuilt}`. `status` is `ok`, `empty`
+ * (no lines) or `error` (the journal could not be read); a key that is not a journal name throws. Commits are those
+ * between the session's first and last HEAD, each with its commit time; a rebuilt session has none (FR4.4).
+ */
+async function freeTimeline(root, key) {
+  const none = { spans: [], commits: [], rebuilt: false };
+  let lines;
+  try {
+    lines = await readSessionLines(root, key);
+  } catch (err) {
+    if (err.message.startsWith('bad session key')) throw err;
+    console.warn(`[free flight] timeline of ${key} unreadable: ${err.message}`);
+    return { status: 'error', ...none };
+  }
+  if (!lines.length) return { status: 'empty', ...none };
+  const rebuilt = lines.some((l) => l.rebuilt === true);
+  const heads = lines.map((l) => l.git?.head).filter((h) => typeof h === 'string');
+  const commits = rebuilt ? [] : await commitsBetween(root, heads[0], heads.at(-1), {});
+  return { status: 'ok', spans: buildJournalSpans(lines, Date.now()).spans, commits, rebuilt };
+}
 
 // US-1508 FR1.2: one audit-turn reader for the app, so each shard is reread only when it changed.
 const auditTurns = createAuditTurns();

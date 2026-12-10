@@ -1,0 +1,10 @@
+[
+  { "kind": "turn", "name": "1", "turn": 1, "startMs": 1000, "endMs": 3100, "open": false },
+  { "kind": "tool", "name": "Read", "tool": "Read", "toolId": "t1", "agentId": null, "turn": 1, "startMs": 1100, "endMs": 1300, "open": false, "count": 2, "totalMs": 150 },
+  { "kind": "tool", "name": "Bash", "tool": "Bash", "toolId": "t3", "agentId": null, "turn": 1, "startMs": 1400, "endMs": 3000, "open": false, "count": 1, "totalMs": 1600 },
+  { "kind": "wait-permission", "name": "Bash", "tool": "Bash", "toolId": "t3", "agentId": null, "turn": 1, "startMs": 1450, "endMs": 3000, "open": false },
+  { "kind": "turn", "name": "2", "turn": 2, "startMs": 5000, "endMs": 6300, "open": false },
+  { "kind": "tool", "name": "Agent", "tool": "Agent", "toolId": "t4", "agentId": null, "turn": 2, "startMs": 5100, "endMs": 6200, "open": false, "count": 1, "totalMs": 1100 },
+  { "kind": "agent", "name": "Explore", "agent": "Explore", "agentId": "a1", "turn": 2, "startMs": 5150, "endMs": 6100, "open": false },
+  { "kind": "tool", "name": "Grep", "tool": "Grep", "toolId": "t5", "agentId": "a1", "turn": 2, "startMs": 5200, "endMs": 6000, "open": false, "count": 1, "totalMs": 800 }
+]

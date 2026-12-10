@@ -1,0 +1,17 @@
+{"sessionId":"s1","harness":"claude","atMs":1000,"name":"prompt","turn":1,"command":"/build","git":{"head":"aaa1111","branch":"main","dirty":false}}
+{"sessionId":"s1","harness":"claude","atMs":1100,"name":"toolStart","tool":"Read","toolId":"t1","turn":1}
+{"sessionId":"s1","harness":"claude","atMs":1200,"name":"toolEnd","toolId":"t1","turn":1}
+{"sessionId":"s1","harness":"claude","atMs":1250,"name":"toolStart","tool":"Read","toolId":"t2","turn":1}
+{"sessionId":"s1","harness":"claude","atMs":1300,"name":"toolEnd","toolId":"t2","turn":1}
+{"sessionId":"s1","harness":"claude","atMs":1400,"name":"toolStart","tool":"Bash","toolId":"t3","turn":1}
+{"sessionId":"s1","harness":"claude","atMs":1450,"name":"waiting","reason":"permission","toolId":"t3","turn":1}
+{"sessionId":"s1","harness":"claude","atMs":3000,"name":"toolEnd","toolId":"t3","turn":1}
+{"sessionId":"s1","harness":"claude","atMs":3100,"name":"stop","turn":1,"git":{"head":"bbb2222","branch":"main","dirty":false}}
+{"sessionId":"s1","harness":"claude","atMs":5000,"name":"prompt","turn":2,"git":{"head":"bbb2222","branch":"main","dirty":false}}
+{"sessionId":"s1","harness":"claude","atMs":5100,"name":"toolStart","tool":"Agent","toolId":"t4","turn":2}
+{"sessionId":"s1","harness":"claude","atMs":5150,"name":"agentStart","agentId":"a1","agentType":"Explore","turn":2}
+{"sessionId":"s1","harness":"claude","atMs":5200,"name":"toolStart","tool":"Grep","toolId":"t5","agentId":"a1","agentType":"Explore","turn":2}
+{"sessionId":"s1","harness":"claude","atMs":6000,"name":"toolEnd","toolId":"t5","agentId":"a1","agentType":"Explore","turn":2}
+{"sessionId":"s1","harness":"claude","atMs":6100,"name":"agentEnd","agentId":"a1","agentType":"Explore","turn":2}
+{"sessionId":"s1","harness":"claude","atMs":6200,"name":"toolEnd","toolId":"t4","turn":2}
+{"sessionId":"s1","harness":"claude","atMs":6300,"name":"stop","turn":2,"git":{"head":"bbb2222","branch":"main","dirty":false}}

@@ -7,6 +7,7 @@
 // tool whose sessions cannot be rebuilt a line with the reason, and the list reloads when a session was rebuilt.
 // US-1509 FR1–FR8: overhauled from the intents view's parts and mounted like it; the old view and its switch are gone
 // since the screenshots were approved (FR2.3).
+// US-1505 FR4: a Timeline tab (waterfall, subagent graph, Replay) for recorded and rebuilt sessions.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { locale } from '../shared/i18n.js';
@@ -18,6 +19,9 @@ import { harnessLabel } from './AgentHooksPreview.jsx';
 import { useEditor } from './editor/EditorContext.jsx';
 import { RenameControl } from './IntentDetail.jsx';
 import { memoByValue } from './memoByValue.js';
+import Waterfall from './Waterfall.jsx';
+import Replay from './Replay.jsx';
+import AgentTree from './AgentTree.jsx';
 
 const errorText = (err) => String(err?.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 const RELOAD_MS = 1000;
@@ -132,14 +136,61 @@ function detailTitleOf(s) {
   return { title: rowTitle(s), sub: null };
 }
 
+/**
+ * US-1505 FR4, FR4.4, FR4.5: the Timeline tab: the waterfall, then the subagent graph, then Replay, from the session's
+ * journal (freeflight:timeline). It reads again whenever the list loads (`loaded`, the list's answer), so it follows
+ * the session's activity at the list's pace (at most once a second). An empty journal and a failed read say so apart.
+ * ponytail: any session's activity reloads the list and so this timeline; a per-session trigger if that reads too often.
+ */
+function FreeTimeline({ projectId, session: s, live, loaded }) {
+  const { t } = useTranslation();
+  const [res, setRes] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    window.bridge.freeFlight.timeline(projectId, s.key).then(
+      (r) => alive && setRes(r?.status ? r : { status: 'error' }),
+      () => alive && setRes({ status: 'error' })
+    );
+    return () => {
+      alive = false;
+    };
+  }, [projectId, s.key, loaded]);
+  if (!res) return <p className="muted">{t('freeFlight.timeline.loading')}</p>;
+  if (res.status === 'error')
+    return (
+      <p className="banner banner-error" role="alert" data-testid="free-timeline-error">
+        {t('freeFlight.timeline.readFailed')}
+      </p>
+    );
+  if (res.status === 'empty')
+    return (
+      <p className="muted" data-testid="free-timeline-empty">
+        {t('freeFlight.timeline.empty')}
+      </p>
+    );
+  return (
+    <div className="free-timeline" data-testid="free-timeline" aria-label={t('freeFlight.timeline.label')}>
+      {(s.rebuilt || res.rebuilt) && (
+        <p className="muted" data-testid="free-timeline-rebuilt-note">
+          {t('freeFlight.timeline.rebuiltNote')}
+        </p>
+      )}
+      <Waterfall spans={res.spans} cost={null} finished={!live} />
+      <AgentTree spans={res.spans} />
+      <Replay spans={res.spans} commits={res.commits} live={live} />
+    </div>
+  );
+}
+
 /** US-1509 FR1.3, FR6: the chosen session in the intents detail frame, with tiles for its turns, files and commits. */
-function FreePanel({ projectId, session: s, live, onRenamed }) {
+function FreePanel({ projectId, session: s, live, loaded, onRenamed }) {
   const { t } = useTranslation();
   const editor = useEditor();
   const entering = useEntrance(`freeflight:${s.key}`);
   const [tab, setTab] = useState('turns');
   // FR6.6: a rebuilt session has no files, branch or commits on record, so it says so instead of showing empty tiles.
-  const tabs = s.rebuilt ? ['turns'] : ['turns', 'files', 'commits'];
+  // US-1505 FR4.4: both kinds get the Timeline tab.
+  const tabs = s.rebuilt ? ['turns', 'timeline'] : ['turns', 'files', 'commits', 'timeline'];
   const shown = tabs.includes(tab) ? tab : 'turns';
   const save = (name) => window.bridge.freeFlight.rename(projectId, s.key, name).then(() => (onRenamed(), { ok: true }));
   const head = detailTitleOf(s);
@@ -271,6 +322,7 @@ function FreePanel({ projectId, session: s, live, onRenamed }) {
             ) : (
               <p className="muted">{t('freeFlight.noCommits')}</p>
             ))}
+          {shown === 'timeline' && <FreeTimeline projectId={projectId} session={s} live={live} loaded={loaded} />}
         </TabIn>
       </DiagonalFrame>
     </article>
@@ -448,7 +500,7 @@ export default function FreeFlightView({ projectId, hidden = false, onMeta }) {
         </aside>
         <section className="content">
           {chosen ? (
-            <FreePanel key={chosen.key} projectId={projectId} session={chosen} live={live.has(chosen.key)} onRenamed={load} />
+            <FreePanel key={chosen.key} projectId={projectId} session={chosen} live={live.has(chosen.key)} loaded={data} onRenamed={load} />
           ) : (
             <Frame>
               <p className="muted" data-testid="free-flight-detail-empty">

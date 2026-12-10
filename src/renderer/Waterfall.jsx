@@ -1,6 +1,8 @@
 // US-0305: Waterfall view — phases, stages, units and agents on one time axis.
 // US-0310 FR1-FR7: phase rows, gate-wait hatch at the gate's own time, working/waiting/parked readout,
 // folded pauses on a finished intent, bar-to-event click, live growth with attempt rows and jump markers, accessible bars.
+// US-1505 FR4.1: a free session's journal spans too: turn and tool rows beside the agents, permission waits hatched on
+// their tool row, a merged tool bar named with its count, and agent time and waiting time in the header.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTicker } from './useTicker.js';
@@ -8,7 +10,7 @@ import { Group } from '@visx/group';
 import { scaleLinear } from '@visx/scale';
 import { AxisBottom } from '@visx/axis';
 import { Bar } from '@visx/shape';
-import { formatCostPair } from './format.js';
+import { formatCostPair, formatDuration } from './format.js';
 import { timeShare } from '../main/parsers/spans.js';
 
 const WIDTH = 900;
@@ -18,7 +20,16 @@ const MARGIN = { top: 16, right: 24, bottom: 32, left: 120 };
 const PLOT_W = WIDTH - MARGIN.left - MARGIN.right;
 const PAUSE_THRESHOLD = 30 * 60 * 1000;
 const FOLD_W = 16;
-const COLOR = { phase: 'var(--slate-3)', stage: 'var(--steel)', unit: 'var(--steel-light)', agent: 'var(--slate-5)' };
+const COLOR = {
+  phase: 'var(--slate-3)',
+  stage: 'var(--steel)',
+  unit: 'var(--steel-light)',
+  agent: 'var(--slate-5)',
+  turn: 'var(--steel)',
+  tool: 'var(--steel-light)'
+};
+// ponytail: one SVG row per bar; a free session of 2,000 merged bars is a 48,000 px tall plot. Virtualise rows if that drags.
+const ROW_KINDS = ['stage', 'unit', 'agent', 'turn', 'tool'];
 const mins = (ms) => `${Math.round(ms / 60000)} min`;
 
 // US-0310 FR4: gaps over the threshold where no row runs. US-0308 FR3: skip idle passes its own threshold.
@@ -61,10 +72,8 @@ export default function Waterfall({ spans, cost, finished = false, onEventClick 
 
   const endOf = (s) => (s.open && !finished ? Math.max(now, s.endMs ?? s.startMs ?? 0) : (s.endMs ?? s.startMs ?? 0));
   const timed = list.map((s) => ({ ...s, startMs: s.startMs ?? 0, endMs: endOf(s) }));
-  const rows = [
-    ...timed.filter((s) => s.kind === 'phase'),
-    ...timed.filter((s) => ['stage', 'unit', 'agent'].includes(s.kind)).sort((a, b) => a.startMs - b.startMs)
-  ];
+  const rows = [...timed.filter((s) => s.kind === 'phase'), ...timed.filter((s) => ROW_KINDS.includes(s.kind)).sort((a, b) => a.startMs - b.startMs)];
+  const free = timed.some((s) => s.kind === 'turn'); // US-1505 FR4.1: a free session's spans
 
   if (rows.length === 0) {
     return (
@@ -92,7 +101,27 @@ export default function Waterfall({ spans, cost, finished = false, onEventClick 
   // US-0310 FR6.1: a stage run more than once names its attempt.
   const stageCount = new Map();
   for (const s of rows) if (s.kind === 'stage') stageCount.set(s.name, (stageCount.get(s.name) ?? 0) + 1);
-  const nameOf = (s) => (s.kind === 'stage' && stageCount.get(s.name) > 1 ? t('intents.waterfall.attempt', { name: s.name, n: s.attempt }) : s.name);
+  const nameOf = (s) => {
+    if (s.kind === 'stage' && stageCount.get(s.name) > 1) return t('intents.waterfall.attempt', { name: s.name, n: s.attempt });
+    if (s.kind === 'turn') return t('freeFlight.timeline.turn', { n: s.turn });
+    if (s.kind === 'tool' && s.count > 1) return t('freeFlight.timeline.merged', { name: s.name, n: s.count });
+    return s.name;
+  };
+  // US-1505 FR4.1: a free session's bars last seconds, so they read in seconds; a merged bar gives its calls' total.
+  const fmt = free ? formatDuration : mins;
+  const lengthOf = (s) => (s.kind === 'tool' && s.count > 1 ? s.totalMs : s.endMs - s.startMs);
+  const turnShares = timed.filter((s) => s.kind === 'turn').map((s) => Object.fromEntries(timeShare(s, timed).map((p) => [p.label, p.ms])));
+  const agentMs = turnShares.reduce((n, p) => n + p.working, 0);
+  const permissionMs = turnShares.reduce((n, p) => n + p.waiting, 0);
+  // US-1505 FR4.1: each permission wait on its tool's row, else on the turn it waited in.
+  const rowOfWait = (w) => {
+    const tool = rows.findIndex((r) => r.kind === 'tool' && w.toolId && r.toolId === w.toolId);
+    return tool >= 0 ? tool : rows.findIndex((r) => r.kind === 'turn' && r.startMs <= w.startMs && w.startMs <= r.endMs);
+  };
+  const waits = timed
+    .filter((s) => s.kind === 'wait-permission')
+    .map((w) => ({ w, row: rowOfWait(w) }))
+    .filter((x) => x.row >= 0);
 
   // US-0310 FR2: each gate's hatch goes on the stage attempt it waited in, at the gate's own time.
   const rowOfGate = (g) => rows.findIndex((r) => r.kind === 'stage' && r.name === g.name && r.startMs <= g.startMs && g.startMs <= r.endMs);
@@ -107,15 +136,23 @@ export default function Waterfall({ spans, cost, finished = false, onEventClick 
 
   return (
     <div className="waterfall" data-testid="waterfall">
-      <header className="waterfall-header" data-testid="waterfall-header">
-        <span data-testid="waterfall-total">{t('intents.waterfall.totalDuration', { value: mins(totalMs) })}</span>
-        <span data-testid="waterfall-working">{t('intents.waterfall.working', { value: mins(share.working ?? 0) })}</span>
-        <span data-testid="waterfall-waiting-time">{t('intents.waterfall.waiting', { value: mins(share.waiting ?? 0) })}</span>
-        <span data-testid="waterfall-parked">{t('intents.waterfall.parked', { value: mins(share.parked ?? 0) })}</span>
-        <span data-testid="waterfall-waiting-share">
-          {t('intents.waterfall.waitingShare', { value: `${Math.round(((share.waiting ?? 0) / shareLen) * 100)}%` })}
-        </span>
-      </header>
+      {free ? (
+        <header className="waterfall-header" data-testid="waterfall-header">
+          <span data-testid="waterfall-total">{t('intents.waterfall.totalDuration', { value: fmt(totalMs) })}</span>
+          <span data-testid="waterfall-agent-time">{t('freeFlight.timeline.agentTime', { value: fmt(agentMs) })}</span>
+          <span data-testid="waterfall-waiting-time">{t('freeFlight.timeline.waitingTime', { value: fmt(permissionMs) })}</span>
+        </header>
+      ) : (
+        <header className="waterfall-header" data-testid="waterfall-header">
+          <span data-testid="waterfall-total">{t('intents.waterfall.totalDuration', { value: mins(totalMs) })}</span>
+          <span data-testid="waterfall-working">{t('intents.waterfall.working', { value: mins(share.working ?? 0) })}</span>
+          <span data-testid="waterfall-waiting-time">{t('intents.waterfall.waiting', { value: mins(share.waiting ?? 0) })}</span>
+          <span data-testid="waterfall-parked">{t('intents.waterfall.parked', { value: mins(share.parked ?? 0) })}</span>
+          <span data-testid="waterfall-waiting-share">
+            {t('intents.waterfall.waitingShare', { value: `${Math.round(((share.waiting ?? 0) / shareLen) * 100)}%` })}
+          </span>
+        </header>
+      )}
       <svg width={WIDTH} height={MARGIN.top + plotH + MARGIN.bottom} data-testid="waterfall-svg" role="group" aria-label={t('intents.waterfall.header')}>
         <defs>
           <pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
@@ -135,11 +172,7 @@ export default function Waterfall({ spans, cost, finished = false, onEventClick 
             const x = scale(s.startMs);
             const w = Math.max(2, scale(s.endMs) - x);
             const name = nameOf(s);
-            const label = [
-              name,
-              mins(s.endMs - s.startMs),
-              s.gateWaitMs > 0 ? t('intents.waterfall.waitingForApproval', { n: Math.round(s.gateWaitMs / 60000) }) : null
-            ]
+            const label = [name, fmt(lengthOf(s)), s.gateWaitMs > 0 ? t('intents.waterfall.waitingForApproval', { n: Math.round(s.gateWaitMs / 60000) }) : null]
               .filter(Boolean)
               .join(', ');
             const fill = COLOR[s.kind];
@@ -185,6 +218,18 @@ export default function Waterfall({ spans, cost, finished = false, onEventClick 
               fill="url(#hatch)"
               pointerEvents="none"
               data-testid="waterfall-gate-wait"
+            />
+          ))}
+          {waits.map(({ w, row }, i) => (
+            <rect
+              key={`w${i}`}
+              x={scale(w.startMs)}
+              y={row * ROW_H}
+              width={Math.max(2, scale(w.endMs) - scale(w.startMs))}
+              height={BAR_H}
+              fill="url(#hatch)"
+              pointerEvents="none"
+              data-testid="waterfall-permission-wait"
             />
           ))}
         </Group>

@@ -3,7 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { compactLine, lastTurnBucket, lastTurnFree, listFreeSessions, readJournals, readTitles, writeTitle } from '../../src/main/freeSessions.js';
+import {
+  compactLine,
+  lastTurnBucket,
+  lastTurnFree,
+  listFreeSessions,
+  readJournals,
+  readSessionLines,
+  readTitles,
+  writeTitle
+} from '../../src/main/freeSessions.js';
 import { classifyTurns } from '../../src/shared/turnKind.js';
 import { loadCost } from '../../src/main/projectService.js';
 import { createSpeckitTokens } from '../../src/main/speckitTokens.js';
@@ -143,12 +152,12 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
 
   it('FR3.1: a commit made in the session matches its pull request; without pull data it has no link', async () => {
     await journal('claude-s1.jsonl', [...turn(1, { head: 'aaa' }), ...turn(2, { head: 'bbb' })]);
-    const { exec } = fakeExec({ 'log --format=%H%x09%s aaa..bbb': 'c1\tfeat(US-1503): view\nc2\tchore: tidy\n' });
+    const { exec } = fakeExec({ 'log --format=%H%x09%ct%x09%s aaa..bbb': 'c1\t1700000000\tfeat(US-1503): view\nc2\t1700000060\tchore: tidy\n' });
     const pulls = [{ number: 7, title: 'US-1503 Free flight', branch: 'feat/US-1503', url: 'https://example/7' }];
     const [s] = await listFreeSessions(root, { pulls, exec });
     expect(s.commits).toEqual([
-      { hash: 'c1', subject: 'feat(US-1503): view', pull: pulls[0] },
-      { hash: 'c2', subject: 'chore: tidy', pull: null }
+      { hash: 'c1', subject: 'feat(US-1503): view', time: 1700000000000, pull: pulls[0] },
+      { hash: 'c2', subject: 'chore: tidy', time: 1700000060000, pull: null }
     ]);
     const [bare] = await listFreeSessions(root, { exec });
     expect(bare.commits.map((c) => c.pull)).toEqual([null, null]);
@@ -156,7 +165,7 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
 
   it('US-0093 AC1: lists the files the session commits changed, also without any written path', async () => {
     await journal('claude-s1.jsonl', [...turn(1, { head: 'aaa' }), ...turn(2, { head: 'bbb' })]);
-    const { exec } = fakeExec({ 'log --format=%H%x09%s aaa..bbb': 'c1\tdocs: readme\n', 'diff --name-only aaa...bbb': 'README.md\n' });
+    const { exec } = fakeExec({ 'log --format=%H%x09%ct%x09%s aaa..bbb': 'c1\t1\tdocs: readme\n', 'diff --name-only aaa...bbb': 'README.md\n' });
     const [s] = await listFreeSessions(root, { exec });
     expect(s.changedFiles).toEqual(['README.md']);
     expect(s.files).toEqual(['README.md']);
@@ -167,7 +176,7 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
       ...turn(1, { head: 'aaa', extra: [{ name: 'toolStart', tool: 'Edit', path: 'src/a.js' }] }),
       ...turn(2, { head: 'bbb' })
     ]);
-    const { exec } = fakeExec({ 'log --format=%H%x09%s aaa..bbb': 'c1\tfeat: a\n', 'diff --name-only aaa...bbb': 'src/a.js\nREADME.md\n' });
+    const { exec } = fakeExec({ 'log --format=%H%x09%ct%x09%s aaa..bbb': 'c1\t1\tfeat: a\n', 'diff --name-only aaa...bbb': 'src/a.js\nREADME.md\n' });
     const [s] = await listFreeSessions(root, { exec });
     expect(s.changedFiles).toEqual(['src/a.js', 'README.md']);
     expect(s.files).toEqual(['src/a.js', 'README.md']);
@@ -180,7 +189,7 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
       ...turn(2, { head: 'bbb' })
     ]);
     vi.spyOn(console, 'info').mockImplementation(() => {});
-    const { exec, calls } = fakeExec({ 'log --format=%H%x09%s aaa..bbb': 'c1\tfeat: e\n' }); // no diff answer: git fails
+    const { exec, calls } = fakeExec({ 'log --format=%H%x09%ct%x09%s aaa..bbb': 'c1\t1\tfeat: e\n' }); // no diff answer: git fails
     const [s1, s2] = await listFreeSessions(root, { exec });
     expect(s1.changedFiles).toEqual(['src/w.js']);
     expect(s2.changedFiles).toEqual(['src/e.js']);
@@ -192,9 +201,9 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
     await journal('claude-s1.jsonl', [...turn(1, { head: 'a1b2c3d' }), ...turn(2, { head: 'e4f5a6b' })]);
     await journal('claude-s2.jsonl', [...turn(1, { head: 'e4f5a6b' }), ...turn(2, { head: 'c7d8e9f' })]);
     const { exec, calls } = fakeExec({
-      'log --format=%H%x09%s a1b2c3d..e4f5a6b': 'c1\tfeat: one\n',
-      'log --format=%H%x09%s e4f5a6b..c7d8e9f': 'c2\tfeat: two\n',
-      'log --format=%H%x09%s e4f5a6b..f0f1f2f': 'c3\tfeat: three\n',
+      'log --format=%H%x09%ct%x09%s a1b2c3d..e4f5a6b': 'c1\t1\tfeat: one\n',
+      'log --format=%H%x09%ct%x09%s e4f5a6b..c7d8e9f': 'c2\t2\tfeat: two\n',
+      'log --format=%H%x09%ct%x09%s e4f5a6b..f0f1f2f': 'c3\t3\tfeat: three\n',
       'diff --name-only a1b2c3d...e4f5a6b': 'a.js\n',
       'diff --name-only e4f5a6b...c7d8e9f': 'b.js\n',
       'diff --name-only e4f5a6b...f0f1f2f': 'c.js\n'
@@ -313,7 +322,7 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
     );
     const text = lines.join('\n') + '\n';
     await Promise.all(Array.from({ length: 200 }, (_, i) => fs.writeFile(path.join(journalDir(), `claude-s${i}.jsonl`), text)));
-    const { exec } = fakeExec({ 'log --format=%H%x09%s aaa..bbb': 'c1\tfeat: one\n' });
+    const { exec } = fakeExec({ 'log --format=%H%x09%ct%x09%s aaa..bbb': 'c1\t1\tfeat: one\n' });
     await listFreeSessions(root, { exec }); // US-0086 FR3.1: warm-up run, so a cold disk cache under load does not count
     const t0 = performance.now();
     const all = await listFreeSessions(root, { exec });
@@ -784,5 +793,40 @@ describe('session summary for the overhauled view (US-1509 FR4.3, FR4.4, FR6.4, 
     const costs = { 'claude-s1': { usd: 9 }, '261204-x': { usd: 4 }, 'free-claude-s1': { usd: 1.25 } };
     const [s] = await listFreeSessions(root, { costs, exec: fakeExec().exec });
     expect(s.cost).toBe(1.25);
+  });
+});
+
+describe('one session in full (US-1505 FR3)', () => {
+  it('returns every line of one session, whole, with all its fields', async () => {
+    const lines = [
+      { name: 'prompt', turn: 1, atMs: 1 },
+      { name: 'toolStart', tool: 'Read', toolId: 't1', agentId: 'a1', turn: 1, atMs: 2 },
+      { name: 'stop', turn: 1, atMs: 3 }
+    ];
+    await journal('claude-s1.jsonl', lines);
+    await journal('claude-s2.jsonl', [{ name: 'prompt', turn: 1, atMs: 9 }]);
+    expect(await readSessionLines(root, 'claude-s1')).toEqual(lines);
+  });
+
+  it('skips a half-written last line and a broken one', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await fs.mkdir(journalDir(), { recursive: true });
+    await fs.writeFile(path.join(journalDir(), 'claude-s1.jsonl'), '{"name":"prompt","atMs":1}\n{bad\n{"name":"stop","atMs":2}\n{"name":"toolSt');
+    expect(await readSessionLines(root, 'claude-s1')).toEqual([
+      { name: 'prompt', atMs: 1 },
+      { name: 'stop', atMs: 2 }
+    ]);
+  });
+
+  it('gives [] for an empty journal and throws for a missing one, so the two can be told apart (FR4.5)', async () => {
+    await journal('claude-s1.jsonl', []);
+    await fs.writeFile(path.join(journalDir(), 'claude-s1.jsonl'), '');
+    expect(await readSessionLines(root, 'claude-s1')).toEqual([]);
+    await expect(readSessionLines(root, 'claude-gone')).rejects.toThrow();
+  });
+
+  it('refuses a key that is not a journal name', async () => {
+    await expect(readSessionLines(root, '../etc/passwd')).rejects.toThrow(/bad session key/);
+    await expect(readSessionLines(root, 'claude-..')).rejects.toThrow(/bad session key/);
   });
 });

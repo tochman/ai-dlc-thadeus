@@ -112,3 +112,24 @@ describe('currentStage (FR1.3)', () => {
     expect(currentStage(spans, 59 * M)).toBe('code-generation');
   });
 });
+
+// US-1505 FR4.3: commits are markers at their commit time.
+describe('commit markers (US-1505 FR4.3)', () => {
+  it('adds each commit with a time as a commit marker, in time order with the others', () => {
+    const commits = [
+      { hash: 'c2', subject: 'feat: two', time: 32 * M },
+      { hash: 'c1', subject: 'feat: one', time: 5 * M },
+      { hash: 'c3', subject: 'feat: three', time: null }
+    ];
+    const m = markersOf(spans, commits);
+    expect(m.filter((x) => x.kind === 'commit')).toEqual([
+      { t: 5 * M, kind: 'commit', name: 'feat: one' },
+      { t: 32 * M, kind: 'commit', name: 'feat: two' }
+    ]);
+    expect(m.map((x) => x.t)).toEqual([...m.map((x) => x.t)].sort((a, b) => a - b));
+  });
+
+  it('gives the same markers as before without commits', () => {
+    expect(markersOf(spans, undefined)).toEqual(markersOf(spans));
+  });
+});

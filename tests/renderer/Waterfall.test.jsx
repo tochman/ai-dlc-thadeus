@@ -2,6 +2,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import Waterfall from '../../src/renderer/Waterfall.jsx';
+import { formatDuration } from '../../src/renderer/format.js';
+import { t } from '../../src/shared/i18n.js';
 
 afterEach(() => {
   cleanup();
@@ -211,5 +213,52 @@ describe('Waterfall', () => {
     render(<Waterfall spans={spans} cost={COST} finished />);
     expect(screen.getAllByTestId('waterfall-bar')[0].getAttribute('style') || '').not.toContain('transition');
     window.matchMedia = orig;
+  });
+});
+
+// US-1505 FR4.1: a free session's journal spans on the same axis.
+describe('Waterfall with free session spans (US-1505 FR4.1)', () => {
+  const S = 1000;
+  const FREE = [
+    { kind: 'turn', name: '1', turn: 1, startMs: 0, endMs: 60 * S, open: false },
+    { kind: 'tool', name: 'Read', tool: 'Read', toolId: 'r', agentId: null, turn: 1, startMs: 1 * S, endMs: 40 * S, open: false, count: 300, totalMs: 30 * S },
+    { kind: 'agent', name: 'Explore', agent: 'Explore', agentId: 'a1', turn: 1, startMs: 2 * S, endMs: 30 * S, open: false },
+    { kind: 'tool', name: 'Bash', tool: 'Bash', toolId: 'b', agentId: null, turn: 1, startMs: 41 * S, endMs: 55 * S, open: false, count: 1, totalMs: 14 * S },
+    { kind: 'wait-permission', name: 'Bash', tool: 'Bash', toolId: 'b', agentId: null, turn: 1, startMs: 45 * S, endMs: 50 * S, open: false }
+  ];
+
+  it('draws turn, agent and tool rows on one axis, in start order', () => {
+    render(<Waterfall spans={FREE} finished />);
+    expect(labels()).toEqual([
+      `${t('freeFlight.timeline.turn', { n: 1 })}, ${formatDuration(60 * S)}`,
+      `${t('freeFlight.timeline.merged', { name: 'Read', n: 300 })}, ${formatDuration(30 * S)}`,
+      `Explore, ${formatDuration(28 * S)}`,
+      `Bash, ${formatDuration(14 * S)}`
+    ]);
+  });
+
+  it('marks a permission wait on its own tool row', () => {
+    render(<Waterfall spans={FREE} finished />);
+    const marks = screen.getAllByTestId('waterfall-permission-wait');
+    expect(marks).toHaveLength(1);
+    expect(Number(marks[0].getAttribute('y'))).toBe(3 * 24);
+  });
+
+  it('labels a merged bar with the tool and its count, and its readout gives the total time', () => {
+    render(<Waterfall spans={FREE} finished />);
+    expect(screen.getByText(t('freeFlight.timeline.merged', { name: 'Read', n: 300 }))).toBeTruthy();
+    expect(t('freeFlight.timeline.merged', { name: 'Read', n: 300 })).toContain('×300');
+  });
+
+  it('gives agent time (turn time less waits) and waiting time in the header', () => {
+    render(<Waterfall spans={FREE} finished />);
+    expect(screen.getByTestId('waterfall-agent-time').textContent).toBe(t('freeFlight.timeline.agentTime', { value: formatDuration(55 * S) }));
+    expect(screen.getByTestId('waterfall-waiting-time').textContent).toBe(t('freeFlight.timeline.waitingTime', { value: formatDuration(5 * S) }));
+  });
+
+  it('keeps the intent header for intent spans', () => {
+    render(<Waterfall spans={spans} cost={COST} finished />);
+    expect(screen.queryByTestId('waterfall-agent-time')).toBeNull();
+    expect(screen.getByTestId('waterfall-parked')).toBeTruthy();
   });
 });

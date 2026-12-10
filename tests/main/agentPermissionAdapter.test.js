@@ -290,3 +290,33 @@ describe('performance (PD7)', () => {
     expect(p.ok).toBe(true);
   });
 });
+
+// US-1505 FR2.1: the permission activity line carries the tool's id, so a wait can be tied to its tool row.
+describe('permission activity with the tool id (US-1505 FR2.1)', () => {
+  const act = (harness, payload) => adapters[harness].parse('activity', Buffer.from(JSON.stringify(payload))).activity;
+
+  it('Claude Code: PermissionRequest gives toolId from tool_use_id, and none when the hook gives none', () => {
+    expect(act('claude', { hook_event_name: 'PermissionRequest', tool_name: 'Bash', tool_use_id: 'toolu_1', session_id: 'cc' })).toEqual({
+      name: 'waiting',
+      reason: 'permission',
+      toolId: 'toolu_1',
+      harnessSessionId: 'cc'
+    });
+    expect(act('claude', { hook_event_name: 'PermissionRequest', tool_name: 'Bash' }).toolId).toBeUndefined();
+  });
+
+  it('opencode: permission.asked gives toolId from its tool call id', () => {
+    const oc = (data) => act('opencode', { type: 'permission.asked', data });
+    expect(oc({ sessionID: 'm', requestID: 'r', tool: { messageID: 'msg', callID: 'call_1' } })).toEqual({
+      name: 'waiting',
+      ref: 'm',
+      reason: 'permission',
+      toolId: 'call_1'
+    });
+    expect(oc({ sessionID: 'm', callID: 'call_2' }).toolId).toBe('call_2');
+  });
+
+  it('refuses a tool id that does not look like an identifier', () => {
+    expect(act('claude', { hook_event_name: 'PermissionRequest', tool_use_id: 'rm -rf /' }).toolId).toBeUndefined();
+  });
+});

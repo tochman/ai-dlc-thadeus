@@ -332,7 +332,7 @@ const CLAUDE_ACTIVITY = {
   UserPromptSubmit: (p) => ({ name: 'prompt', command: slashCommand(p.prompt) }),
   MessageDisplay: (p) => ({ name: 'text', final: p.final === true }),
   StopFailure: (p) => ({ name: 'error', error: errorType(p.error) }),
-  PermissionRequest: () => ({ name: 'waiting', reason: 'permission' }),
+  PermissionRequest: (p) => ({ name: 'waiting', reason: 'permission', toolId: ident(p.tool_use_id) }), // US-1505 FR2.1
   Elicitation: () => ({ name: 'waiting', reason: 'elicitation' })
 };
 
@@ -359,7 +359,7 @@ const OPENCODE_ACTIVITY = {
   'session.tool.success': (d) => ({ name: 'toolEnd', toolId: ident(d.callID ?? d.toolCallID ?? d.id) }),
   'session.tool.failed': (d) => ({ name: 'toolEnd', toolId: ident(d.callID ?? d.toolCallID ?? d.id) }),
   'session.status': (d) => ({ name: isObject(d.status) && d.status.type === 'idle' ? 'idle' : 'busy' }),
-  'permission.asked': () => ({ name: 'waiting', reason: 'permission' }),
+  'permission.asked': (d) => ({ name: 'waiting', reason: 'permission', toolId: ident((isObject(d.tool) ? d.tool.callID : null) ?? d.callID) }), // US-1505 FR2.1
   'form.created': () => ({ name: 'waiting', reason: 'question' }),
   'session.execution.failed': (d) => ({ name: 'error', error: errorType(d.reason ?? d.error) }),
   'session.execution.interrupted': (d) => ({ name: 'error', error: errorType(d.reason ?? d.error) })

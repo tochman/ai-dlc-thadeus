@@ -1,0 +1,23 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": ["FR1.1", "FR1.2", "FR1.3", "FR1.4", "FR1.5", "FR2.1", "FR2.2", "FR3", "FR4.1", "FR4.2", "FR4.3", "FR4.4", "FR4.5", "NFR1", "NFR2", "NFR3", "NFR4"],
+  "coverage": [
+    { "id": "FR1.1", "status": "OK", "target": "src/main/parsers/journalSpans.js" },
+    { "id": "FR1.2", "status": "OK", "target": "tests/main/spans.test.js" },
+    { "id": "FR1.3", "status": "OK", "target": "src/main/parsers/journalSpans.js" },
+    { "id": "FR1.4", "status": "OK", "target": "src/main/parsers/journalSpans.js" },
+    { "id": "FR1.5", "status": "OK", "target": "src/main/parsers/journalSpans.js" },
+    { "id": "FR2.1", "status": "OK", "target": "src/main/agentAdapters.js" },
+    { "id": "FR2.2", "status": "OK", "target": "src/main/parsers/journalSpans.js" },
+    { "id": "FR3", "status": "OK", "target": "src/main/ipc.js" },
+    { "id": "FR4.1", "status": "OK", "target": "src/renderer/Waterfall.jsx" },
+    { "id": "FR4.2", "status": "OK", "target": "src/renderer/AgentTree.jsx" },
+    { "id": "FR4.3", "status": "OK", "target": "src/renderer/replay.js" },
+    { "id": "FR4.4", "status": "OK", "target": "src/renderer/FreeFlightView.jsx" },
+    { "id": "FR4.5", "status": "OK", "target": "src/renderer/FreeFlightView.jsx" },
+    { "id": "NFR1", "status": "OK", "target": "tests/main/spans.test.js" },
+    { "id": "NFR2", "status": "OK", "target": "src/shared/locales/en.json" },
+    { "id": "NFR3", "status": "OK", "target": "tests/main/spans.test.js" },
+    { "id": "NFR4", "status": "OK", "target": "tests/main/spans.test.js" }
+  ]
+}
