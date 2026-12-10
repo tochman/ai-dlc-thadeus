@@ -29486,6 +29486,80 @@
           }
         }
       }
+    },
+    "01a25f1a-8d82-7ecd-bcf1-b7ece6701ad4": {
+      "totals": {
+        "usd": 0.11799240000000001,
+        "tokens": {
+          "input": 6,
+          "output": 346,
+          "cacheCreate5m": 0,
+          "cacheCreate1h": 1045,
+          "cacheRead": 513442
+        }
+      },
+      "byStage": {
+        "requirements-analysis": {
+          "totals": {
+            "usd": 0.11799240000000001,
+            "tokens": {
+              "input": 6,
+              "output": 346,
+              "cacheCreate5m": 0,
+              "cacheCreate1h": 1045,
+              "cacheRead": 513442
+            }
+          },
+          "byModel": {
+            "opus-5-5": {
+              "usd": 0.11799240000000001,
+              "tokens": {
+                "input": 6,
+                "output": 346,
+                "cacheCreate5m": 0,
+                "cacheCreate1h": 1045,
+                "cacheRead": 513442
+              }
+            }
+          },
+          "byAgent": {
+            "main": {
+              "usd": 0.11799240000000001,
+              "tokens": {
+                "input": 6,
+                "output": 346,
+                "cacheCreate5m": 0,
+                "cacheCreate1h": 1045,
+                "cacheRead": 513442
+              }
+            }
+          }
+        }
+      },
+      "byModel": {
+        "opus-5-5": {
+          "usd": 0.11799240000000001,
+          "tokens": {
+            "input": 6,
+            "output": 346,
+            "cacheCreate5m": 0,
+            "cacheCreate1h": 1045,
+            "cacheRead": 513442
+          }
+        }
+      },
+      "byAgent": {
+        "main": {
+          "usd": 0.11799240000000001,
+          "tokens": {
+            "input": 6,
+            "output": 346,
+            "cacheCreate5m": 0,
+            "cacheCreate1h": 1045,
+            "cacheRead": 513442
+          }
+        }
+      }
     }
   }
 }

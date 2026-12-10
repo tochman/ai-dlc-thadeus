@@ -1118,5 +1118,13 @@
     "scope": "ultra-express",
     "status": "complete",
     "request": "03ef0750"
+  },
+  {
+    "uuid": "01a25f1a-8d82-7ecd-bcf1-b7ece6701ad4",
+    "slug": "promote-free-session",
+    "dirName": "261210-promote-free-session",
+    "scope": "ultra-express",
+    "status": "in-flight",
+    "request": "cbc72a44"
   }
 ]
