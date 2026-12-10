@@ -42,6 +42,13 @@ describe('fields (FR1)', () => {
     expect(await lines()).toEqual([{ sessionId: 's1', harness: 'claude', atMs: 1000, name: 'toolStart', tool: 'Bash', toolId: 't1' }]);
   });
 
+  it('US-1505 FR2.1: keeps the toolId on a permission wait line', async () => {
+    make();
+    journal.record(ev('waiting', { reason: 'permission', toolId: 'toolu_1', detail: 'SECRET' }));
+    await journal.flushAll();
+    expect(await lines()).toEqual([{ sessionId: 's1', harness: 'claude', atMs: 1000, name: 'waiting', reason: 'permission', toolId: 'toolu_1' }]);
+  });
+
   it("US-0092 AC1: keeps harnessSessionId, Claude Code's own session id", async () => {
     make();
     journal.record(ev('prompt', { harnessSessionId: 'cc-42' }));

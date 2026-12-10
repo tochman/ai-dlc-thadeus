@@ -1461,6 +1461,65 @@ describe('US-1503 free flight IPC (FR1, FR4.1, FR5)', () => {
   it('both channels refuse an unknown project', async () => {
     await expect(call('freeflight:list', {}, 'nope')).rejects.toThrow('Okänt projekt: nope');
     await expect(call('freeflight:rename', {}, 'nope', 'claude-s1', 'x')).rejects.toThrow('Okänt projekt: nope');
+    await expect(call('freeflight:timeline', {}, 'nope', 'claude-s1')).rejects.toThrow('Okänt projekt: nope');
+  });
+
+  // US-1505 FR3, FR4.4, FR4.5: one session's spans and commits.
+  it('freeflight:timeline returns status ok with the spans, the commits between its first and last HEAD and rebuilt', async () => {
+    const lines = [
+      { name: 'prompt', turn: 1, atMs: 1000, git: { head: 'aaa' } },
+      { name: 'toolStart', tool: 'Read', toolId: 't1', turn: 1, atMs: 1100 },
+      { name: 'toolEnd', toolId: 't1', turn: 1, atMs: 1200 },
+      { name: 'stop', turn: 1, atMs: 1300, git: { head: 'bbb' } }
+    ];
+    const { root, done } = await withJournal('claude-s1', lines);
+    try {
+      const { projectId } = await openProject(root, PLAIN);
+      svc.commitsBetween.mockResolvedValueOnce([{ hash: 'c1', subject: 'feat: x', time: 1250 }]);
+      const res = await call('freeflight:timeline', {}, projectId, 'claude-s1');
+      expect(res.status).toBe('ok');
+      expect(res.spans.map((s) => s.kind)).toEqual(['turn', 'tool']);
+      expect(res.commits).toEqual([{ hash: 'c1', subject: 'feat: x', time: 1250 }]);
+      expect(res.rebuilt).toBe(false);
+      expect(svc.commitsBetween).toHaveBeenLastCalledWith(root, 'aaa', 'bbb', expect.anything());
+    } finally {
+      await done();
+    }
+  });
+
+  it('freeflight:timeline marks a rebuilt session and gives no commits for it (FR4.4)', async () => {
+    const { root, done } = await withJournal('claude-r1', [{ name: 'prompt', turn: 1, atMs: 1, rebuilt: true, git: { head: 'aaa' } }]);
+    try {
+      const { projectId } = await openProject(root, PLAIN);
+      const res = await call('freeflight:timeline', {}, projectId, 'claude-r1');
+      expect(res).toMatchObject({ status: 'ok', rebuilt: true, commits: [] });
+    } finally {
+      await done();
+    }
+  });
+
+  it('freeflight:timeline tells an empty journal from one that cannot be read (FR4.5)', async () => {
+    const { root, done } = await withJournal('claude-s1', []);
+    try {
+      const { promises: fsp } = await import('node:fs');
+      await fsp.writeFile(`${root}/.thadeus/journal/claude-s1.jsonl`, '');
+      const { projectId } = await openProject(root, PLAIN);
+      expect(await call('freeflight:timeline', {}, projectId, 'claude-s1')).toEqual({ status: 'empty', spans: [], commits: [], rebuilt: false });
+      expect(await call('freeflight:timeline', {}, projectId, 'claude-gone')).toEqual({ status: 'error', spans: [], commits: [], rebuilt: false });
+    } finally {
+      await done();
+    }
+  });
+
+  it('freeflight:timeline refuses a key that is not a journal of the project', async () => {
+    const { root, done } = await withJournal('claude-s1', []);
+    try {
+      const { projectId } = await openProject(root, PLAIN);
+      await expect(call('freeflight:timeline', {}, projectId, '../../etc/passwd')).rejects.toThrow(/bad session key/);
+      await expect(call('freeflight:timeline', {}, projectId, 42)).rejects.toThrow(/bad session key/);
+    } finally {
+      await done();
+    }
   });
 });
 

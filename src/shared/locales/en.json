@@ -2539,11 +2539,27 @@
     "sourceLabel": "Show sessions by source",
     "source": { "all": "All sources", "rebuilt": "Rebuilt", "recorded": "Recorded" },
     "readout": { "started": "Started", "duration": "Duration", "turns": "Turns", "cost": "Cost", "branch": "Branch", "none": "Not recorded" },
-    "tabs": { "turns": "Turns", "files": "Files", "commits": "Commits" },
+    "tabs": { "turns": "Turns", "files": "Files", "commits": "Commits", "timeline": "Timeline" },
     "col": { "time": "Time", "prompt": "Prompt", "cost": "Cost", "commit": "Commit", "subject": "Subject", "pull": "Pull request" },
     "renameHint": "At most 200 characters. Empty shows the session's default name again.",
     "costNone": "No token readings for this session",
     "noFiles": "The session changed no file.",
-    "noCommits": "No commit was made in the session."
+    "noCommits": "No commit was made in the session.",
+    "timeline": {
+      "label": "Session timeline",
+      "turn": "Turn {n}",
+      "merged": "{name} ×{n}",
+      "agentTime": "Agent time {value}",
+      "waitingTime": "Waiting for permission {value}",
+      "graph": "Subagents",
+      "mainAgent": "Main agent",
+      "subagent": "Subagent",
+      "running": "running",
+      "done": "done",
+      "loading": "Reading the journal…",
+      "empty": "No activity recorded in this session.",
+      "readFailed": "The session's journal could not be read.",
+      "rebuiltNote": "This session was rebuilt from its transcript, so its permission waits and commits are not known on the timeline."
+    }
   }
 }

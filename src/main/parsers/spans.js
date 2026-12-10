@@ -187,13 +187,14 @@ const total = (iv) => iv.reduce((n, [s, e]) => n + e - s, 0);
 
 // US-0309 FR3: split a span into working, waiting (gates and questions, overlaps counted once) and parked time.
 // Park beats waiting; the rest is working. The one-argument call has no waits, so it is all working.
+// US-1505 FR4.1: a free session's permission waits (`wait-permission`) count as waiting too.
 // ponytail: O(w*p) overlap of the two unions, fine for the handful of waits in one stage.
 export function timeShare(span, spans = []) {
   if (!span) return [];
   const a = span.startMs ?? 0;
   const b = span.endMs ?? 0;
   const len = Math.max(0, b - a);
-  const waits = unionIn(spans, ['gate', 'question'], a, b);
+  const waits = unionIn(spans, ['gate', 'question', 'wait-permission'], a, b);
   const parks = unionIn(spans, ['park'], a, b);
   let both = 0;
   for (const [ws, we] of waits) for (const [ps, pe] of parks) both += Math.max(0, Math.min(we, pe) - Math.max(ws, ps));

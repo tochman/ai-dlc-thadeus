@@ -38,12 +38,17 @@ function fakeExec(responses) {
 const REPO = { 'rev-parse --is-inside-work-tree': 'true\n', 'rev-parse --abbrev-ref HEAD': 'feature/x\n' };
 
 describe('commitsBetween (US-1503 FR3, FR3.2)', () => {
-  it('lists the commits of a..b as {hash, subject}', async () => {
-    const { exec } = fakeExec({ 'log --format=%H%x09%s aaa..bbb': 'c1\tfeat: one\nc2\tfix: two\tthree\n' });
+  it('lists the commits of a..b as {hash, subject, time}, time the commit time in ms (US-1505 FR4.3)', async () => {
+    const { exec } = fakeExec({ 'log --format=%H%x09%ct%x09%s aaa..bbb': 'c1\t1700000000\tfeat: one\nc2\t1700000060\tfix: two\tthree\n' });
     expect(await commitsBetween(PROJECT, 'aaa', 'bbb', { exec })).toEqual([
-      { hash: 'c1', subject: 'feat: one' },
-      { hash: 'c2', subject: 'fix: two\tthree' }
+      { hash: 'c1', subject: 'feat: one', time: 1700000000000 },
+      { hash: 'c2', subject: 'fix: two\tthree', time: 1700000060000 }
     ]);
+  });
+
+  it('gives time null for a commit time that is not a number (US-1505 FR4.3)', async () => {
+    const { exec } = fakeExec({ 'log --format=%H%x09%ct%x09%s aaa..bbb': 'c1\tsoon\tfeat: one\n' });
+    expect(await commitsBetween(PROJECT, 'aaa', 'bbb', { exec })).toEqual([{ hash: 'c1', subject: 'feat: one', time: null }]);
   });
 
   it('runs no git when the HEAD did not change or a side is missing', async () => {

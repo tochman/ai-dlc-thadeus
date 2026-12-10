@@ -2539,11 +2539,27 @@
     "sourceLabel": "Visa sessioner efter källa",
     "source": { "all": "Alla källor", "rebuilt": "Återskapade", "recorded": "Registrerade" },
     "readout": { "started": "Start", "duration": "Längd", "turns": "Turer", "cost": "Kostnad", "branch": "Gren", "none": "Ej registrerad" },
-    "tabs": { "turns": "Turer", "files": "Filer", "commits": "Commits" },
+    "tabs": { "turns": "Turer", "files": "Filer", "commits": "Commits", "timeline": "Tidslinje" },
     "col": { "time": "Tid", "prompt": "Prompt", "cost": "Kostnad", "commit": "Commit", "subject": "Ämne", "pull": "Pull request" },
     "renameHint": "Högst 200 tecken. Tomt visar sessionens standardnamn igen.",
     "costNone": "Inga tokenavläsningar för den här sessionen",
     "noFiles": "Sessionen ändrade ingen fil.",
-    "noCommits": "Ingen commit gjordes i sessionen."
+    "noCommits": "Ingen commit gjordes i sessionen.",
+    "timeline": {
+      "label": "Sessionens tidslinje",
+      "turn": "Tur {n}",
+      "merged": "{name} ×{n}",
+      "agentTime": "Agenttid {value}",
+      "waitingTime": "Väntan på tillåtelse {value}",
+      "graph": "Subagenter",
+      "mainAgent": "Huvudagent",
+      "subagent": "Subagent",
+      "running": "körs",
+      "done": "klar",
+      "loading": "Läser journalen…",
+      "empty": "Ingen aktivitet registrerad i den här sessionen.",
+      "readFailed": "Sessionens journal kunde inte läsas.",
+      "rebuiltNote": "Sessionen är återskapad från sin transkription, så dess väntan på tillåtelse och commits är inte kända på tidslinjen."
+    }
   }
 }

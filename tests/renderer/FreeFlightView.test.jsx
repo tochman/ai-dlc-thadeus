@@ -40,12 +40,24 @@ const LATER = {
 };
 
 let push, changed;
-function setup({ sessions = [SESSION], sources = [], open = vi.fn(), activity = [], list, props = {} } = {}) {
+// US-1505: what freeflight:timeline answers for a recorded session by default.
+const TIMELINE = {
+  status: 'ok',
+  spans: [
+    { kind: 'turn', name: '1', turn: 1, startMs: 0, endMs: 60000, open: false },
+    { kind: 'agent', name: 'Explore', agent: 'Explore', agentId: 'a1', turn: 1, startMs: 1000, endMs: 30000, open: false }
+  ],
+  commits: [{ hash: 'c1', subject: 'feat: one', time: 20000 }],
+  rebuilt: false
+};
+
+function setup({ sessions = [SESSION], sources = [], open = vi.fn(), activity = [], list, timeline, props = {} } = {}) {
   push = null;
   changed = null;
   window.bridge = {
     freeFlight: {
       list: list ?? vi.fn(async () => ({ sessions, sources })),
+      timeline: timeline ?? vi.fn(async () => TIMELINE),
       rename: vi.fn(async () => {}),
       onChanged: vi.fn((cb) => ((changed = cb), () => (changed = null)))
     },
@@ -406,5 +418,62 @@ describe('Free flight overhaul (US-1509)', () => {
     const en = (await import('../../src/shared/locales/en.json')).default.freeFlight;
     for (const k of ['loading', 'turnCount', 'notRecorded', 'searchLabel', 'statusLabel', 'sourceLabel', 'readout', 'tabs', 'col'])
       expect([k, k in sv, k in en]).toEqual([k, true, true]);
+  });
+});
+
+// US-1505 FR4: the Timeline tab with the waterfall, the subagent graph and Replay.
+describe('FreeFlightView Timeline tab (US-1505 FR4)', () => {
+  const openTimeline = async () => {
+    fireEvent.click(await screen.findByTestId('free-flight-tab-timeline'));
+  };
+
+  it('FR4: a recorded session has a Timeline tab with the waterfall, the graph and Replay, read for this session', async () => {
+    setup();
+    await openTimeline();
+    expect(await screen.findByTestId('free-timeline')).toBeTruthy();
+    expect(window.bridge.freeFlight.timeline).toHaveBeenCalledWith('p1', 'claude-s1');
+    const body = screen.getByTestId('free-timeline');
+    const order = ['waterfall', 'agent-tree', 'replay'].map((id) => within(body).getAllByTestId(id)[0]);
+    expect(order[0].compareDocumentPosition(order[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(order[1].compareDocumentPosition(order[2]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelector('.replay-marker--commit')).toBeTruthy();
+    expect(screen.getByTestId('free-flight-tab-timeline').textContent).toBe(t('freeFlight.tabs.timeline'));
+  });
+
+  it('FR4.4: a rebuilt session has the tab too, with the note on what a rebuilt session does not know', async () => {
+    const rebuilt = { ...SESSION, rebuilt: true, commits: [] };
+    setup({ sessions: [rebuilt], timeline: vi.fn(async () => ({ ...TIMELINE, commits: [], rebuilt: true })) });
+    await openTimeline();
+    expect((await screen.findByTestId('free-timeline-rebuilt-note')).textContent).toBe(t('freeFlight.timeline.rebuiltNote'));
+  });
+
+  it('FR4.5: an empty journal says no activity was recorded', async () => {
+    setup({ timeline: vi.fn(async () => ({ status: 'empty', spans: [], commits: [], rebuilt: false })) });
+    await openTimeline();
+    expect((await screen.findByTestId('free-timeline-empty')).textContent).toBe(t('freeFlight.timeline.empty'));
+    expect(screen.queryByTestId('waterfall')).toBeNull();
+  });
+
+  it('FR4.5: a failed read says the journal could not be read, also when the call fails', async () => {
+    setup({ timeline: vi.fn(async () => ({ status: 'error', spans: [], commits: [], rebuilt: false })) });
+    await openTimeline();
+    expect((await screen.findByRole('alert')).textContent).toBe(t('freeFlight.timeline.readFailed'));
+    cleanup();
+    setup({ timeline: vi.fn(async () => Promise.reject(new Error('boom'))) });
+    await openTimeline();
+    expect((await screen.findByRole('alert')).textContent).toBe(t('freeFlight.timeline.readFailed'));
+  });
+
+  it("reloads the timeline on the session's activity, at most once a second, as the list does", async () => {
+    setup();
+    await openTimeline();
+    await screen.findByTestId('free-timeline');
+    expect(window.bridge.freeFlight.timeline).toHaveBeenCalledTimes(1);
+    vi.useFakeTimers();
+    act(() => push({ projectId: 'p1', rows: [] }));
+    act(() => push({ projectId: 'p1', rows: [] }));
+    await act(async () => vi.advanceTimersByTime(1000));
+    vi.useRealTimers();
+    await waitFor(() => expect(window.bridge.freeFlight.timeline).toHaveBeenCalledTimes(2));
   });
 });

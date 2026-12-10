@@ -216,3 +216,32 @@ describe('Replay', () => {
     expect(screen.getByTestId('replay-empty')).toBeTruthy();
   });
 });
+
+// US-1505 FR4.3: Replay plays a free session's journal spans, with its commits on the scrubber.
+describe('Replay of a free session (US-1505 FR4.3)', () => {
+  const S = 1000;
+  const FREE = [
+    { kind: 'turn', name: '1', turn: 1, startMs: 0, endMs: 100 * S, open: false },
+    { kind: 'tool', name: 'Read', tool: 'Read', toolId: 'r', agentId: null, turn: 1, startMs: 10 * S, endMs: 20 * S, open: false, count: 3, totalMs: 900 }
+  ];
+  const commits = [{ hash: 'c1', subject: 'feat: one', time: 25 * S }];
+
+  it('plays the turn and tool rows and puts a commit marker at its commit time', () => {
+    render(<Replay spans={FREE} commits={commits} live={false} />);
+    expect(screen.queryByTestId('replay-empty')).toBeNull();
+    const marker = document.querySelector('.replay-marker--commit');
+    expect(marker).toBeTruthy();
+    expect(marker.style.left).toBe('25%');
+    seek(15 * S);
+    expect(screen.getAllByTestId('waterfall-bar')).toHaveLength(2);
+    seek(5 * S);
+    expect(screen.getAllByTestId('waterfall-bar')).toHaveLength(1);
+  });
+
+  it('steps to the commit marker with ]', () => {
+    render(<Replay spans={FREE} commits={commits} live={false} />);
+    seek(0);
+    fireEvent.keyDown(scrubber(), { key: ']' });
+    expect(Number(scrubber().value)).toBe(25 * S);
+  });
+});

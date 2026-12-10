@@ -244,6 +244,19 @@ export async function readJournals(root, { indexDir } = {}) {
   return out;
 }
 
+/**
+ * US-1505 FR3: every line of one session's journal, whole, for its timeline. Reads only that file; a half-written last
+ * line is left out and a broken line skipped. An empty file gives []; a missing or unreadable one throws (FR4.5), as
+ * does a key that is not a journal name.
+ * ponytail: reads the whole file (at most the 5 MB journal cap) on every call, outside the list's cache.
+ */
+export async function readSessionLines(root, key) {
+  if (typeof key !== 'string' || !KEY.test(key) || key.includes('..')) throw new Error(`bad session key: ${key}`);
+  const name = `${key}.jsonl`;
+  const text = await fs.readFile(path.join(root, JOURNAL_DIR, name), 'utf8');
+  return [...parseLines(text.slice(0, text.lastIndexOf('\n') + 1), name)];
+}
+
 /** The journal objects of one file's text, one at a time (NFR2); a broken line is skipped with a log line. */
 function* parseLines(text, name) {
   for (const raw of text.split('\n')) {

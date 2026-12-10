@@ -10,16 +10,17 @@ import { advance, clipSpans, currentStage, markersOf, questionAt, stepMarker } f
 import { useTicker } from './useTicker.js';
 
 const SPEEDS = [1, 10, 60, 600];
-const ROW_KINDS = ['phase', 'stage', 'unit', 'agent'];
+const ROW_KINDS = ['phase', 'stage', 'unit', 'agent', 'turn', 'tool']; // US-1505 FR4.3: a free session's rows too
 const IDLE_MS = 2 * 60 * 1000; // US-0308 FR3: skip idle jumps gaps over 2 minutes
 const NOTICE_MS = 2000;
 
-export default function Replay({ events, spans, pipeline, live = false }) {
+/** US-1505 FR4.3: `commits` (`[{subject, time}]`, a free session's) become markers on the scrubber at their commit time. */
+export default function Replay({ events, spans, pipeline, commits, live = false }) {
   const { t: tr } = useTranslation();
   const list = useMemo(() => (Array.isArray(spans) ? spans : []).filter(Boolean), [spans]);
   const rows = useMemo(() => list.filter((s) => ROW_KINDS.includes(s.kind)), [list]);
   const gaps = useMemo(() => findGaps(rows, IDLE_MS), [rows]);
-  const markers = useMemo(() => markersOf(list), [list]);
+  const markers = useMemo(() => markersOf(list, commits), [list, commits]);
   const start = list.length ? Math.min(...list.map((s) => s.startMs ?? 0)) : 0;
   const lastMs = list.length ? Math.max(...list.map((s) => s.endMs ?? s.startMs ?? 0)) : 0;
 

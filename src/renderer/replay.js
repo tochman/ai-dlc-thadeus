@@ -8,11 +8,15 @@ export function clipSpans(spans, t) {
   return (Array.isArray(spans) ? spans : []).filter((s) => s && s.startMs <= t).map((s) => (s.open || s.endMs > t ? { ...s, endMs: t, open: true } : s));
 }
 
-/** US-0308 FR4: stage starts, gates, questions and parks, in time order. */
-export function markersOf(spans) {
+/** US-0308 FR4: stage starts, gates, questions and parks, in time order. US-1505 FR4.3: and each commit at its time. */
+export function markersOf(spans, commits = []) {
+  const fromCommits = (Array.isArray(commits) ? commits : [])
+    .filter((c) => Number.isFinite(c?.time))
+    .map((c) => ({ t: c.time, kind: 'commit', name: c.subject }));
   return (Array.isArray(spans) ? spans : [])
     .filter((s) => s && MARKER_KINDS.includes(s.kind))
     .map((s) => ({ t: s.startMs, kind: s.kind, name: s.name }))
+    .concat(fromCommits)
     .sort((a, b) => a.t - b.t);
 }
 

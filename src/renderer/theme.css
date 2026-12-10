@@ -2388,6 +2388,12 @@ a.lcars-pill { text-decoration: none; }
 .replay-marker--gate { background: var(--waterfall-wait); }
 .replay-marker--question { background: var(--steel-light); }
 .replay-marker--park { background: var(--slate-3); }
+/* US-1505 FR4.3: a commit on a free session's scrubber, taller so it reads apart from the stage markers. */
+.replay-marker--commit { background: var(--steel); height: 12px; }
+/* US-1505 FR4: the free session Timeline tab, and FR4.2 its subagent tree: the main agent block over its subagents. */
+.free-timeline { display: flex; flex-direction: column; gap: var(--gap); }
+.agent-tree { display: flex; flex-direction: column; gap: var(--gap); }
+.agent-tree-children { list-style: none; margin: 0; padding: 0 0 0 var(--gap); display: flex; flex-wrap: wrap; gap: var(--gap); border-left: 2px solid var(--slate-3); }
 .replay-controls, .replay-speeds, .replay-readouts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); }
 .replay .lcars-pill[aria-pressed='true'] { background: var(--steel); color: var(--slate-1); }
 .replay-stages { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--gap); margin: 0; padding: 0; list-style: none; }

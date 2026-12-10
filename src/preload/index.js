@@ -234,6 +234,7 @@ contextBridge.exposeInMainWorld('bridge', {
   freeFlight: {
     list: call('freeflight:list'),
     rename: call('freeflight:rename'),
+    timeline: call('freeflight:timeline'), // US-1505 FR3: (projectId, key) -> {status, spans, commits, rebuilt}
     onChanged: subscribe('freeflight:changed') // US-1504 FR2.2: a rebuilt session, {projectId}
   }
 });
