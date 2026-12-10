@@ -2520,6 +2520,25 @@
     "showN": "Show the list ({n})"
   },
   "freeFlight": {
+    "promote": {
+      "button": "Promote",
+      "tip": "Promote this session to a framework: a filled request goes into the agent tab, not sent.",
+      "noAgent": "No agent tab is open.",
+      "to": { "aidlc": "To AI-DLC", "speckit": "To Spec Kit" },
+      "titleLabel": "Title in the request",
+      "place": "Place in the agent tab",
+      "cancel": "Cancel",
+      "promotedTo": "Promoted to {name}",
+      "failed": "The request is in the agent tab, but the promotion could not be saved: {reason}"
+    },
+    "share": {
+      "title": "Free share per week",
+      "week": "Week",
+      "time": "Agent time",
+      "cost": "Cost",
+      "partial": "Only {days, plural, one {# day} other {# days}} of data so far.",
+      "empty": "Nothing to show yet: the journal has no turns."
+    },
     "title": "Free flight",
     "total": "Project total {usd}",
     "empty": "No session with free turns yet.",

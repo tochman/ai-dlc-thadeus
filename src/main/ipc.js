@@ -10,6 +10,7 @@ import {
   LEDGER_PATH,
   assertName,
   detectProject,
+  foundFrameworks,
   inProgress,
   clearAuditCache,
   intentsDir,
@@ -39,8 +40,12 @@ import { readOpencodeActivityRecords, readOpencodeMessages } from './opencodeDb.
 import { opencodeActivityEvents } from './opencodeActivity.js';
 import { getConfiguredModels } from './models.js';
 import { loadRates } from './modelRates.js';
-import { readReadings, readingOf, recordReading, tokenTotals } from './tokenReadings.js';
-import { lastTurnBucket, listFreeSessions, readSessionLines, readTitles, writeTitle } from './freeSessions.js'; // US-1503
+import { TOKENS_DIR, readReadings, readingOf, recordReading, tokenTotals } from './tokenReadings.js';
+import { lastTurnBucket, listFreeSessions, readJournals, readSessionLines, readTitles, writeTitle } from './freeSessions.js'; // US-1503
+import { markPending, readPromotions, resolvePromotions } from './promotions.js'; // US-1506
+import { costTurns, freeShareByWeek } from '../shared/freeShare.js'; // US-1506
+import { cachedTurns } from './freeShareCache.js'; // US-1506 NFR2
+import { orderFrameworks } from '../shared/promoteRequest.js'; // US-1506
 import { buildJournalSpans } from './parsers/journalSpans.js'; // US-1505
 import { createAuditTurns } from './auditTurns.js'; // US-1508 FR1.1
 import { createSpeckitTokens } from './speckitTokens.js';
@@ -110,7 +115,7 @@ import { watchFiles, watchForAidlc, watchIntents, watchOpenFiles, watchProjectFi
 import { createPulseHub, wirePulse } from './pulse.js'; // US-0418
 import { createJournal } from './journal.js'; // US-1501
 import { backfillSources, createBackfill, opencodeSource } from './journalBackfill.js'; // US-1504
-import { prepareJournal, previewJournalShare, readJournalSetting, writeJournalSetting } from './projectFile.js'; // US-1501
+import { prepareJournal, previewJournalShare, readJournalSetting, readProjectFile, writeJournalSetting } from './projectFile.js'; // US-1501
 import { listTree, readForEdit, writeFileSafe } from './fileWrite.js';
 import { featureWatchPaths, loadFeatures, loadPlanningFeatures, loadStoryLinks } from './features.js';
 import { loadDelivered, setHandLink } from './storyLinks.js'; // US-1303
@@ -304,6 +309,7 @@ function watchSpeckit(projectId) {
       paths: SPECKIT_WATCH_PATHS,
       onChange: (paths) => {
         if (!p.sender.isDestroyed()) p.sender.send('speckit:changed', { projectId, paths });
+        resolvePromoted(projectId); // US-1506 FR3.1, FR3.5: a new feature may be a promoted session's
       },
       onError: (err) => console.error(`Bevakning av Spec Kit-filerna misslyckades för ${p.root}:`, err)
     });
@@ -820,19 +826,76 @@ const journalHandlers = {
   'journal:set-setting': async (_event, projectId, setting) => writeJournalSetting(project(projectId).root, setting)
 };
 
+/** US-1506 FR3.1: the intent and Spec Kit feature folder names there now; a failed read gives []. */
+async function promotionNames(p) {
+  const [intents, features] = await Promise.all([
+    spaceIntents(p)
+      .then((list) => list.map((i) => i.dirName))
+      .catch(() => []),
+    listedFeatures(p.root)
+      .then((f) => f.dirs)
+      .catch(() => [])
+  ]);
+  return { intents, features };
+}
+
+/** US-1506 FR3.1, FR3.4: links pending promotions to new intents or features; a change reloads Free flight. Never throws. */
+async function resolvePromoted(projectId) {
+  const p = projects.get(projectId);
+  if (!p) return;
+  try {
+    if (!Object.keys((await readPromotions(p.root)).pending).length) return; // nothing waits: no folder reads
+    const { changed } = await resolvePromotions(p.root, await promotionNames(p), Date.now());
+    if (changed && !p.sender.isDestroyed()) p.sender.send('freeflight:changed', { projectId });
+  } catch (err) {
+    console.warn(`[free flight] promotions not resolved for ${p.root}:`, err.message);
+  }
+}
+
+/** US-1506 FR2.2: the newest creation time among `names` under `rel`, or null. ponytail: one stat per folder. */
+async function newestMs(root, rel, names) {
+  const times = await Promise.all(
+    names.map((n) =>
+      fs.stat(path.join(root, rel, n)).then(
+        (st) => st.birthtimeMs || st.mtimeMs,
+        () => null
+      )
+    )
+  );
+  const known = times.filter(Number.isFinite);
+  return known.length ? Math.max(...known) : null;
+}
+
+/**
+ * US-1506 FR4.1, FR4.2, NFR2: the weekly free share: every journal session's turns with their working time (from the
+ * per-journal cache, loop-back 1), and every token log's readings with their dollars.
+ */
+async function freeShare(p) {
+  const indexDir = path.join(app.getPath('userData'), 'free-flight'); // US-1506 NFR2 (loop-back 2): the saved turn index
+  const turns = await cachedTurns(p.root, await readJournals(p.root), await turnContext(p), Date.now(), { indexDir });
+  const names = await fs.readdir(path.join(p.root, TOKENS_DIR)).catch(() => []);
+  for (const name of names.filter((n) => n.endsWith('.json'))) {
+    const key = name.slice(0, -'.json'.length);
+    turns.push(...costTurns(key, await readReadings(p.root, key).catch(() => [])));
+  }
+  return freeShareByWeek(turns);
+}
+
 // The Free flight view (US-1503 FR1, FR4, FR5): the renderer names a project id; main reads the journal under its root.
 const freeFlightHandlers = {
   'freeflight:list': async (_event, projectId) => {
     const p = project(projectId);
-    const [pulls, { byKey }, titles] = await Promise.all([
+    const [pulls, { byKey }, titles, { promoted }] = await Promise.all([
       platformOf(p).then((platform) => asValue(() => cachedMergedPulls(platform, PLATFORM_DEPS))), // US-0430 FR5.2: once a minute
       tokenTotals(p.root),
-      readTitles(p.root)
+      readTitles(p.root),
+      readPromotions(p.root) // US-1506 FR3.2
     ]);
     const sessions = await listFreeSessions(p.root, {
       ...(await turnContext(p)),
       pulls: pulls.ok ? pulls.value : [],
       titles,
+      promoted,
       costs: byKey,
       errors: backfills.get(projectId)?.errors() ?? {}, // US-1504 FR5.2
       readingsOf: (bucket) => readReadings(p.root, bucket), // US-1509 FR6.4: per-turn costs, file reads only (NFR4)
@@ -844,7 +907,25 @@ const freeFlightHandlers = {
     return { sessions, sources }; // US-1507 FR8: the view sums the total over these sessions only
   },
   'freeflight:rename': async (_event, projectId, key, title) => writeTitle(project(projectId).root, key, title),
-  'freeflight:timeline': async (_event, projectId, key) => freeTimeline(project(projectId).root, key)
+  'freeflight:timeline': async (_event, projectId, key) => freeTimeline(project(projectId).root, key),
+  // US-1506 FR3.1: the request was placed in the agent tab; the 2 hours start now, with the folders there now as known.
+  'freeflight:promote': async (_event, projectId, key, framework) => {
+    const p = project(projectId);
+    const names = await promotionNames(p);
+    return markPending(p.root, key, framework, Date.now(), framework === 'speckit' ? names.features : names.intents);
+  },
+  // US-1506 FR2: the installed frameworks, the saved choice first, else the one with the newest intent or feature.
+  'freeflight:frameworks': async (_event, projectId) => {
+    const p = project(projectId);
+    const [found, saved, names] = await Promise.all([foundFrameworks(p.root), readProjectFile(p.root), promotionNames(p)]);
+    return orderFrameworks({
+      found,
+      chosen: saved.ok ? saved.value.framework : null,
+      newestAidlc: p.space ? await newestMs(p.root, intentsDir(p.space), names.intents) : null,
+      newestSpeckit: await newestMs(p.root, 'specs', names.features)
+    });
+  },
+  'freeflight:share': async (_event, projectId) => freeShare(project(projectId)) // US-1506 FR4
 };
 
 /**
@@ -946,6 +1027,7 @@ async function watchSpace(projectId, space) {
       if (!p.sender.isDestroyed()) p.sender.send('project:changed', { projectId, space, ...change });
       if (change.dirNames.length || change.indexChanged) refreshQuestions(projectId, change.dirNames);
       if (change.indexChanged) checkProfiles(projectId); // US-0210: not awaited, like the questions
+      if (change.dirNames.length || change.indexChanged) resolvePromoted(projectId); // US-1506 FR3.1: not awaited
     },
     onError: (err) => {
       console.error(`Filbevakning misslyckades för ${p.root}:`, err);
@@ -1395,6 +1477,11 @@ const handlers = {
       refreshParkStatus(projectId); // US-0510 FR4.1: not awaited; opening never waits on AI-DLC
     } else if (detection.framework === 'speckit') watchSpeckit(projectId);
     else if (detection.framework === null) watchForSetup(projectId);
+    // US-1506 FR3.5: new Spec Kit features are noticed whenever `.specify` exists, so a promotion to Spec Kit resolves.
+    if (detection.framework !== 'speckit')
+      foundFrameworks(root)
+        .then((found) => found.speckit && watchSpeckit(projectId))
+        .catch((err) => console.warn(`[free flight] Spec Kit folder not checked for ${root}:`, err.message));
     syncFeaturesWatch(projectId); // not awaited: opening a project never waits on the feature docs
     watchConfig(projectId);
     watchGitHead(projectId);

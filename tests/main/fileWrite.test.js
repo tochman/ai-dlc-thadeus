@@ -222,7 +222,9 @@ describe('writeAtomic (US-0506 u4 RD33)', () => {
   // US-1302 NFR1 adds savings.js: one fixed file, .thadeus/savings-dismissed.json, its folder resolved in the root.
   // US-1303 NFR1 adds storyLinks.js: one fixed file, .thadeus/story-links.json, its folder resolved in the root.
   // US-1306 FR7 adds aiShare.js: one fixed file, .thadeus/ai-share.json, its folder resolved in the root.
-  it('is imported only by fileWrite.js, freeSessions.js, agentHooks.js, tokenReadings.js, usageSnapshot.js, credentials.js, costRules.js, planningRecord.js, planningSync.js, projectFile.js, thadeusSync.js, intentNames.js, speckitTokens.js, speckitArchive.js, savings.js, storyLinks.js and aiShare.js (SD36)', () => {
+  // US-1506 FR3.3 adds promotions.js: one fixed file, .thadeus/promotions.json, its folder resolved in the root.
+  // US-1506 NFR2 adds freeShareCache.js: the share's turn index, one hashed file in the app's own free-flight folder.
+  it('is imported only by fileWrite.js, freeSessions.js, freeShareCache.js, agentHooks.js, tokenReadings.js, usageSnapshot.js, credentials.js, costRules.js, planningRecord.js, planningSync.js, projectFile.js, thadeusSync.js, intentNames.js, speckitTokens.js, speckitArchive.js, savings.js, storyLinks.js, aiShare.js and promotions.js (SD36)', () => {
     const src = path.resolve(__dirname, '../../src');
     const users = readdirSync(src, { recursive: true })
       .filter((f) => /\.jsx?$/.test(f))
@@ -236,10 +238,12 @@ describe('writeAtomic (US-0506 u4 RD33)', () => {
       'main/credentials.js',
       'main/fileWrite.js',
       'main/freeSessions.js',
+      'main/freeShareCache.js',
       'main/intentNames.js',
       'main/planningRecord.js',
       'main/planningSync.js',
       'main/projectFile.js',
+      'main/promotions.js',
       'main/savings.js',
       'main/speckitArchive.js',
       'main/speckitTokens.js',

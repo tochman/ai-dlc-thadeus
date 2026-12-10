@@ -2520,6 +2520,25 @@
     "showN": "Visa listan ({n})"
   },
   "freeFlight": {
+    "promote": {
+      "button": "Lyft",
+      "tip": "Lyft sessionen till ett ramverk: en ifylld begäran läggs i agentfliken, inte skickad.",
+      "noAgent": "Ingen agentflik är öppen.",
+      "to": { "aidlc": "Till AI-DLC", "speckit": "Till Spec Kit" },
+      "titleLabel": "Rubrik i begäran",
+      "place": "Lägg i agentfliken",
+      "cancel": "Avbryt",
+      "promotedTo": "Lyft till {name}",
+      "failed": "Begäran lades i agentfliken men lyftet kunde inte sparas: {reason}"
+    },
+    "share": {
+      "title": "Fri andel per vecka",
+      "week": "Vecka",
+      "time": "Agenttid",
+      "cost": "Kostnad",
+      "partial": "Bara {days, plural, one {# dag} other {# dagar}} med data än.",
+      "empty": "Inget att visa än: journalen har inga turer."
+    },
     "title": "Fri flygning",
     "total": "Projektets totalt {usd}",
     "empty": "Ingen session med fria turer än.",

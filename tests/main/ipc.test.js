@@ -37,6 +37,7 @@ const m = vi.hoisted(() => {
       readText: vi.fn(async () => 'text'),
       resolveInRoot: vi.fn(async (root, rel) => `${root}/${rel}`),
       detectProject: vi.fn(async () => ({ framework: 'aidlc', isAidlc: true, activeSpace: 'default' })),
+      foundFrameworks: vi.fn(async () => ({ aidlc: false, speckit: false })), // US-1506
       intentsDir: vi.fn((space) => `aidlc/spaces/${space}/intents`),
       listSpaces: vi.fn(async () => ['default']),
       loadCost: vi.fn(async () => ({ available: false })),
@@ -222,6 +223,7 @@ vi.mock('../../src/main/projectService.js', () => ({
   INFLIGHT_PATH: 'aidlc/.aidlc-subagent-inflight',
   LEDGER_PATH: 'aidlc/ledger.jsonl',
   detectProject: m.svc.detectProject,
+  foundFrameworks: m.svc.foundFrameworks, // US-1506 FR2.1, FR3.5
   intentsDir: m.svc.intentsDir,
   listSpaces: m.svc.listSpaces,
   loadCost: m.svc.loadCost,
@@ -382,7 +384,12 @@ vi.mock('../../src/main/watcher.js', () => ({
   watchOpenFiles: m.svc.watchOpenFiles,
   watchProjectFiles: m.svc.watchProjectFiles
 }));
-vi.mock('../../src/main/fileWrite.js', () => ({ listTree: m.svc.listTree, readForEdit: m.svc.readForEdit, writeFileSafe: m.svc.writeFileSafe }));
+vi.mock('../../src/main/fileWrite.js', async (importOriginal) => ({
+  listTree: m.svc.listTree,
+  readForEdit: m.svc.readForEdit,
+  writeFileSafe: m.svc.writeFileSafe,
+  writeAtomic: (await importOriginal()).writeAtomic // US-1506: the promotion record is written to the test's temp folder
+}));
 vi.mock('../../src/main/features.js', () => ({
   featureWatchPaths: m.svc.featureWatchPaths,
   loadFeatures: m.svc.loadFeatures,
@@ -1520,6 +1527,97 @@ describe('US-1503 free flight IPC (FR1, FR4.1, FR5)', () => {
     } finally {
       await done();
     }
+  });
+
+  // US-1506 FR2, FR3, FR4.1: promote a session, which frameworks are offered, the weekly free share.
+  const readRecord = async (root) => JSON.parse(await (await import('node:fs')).promises.readFile(`${root}/.thadeus/promotions.json`, 'utf8'));
+
+  it('freeflight:promote marks the session pending with the intents already there', async () => {
+    const { root, done } = await withJournal('claude-s1', turn(1));
+    try {
+      const { projectId } = await openProject(root, PLAIN);
+      expect(await call('freeflight:promote', {}, projectId, 'claude-s1', 'aidlc')).toEqual({ ok: true });
+      expect((await readRecord(root)).pending['claude-s1']).toMatchObject({ framework: 'aidlc', known: [] });
+      await expect(call('freeflight:promote', {}, projectId, '../x', 'aidlc')).rejects.toThrow(/bad session key/);
+    } finally {
+      await done();
+    }
+  });
+
+  it('freeflight:frameworks gives the installed frameworks, the saved choice first', async () => {
+    const { root, done } = await withJournal('claude-s1', turn(1));
+    try {
+      const { promises: fsp } = await import('node:fs');
+      await fsp.writeFile(`${root}/.thadeus/project.json`, JSON.stringify({ version: 1, framework: 'speckit' }));
+      svc.foundFrameworks.mockResolvedValue({ aidlc: true, speckit: true });
+      const { projectId } = await openProject(root, PLAIN);
+      expect(await call('freeflight:frameworks', {}, projectId)).toEqual(['speckit', 'aidlc']);
+      svc.foundFrameworks.mockResolvedValue({ aidlc: false, speckit: false });
+      expect(await call('freeflight:frameworks', {}, projectId)).toEqual([]);
+    } finally {
+      await done();
+    }
+  });
+
+  it('freeflight:share gives the free share per week from the journal (here less than a week)', async () => {
+    const { root, done } = await withJournal('claude-s1', turn(1));
+    try {
+      const { projectId } = await openProject(root, PLAIN);
+      const res = await call('freeflight:share', {}, projectId);
+      expect(res).toMatchObject({ partial: true, days: 1 });
+      expect(res.weeks).toHaveLength(1);
+    } finally {
+      await done();
+    }
+  });
+
+  it('a new intent after project:changed resolves the promotion, sends freeflight:changed, and the list shows it', async () => {
+    const { root, done } = await withJournal('claude-s1', turn(1));
+    try {
+      const { projectId, sender } = await openProject(root, { framework: 'aidlc', isAidlc: true, activeSpace: 'default' });
+      const { onChange } = svc.watchIntents.mock.calls.at(-1)[0];
+      await call('freeflight:promote', {}, projectId, 'claude-s1', 'aidlc');
+      svc.loadIntentList.mockResolvedValue({ intents: [{ dirName: '261210-new' }] });
+      sender.send.mockClear();
+      onChange({ dirNames: ['261210-new'], indexChanged: true });
+      await flush();
+      await new Promise((r) => setTimeout(r, 20));
+      expect(sender.send).toHaveBeenCalledWith('freeflight:changed', { projectId });
+      const { sessions } = await call('freeflight:list', {}, projectId);
+      expect(sessions[0].promotedTo).toEqual({ framework: 'aidlc', name: '261210-new' });
+    } finally {
+      svc.loadIntentList.mockResolvedValue({ intents: [] });
+      await done();
+    }
+  });
+
+  it('watches Spec Kit features in an AI-DLC project with .specify, and a new feature resolves the promotion (FR3.5)', async () => {
+    const { root, done } = await withJournal('claude-s1', turn(1));
+    try {
+      svc.foundFrameworks.mockResolvedValue({ aidlc: true, speckit: true });
+      const { projectId, sender } = await openProject(root, { framework: 'aidlc', isAidlc: true, activeSpace: 'default' });
+      const kit = svc.watchFiles.mock.calls.find(([o]) => o.root === root && o.paths.includes('specs/**'))?.[0];
+      expect(kit).toBeTruthy();
+      await call('freeflight:promote', {}, projectId, 'claude-s1', 'speckit');
+      expect((await readRecord(root)).pending['claude-s1'].known).toEqual(['001-a', '002-b']);
+      svc.listedFeatures.mockResolvedValue({ dirs: ['001-a', '002-b', '003-new'], active: '001-a' });
+      sender.send.mockClear();
+      kit.onChange(['specs/003-new/spec.md']);
+      await flush();
+      await new Promise((r) => setTimeout(r, 20));
+      expect(sender.send).toHaveBeenCalledWith('freeflight:changed', { projectId });
+      expect((await readRecord(root)).promoted['claude-s1']).toMatchObject({ framework: 'speckit', name: '003-new' });
+    } finally {
+      svc.foundFrameworks.mockResolvedValue({ aidlc: false, speckit: false });
+      svc.listedFeatures.mockResolvedValue({ dirs: ['001-a', '002-b'], active: '001-a' });
+      await done();
+    }
+  });
+
+  it('the new channels refuse an unknown project', async () => {
+    await expect(call('freeflight:promote', {}, 'nope', 'claude-s1', 'aidlc')).rejects.toThrow('Okänt projekt: nope');
+    await expect(call('freeflight:frameworks', {}, 'nope')).rejects.toThrow('Okänt projekt: nope');
+    await expect(call('freeflight:share', {}, 'nope')).rejects.toThrow('Okänt projekt: nope');
   });
 });
 
