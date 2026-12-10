@@ -235,6 +235,9 @@ contextBridge.exposeInMainWorld('bridge', {
     list: call('freeflight:list'),
     rename: call('freeflight:rename'),
     timeline: call('freeflight:timeline'), // US-1505 FR3: (projectId, key) -> {status, spans, commits, rebuilt}
+    promote: call('freeflight:promote'), // US-1506 FR3.1: (projectId, key, framework) -> {ok, error?}
+    frameworks: call('freeflight:frameworks'), // US-1506 FR2: (projectId) -> ['aidlc'|'speckit', ...]
+    share: call('freeflight:share'), // US-1506 FR4: (projectId) -> week rows, {partial, days, weeks} or []
     onChanged: subscribe('freeflight:changed') // US-1504 FR2.2: a rebuilt session, {projectId}
   }
 });

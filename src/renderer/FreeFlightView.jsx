@@ -8,6 +8,8 @@
 // US-1509 FR1–FR8: overhauled from the intents view's parts and mounted like it; the old view and its switch are gone
 // since the screenshots were approved (FR2.3).
 // US-1505 FR4: a Timeline tab (waterfall, subagent graph, Replay) for recorded and rebuilt sessions.
+// US-1506 FR1, FR2, FR3.2, FR4, FR6.1: a promote action on each row and in the detail (PromoteMenu), the "Promoted to"
+// link, and the weekly free share above the list (FreeShare), in neutral colours.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { locale } from '../shared/i18n.js';
@@ -22,6 +24,8 @@ import { memoByValue } from './memoByValue.js';
 import Waterfall from './Waterfall.jsx';
 import Replay from './Replay.jsx';
 import AgentTree from './AgentTree.jsx';
+import { useAgentAvailability } from './useAgentAvailability.js';
+import { promoteText } from '../shared/promoteRequest.js';
 
 const errorText = (err) => String(err?.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 const RELOAD_MS = 1000;
@@ -65,8 +69,141 @@ function filterSessions(list, { status, source, query }, live) {
   );
 }
 
+/**
+ * US-1506 FR1.1–FR1.6, FR2: the promote action. The installed frameworks as choices (the project's first), an editable
+ * title, then the filled request placed unsent in the agent tab and the session marked pending. Disabled, with the reason
+ * in its tooltip, while the agent tab cannot take the text; not shown when no framework is installed.
+ */
+function PromoteMenu({ projectId, session: s, frameworks, className, testId }) {
+  const { t } = useTranslation();
+  const agent = useAgentAvailability(null);
+  const [open, setOpen] = useState(false);
+  const [choice, setChoice] = useState(null);
+  const [title, setTitle] = useState('');
+  const [error, setError] = useState(null);
+  if (!frameworks?.length) return null;
+  const blocked = () => (agent.terminal ? (agent.missing ?? agent.working()) : t('freeFlight.promote.noAgent'));
+  const reason = agent.terminal ? agent.reason : t('freeFlight.promote.noAgent');
+  const close = () => {
+    setOpen(false);
+    setChoice(null);
+  };
+  const toggle = () => {
+    if (open) return close();
+    if (blocked()) return;
+    setTitle(rowTitle(s));
+    setError(null);
+    setOpen(true);
+  };
+  const place = async (e) => {
+    e.preventDefault();
+    if (blocked()) return;
+    const text = promoteText({
+      framework: choice,
+      harnessId: agent.terminal.harness?.id,
+      command: agent.command ?? undefined,
+      title,
+      paths: s.changedFiles ?? s.files ?? [],
+      commits: s.commits ?? []
+    });
+    if (!text) return;
+    const framework = choice;
+    close();
+    await agent.terminal.type('agent', text, { submit: false });
+    window.bridge.freeFlight.promote(projectId, s.key, framework).then(
+      (res) => res?.ok === false && setError(t('freeFlight.promote.failed', { reason: res.error })),
+      (err) => setError(t('freeFlight.promote.failed', { reason: errorText(err) }))
+    );
+  };
+  return (
+    <span className={className}>
+      <Tooltip text={reason ?? t('freeFlight.promote.tip')}>
+        <button className="resume-button lcars-pill lcars-pill--primary" aria-disabled={!!reason} aria-expanded={open} onClick={toggle} data-testid={testId}>
+          {t('freeFlight.promote.button')}
+        </button>
+      </Tooltip>
+      {open && (
+        <span className="lcars-chips" role="group" aria-label={t('freeFlight.promote.button')}>
+          {frameworks.map((f) => (
+            <Pill key={f} tone={choice === f ? undefined : 'quiet'} aria-pressed={choice === f} onClick={() => setChoice(f)} data-testid="free-promote-choice">
+              {t(`freeFlight.promote.to.${f}`)}
+            </Pill>
+          ))}
+        </span>
+      )}
+      {open && choice && (
+        <form className="intent-rename" onSubmit={place} onKeyDown={(e) => e.key === 'Escape' && close()}>
+          <label className="field">
+            <span className="field-label">{t('freeFlight.promote.titleLabel')}</span>
+            <input className="lcars-input" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} data-testid="free-promote-title" />
+          </label>
+          <div className="intent-rename-actions">
+            <Pill type="submit" data-testid="free-promote-place">
+              {t('freeFlight.promote.place')}
+            </Pill>
+            <Pill tone="quiet" onClick={close}>
+              {t('freeFlight.promote.cancel')}
+            </Pill>
+          </div>
+        </form>
+      )}
+      {error && (
+        <span className="refresh-error" role="alert">
+          {error}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** US-1506 FR3.2: "Promoted to <name>", opening the intent (AI-DLC) or the feature's spec in the editor (Spec Kit). */
+function PromotedLink({ to, onOpenIntent }) {
+  const { t } = useTranslation();
+  const editor = useEditor();
+  // ponytail: a Spec Kit feature opens its spec.md in the editor, which works in every framework; the feature view if asked.
+  const open = to.framework === 'speckit' ? () => editor?.open(`specs/${to.name}/spec.md`) : onOpenIntent && (() => onOpenIntent(to.name));
+  return (
+    <Pill tone="quiet" onClick={open || undefined} disabled={!open} data-testid="free-promoted-link">
+      {t('freeFlight.promote.promotedTo', { name: to.name })}
+    </Pill>
+  );
+}
+
+/** US-1506 FR4.1, FR4.3–FR4.5: the free share of agent time and cost per ISO week, newest first; informs, never warns. */
+function FreeShare({ share }) {
+  const { t } = useTranslation();
+  if (share == null) return null;
+  const weeks = Array.isArray(share) ? share : (share.weeks ?? []);
+  const pct = new Intl.NumberFormat(locale(), { style: 'percent' });
+  const shareOf = (v) => (v == null ? '–' : pct.format(v));
+  return (
+    <section className="free-share" data-testid="free-share" aria-label={t('freeFlight.share.title')}>
+      {weeks.length ? (
+        <ReadoutTable
+          caption={t('freeFlight.share.title')}
+          columns={[
+            { label: t('freeFlight.share.week') },
+            { label: t('freeFlight.share.time'), align: 'right', value: true },
+            { label: t('freeFlight.share.cost'), align: 'right', value: true }
+          ]}
+          rows={weeks.map((w) => ({ id: w.week, attrs: { 'data-testid': 'free-share-week' }, cells: [w.week, shareOf(w.timeShare), shareOf(w.costShare)] }))}
+        />
+      ) : (
+        <p className="muted" data-testid="free-share-empty">
+          {t('freeFlight.share.empty')}
+        </p>
+      )}
+      {share.partial && (
+        <p className="muted" data-testid="free-share-partial">
+          {t('freeFlight.share.partial', { days: share.days })}
+        </p>
+      )}
+    </section>
+  );
+}
+
 /** US-1509 FR1.2, FR5.1, FR5.2: one session as an intents row: status strip, name, badge, cost, meta left and turns right. */
-const FreeRow = memoByValue(function FreeRow({ s, n, live, selected, onSelect }) {
+const FreeRow = memoByValue(function FreeRow({ s, n, live, selected, onSelect, projectId, frameworks }) {
   const { t } = useTranslation();
   const turns = s.turns.length;
   const when = dateTimeOf(s.startMs);
@@ -93,6 +230,11 @@ const FreeRow = memoByValue(function FreeRow({ s, n, live, selected, onSelect })
                 {t(`freeFlight.kind.${s.sub}`)}
               </span>
             )}
+            {s.promotedTo && (
+              <span className="intent-badge" data-testid="free-flight-promoted-badge">
+                {t('freeFlight.promote.promotedTo', { name: s.promotedTo.name })}
+              </span>
+            )}
             <Tooltip text={costTip}>
               <span className="intent-cost">{formatUsd(s.cost)}</span>
             </Tooltip>
@@ -106,6 +248,8 @@ const FreeRow = memoByValue(function FreeRow({ s, n, live, selected, onSelect })
           </span>
         </button>
       </Tooltip>
+      {/* US-1506 FR1.1: below the row, where the intents list keeps Resume (.intent-rows .resume) */}
+      <PromoteMenu projectId={projectId} session={s} frameworks={frameworks} className="resume" testId="free-row-promote" />
     </li>
   );
 });
@@ -183,7 +327,7 @@ function FreeTimeline({ projectId, session: s, live, loaded }) {
 }
 
 /** US-1509 FR1.3, FR6: the chosen session in the intents detail frame, with tiles for its turns, files and commits. */
-function FreePanel({ projectId, session: s, live, loaded, onRenamed }) {
+function FreePanel({ projectId, session: s, live, loaded, onRenamed, frameworks, onOpenIntent }) {
   const { t } = useTranslation();
   const editor = useEditor();
   const entering = useEntrance(`freeflight:${s.key}`);
@@ -219,8 +363,10 @@ function FreePanel({ projectId, session: s, live, loaded, onRenamed }) {
                   </span>
                 </Tooltip>
               )}
+              {s.promotedTo && <PromotedLink to={s.promotedTo} onOpenIntent={onOpenIntent} />}
             </div>
             <div className="intent-head-actions">
+              <PromoteMenu projectId={projectId} session={s} frameworks={frameworks} className="intent-park" testId="free-detail-promote" />
               <RenameControl
                 key={`rename:${s.key}`}
                 projectId={projectId}
@@ -335,9 +481,11 @@ function FreePanel({ projectId, session: s, live, loaded, onRenamed }) {
  * whether one is live to the arm through `onMeta` (FR5.4). NFR4: while hidden it only follows the live state; the list
  * is not reloaded until it shows again.
  */
-export default function FreeFlightView({ projectId, hidden = false, onMeta }) {
+export default function FreeFlightView({ projectId, hidden = false, onMeta, onOpenIntent }) {
   const { t } = useTranslation();
   const [data, setData] = useState(null);
+  const [frameworks, setFrameworks] = useState([]); // US-1506 FR2
+  const [share, setShare] = useState(null); // US-1506 FR4
   const [error, setError] = useState(null);
   const [selected, setSelected] = useState(null);
   const [live, setLive] = useState(() => new Set());
@@ -362,9 +510,29 @@ export default function FreeFlightView({ projectId, hidden = false, onMeta }) {
     [projectId, t]
   );
 
+  // US-1506 FR4, NFR2: the share is read apart from the list (not on every activity reload), so it never holds the list up.
+  const loadShare = useCallback(
+    () =>
+      window.bridge.freeFlight.share?.(projectId)?.then(
+        (d) => setShare(d ?? []),
+        () => setShare(null)
+      ),
+    [projectId]
+  );
+
   useEffect(() => {
-    if (!hidden) load();
-  }, [hidden, load]);
+    if (!hidden) {
+      load();
+      loadShare();
+    }
+  }, [hidden, load, loadShare]);
+
+  useEffect(() => {
+    window.bridge.freeFlight.frameworks?.(projectId)?.then(
+      (list) => setFrameworks(Array.isArray(list) ? list : []),
+      () => setFrameworks([])
+    );
+  }, [projectId]);
 
   useEffect(() => {
     if (hiddenRef.current) load(); // the first load also feeds the arm while the view is hidden
@@ -383,7 +551,9 @@ export default function FreeFlightView({ projectId, hidden = false, onMeta }) {
       }, RELOAD_MS);
     });
     const offRebuilt = window.bridge.freeFlight.onChanged?.((p) => {
-      if (p?.projectId === projectId && !hiddenRef.current) load(); // US-1504 FR2.2
+      if (p?.projectId !== projectId || hiddenRef.current) return;
+      load(); // US-1504 FR2.2; US-1506 FR3.1: also a resolved promotion
+      loadShare();
     });
     return () => {
       off?.();
@@ -391,7 +561,7 @@ export default function FreeFlightView({ projectId, hidden = false, onMeta }) {
       clearTimeout(timer.current);
       timer.current = null;
     };
-  }, [projectId, load]);
+  }, [projectId, load, loadShare]);
 
   const sessions = useMemo(() => data?.sessions ?? [], [data]);
   const anyLive = sessions.some((s) => live.has(s.key));
@@ -440,6 +610,7 @@ export default function FreeFlightView({ projectId, hidden = false, onMeta }) {
                   {t('freeFlight.sourceUnavailable', { harness: harnessLabel(s.harness), reason: s.reason })}
                 </p>
               ))}
+              <FreeShare share={share} />
               <div className="filters">
                 <input
                   type="search"
@@ -482,7 +653,16 @@ export default function FreeFlightView({ projectId, hidden = false, onMeta }) {
               )}
               <ul className="intent-rows" role="listbox" aria-label={t('freeFlight.title')} tabIndex={-1}>
                 {visible.map((s, n) => (
-                  <FreeRow key={s.key} s={s} n={n} live={live.has(s.key)} selected={s.key === chosen?.key} onSelect={select} />
+                  <FreeRow
+                    key={s.key}
+                    s={s}
+                    n={n}
+                    live={live.has(s.key)}
+                    selected={s.key === chosen?.key}
+                    onSelect={select}
+                    projectId={projectId}
+                    frameworks={frameworks}
+                  />
                 ))}
               </ul>
               {!data && !error && (
@@ -500,7 +680,16 @@ export default function FreeFlightView({ projectId, hidden = false, onMeta }) {
         </aside>
         <section className="content">
           {chosen ? (
-            <FreePanel key={chosen.key} projectId={projectId} session={chosen} live={live.has(chosen.key)} loaded={data} onRenamed={load} />
+            <FreePanel
+              key={chosen.key}
+              projectId={projectId}
+              session={chosen}
+              live={live.has(chosen.key)}
+              loaded={data}
+              onRenamed={load}
+              frameworks={frameworks}
+              onOpenIntent={onOpenIntent}
+            />
           ) : (
             <Frame>
               <p className="muted" data-testid="free-flight-detail-empty">

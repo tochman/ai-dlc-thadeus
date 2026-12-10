@@ -570,7 +570,8 @@ function ProjectContent({
           {view === 'pulse' && <PulseView projectId={project.projectId} intents={intentOptions} onBack={() => onView?.('intents')} />}
           {/* US-1503 FR7.1: Free flight, every framework's too, and the default of a project with "Neither". */}
           {/* US-1509 FR1.1: kept mounted like the intents view, so its state survives a switch. */}
-          <FreeFlightView projectId={project.projectId} hidden={view !== 'freeflight'} onMeta={onMeta} />
+          {/* US-1506 FR3.2: "Promoted to" opens the intent in an AI-DLC project. */}
+          <FreeFlightView projectId={project.projectId} hidden={view !== 'freeflight'} onMeta={onMeta} onOpenIntent={onAidlc ? openIntent : undefined} />
           {view === 'features' && (
             <FeaturesView
               projectId={project.projectId}

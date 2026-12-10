@@ -10,7 +10,7 @@
 
 **Stories:** US-1501–US-1509
 
-**Status (2026-12-10):** ✅ US-1501, US-1502 and US-1503 released in v0.4.0. ✅ US-1504 released in v0.4.5. ✅ US-1505 done, for v0.4.6. 📋 US-1506 planned, for v0.4.6. ✅ US-1507 released in v0.4.2. ✅ US-1508 released in v0.4.3. ✅ US-1509 released in v0.4.5.
+**Status (2026-12-10):** ✅ US-1501, US-1502 and US-1503 released in v0.4.0. ✅ US-1504 released in v0.4.5. ✅ US-1505 done, for v0.4.6. ✅ US-1506 done, for v0.4.6. ✅ US-1507 released in v0.4.2. ✅ US-1508 released in v0.4.3. ✅ US-1509 released in v0.4.5.
 
 ---
 
@@ -100,20 +100,21 @@
   - [x] Tests extend `tests/main/spans.test.js`. Every text through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-1501, US-1502, US-1503, US-0304, US-0305, US-0306, US-0308
 
-**US-1506: Promote a free session to an intent or a feature, and show the free share** 📋 Planned, for v0.4.6
+**US-1506: Promote a free session to an intent or a feature, and show the free share** ✅ Done, for v0.4.6
 - As a **developer**, in order to **give a free task the structure it turned out to need, without starting over**, I would like **to promote a free flight session to an AI-DLC intent or a Spec Kit feature, with its files and commits handed over as context, and to see how much of the project's AI work is free**.
 - **Epic:** EPIC-15
 - **Priority:** Medium
 - **Complexity:** Medium
 - **Source:** GitHub issue [#112](https://github.com/tochman/ai-dlc-thadeus/issues/112)
 - **Acceptance Criteria:**
-  - [ ] **Given** a free session with files and commits, **when** I promote it to AI-DLC, **then** the agent tab holds the request with the title I edited, up to 20 paths and up to 10 commits, safely quoted (cleaned as in US-0512) and not submitted. Spec Kit gets `/speckit-specify` with the same context.
-  - [ ] **Given** a project with both frameworks installed, **then** both are offered, the one the project uses (its framework choice kept in the repository by US-1408, or the one with the most recent intent or feature) first.
-  - [ ] **Given** the first intent or feature created in that agent tab after the request is submitted, **then** the session shows as "Promoted to …", with a link. **Given** none appears, the session stays as it was.
-  - [ ] **Given** a week of journal data, **then** Insights shows the free share of agent time and of cost per week: the free turns' time and cost over all turns' time and cost. It informs and never warns. **Given** less than a week of data, **then** it shows the days it has and says so.
-  - [ ] **Given** the Free flight view, **then** the list is an LCARS list built like the intents list: the same row shape, colours, spacing and elbow framing, so free sessions and intents look like one family.
-  - [ ] Every text through `t()` in Swedish and English, in the LCARS look.
+  - [x] **Given** a free session with files and commits, **when** I promote it to AI-DLC, **then** the agent tab holds the request with the title I edited, up to 20 paths and up to 10 commits, safely quoted (cleaned as in US-0512) and not submitted. Spec Kit gets `/speckit-specify` with the same context.
+  - [x] **Given** a project with both frameworks installed, **then** both are offered, the one the project uses (its framework choice kept in the repository by US-1408, or the one with the most recent intent or feature) first.
+  - [x] **Given** the first intent or feature created in that agent tab after the request is submitted, **then** the session shows as "Promoted to …", with a link. **Given** none appears, the session stays as it was.
+  - [x] **Given** a week of journal data, **then** Insights shows the free share of agent time and of cost per week: the free turns' time and cost over all turns' time and cost. It informs and never warns. **Given** less than a week of data, **then** it shows the days it has and says so.
+  - [x] **Given** the Free flight view, **then** the list is an LCARS list built like the intents list: the same row shape, colours, spacing and elbow framing, so free sessions and intents look like one family.
+  - [x] Every text through `t()` in Swedish and English, in the LCARS look.
 - **Added 2026-12-05:** the person asked that the list follow the design of the intents list.
+- **Done (2026-12-10, ultra-express workflow `261210-promote-free-session`, branch `feat/US-1506`):** a promote menu on each Free flight row and in the detail fills the agent tab with `/aidlc` or `/speckit-specify`, the edited title, up to 20 paths and 10 commits, unsent; the first new intent or feature within 2 hours marks the session "Promoted to …" (`.thadeus/promotions.json`). The free share per week sits above the Free flight list (the person chose that place over Insights). 4,422 tests pass, 95.8% line coverage. Known limits: the very first free share load on a machine takes about 1.7 s on a large journal (0.05 s after that, accepted); Spec Kit requests are capped at 1,000 characters; the UI is not yet checked by hand in the built app.
 - **Dependencies:** US-1503, US-0512, US-1303
 
 **US-1507: A Free flight list that stays in its view and tells sessions apart** ✅ Released in v0.4.2

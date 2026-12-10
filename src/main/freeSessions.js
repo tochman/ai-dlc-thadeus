@@ -13,7 +13,7 @@ import { classifyTurns } from '../shared/turnKind.js';
 import { shortPrompt } from '../shared/agentText.js';
 
 const TITLES_FILE = '.thadeus/sessions.json';
-const KEY = /^[a-z]+-[\w.-]+$/;
+export const KEY = /^[a-z]+-[\w.-]+$/; // US-1506: promotions.js checks session keys by the same rule
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 // US-0089 AC2: a free session that wrote an epic file creates user stories.
 const EPIC_FILE = /^docs\/features\/epic-[^/]*\.md$/;
@@ -378,7 +378,8 @@ function turnListOf(lines, readings) {
  * US-1509 FR4.3, FR4.4, FR6.4: `changedFiles` the written paths only (`files` stays for compatibility), `turnList` per
  * turn (turnListOf) with its costs from `readingsOf(bucket)` (the `free-<key>` token log; none gives no turn costs),
  * and `firstPrompt` the first turn's prompt or command, else null. US-0093 AC1: `files` and `changedFiles` also carry
- * the files the session's commits changed, after the written paths, each path once.
+ * the files the session's commits changed, after the written paths, each path once. US-1506 FR3.2: `promotedTo` from
+ * `promoted` (promotions.js's record), else null.
  */
 /**
  * US-0430 FR5.2 (Step 1: one `git log` per session on every reload, 76% of main's time in Free flight): the commits
@@ -422,7 +423,7 @@ async function cachedCommits(root, from, to, exec) {
 
 export async function listFreeSessions(
   root,
-  { auditTurns, activeIntent, activeFeature, pulls, titles = {}, costs = {}, errors = {}, exec, indexDir, readingsOf } = {}
+  { auditTurns, activeIntent, activeFeature, pulls, titles = {}, promoted = {}, costs = {}, errors = {}, exec, indexDir, readingsOf } = {}
 ) {
   const free = [];
   for (const s of await readJournals(root, { indexDir })) {
@@ -470,7 +471,9 @@ export async function listFreeSessions(
       commits,
       cost: costOf(costs, key), // US-0089 AC3: a stories session's turns before its epic write stayed in free-
       rebuilt,
-      error: errors[key] ?? null
+      error: errors[key] ?? null,
+      // US-1506 FR3.1, FR3.2: the intent or feature it was promoted to (promotions.json's `promoted`), else null
+      promotedTo: promoted[key]?.name ? { framework: promoted[key].framework, name: promoted[key].name } : null
     });
   }
   return out;

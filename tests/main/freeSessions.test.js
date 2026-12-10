@@ -291,6 +291,15 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
     expect(named.title).toBe('Login fix');
   });
 
+  it('US-1506 FR3.1, FR3.2: a promoted session carries promotedTo from the promotion record, the others null', async () => {
+    await journal('claude-s1.jsonl', turn(1));
+    await journal('claude-s2.jsonl', turn(1));
+    const promoted = { 'claude-s1': { framework: 'aidlc', name: '261210-login', at: 5 } };
+    const [s1, s2] = await listFreeSessions(root, { promoted, exec: fakeExec().exec });
+    expect(s1.promotedTo).toEqual({ framework: 'aidlc', name: '261210-login' });
+    expect(s2.promotedTo).toBeNull();
+  });
+
   it('US-1504 FR6.1, FR6.2: a rebuilt journal lists as rebuilt, and its framework turns still keep it out', async () => {
     const rebuilt = (lines) => lines.map((l) => ({ ...l, rebuilt: true }));
     await journal('claude-s1.jsonl', rebuilt([...turn(1), ...turn(2)]));

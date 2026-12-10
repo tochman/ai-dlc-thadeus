@@ -8,6 +8,10 @@ import { HOVER_DELAY_MS } from '../../src/renderer/Tooltip.jsx';
 import { harnessLabel } from '../../src/renderer/AgentHooksPreview.jsx';
 import { EditorCtx } from '../../src/renderer/editor/EditorContext.jsx';
 
+// US-1506: the agent tab the promote action types into; null (no agent tab) unless a test sets one.
+const term = vi.hoisted(() => ({ current: null }));
+vi.mock('../../src/renderer/TerminalContext.jsx', () => ({ useTerminal: () => term.current }));
+
 const SESSION = {
   key: 'claude-s1',
   harness: 'claude',
@@ -51,7 +55,7 @@ const TIMELINE = {
   rebuilt: false
 };
 
-function setup({ sessions = [SESSION], sources = [], open = vi.fn(), activity = [], list, timeline, props = {} } = {}) {
+function setup({ sessions = [SESSION], sources = [], open = vi.fn(), activity = [], list, timeline, frameworks, share, props = {} } = {}) {
   push = null;
   changed = null;
   window.bridge = {
@@ -59,6 +63,9 @@ function setup({ sessions = [SESSION], sources = [], open = vi.fn(), activity = 
       list: list ?? vi.fn(async () => ({ sessions, sources })),
       timeline: timeline ?? vi.fn(async () => TIMELINE),
       rename: vi.fn(async () => {}),
+      frameworks: frameworks ?? vi.fn(async () => []), // US-1506
+      share: share ?? vi.fn(async () => []), // US-1506
+      promote: vi.fn(async () => ({ ok: true })), // US-1506
       onChanged: vi.fn((cb) => ((changed = cb), () => (changed = null)))
     },
     agentActivity: { list: vi.fn(async () => activity), onChanged: vi.fn((cb) => ((push = cb), () => (push = null))) }
@@ -90,7 +97,115 @@ const titleOf = (row) => row.querySelector('.intent-slug').textContent;
 afterEach(() => {
   cleanup();
   delete window.bridge;
+  term.current = null;
   vi.useRealTimers();
+});
+
+// US-1506 FR1.1, FR1.6, FR2, FR3.2, FR4, FR6.1: promote a session, the "Promoted to" link and the weekly free share.
+describe('promote a free session (US-1506)', () => {
+  const idle = () => ({
+    harness: { id: 'claude', name: 'Claude Code', commands: { aidlc: '/aidlc' } },
+    state: () => 'idle',
+    anyBusy: () => false,
+    asking: () => false,
+    running: () => false,
+    type: vi.fn(async () => true)
+  });
+  const both = () => vi.fn(async () => ['speckit', 'aidlc']);
+
+  it('offers a promote action on each row and in the detail when a framework is installed', async () => {
+    term.current = idle();
+    setup({ sessions: [SESSION, LATER], frameworks: both() });
+    await waitFor(() => expect(screen.getAllByTestId('free-row-promote')).toHaveLength(2));
+    expect(screen.getByTestId('free-detail-promote')).toBeTruthy();
+  });
+
+  it('shows no promote action when neither framework is installed (FR2.1)', async () => {
+    term.current = idle();
+    setup();
+    await screen.findByTestId('free-flight-detail');
+    expect(screen.queryByTestId('free-row-promote')).toBeNull();
+    expect(screen.queryByTestId('free-detail-promote')).toBeNull();
+  });
+
+  it('offers both frameworks, the first one first, and places the edited request unsent, then marks it pending', async () => {
+    term.current = idle();
+    setup({ frameworks: both() });
+    fireEvent.click(await screen.findByTestId('free-detail-promote'));
+    const choices = screen.getAllByTestId('free-promote-choice');
+    expect(choices.map((c) => c.textContent)).toEqual([t('freeFlight.promote.to.speckit'), t('freeFlight.promote.to.aidlc')]);
+    fireEvent.click(choices[1]);
+    const title = screen.getByTestId('free-promote-title');
+    fireEvent.change(title, { target: { value: 'Login "fix"' } });
+    fireEvent.click(screen.getByTestId('free-promote-place'));
+    await waitFor(() => expect(window.bridge.freeFlight.promote).toHaveBeenCalledWith('p1', 'claude-s1', 'aidlc'));
+    const [tab, text, opts] = term.current.type.mock.calls[0];
+    expect(tab).toBe('agent');
+    expect(opts).toEqual({ submit: false });
+    expect(text).toMatch(/^\/aidlc /);
+    expect(text).toContain('"Login \\"fix\\""');
+    expect(text).toContain('"src/login.js"');
+    expect(text).toContain('"abcdef1 feat(US-0101): login"');
+    expect(screen.queryByTestId('free-promote-title')).toBeNull();
+  });
+
+  it('is disabled with the reason in its tooltip while the agent works, and places nothing', async () => {
+    term.current = { ...idle(), anyBusy: () => true };
+    setup({ frameworks: both() });
+    const button = await screen.findByTestId('free-detail-promote');
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(hoverTip(button)).not.toBe('');
+    fireEvent.click(button);
+    expect(screen.queryByTestId('free-promote-choice')).toBeNull();
+  });
+
+  it('is disabled with its reason when there is no agent tab', async () => {
+    setup({ frameworks: both() });
+    const button = await screen.findByTestId('free-detail-promote');
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(hoverTip(button)).toBe(t('freeFlight.promote.noAgent'));
+  });
+
+  it('shows "Promoted to" as a link that opens the intent, or the feature\'s spec (FR3.2)', async () => {
+    const onOpenIntent = vi.fn();
+    const promoted = { ...SESSION, promotedTo: { framework: 'aidlc', name: '261210-login' } };
+    const kit = { ...LATER, promotedTo: { framework: 'speckit', name: '002-login' } };
+    const { open } = setup({ sessions: [promoted, kit], props: { onOpenIntent } });
+    // newest first: the Spec Kit session (LATER) is chosen first, and each row carries its mark
+    expect(await screen.findAllByTestId('free-flight-promoted-badge')).toHaveLength(2);
+    const kitLink = await screen.findByTestId('free-promoted-link');
+    expect(kitLink.textContent).toBe(t('freeFlight.promote.promotedTo', { name: '002-login' }));
+    fireEvent.click(kitLink);
+    expect(open).toHaveBeenCalledWith('specs/002-login/spec.md');
+    fireEvent.click(rows()[1]);
+    await waitFor(() => expect(screen.getByTestId('free-promoted-link').textContent).toBe(t('freeFlight.promote.promotedTo', { name: '261210-login' })));
+    fireEvent.click(screen.getByTestId('free-promoted-link'));
+    expect(onOpenIntent).toHaveBeenCalledWith('261210-login');
+  });
+});
+
+describe('weekly free share (US-1506 FR4)', () => {
+  const week = (w, timeShare, costShare) => ({ week: w, freeMs: 1, allMs: 2, freeCost: 1, allCost: 2, timeShare, costShare });
+
+  it('shows one row per week with the time and cost shares, in neutral colours', async () => {
+    setup({ share: vi.fn(async () => [week('2026-W50', 0.25, 0.5), week('2026-W49', 0.5, null)]) });
+    const section = await screen.findByTestId('free-share');
+    await waitFor(() => expect(within(section).getAllByTestId('free-share-week')).toHaveLength(2));
+    expect(section.textContent).toContain('2026-W50');
+    expect(section.textContent).toContain('25');
+    expect(section.querySelector('.banner-warn, .banner-error, .tag-warn')).toBeNull();
+  });
+
+  it('says how many days it has with less than a week of data', async () => {
+    setup({ share: vi.fn(async () => ({ partial: true, days: 3, weeks: [week('2026-W50', 0.5, 0.5)] })) });
+    expect((await screen.findByTestId('free-share-partial')).textContent).toBe(t('freeFlight.share.partial', { days: 3 }));
+    expect(screen.getAllByTestId('free-share-week')).toHaveLength(1);
+  });
+
+  it('says there is nothing to show yet with no journal data', async () => {
+    setup();
+    expect((await screen.findByTestId('free-share-empty')).textContent).toBe(t('freeFlight.share.empty'));
+  });
 });
 
 // US-1503 and US-1504 behaviour the overhauled view keeps (its old-view tests went with the old view, US-1509 FR2.3).
