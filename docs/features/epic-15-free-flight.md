@@ -10,7 +10,7 @@
 
 **Stories:** US-1501–US-1509
 
-**Status (2026-12-10):** ✅ US-1501, US-1502 and US-1503 released in v0.4.0. ✅ US-1504 released in v0.4.5. ✅ US-1505 done, for v0.4.6. ✅ US-1506 done, for v0.4.6. ✅ US-1507 released in v0.4.2. ✅ US-1508 released in v0.4.3. ✅ US-1509 released in v0.4.5.
+**Status (2026-12-10):** ✅ US-1501, US-1502 and US-1503 released in v0.4.0. ✅ US-1504 released in v0.4.5. ✅ US-1505 released in v0.4.6. ✅ US-1506 released in v0.4.6. ✅ US-1507 released in v0.4.2. ✅ US-1508 released in v0.4.3. ✅ US-1509 released in v0.4.5.
 
 ---
 
@@ -84,7 +84,7 @@
 - **Spike result (2026-12-08):** Usable for opencode. Its database (`opencode.db`, read only) keeps every session started in the project, also those run outside the app: `session_message` rows of type `user` start a turn (the text gives the leading slash command), `idle` ends it, and an `assistant` row's `content` holds each tool call as `{type: 'tool', id, name}` (the `part` table is empty in opencode 2). A subagent is its own session with `parent_id` set to the main session. This machine had 2 sessions, 5 turns and 66 content entries with tool calls, and no subagent session, so subagents follow the schema and are not yet seen on real data. opencode sessions are rebuilt the same way as Claude Code's; a session that the app's plugin already journaled is skipped.
 - **Dependencies:** US-1501, US-1502, US-1503, US-0215
 
-**US-1505: Journal spans, so the waterfall, graph and replay work for free sessions** ✅ Done, for v0.4.6
+**US-1505: Journal spans, so the waterfall, graph and replay work for free sessions** ✅ Released in v0.4.6
 - As a **developer**, in order to **see a free flight session with the same waterfall and replay as an intent**, I would like **the journal to produce the same spans as the AI-DLC log, so every bridge view works on both**.
 - **Epic:** EPIC-15
 - **Priority:** Medium
@@ -100,7 +100,7 @@
   - [x] Tests extend `tests/main/spans.test.js`. Every text through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-1501, US-1502, US-1503, US-0304, US-0305, US-0306, US-0308
 
-**US-1506: Promote a free session to an intent or a feature, and show the free share** ✅ Done, for v0.4.6
+**US-1506: Promote a free session to an intent or a feature, and show the free share** ✅ Released in v0.4.6
 - As a **developer**, in order to **give a free task the structure it turned out to need, without starting over**, I would like **to promote a free flight session to an AI-DLC intent or a Spec Kit feature, with its files and commits handed over as context, and to see how much of the project's AI work is free**.
 - **Epic:** EPIC-15
 - **Priority:** Medium
