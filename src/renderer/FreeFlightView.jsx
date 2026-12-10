@@ -520,19 +520,16 @@ export default function FreeFlightView({ projectId, hidden = false, onMeta, onOp
     [projectId]
   );
 
+  // US-0094: the frameworks and the share are read once per showing, never while hidden (main summarises every intent for them).
   useEffect(() => {
-    if (!hidden) {
-      load();
-      loadShare();
-    }
-  }, [hidden, load, loadShare]);
-
-  useEffect(() => {
+    if (hidden) return;
+    load();
+    loadShare();
     window.bridge.freeFlight.frameworks?.(projectId)?.then(
       (list) => setFrameworks(Array.isArray(list) ? list : []),
       () => setFrameworks([])
     );
-  }, [projectId]);
+  }, [hidden, projectId, load, loadShare]);
 
   useEffect(() => {
     if (hiddenRef.current) load(); // the first load also feeds the arm while the view is hidden

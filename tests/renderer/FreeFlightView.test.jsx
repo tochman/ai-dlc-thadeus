@@ -70,12 +70,13 @@ function setup({ sessions = [SESSION], sources = [], open = vi.fn(), activity = 
     },
     agentActivity: { list: vi.fn(async () => activity), onChanged: vi.fn((cb) => ((push = cb), () => (push = null))) }
   };
-  render(
+  const view = (p) => (
     <EditorCtx.Provider value={{ open }}>
-      <FreeFlightView projectId="p1" {...props} />
+      <FreeFlightView projectId="p1" {...p} />
     </EditorCtx.Provider>
   );
-  return { open };
+  const r = render(view(props));
+  return { open, rerender: (p) => r.rerender(view(p)) };
 }
 
 function hoverTip(el) {
@@ -118,6 +119,17 @@ describe('promote a free session (US-1506)', () => {
     setup({ sessions: [SESSION, LATER], frameworks: both() });
     await waitFor(() => expect(screen.getAllByTestId('free-row-promote')).toHaveLength(2));
     expect(screen.getByTestId('free-detail-promote')).toBeTruthy();
+  });
+
+  it('US-0094: hidden, it asks for neither the frameworks nor the share; shown, it asks for the frameworks once', async () => {
+    const { rerender } = setup({ props: { hidden: true } });
+    await waitFor(() => expect(window.bridge.freeFlight.list).toHaveBeenCalled());
+    expect(window.bridge.freeFlight.frameworks).not.toHaveBeenCalled();
+    expect(window.bridge.freeFlight.share).not.toHaveBeenCalled();
+    rerender({ hidden: false });
+    await waitFor(() => expect(window.bridge.freeFlight.frameworks).toHaveBeenCalledTimes(1));
+    rerender({ hidden: false });
+    expect(window.bridge.freeFlight.frameworks).toHaveBeenCalledTimes(1);
   });
 
   it('shows no promote action when neither framework is installed (FR2.1)', async () => {
