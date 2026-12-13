@@ -10,7 +10,7 @@
 
 **Stories:** US-1401–US-1412
 
-**Status (2026-12-13):** ✅ US-1401, US-1402, US-1403, US-1404, US-1405, US-1406, US-1407, US-1408, US-1409, US-1410 released in v0.3.0. ✅ US-1411 released in v0.3.1. 📋 US-1412 planned.
+**Status (2026-12-13):** ✅ US-1401, US-1402, US-1403, US-1404, US-1405, US-1406, US-1407, US-1408, US-1409, US-1410 released in v0.3.0. ✅ US-1411 released in v0.3.1. 🚧 US-1412 in progress for v0.4.7.
 
 ---
 
@@ -167,7 +167,7 @@
 - **Notes:** The community extension `archive` (v1.4.0, `stn1slv/spec-kit-archive`) does something else: it merges finished features into the project memory. If a project has it installed, US-1403 already offers its commands.
 - **Dependencies:** US-1402, US-1403, US-1409, US-0513
 
-**US-1412: A Spec Kit overview centred on feature progress** 📋 Planned
+**US-1412: A Spec Kit overview centred on feature progress** 🚧 In progress for v0.4.7
 - As a **developer working in a Spec Kit project**, in order to **understand the project's features and their progress at a glance**, I would like **the Specs overview to present feature progress clearly, in a layout that feels at home beside the AI-DLC overview and FreeFlight**.
 - **Epic:** EPIC-14
 - **Priority:** Medium
