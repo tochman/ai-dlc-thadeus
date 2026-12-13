@@ -58,4 +58,23 @@ EPIC-14 (read at `90031e2`; `package.json` not re-read):
 
 ## Platforms
 
+## US-1412 Renderer Stack Notes
+
+The scanned overview is JavaScript/JSX using the repository's existing React and `react-i18next` stack. It relies on the shared LCARS components and CSS, the named `window.bridge` API, and Vitest with Testing Library in jsdom. No package or framework addition is indicated by the scanned renderer paths; this scan did not re-read package manifests or lockfiles.
+
 macOS universal (unsigned `.dmg`) and Linux x64 `.deb`, built on ubuntu-22.04 to keep the glibc floor at 2.35. Windows is not targeted.
+
+## US-1412 focused scan addendum
+
+### Focused renderer stack
+
+| Technology | Use in scanned area |
+|---|---|
+| JavaScript / JSX | React renderer components and tests. |
+| React | Component composition and local view state. |
+| `react-i18next` | Translated UI strings. |
+| Electron named preload bridge | Project data, events and artifact reads. |
+| CSS | LCARS layout, palette, typography and responsive styles in `theme.css`. |
+| Vitest + Testing Library + jsdom | Renderer behavior tests; no tests were run in this scan. |
+
+No package or framework addition is indicated by the scanned paths. Package manifests and lockfiles were outside this focused scan; versions and broader stack notes remain in the durable CodeKB and are not freshly verified here.

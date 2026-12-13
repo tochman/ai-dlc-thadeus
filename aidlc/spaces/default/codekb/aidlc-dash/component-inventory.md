@@ -301,6 +301,23 @@ The `6ea7890` run (US-1509, Free flight) read these components: FreeFlightView, 
 
 ## Renderer (`src/renderer/`)
 
+### Spec Kit Feature Overview
+- `SpeckitFeatures.jsx`: loads and refreshes the feature collection, preserves selection while a folder exists, otherwise selects the active feature; lists non-archived features by default with an archived filter; reports visible feature count to the arm; renders version/read errors, quick commands, and selected detail.
+
+### Spec Kit Feature Detail
+- `SpeckitFeatureDetail.jsx`: displays six derived workflow steps, task completion count and grouped task rows (read-only checkbox inputs), then read-only file links. For the active feature it shows the next command; other features get an active-feature note. Archive actions are supplied by the list parent.
+
+### Spec Kit Shell
+- `SpeckitShell.jsx`: labelled project region in a generic `Frame`; current order is title, `SpeckitProgress`, `SpeckitFeatures`. This makes agent progress the first content block but leaves features as the main area.
+
+### Spec Kit Progress
+- `SpeckitProgress.jsx`: fetches agent progress on mount and matching agent-event/Spec-Kit pushes; renders waiting question and active feature readouts with source labels, or an empty/error state. There is no polling.
+
+### US-1412 renderer comparison
+- The Spec Kit layout has feature navigation plus selected detail, with a full task list and file links in the detail. It has no summary/progress visualization across features in the overview component itself.
+- AI-DLC uses the shared `ListDrawer` and `IntentDetail` (`DiagonalFrame`, readouts, tabs). FreeFlight uses the same drawer/detail composition and section tabs. Spec Kit is a distinct shell and grid rather than that shared list/detail frame pattern.
+- Focused test files: `tests/renderer/SpeckitFeatures.test.jsx`, `SpeckitShell.test.jsx`, `ProjectView.test.jsx`, and `FreeFlightView.test.jsx`. Existing tests cover current structure and behavior; they do not establish an approved future design.
+
 ### US-0807 Focused Components
 
 - **Project Service** (`src/main/projectService.js`): `summarizeIntent` derives `parked`, `parkedStage`, and `parkedAt` through `parkedFromAudit`; intent-list rows expose them to the UI.
@@ -609,3 +626,58 @@ What Free flight should reuse, and what it lacks today. All of it uses existing 
 
 ### Project Docs
 - `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `LICENSE`, `docs/` (including `docs/perf/baseline.md`).
+
+## US-1412 focused scan addendum
+
+### Spec Kit Feature Overview
+
+`src/renderer/SpeckitFeatures.jsx` loads the feature set, preserves selection while the folder exists, falls back to the active feature, filters archived entries, reports visible feature count, displays errors/version status, and composes selected detail and read-only artifact view.
+
+### Spec Kit Feature Detail
+
+`src/renderer/SpeckitFeatureDetail.jsx` renders six derived workflow steps, completion/skipped counts, task rows grouped by phase/round, the active feature's next command (or an inactive note), archive status/actions, and file links. Task controls are disabled and read-only.
+
+### Spec Kit Shell
+
+`src/renderer/SpeckitShell.jsx` provides the labelled content region and generic LCARS `Frame`. Current child order is heading, progress, then features.
+
+### Spec Kit Progress
+
+`src/renderer/SpeckitProgress.jsx` reads agent progress on mount and matching pushes; its displayed concepts are waiting question and active feature, not aggregate completion across all features.
+
+### ProjectView
+
+`src/renderer/ProjectView.jsx` routes a Spec Kit `specs` view to the shell within the project mode and retains shared terminal/editor/features/configuration surfaces. The framework is selected from detection data.
+
+### FreeFlightView
+
+`src/renderer/FreeFlightView.jsx` is a newer shared-layout reference: `.project-mode > .project-body`, `ListDrawer` session navigator, selected `DiagonalFrame` detail with tabs, and loading/empty states.
+
+### IntentList
+
+`src/renderer/IntentList.jsx` is the AI-DLC list reference: `ListDrawer`, filters/sort, selectable status rows, progress dots, and empty states.
+
+### IntentDetail
+
+`src/renderer/IntentDetail.jsx` is the AI-DLC detail reference: `DiagonalFrame`, readouts and status, followed by selectable `Block` tabs and tab content.
+
+### LCARS Primitives
+
+`src/renderer/Lcars.jsx` exports shared `Frame`, `DiagonalFrame`, `ListDrawer`, `Block`, `Pill`, readout and progress primitives. Tokens and style rules are in `theme.css`.
+
+### App Shell
+
+`src/renderer/App.jsx` owns project tabs, left-arm navigation and framework-derived offered views/counts; it supplies project props to `ProjectView`.
+
+### Theme Stylesheet
+
+`src/renderer/theme.css` contains LCARS tokens, layout rules, Spec Kit feature/detail/progress styles and shared drawer, intent and detail styles. Spec Kit currently uses a custom 260px sidebar grid; intent and FreeFlight use the drawer/content composition.
+
+### Focused tests
+
+- `SpeckitFeatures.test.jsx`: feature selection/refresh, six flow states, tasks, read-only file opening, errors and archive behavior.
+- `SpeckitShell.test.jsx`: frame/region and the current progress-before-features ordering.
+- `ProjectView.test.jsx`: framework routing and Spec Kit shell visibility.
+- `FreeFlightView.test.jsx`: newer LCARS list/detail patterns and behavior.
+
+These names are the component identifiers in this run's scope block. Earlier component inventory prose and findings outside US-1412 remain in the durable CodeKB.

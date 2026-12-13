@@ -217,7 +217,13 @@ What does not depend on the framework:
 
 - Free flight: mount it as `.project-body` (drawer plus `.content`) like the intents view. Give the detail a `DiagonalFrame`. Cache the pull-request list and the per-session commits between reloads, instead of fetching both every second while a session writes (`code-quality-assessment.md`, "Brownfield Notes for US-1509").
 
-## Interaction Diagrams
+### US-1412 Spec Kit overview (focused renderer scan, current source)
+
+`ProjectView` routes a Spec Kit project's `specs` view to `SpeckitShell`. The shell wraps its heading, `SpeckitProgress`, and `SpeckitFeatures` in one LCARS `Frame`, in that DOM order. `SpeckitProgress` independently requests `getAgentProgress(projectId)` and refreshes on project-matched agent-event or Spec Kit pushes. `SpeckitFeatures` requests `speckitFeatures(projectId)`, keeps the selected feature while its folder remains, otherwise selects the active feature, and refreshes on matching `onSpeckitChanged` events. Its selected detail contains the six file-derived flow steps, task counts/phases, and links that open files in `FileView` read-only. Thus task/artifact detail is already localized to a selected feature, but the overview's separate progress readout precedes the feature list and consumes vertical space before the primary feature navigator.
+
+The AI-DLC reference is the intents view: `ProjectView` keeps it in `.project-mode` and lays out `.project-body` as the `IntentList` drawer alongside `IntentDetail`; the detail uses `DiagonalFrame`, readouts and selectable tabs. FreeFlight now follows this same mounted list/detail structure and uses a `DiagonalFrame` with tabs for session details. Spec Kit currently uses a single outer `Frame`, a two-column `speckit-layout`, and a full in-flow task list in the selected detail; it does not currently have an overview-level feature progress summary derived from completed task/flow state. This is a source comparison, not a prescribed redesign.
+
+### Interaction Diagrams
 
 ### Free flight: list to detail (US-1509, read at `6ea7890`)
 
@@ -473,3 +479,105 @@ Text fallback: the picker sends only a change object. Main checks it against the
 | Ask the person | `AgentDialog`, questions popup, `notify.js` | `window.confirm` is not LCARS |
 
 The US-0303 data sources are listed in `api-documentation.md` section 4.
+
+## US-1412 focused scan addendum
+
+### Architecture Analysis
+
+#### System Overview
+
+The project is an Electron desktop application with a React renderer, a narrow named preload bridge, and a Node main process. The renderer composes AI-DLC and Spec Kit project surfaces while keeping the terminal and shared tools available. For this scan, only the named renderer files and tests were deeply inspected; main/preload implementation is not re-verified here.
+
+#### Architectural Style
+
+Modular desktop monolith split across Electron processes. Renderer views own local selection/tab state and request data through `window.bridge`; shared LCARS components and `theme.css` provide visual primitives.
+
+#### Component Relationships
+
+```mermaid
+flowchart LR
+  APP[App shell / project arm] --> PV[ProjectView]
+  PV -->|framework = speckit, view = specs| SS[SpeckitShell]
+  SS --> SP[SpeckitProgress]
+  SS --> SF[SpeckitFeatures]
+  SF --> SD[SpeckitFeatureDetail]
+  SD --> LC[LCARS primitives]
+  SF --> AR[ArtifactReader FileView]
+  PV -->|framework = aidlc| IL[IntentList]
+  PV --> ID[IntentDetail]
+  PV --> FF[FreeFlightView]
+  IL --> LC
+  ID --> LC
+  FF --> LC
+```
+
+Text fallback: App selects a project view and ProjectView routes Spec Kit's `specs` view to the Spec Kit shell. The shell composes progress and feature navigation/detail. AI-DLC uses an intent list plus intent detail; FreeFlight uses the same drawer/detail family. All share LCARS primitives.
+
+#### Data Flow
+
+- `SpeckitFeatures` loads feature records through `speckitFeatures(projectId)` and reloads for matching `onSpeckitChanged` pushes. It retains a selected folder while present, otherwise selects the active feature.
+- `SpeckitProgress` independently loads `getAgentProgress(projectId)` and refreshes on matching agent-event or Spec Kit pushes; queued pushes during a request cause at most one follow-up request.
+- Feature records render six derived flow states, completion counts and per-phase tasks. Task checkboxes are disabled/read-only. File links open `FileView` with `editable={false}`.
+- `ProjectView` routes based on detected framework, and `App` derives arm views/counts from framework metadata.
+
+#### Key Design Decisions
+
+- Feature selection and feature progress are separate renderer concerns and currently have separate bridge reads.
+- Spec Kit detail is selected-feature scoped; the overview has no aggregate progress model in the scanned renderer contract.
+- The intent and FreeFlight views use `ListDrawer` plus a content/detail panel; Spec Kit retains a custom two-column grid in a generic `Frame`.
+- Preserve read-only behavior for Spec Kit files and use translated text and existing LCARS primitives.
+
+#### Improvement Opportunities
+
+- Make cross-feature progress the primary overview signal and keep per-feature tasks/artifacts available on demand. The exact visual hierarchy and interaction remain a product/design decision.
+- Consider aligning overview navigation/detail with the established list/detail composition, while retaining Spec Kit-specific affordances.
+- Avoid conflating agent activity with completed feature work: the progress strip describes waiting/active agent information, while feature flow/tasks describe file-derived completion.
+
+### Interaction Diagrams
+
+#### Spec Kit overview load and refresh
+
+```mermaid
+sequenceDiagram
+  participant U as Person
+  participant PV as ProjectView
+  participant SS as SpeckitShell
+  participant SF as SpeckitFeatures
+  participant SP as SpeckitProgress
+  participant BR as window.bridge
+  U->>PV: choose Spec Kit specs view
+  PV->>SS: mount with projectId
+  SS->>SF: render feature overview
+  SS->>SP: render agent progress
+  SF->>BR: speckitFeatures(projectId)
+  SP->>BR: getAgentProgress(projectId)
+  BR-->>SF: version, features, active feature, file errors
+  BR-->>SP: waiting question and active feature progress
+  BR-->>SF: onSpeckitChanged for matching project
+  SF->>BR: reload feature records
+  BR-->>SP: matching Spec Kit or agent-event push
+  SP->>BR: coalesced progress refresh
+```
+
+Text fallback: selecting the Spec Kit view mounts the shell, whose feature and agent-progress components make independent reads. A Spec Kit change refreshes feature data and progress; an agent event refreshes progress. The feature component preserves selection where possible and otherwise follows the active feature.
+
+#### Select a feature and open an artifact
+
+```mermaid
+sequenceDiagram
+  participant U as Person
+  participant SF as SpeckitFeatures
+  participant SD as SpeckitFeatureDetail
+  participant FV as ArtifactReader FileView
+  participant BR as window.bridge
+  U->>SF: select feature row
+  SF->>SD: render selected feature data
+  SD-->>U: flow, task phases, file links, next command
+  U->>SD: select file link
+  SD->>SF: onOpenFile(relative path)
+  SF->>FV: render editable=false
+  FV->>BR: read project file
+  BR-->>FV: artifact content
+```
+
+Text fallback: selecting a feature displays its file-derived flow and task detail. Selecting an artifact opens the existing reader in read-only mode; the UI does not write Spec Kit files.

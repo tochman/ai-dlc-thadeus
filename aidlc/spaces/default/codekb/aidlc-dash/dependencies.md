@@ -59,6 +59,10 @@ Text fallback:
 
 ## Internal Dependencies (renderer)
 
+### US-1412 Spec Kit overview dependency path
+
+`ProjectView.jsx` imports and mounts `SpeckitShell` for the Spec Kit `specs` view. `SpeckitShell` composes `Lcars.jsx` `Frame`, `SpeckitProgress` and `SpeckitFeatures`. Progress uses `window.bridge.getAgentProgress`, `agentEvents.onChanged` and `onSpeckitChanged`; the features view uses `speckitFeatures` and `onSpeckitChanged`, and composes `SpeckitQuickCommands`, `SpeckitFeatureDetail`, `SpeckitArchive`, and `ArtifactReader.FileView`. `SpeckitFeatureDetail` uses `Lcars.jsx` `Changed`/`stagger` and `shared/speckitCommands.js`. The side-by-side reference path is `ProjectView` → `IntentList` + `IntentDetail` → LCARS drawer/frame primitives; FreeFlight likewise builds on those primitives. This focused scan does not claim a complete current dependency graph for the uninspected main-process APIs.
+
 - `App.jsx` → `ProjectView`, `AgentDialog`, `LatestMessageStrip`, `SettingsView`, the dialogs.
 - `ProjectView` → `useProject`, `useFeatures`, `IntentList`, `IntentDetail`, `FreeFlightView`, `TerminalPanel`, `FeaturesView`, `ConfigView`, `ProjectSettingsView`, `CostRulesSection`, `PlansView`, `CostPanel`, `VelocityView`, `RefreshPanel`, `MachinesView`, `EditorPanel`.
 - `FeaturesView` → `parsers/releases.js` (`buildReleases`, `canDelete`, `newReleaseError`, `nextVersions`, `releaseOf`, `releaseOptions`), `StatusBadge`, `Tooltip`, and `window.bridge` directly for the release writes and the planning status.
@@ -158,3 +162,34 @@ Impact: high. Main, renderer, CI and a new kind of test are involved, and planni
 ## Licences
 
 All runtime dependencies are permissively licensed. `scripts/third-party-licenses.mjs` generates `build/THIRD_PARTY_LICENSES.txt` at build time (US-1101). The vendored pretty-events code carries its MIT licence in `src/renderer/pulse/vendor/LICENSE`.
+
+## US-1412 focused scan addendum
+
+### Focused renderer dependencies
+
+```mermaid
+flowchart LR
+  App[App.jsx] --> PV[ProjectView.jsx]
+  PV --> Shell[SpeckitShell.jsx]
+  Shell --> Progress[SpeckitProgress.jsx]
+  Shell --> Features[SpeckitFeatures.jsx]
+  Features --> Detail[SpeckitFeatureDetail.jsx]
+  Features --> Reader[ArtifactReader.FileView]
+  Detail --> LCARS[Lcars.jsx]
+  PV --> IntentList[IntentList.jsx]
+  PV --> IntentDetail[IntentDetail.jsx]
+  PV --> FreeFlight[FreeFlightView.jsx]
+  IntentList --> LCARS
+  IntentDetail --> LCARS
+  FreeFlight --> LCARS
+```
+
+Text fallback: App mounts ProjectView; Spec Kit routes to the shell, which composes progress and features. Features compose selected detail and the existing file reader. Intent and FreeFlight views provide layout references through shared LCARS primitives.
+
+### External boundaries
+
+- `window.bridge` supplies feature data, project-scoped change notifications, agent-progress data/events and artifact reads.
+- React and `react-i18next` provide rendering and translated text.
+- `theme.css` supplies common layout and LCARS styles.
+
+No circular dependency was observed in the focused renderer path. Main/preload and package dependency graphs were not re-audited; broader dependency findings remain in the durable CodeKB.

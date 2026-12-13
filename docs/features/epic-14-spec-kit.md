@@ -10,7 +10,7 @@
 
 **Stories:** US-1401–US-1412
 
-**Status (2026-12-13):** ✅ US-1401, US-1402, US-1403, US-1404, US-1405, US-1406, US-1407, US-1408, US-1409, US-1410 released in v0.3.0. ✅ US-1411 released in v0.3.1. 🚧 US-1412 in progress for v0.4.7.
+**Status (2026-12-14):** ✅ US-1401, US-1402, US-1403, US-1404, US-1405, US-1406, US-1407, US-1408, US-1409, US-1410 released in v0.3.0. ✅ US-1411 released in v0.3.1. ✅ US-1412 done for v0.4.7.
 
 ---
 
@@ -167,18 +167,18 @@
 - **Notes:** The community extension `archive` (v1.4.0, `stn1slv/spec-kit-archive`) does something else: it merges finished features into the project memory. If a project has it installed, US-1403 already offers its commands.
 - **Dependencies:** US-1402, US-1403, US-1409, US-0513
 
-**US-1412: A Spec Kit overview centred on feature progress** 🚧 In progress for v0.4.7
+**US-1412: A Spec Kit overview centred on feature progress** ✅ Done for v0.4.7
 - As a **developer working in a Spec Kit project**, in order to **understand the project's features and their progress at a glance**, I would like **the Specs overview to present feature progress clearly, in a layout that feels at home beside the AI-DLC overview and FreeFlight**.
 - **Epic:** EPIC-14
 - **Priority:** Medium
 - **Complexity:** Medium
 - **Background:** Asked for 2026-12-13 after using the Specs view in a Spec Kit project. The screenshots show commands and a full task list competing with the feature overview, making it hard to scan. The requested direction is feature-first, with the established AI-DLC and FreeFlight views as references.
 - **Acceptance Criteria:**
-  - [ ] **Given** a Spec Kit project with multiple features, **then** the overview makes the feature list, active feature and each feature's progress through the Spec Kit flow easy to scan, using a clear hierarchy consistent with the AI-DLC overview and FreeFlight.
-  - [ ] **Given** a selected feature, **then** its phase progress and task completion summary are visible without making the full task list the dominant content of the overview.
-  - [ ] **Given** I need task-level or artifact detail, **then** I can open it from the overview without losing the selected feature context; the full task list and existing artifact access remain available.
-  - [ ] Spec Kit commands and agent activity remain discoverable in context, but do not overwhelm the feature-progress overview or imply state that Spec Kit does not record.
-  - [ ] The layout remains readable at supported window sizes, without clipping or requiring horizontal scrolling to understand feature progress.
-  - [ ] Existing feature selection, active-feature indication, live file updates, archive/unarchive behavior and command actions continue to work.
-  - [ ] Every user-facing text goes through `t()` in Swedish and English; the view follows the LCARS design system and is usable by keyboard.
+  - [x] **Given** a Spec Kit project with multiple features, **then** the overview makes the feature list, active feature and each feature's progress through the Spec Kit flow easy to scan, using a clear hierarchy consistent with the AI-DLC overview and FreeFlight.
+  - [x] **Given** a selected feature, **then** its phase progress and task completion summary are visible without making the full task list the dominant content of the overview.
+  - [x] **Given** I need task-level or artifact detail, **then** I can open it from the overview without losing the selected feature context; the full task list and existing artifact access remain available.
+  - [x] Spec Kit commands and agent activity remain discoverable in context, but do not overwhelm the feature-progress overview or imply state that Spec Kit does not record.
+  - [x] The layout remains readable at supported window sizes, without clipping or requiring horizontal scrolling to understand feature progress.
+  - [x] Existing feature selection, active-feature indication, live file updates, archive/unarchive behavior and command actions continue to work.
+  - [x] Every user-facing text goes through `t()` in Swedish and English; the view follows the LCARS design system and is usable by keyboard.
 - **Dependencies:** US-1402, US-1403, US-1411

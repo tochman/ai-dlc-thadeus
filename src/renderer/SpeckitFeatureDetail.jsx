@@ -42,6 +42,8 @@ function NextCommand({ feature, activeName }) {
 export default function SpeckitFeatureDetail({ feature, activeName = null, onOpenFile, openFile = null, actions = null }) {
   const { t } = useTranslation();
   const { flow, tasks, files, dir } = feature;
+  const hasFlow = Boolean(flow && STEPS.every((step) => typeof flow[step] === 'boolean'));
+  const hasTaskData = flow?.tasks === true;
   const prefix = `specs/${dir}/`;
   return (
     <div className="speckit-feature" data-testid="speckit-feature-detail">
@@ -59,48 +61,67 @@ export default function SpeckitFeatureDetail({ feature, activeName = null, onOpe
         <NextCommand feature={feature} activeName={activeName} />
       )}
 
-      <ol className="speckit-flow" data-testid="speckit-feature-flow">
-        {/* US-0050 item 6: the flow steps rise with the view's entrance, staggered. */}
-        {STEPS.map((step, n) => (
-          <li key={step} className={`${flow[step] ? 'is-done' : 'is-todo'} lcars-e-rise`} style={stagger(n)} data-done={flow[step]}>
-            <span className="speckit-flow-step">{t(`speckit.features.step.${step}`)}</span>
-            <span className="speckit-flow-state">{t(flow[step] ? 'speckit.features.done' : 'speckit.features.notDone')}</span>
-          </li>
-        ))}
-      </ol>
-      <p className="muted" data-testid="speckit-feature-flow-note">
-        {t('speckit.features.flowNote')}
-      </p>
-
-      <section data-testid="speckit-feature-tasks">
-        <p className="speckit-count" data-testid="speckit-feature-count">
-          {t('speckit.features.count', { done: tasks.done, total: tasks.total })}
+      {hasFlow ? (
+        <>
+          <ol className="speckit-flow" data-testid="speckit-feature-flow">
+            {/* US-0050 item 6: the flow steps rise with the view's entrance, staggered. */}
+            {STEPS.map((step, n) => (
+              <li key={step} className={`${flow[step] ? 'is-done' : 'is-todo'} lcars-e-rise`} style={stagger(n)} data-done={flow[step]}>
+                <span className="speckit-flow-step">{t(`speckit.features.step.${step}`)}</span>
+                <span className="speckit-flow-state">{t(flow[step] ? 'speckit.features.done' : 'speckit.features.notDone')}</span>
+              </li>
+            ))}
+          </ol>
+          <p className="muted" data-testid="speckit-feature-flow-note">
+            {t('speckit.features.flowNote')}
+          </p>
+        </>
+      ) : (
+        <p className="muted" data-testid="speckit-feature-flow-unavailable">
+          {t('speckit.features.flowUnavailable')}
         </p>
-        {tasks.skipped > 0 && <p className="muted">{t('speckit.features.skipped', { count: tasks.skipped })}</p>}
-        {tasks.phases.map((phase, i) => (
-          <div key={`${i}-${phase.name}`} className="speckit-phase">
-            <h4 className="file-group">
-              {phase.name || t('speckit.features.noPhase')}
-              {phase.round !== null && ` · ${t('speckit.features.round', { round: phase.round })}`}
-            </h4>
-            <ul className="speckit-tasks">
-              {/* US-0050 item 8: a task that becomes done (or not) glows once. */}
-              {phase.items.map((item) => (
-                <Changed as="li" key={item.id} value={item.done}>
-                  <label>
-                    {/* Shown, never ticked from the app: Spec Kit's files are read-only (BR6.6). */}
-                    <input type="checkbox" checked={item.done} disabled readOnly />
-                    <code>{item.id}</code>
-                    {item.parallel && <span className="speckit-tag">[P]</span>}
-                    {item.story && <span className="speckit-tag">[{item.story}]</span>}
-                    <span>{item.text}</span>
-                  </label>
-                </Changed>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </section>
+      )}
+
+      <details className="speckit-tasks-disclosure" data-testid="speckit-feature-tasks-disclosure">
+        <summary data-testid="speckit-feature-tasks-summary">
+          <span>{t('speckit.features.taskDetails')}</span>
+          {hasTaskData ? (
+            <strong className="speckit-count" data-testid="speckit-feature-count">
+              {t('speckit.features.count', { done: tasks.done, total: tasks.total })}
+            </strong>
+          ) : (
+            <strong className="speckit-count" data-testid="speckit-feature-count-unavailable">
+              {t('speckit.features.tasksUnavailable')}
+            </strong>
+          )}
+        </summary>
+        <section data-testid="speckit-feature-tasks">
+          {tasks.skipped > 0 && <p className="muted">{t('speckit.features.skipped', { count: tasks.skipped })}</p>}
+          {tasks.phases.map((phase, i) => (
+            <div key={`${i}-${phase.name}`} className="speckit-phase">
+              <h4 className="file-group">
+                {phase.name || t('speckit.features.noPhase')}
+                {phase.round !== null && ` · ${t('speckit.features.round', { round: phase.round })}`}
+              </h4>
+              <ul className="speckit-tasks">
+                {/* US-0050 item 8: a task that becomes done (or not) glows once. */}
+                {phase.items.map((item) => (
+                  <Changed as="li" key={item.id} value={item.done}>
+                    <label>
+                      {/* Shown, never ticked from the app: Spec Kit's files are read-only (BR6.6). */}
+                      <input type="checkbox" checked={item.done} disabled readOnly />
+                      <code>{item.id}</code>
+                      {item.parallel && <span className="speckit-tag">[P]</span>}
+                      {item.story && <span className="speckit-tag">[{item.story}]</span>}
+                      <span>{item.text}</span>
+                    </label>
+                  </Changed>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
+      </details>
 
       {files.length > 0 && (
         <section>

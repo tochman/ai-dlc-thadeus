@@ -73,6 +73,10 @@
       "versionUnknown": "The Spec Kit version could not be found. THADEUS is made for v1.4.x, so some things may show wrongly.",
       "errors": "Could not be read",
       "flowNote": "Worked out from the files that exist and from tasks.md, not recorded by Spec Kit.",
+      "flowSummary": "{done} of {total} flow steps",
+      "flowUnavailable": "Flow progress unavailable",
+      "taskDetails": "Task detail",
+      "tasksUnavailable": "Task progress unavailable",
       "step": {
         "spec": "Spec",
         "clarify": "Clarify",
