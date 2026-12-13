@@ -1261,3 +1261,9 @@
 **Reason**: US-1412 changes a local desktop renderer and has no deployed service or configured production target. Deployment Execution was skipped because no release target is approved for this intent, and the existing desktop workflow publishes only from a future version tag. There is therefore no deployed surface to instrument with dashboards, alarms, SLOs, logs, or tracing.
 
 ---
+
+## Recovery: merge conflicts after Build and Test approval
+**Timestamp**: 2026-12-13T23:32:24Z
+Resolved US-1412 status and acceptance-criteria conflicts against origin/main in merge commit 1ca2f7e1. The first merged-suite run caught leftover conflict markers; removed them, reran the focused feature-docs test and full suite, and reran ESLint and Prettier successfully.
+
+---
