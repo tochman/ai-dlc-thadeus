@@ -1134,5 +1134,21 @@
     "scope": "quick-fix",
     "status": "complete",
     "request": "0e4b0d51"
+  },
+  {
+    "uuid": "01a2710e-428e-74cf-8b76-f7bd8f27aa70",
+    "slug": "speckit-overview",
+    "dirName": "261213-speckit-overview",
+    "scope": "express",
+    "status": "complete",
+    "request": "54175ccb"
+  },
+  {
+    "uuid": "01a27389-fb2e-7781-a59c-81dd13d26587",
+    "slug": "free-flight-filter",
+    "dirName": "261214-free-flight-filter",
+    "scope": "express",
+    "status": "in-flight",
+    "request": "e9c48aa8"
   }
 ]

@@ -1,6 +1,6 @@
 # API Documentation
 
-The app has no network API. Its surfaces are listed below. The EPIC-14 contracts (detection, settings, token log, terminal commands) are in section 8; the Astrometrics contracts are in section 10; the Free flight contracts are in section 11.
+The app has no network API. Its surfaces are listed below. The EPIC-14 contracts (detection, settings, token log, terminal commands) are in section 8; the Astrometrics contracts are in section 10; the Free flight contracts are in section 11; the Spec Kit overview renderer contract is in section 12.
 
 ## 1. Preload Bridge (`window.bridge`, `src/preload/index.js`)
 
@@ -11,6 +11,7 @@ Every member is named; no generic `invoke` or `send` is exposed. The groups:
 | Project | `pickProject`, `openProject`, `closeProject`, `getSpaces`, `getIntents(projectId, space, onlyDirs)`, `getIntent(projectId, space, dirName)`, `getCost`, `getVelocity`, `getTokenReadings`, `getAgentProgress(projectId, dirName)`, `getModels`, `detectHarnesses`, `onProjectChanged`, `onProjectDetected`, `onWatchError` |
 | Agent activity (US-0214) | `agentActivity.list(projectId)`, `agentActivity.onChanged(fn)` |
 | Astrometrics (US-0418) | `pulse.list(projectId)`, `pulse.onChanged(fn)` (`:132`) |
+| Free flight (US-1503–US-1509) | `freeFlight.list`, `rename`, `timeline`, `promote`, `frameworks`, `share`, `onChanged` (`:234-241`; section 11) |
 | Files and editor | `readFileForEdit` (`file:read`), `writeFile` (`file:write`, hash-checked), `watchOpenFiles`, `listTree`, `onFileChanged`, `revealInFinder`, `openInEditor`, `pathForFile` |
 | Terminal | `ptySpawn`, `ptyWrite`, `ptyResize`, `ptyKill`, `onPtyData`, `onPtyExit` |
 | Git (read-only) | `getGitStatus`, `gitFetch`, `getRemoteChanges`, `showRemoteFile`, `getConflicts`, `onGitHeadChanged` |
@@ -24,7 +25,7 @@ Every member is named; no generic `invoke` or `send` is exposed. The groups:
 | Updates | `checkUpdate`, `downloadUpdate`, `installUpdate`, `relaunchApp`, `skipUpdate`, `revealUpdate`, `onUpdateState` |
 | Questions, agent dialogs | `listQuestions`, `onQuestions`, `setActiveProject`; `agentEvents.*`, `agentHooks.*` |
 
-Since US-0608 there is a planning push, `onPlanningChanged` (`features:planningChanged`), and `resolvePlanning` (`features:resolvePlanning`) (re-read at `90031e2`).
+Since US-0608 there is a planning push, `onPlanningChanged` (`features:planningChanged`), and `resolvePlanning` (`features:resolvePlanning`).
 
 ## 2. IPC Channels (`src/main/ipc.js`)
 
@@ -42,6 +43,7 @@ Push channels (main to renderer):
 | `git:headChanged` | `{projectId}` | `.git/HEAD` changes |
 | `agent:activity` | `{projectId, rows}` | 250 ms after an accepted hook event of the project, and 30 s after its last one |
 | `pulse:changed` | `{projectId, snapshot}` (section 10) | at most every 2 s after a touch, a file change or an activity change of an open project, whether or not Astrometrics is shown |
+| `freeflight:changed` | `{projectId}` (section 11) | a transcript backfill rebuilt or updated a session, or a pending promotion resolved |
 | `pty:data`, `pty:exit`, `agent-events:*`, `agent-hooks:changed`, `update:state`, `menu:command` | various | terminal, dialogs, updater, menu |
 
 ### Models channels (US-0904; kept, not re-verified)
@@ -80,6 +82,8 @@ Push channels (main to renderer):
   - `push --quiet origin HEAD:refs/heads/<target>`, `merge --ff-only`, `branch -D dash/planning`.
   - The Astrometrics file observer (`watcher.js`) runs `git ls-files -oi --exclude-standard --directory` once at start and `git check-ignore -q -- <rel>` once per changed file.
 - **`gh`** (the saved path or `gh`, 30 s): `api repos/{owner}/{repo}/branches/main/protection`, `pr create --base main --head <docs branch>`, `pr merge <branch> --squash`; and the updater's release lookup (fallback).
+
+Free flight adds no command of its own: git reads go through `git.js` `commitsBetween` / `committedFiles`, and the journal writer runs `rev-parse HEAD`, `status --porcelain` and `currentBranch` per turn edge (`journal.js`).
 
 ## 4. AI-DLC Files Read (contracts the app depends on; not re-read)
 
@@ -206,34 +210,67 @@ Invalid actions are dropped on read; an unreadable file reads as empty (and warn
 - `--only astrometrics-heavy` runs only the HEAVY scenario (15 s, with synthetic pointer input); `--scale=<n>` sets the device scale (default 2); `PERF_SHOT=<png>` saves a screenshot.
 - Figures: `pulseFrames`, `pulseFps`, `rafFps`, `pulseFrameMs` (median), `pulseFrameP95Ms`, `pulseFrameMaxMs`, `pulseRendererCpu`, `pulseCpuMsPerFrame`. What they can and cannot show is in `code-quality-assessment.md`.
 
-## 11. Free Flight Contracts (US-1509 focused scan, read at `6ea7890`)
+## 11. Free Flight Contracts (US-1509 focused scan, extended by the US-1510 scan, read at `2895d6b`)
 
 ### Channels
 
 | Channel | Arguments | Returns or payload |
 |---|---|---|
-| `freeflight:list` (invoke) | `projectId` | `{sessions, sources}` |
+| `freeflight:list` (invoke) | `projectId` | `{sessions, sources}` (shape below) |
 | `freeflight:rename` (invoke) | `projectId, key, title` | nothing. `writeTitle` throws for a bad key (`^[a-z]+-[\w.-]+$`, no `..`) or a non-string title; trims and cuts to 200 characters; an empty title removes it |
-| `freeflight:changed` (push) | `{projectId}` | the transcript backfill rebuilt or updated a session |
+| `freeflight:timeline` (invoke) | `projectId, key` | `{status: 'ok'\|'empty'\|'error', spans, commits, rebuilt}`; a key that is not a journal name throws |
+| `freeflight:promote` (invoke) | `projectId, key, framework` | `markPending`'s result; records `{framework, at, known names}` so the two hours of waiting can be resolved |
+| `freeflight:frameworks` (invoke) | `projectId` | `['aidlc'\|'speckit', …]` in preference order: the saved choice, else the newest intent or feature folder |
+| `freeflight:share` (invoke) | `projectId` | week rows `{partial, days, weeks}` or `[]` |
+| `freeflight:changed` (push) | `{projectId}` | a transcript backfill rebuilt or updated a session, or a pending promotion resolved |
 
-Bridge: `window.bridge.freeFlight.{list, rename, onChanged}` (`preload/index.js:234-238`). The view also listens to `agentActivity.onChanged`.
+Bridge: `window.bridge.freeFlight.{list, rename, timeline, promote, frameworks, share, onChanged}` (`preload/index.js:234-241`). The view also listens to `agentActivity.{list, onChanged}` for live marks.
 
-### Session shape (`listFreeSessions`, `freeSessions.js:300-325`)
+### Session shape (`listFreeSessions`, `freeSessions.js:441-479`)
 
 ```
 { key: '<harness>-<sessionId>', harness, sessionId, title: string|null, startMs: number|null, branch: string|null,
-  turns: [{turn, kind: 'free', ref: null, rule}], files: string[] (first touch first, reads included),
+  turns: [{turn, kind: 'free', ref: null, rule}], sub: 'stories'|null,
+  files: string[] (written paths first, then committed ones), changedFiles: string[] (the same union),
+  turnList: [{at, prompt, costUsd?}], firstPrompt: string|null,
   commits: [{hash, subject, pull: {number, url}|null}], cost: number|null (USD of bucket free-<key>),
-  rebuilt: boolean, error: string|null }
+  rebuilt: boolean, error: string|null, promotedTo: {framework, name}|null }
 ```
 
-- Only sessions whose every turn is `free` are listed. One AI-DLC or Spec Kit turn leaves the session out (US-1507 FR8). So every `turns[].kind` is `free`, and `rule` is the deciding rule (`turnKind.rule.*` tooltip).
-- A turn carries no time, duration, tool count or file list. Per-turn detail needs new summary fields (`freeSessions.js` keeps only `RULE_FIELDS` per turn).
+- Only sessions whose every turn is `free` are listed. One AI-DLC or Spec Kit turn leaves the session out. So every `turns[].kind` is `free`, and `rule` is the deciding rule (`turnKind.rule.*` tooltip). The test at `tests/main/freeSessions.test.js:111-139` pins the exclusion cases.
+- `sub` is `'stories'` when a written path is an epic file; the view then leaves that session's cost out of the free total.
+- A turn in `turnList` carries no time span, tool count or file list. It has a start time, a prompt and, when a reading falls inside it, a cost. Per-turn duration or tool detail would need new summary fields: `freeSessions.js` keeps only `RULE_FIELDS` (`name`, `turn`, `atMs`, `command`, `shard`, `reason`, `prompt`) and drops `tool`/`toolId` in `compactLine`.
 - `sources = [{harness, available: false, reason}]` from `backfillSources`, for installed coding tools whose outside sessions cannot be rebuilt.
-- Journal line fields Free flight reads (`KEPT_FIELDS`): `name`, `turn`, `atMs`, `command`, `shard`, `reason`, `path`, `git.head`, `git.branch`. Rebuilt lines carry no `path` and no `git` (`journalBackfill.js:65-150`).
+- Journal line fields Free flight keeps in memory (`KEPT_FIELDS`): `name`, `turn`, `atMs`, `command`, `shard`, `reason`, `path`, plus `git.head` and `git.branch`. Rebuilt lines carry no `path` and no `git` (`journalBackfill.js:65-150`).
 
 ### Files the view depends on
 
-- `.thadeus/journal/<harness>-<sessionId>.jsonl` (US-1501 format)
+- `.thadeus/journal/<harness>-<sessionId>.jsonl` (US-1501 format; `journal.js` `FIELDS` whitelist, 5 MB cap, 90-day prune)
 - `.thadeus/sessions.json` (`{[key]: title}`)
-- `<userData>/free-flight/<sha1(root)>.json` (index version 2)
+- `.thadeus/tokens/free-<key>.json` (per-turn and per-session cost)
+- `<userData>/free-flight/<sha1(root)>.json` (session index, `INDEX_VERSION = 3`)
+- `<userData>/free-flight/promotions.json` (pending and promoted sessions; US-1506)
+
+## 12. Spec Kit overview renderer contract (US-1412 focused scan)
+
+The renderer calls the named preload members `speckitFeatures(projectId)`, `getAgentProgress(projectId)` and subscribes using `onSpeckitChanged(callback)`; the Spec Kit progress component also subscribes to `agentEvents.onChanged`. Pushes are filtered by `projectId`. `speckitFeatures` supplies version support, features, the active feature and per-file errors. Feature records expose `dir`, optional `number`, `name`, `active`, `archived`, `flow`, task counts/phases and file paths. Selecting a file calls the existing artifact reader with `editable={false}`. No new API was identified or required by that scan. This entry describes renderer usage, not a fresh audit of main/preload implementation.
+
+## US-1412 focused scan addendum
+
+The application has no network API. That scan documented renderer-facing bridge usage only; main/preload implementation was not deeply inspected. The members and their consumers are the five listed in section 12 (`speckitFeatures`, `onSpeckitChanged`, `getAgentProgress`, `agentEvents.onChanged`, and the existing artifact read passed `editable={false}`). No additional API or endpoint was identified. Existing product bridge inventory is retained in the durable CodeKB; section 12 is the single copy of that contract.
+
+## US-1510 focused scan addendum
+
+### Filtering contract (what exists, read at `2895d6b`)
+
+- The only filter on the free-session list is the all-free rule in `listFreeSessions` (`freeSessions.js:429-432`): `turns.length > 0 && turns.every((t) => t.kind === 'free')`.
+- `freeflight:list` has no filter argument. There is no channel, query parameter, payload field or setting that admits, excludes or thresholds a session by size, tool count, duration, file changes or investigation depth. A search of the tree for `incidental`, `meaningful` and `qualif` finds only the story text in `docs/features/epic-15-free-flight.md`.
+- The renderer's `filterSessions` (`FreeFlightView.jsx:62-71`) is a display filter over three controls only — live/finished, rebuilt/recorded, and a text query over the row title, the branch and the changed files. It cannot hide an incidental session; it only narrows what the list already contains.
+- `freeflight:share` reads the same session/turn set through `cachedTurns` and `freeShareByWeek`; it does not pass through `listFreeSessions`. A qualification rule added to `listFreeSessions` therefore would NOT change the share, and a rule added to the turn aggregation would change both. This is the point that decides where the rule belongs.
+- Journal records keep per-turn `tool` and `toolId` on disk (`journal.js` `FIELDS`), so the raw material for a tool-count or tool-kind measure exists. They do not survive into the summary: `compactLine` and `RULE_FIELDS` drop them. A measure built on tool counts needs a new summary field and an index version bump (`INDEX_VERSION = 3` today), because the cached index stores the summaries.
+
+### Contract constraints for a change (what a new field may and may not do)
+
+- A new per-session field must be added in `freeSessions.js` only; `preload/index.js` needs a one-line comment change at most, and no new channel is needed if the rule stays internal.
+- The journal format is owned by `journal.js`; its `FIELDS` whitelist is what a hook event may persist. Adding a persisted field is a format change that the 90-day prune and the 5 MB cap do not protect against, so a derived measure is preferable to a persisted one.
+- Activity, cost and history views read the journal and the token log directly, not `freeflight:list`. Anything removed from the list remains available there; a filter must not delete journal files.
