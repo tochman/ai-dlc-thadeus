@@ -31,3 +31,11 @@
 - **Fix:** Kept the completed US-1412 status (`✅ Done for v0.4.7`) and all seven checked acceptance criteria; resolved in merge commit `1ca2f7e1`.
 - **Verification:** The first post-merge suite run found leftover conflict markers in the story section. Removed them, confirmed the focused feature-docs test passed (10/10), then reran the full suite successfully: 4,430 passed, 1 skipped, 95.80% line coverage. ESLint and Prettier also passed after the merge.
 - **Lesson:** When the same story's status and criteria are changed on both branches, resolve the whole story block and search for leftover conflict markers before running the full suite.
+
+## After main advanced on 2026-12-14
+
+- **What conflicted:** The EPIC-15 row in `docs/FEATURES.md`; `origin/main` now includes the planned US-1510 entry while this branch still had the older row.
+- **Cause:** The feature story was added to `main` while PR #274 remained open.
+- **Fix:** Kept the current `main` EPIC-15 row with US-1510 planned, leaving the US-1412 row marked Done; resolved in merge commit `dbb6b7b0`.
+- **Verification:** After the merge, all 266 test files passed (4,431 passed, 1 skipped, 95.80% line coverage); ESLint, Prettier, and the focused feature-docs status test (10/10) passed.
+- **Lesson:** When `main` gains another story while this PR is open, preserve that latest feature-docs row during the merge rather than restoring the branch's older snapshot.
