@@ -38,6 +38,37 @@ describe('SpeckitShell', () => {
     expect(window.bridge.getAgentProgress).toHaveBeenCalledWith('p1');
   });
 
+  it('keeps agent activity and commands separate from recorded feature flow progress (US-1412 FR4)', async () => {
+    window.bridge.speckitFeatures.mockResolvedValue({
+      version: { found: '1.4.3', supported: true },
+      features: [
+        {
+          dir: '001-work',
+          number: '001',
+          name: 'work',
+          active: true,
+          flow: { spec: false, clarify: false, plan: false, tasks: false, implement: false, converge: false },
+          tasks: { done: 0, total: 0, skipped: 0, phases: [] },
+          files: []
+        }
+      ],
+      active: '001-work',
+      errors: []
+    });
+    window.bridge.getAgentProgress.mockResolvedValue({
+      source: 'tasks',
+      waiting: null,
+      feature: { name: 'work', done: 9, total: 9 }
+    });
+
+    render(<SpeckitShell projectId="p1" />);
+
+    expect((await screen.findByTestId('speckit-features-flow-progress')).textContent).toBe(t('speckit.features.flowSummary', { done: 0, total: 6 }));
+    expect((await screen.findByTestId('speckit-progress-feature')).textContent).toContain(t('speckit.progress.feature', { name: 'work', done: 9, total: 9 }));
+    expect(screen.getByTestId('speckit-commands-root')).toBeTruthy();
+    expect(screen.getByTestId('speckit-commands-next')).toBeTruthy();
+  });
+
   it('is a labelled region, so the view can be found without seeing it', () => {
     render(<SpeckitShell projectId="p1" />);
     expect(screen.getByRole('region', { name: t('speckit.title') })).toBe(screen.getByTestId('speckit-shell-root'));

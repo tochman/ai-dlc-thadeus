@@ -17,10 +17,6 @@ import AgentHooksStrip from './AgentHooksStrip.jsx'; // US-0506 u4
 import FeaturesView from './FeaturesView.jsx';
 import ConfigView from './ConfigView.jsx';
 import ProjectSettingsView, { AIDLC_SECTIONS, confirmHarnessSwitch } from './ProjectSettingsView.jsx';
-import SpeckitShell from './SpeckitShell.jsx'; // US-1401
-import FrameworkChoice from './FrameworkChoice.jsx'; // US-1406
-import SpeckitRules from './SpeckitRules.jsx'; // US-1404
-import FrameworkSection from './FrameworkSection.jsx'; // US-1407
 import { sectionsFor, shownViews } from '../shared/frameworkViews.js';
 import CostRulesSection from './CostRulesSection.jsx';
 import ModelProfilesSection from './ModelProfilesSection.jsx'; // US-0210
@@ -37,6 +33,10 @@ import { lazyView } from './LazyView.jsx'; // US-0082
 const VelocityView = lazyView(() => import('./VelocityView.jsx')); // US-0082 FR1.1
 const PulseView = lazyView(() => import('./PulseView.jsx')); // US-0082 FR1.1
 const PlansView = lazyView(() => import('./PlansView.jsx')); // US-0082 FR1.1
+const SpeckitShell = lazyView(() => import('./SpeckitShell.jsx')); // US-1401
+const FrameworkChoice = lazyView(() => import('./FrameworkChoice.jsx')); // US-1406
+const SpeckitRules = lazyView(() => import('./SpeckitRules.jsx')); // US-1404
+const FrameworkSection = lazyView(() => import('./FrameworkSection.jsx')); // US-1407
 
 const AIDLC_TABS = ['settings', 'plans']; // US-0905: the sub-views of Configuration › AI-DLC
 

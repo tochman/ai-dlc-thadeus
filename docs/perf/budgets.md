@@ -41,4 +41,6 @@ Two figures are too close to zero for a 20% margin to mean anything, so they hav
 
 ## Linux
 
-The Linux budgets are copies of the darwin development budgets: they could not be measured here. After the first CI run, replace them with that run's printed figures plus 20%, the same way. Never raise a budget only to make a run pass.
+The Linux budgets were copies of the darwin development budgets, because they could not be measured on this machine. After the first CI run, replace them with that run's printed figures plus 20%, the same way. Never raise a budget only to make a run pass.
+
+2026-12-14, the CI run on the US-1412 pull request (#274) printed `memoryMb` and `memoryHourMb` 382.85, so both Linux budgets are 460 (figure plus 20%, rounded up). The other Linux figures are still copies of the darwin development budgets, until a CI run prints them.

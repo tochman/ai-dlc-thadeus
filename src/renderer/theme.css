@@ -1481,6 +1481,8 @@ button.lcars-nb:hover:not(:disabled), a.lcars-nb:hover { filter: brightness(1.15
 .speckit-list:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .speckit-list .link .intent-parked { flex: none; margin-left: auto; }
 .speckit-list .link.is-selected .intent-parked { border-color: currentColor; color: inherit; }
+.speckit-feature-progress { flex: 0 1 auto; margin-left: auto; border-left: var(--gap) solid var(--slate-3); padding-left: var(--gap); font-size: 12px; white-space: normal; }
+.speckit-feature-progress[data-progress='unavailable'] { border-left-style: dashed; color: var(--muted); }
 .speckit-feature-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--gap); }
 .speckit-feature-head .section-title { min-width: 0; overflow-wrap: anywhere; }
 .speckit-archive-name { color: var(--white); overflow-wrap: anywhere; }
@@ -1489,6 +1491,10 @@ button.lcars-nb:hover:not(:disabled), a.lcars-nb:hover { filter: brightness(1.15
 .speckit-flow li { display: grid; padding: var(--gap) var(--gap-m); background: var(--slate-1); border-left: var(--gap) solid var(--slate-3); }
 .speckit-flow li.is-done { border-left-color: var(--slate-5); } /* grey strip: done */
 .speckit-flow-state { color: var(--muted); font-size: 12px; }
+.speckit-tasks-disclosure { min-width: 0; }
+.speckit-tasks-disclosure > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--gap-m); width: fit-content; max-width: 100%; padding: var(--gap) var(--gap-m); border-left: var(--gap) solid var(--slate-3); cursor: pointer; }
+.speckit-tasks-disclosure > summary:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.speckit-tasks-disclosure > summary .speckit-count { margin-left: auto; }
 .speckit-tasks label { display: flex; gap: var(--gap); align-items: baseline; }
 .speckit-count { color: var(--steel-text); }
 .speckit-empty { display: grid; gap: var(--gap); justify-items: start; }
@@ -1514,6 +1520,13 @@ button.lcars-nb:hover:not(:disabled), a.lcars-nb:hover { filter: brightness(1.15
 .speckit-commands-row input[type='text'] { flex: 1 1 240px; }
 .speckit-command { display: inline-flex; flex-wrap: wrap; gap: var(--gap); align-items: center; }
 .speckit-command-failed { color: var(--coral); font-size: 12px; }
+@media (max-width: 760px) {
+  .speckit-layout { grid-template-columns: minmax(0, 1fr); gap: var(--gap-m); }
+  .speckit-layout > nav { padding: 0; border-left: 0; }
+  .speckit-list .link { flex-wrap: wrap; }
+  .speckit-feature-progress { margin-left: 0; }
+  .speckit-flow li { flex: 1 1 100px; min-width: 0; }
+}
 /* ---------- Configuration › Framework, the switch (US-1407) ---------- */
 .framework-section, .framework-switch-setup-step { display: grid; gap: var(--gap-m); min-width: 0; }
 .framework-section-current { margin: 0; font-weight: 600; }

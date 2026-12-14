@@ -2,7 +2,7 @@
 // US-1403 AC3.1.1, AC3.1.3, BR5.3, BR5.4, BR5.9, NFR3.1, NFR7.1: the next command, the quick bar in the empty state.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { t } from '../../src/shared/i18n.js';
+import i18n, { t } from '../../src/shared/i18n.js';
 import { EditorCtx } from '../../src/renderer/editor/EditorContext.jsx';
 
 const HARNESS = { claude: { id: 'claude', name: 'Claude Code' }, opencode: { id: 'opencode', name: 'opencode' } };
@@ -54,9 +54,10 @@ beforeEach(() => {
   });
 });
 beforeAll(() => import('../../src/renderer/Markdown.jsx')); // US-0082: warm the on-demand markdown chunk
-afterEach(() => {
+afterEach(async () => {
   cleanup();
   vi.clearAllMocks();
+  await i18n.changeLanguage('sv');
 });
 
 const rows = () => screen.getAllByTestId('speckit-features-row');
@@ -73,6 +74,45 @@ describe('SpeckitFeatures: the list (AC4.1.1)', () => {
     expect(within(rows()[1]).queryByTestId('speckit-features-active')).toBeNull();
     expect(selectedRow()).toBe(rows()[0]);
     expect(screen.getByTestId('speckit-feature-flow')).toBeTruthy();
+  });
+
+  it('shows each feature flow summary and keeps unavailable flow distinct from completed work (US-1412 FR1)', async () => {
+    const unavailable = { ...search, dir: '003-reports', number: '003', name: 'reports', flow: null };
+    window.bridge.speckitFeatures.mockResolvedValueOnce(result({ features: [albums, search, unavailable] }));
+    render(<SpeckitFeatures projectId="p1" />);
+
+    const featureRows = await screen.findAllByTestId('speckit-features-row');
+    expect(featureRows.map((row) => row.textContent)).toEqual([
+      expect.stringContaining(t('speckit.features.flowSummary', { done: 4, total: 6 })),
+      expect.stringContaining(t('speckit.features.flowSummary', { done: 0, total: 6 })),
+      expect.stringContaining(t('speckit.features.flowUnavailable'))
+    ]);
+    expect(within(featureRows[0]).getByTestId('speckit-features-flow-progress').dataset.progress).toBe('known');
+    expect(within(featureRows[2]).getByTestId('speckit-features-flow-progress').dataset.progress).toBe('unavailable');
+    expect(within(featureRows[0]).getByTestId('speckit-features-active')).toBeTruthy();
+  });
+
+  it('does not render a false flow status when the selected feature flow is unavailable (US-1412 FR1)', async () => {
+    const unavailable = { ...search, dir: '003-reports', number: '003', name: 'reports', flow: null };
+    window.bridge.speckitFeatures.mockResolvedValueOnce(result({ features: [albums, search, unavailable] }));
+    render(<SpeckitFeatures projectId="p1" />);
+
+    const featureRows = await screen.findAllByTestId('speckit-features-row');
+    fireEvent.click(featureRows[2]);
+
+    expect(await screen.findByTestId('speckit-feature-flow-unavailable')).toBeTruthy();
+    expect(screen.queryByTestId('speckit-feature-flow')).toBeNull();
+  });
+
+  it('labels absent task data unavailable instead of reporting zero tasks complete (US-1412 FR1/FR2)', async () => {
+    const noTaskFile = { ...search, dir: '003-reports', number: '003', name: 'reports', flow: { ...FLOW_NONE, tasks: false } };
+    window.bridge.speckitFeatures.mockResolvedValueOnce(result({ features: [albums, noTaskFile] }));
+    render(<SpeckitFeatures projectId="p1" />);
+
+    fireEvent.click((await screen.findAllByTestId('speckit-features-row'))[1]);
+
+    expect(await screen.findByText(t('speckit.features.tasksUnavailable'))).toBeTruthy();
+    expect(screen.queryByText(t('speckit.features.count', { done: 0, total: 0 }))).toBeNull();
   });
 
   it('keeps the selection after a refresh while its folder exists, else goes to the active feature', async () => {
@@ -104,6 +144,8 @@ describe('SpeckitFeatures: the detail (AC4.1.2, AC4.1.3)', () => {
 
   it('shows the tasks by phase with rounds, ID, [P], [USn], tick, the count and the skipped lines', async () => {
     render(<SpeckitFeatures projectId="p1" />);
+    const disclosure = await screen.findByTestId('speckit-feature-tasks-disclosure');
+    fireEvent.click(within(disclosure).getByText(t('speckit.features.taskDetails')));
     const tasks = await screen.findByTestId('speckit-feature-tasks');
     expect(screen.getByTestId('speckit-feature-count').textContent).toBe(t('speckit.features.count', { done: 2, total: 3 }));
     expect(tasks.textContent).toContain(t('speckit.features.skipped', { count: 1 }));
@@ -115,6 +157,35 @@ describe('SpeckitFeatures: the detail (AC4.1.2, AC4.1.3)', () => {
     expect(tasks.textContent).toContain('[P]');
     expect(tasks.textContent).toContain('[US1]');
     expect(tasks.textContent).toContain('Album model');
+  });
+
+  it('keeps task detail available behind a concise selected-feature summary (US-1412 FR2/FR3)', async () => {
+    render(<SpeckitFeatures projectId="p1" />);
+    const taskDisclosure = await screen.findByTestId('speckit-feature-tasks-disclosure');
+
+    expect(taskDisclosure.open).toBe(false);
+    expect(within(taskDisclosure).getByText(t('speckit.features.count', { done: 2, total: 3 }))).toBeTruthy();
+    fireEvent.click(within(taskDisclosure).getByText(t('speckit.features.taskDetails')));
+    expect(taskDisclosure.open).toBe(true);
+    expect(await within(taskDisclosure).findByText('Album model')).toBeTruthy();
+    expect(selectedRow().textContent).toContain('albums');
+  });
+
+  it('localizes progress and exposes keyboard-focusable feature and task controls (US-1412 NFR2)', async () => {
+    await i18n.changeLanguage('en');
+    render(<SpeckitFeatures projectId="p1" />);
+
+    await screen.findByTestId('speckit-features-list');
+    const progress = within(rows()[0]).getByTestId('speckit-features-flow-progress');
+    const taskDisclosure = screen.getByTestId('speckit-feature-tasks-disclosure');
+    const taskSummary = within(taskDisclosure).getByTestId('speckit-feature-tasks-summary');
+    expect(progress.textContent).toBe('4 of 6 flow steps');
+    expect(rows()[0].tagName).toBe('BUTTON');
+    expect(taskSummary.tagName).toBe('SUMMARY');
+    expect(taskSummary.tabIndex).toBe(0);
+
+    await i18n.changeLanguage('sv');
+    await waitFor(() => expect(progress.textContent).toBe('4 av 6 flödessteg'));
   });
 });
 

@@ -73,6 +73,10 @@
       "versionUnknown": "Spec Kit-versionen gick inte att hitta. THADEUS är gjord för v1.4.x, så en del kan visas fel.",
       "errors": "Kunde inte läsas",
       "flowNote": "Räknat fram ur filerna som finns och ur tasks.md, inte sparat av Spec Kit.",
+      "flowSummary": "{done} av {total} flödessteg",
+      "flowUnavailable": "Flödesframsteg saknas",
+      "taskDetails": "Uppgiftsdetaljer",
+      "tasksUnavailable": "Uppgiftsframsteg saknas",
       "step": {
         "spec": "Spec",
         "clarify": "Förtydliga",

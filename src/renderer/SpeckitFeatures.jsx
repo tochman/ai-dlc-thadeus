@@ -13,7 +13,15 @@ import { TabIn, stagger } from './Lcars.jsx';
 
 const ALL = '';
 const ARCHIVED = 'archived';
+const FLOW_STEPS = ['spec', 'clarify', 'plan', 'tasks', 'implement', 'converge'];
 const errorText = (err) => String(err?.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+
+function flowProgress(flow, t) {
+  if (!flow || FLOW_STEPS.some((step) => typeof flow[step] !== 'boolean')) return t('speckit.features.flowUnavailable');
+  return t('speckit.features.flowSummary', { done: FLOW_STEPS.filter((step) => flow[step]).length, total: FLOW_STEPS.length });
+}
+
+const hasFlowProgress = (flow) => Boolean(flow && FLOW_STEPS.every((step) => typeof flow[step] === 'boolean'));
 
 /** @param {{projectId: string, onMeta?: (projectId: string, partial: object) => void}} props */
 export default function SpeckitFeatures({ projectId, onMeta }) {
@@ -131,6 +139,13 @@ export default function SpeckitFeatures({ projectId, onMeta }) {
                     data-testid="speckit-features-row"
                   >
                     {f.number && <code>{f.number}</code>} <span>{f.name}</span>
+                    <span
+                      className="speckit-feature-progress"
+                      data-progress={hasFlowProgress(f.flow) ? 'known' : 'unavailable'}
+                      data-testid="speckit-features-flow-progress"
+                    >
+                      {flowProgress(f.flow, t)}
+                    </span>
                     {f.active && (
                       <span className="speckit-tag" data-testid="speckit-features-active">
                         {t('speckit.features.active')}
