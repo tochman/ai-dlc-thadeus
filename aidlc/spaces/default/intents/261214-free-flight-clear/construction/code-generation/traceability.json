@@ -1,0 +1,35 @@
+{
+  "story": "US-0096",
+  "criteria": [
+    {
+      "id": "AC1",
+      "text": "A session without AI-DLC after /clear in a tab that ran /aidlc shows as its own free-flight session.",
+      "tests": ["tests/main/freeSessions.test.js (US-0096 split journal, AC1/AC2)"],
+      "code": ["src/main/freeSessions.js (readJournals splits by harnessSessionId)"]
+    },
+    {
+      "id": "AC2",
+      "text": "The earlier /aidlc session is still not free flight.",
+      "tests": ["tests/main/freeSessions.test.js (US-0096 split journal, AC1/AC2)"],
+      "code": ["src/main/freeSessions.js"]
+    },
+    {
+      "id": "AC3",
+      "text": "A hook journal naming several Claude sessions gets no duplicate rebuild.",
+      "tests": ["tests/main/journalBackfill.test.js (US-0096 AC3)"],
+      "code": ["src/main/journalBackfill.js (journalKind / planBackfill collect every harnessSessionId)"]
+    },
+    {
+      "id": "AC4",
+      "text": "Titles, timeline and promotions work for a split session.",
+      "tests": ["tests/main/freeSessions.test.js (US-0096 AC4)"],
+      "code": ["src/main/freeSessions.js (lastTurnBucket, readSessionLines)", "src/main/freeShareCache.js"]
+    },
+    {
+      "id": "AC5",
+      "text": "A failing test shows each cause before the fix and passes after it; the existing suite stays green.",
+      "tests": ["Red/Green record in code-summary.md", "Full suite: npx vitest run tests/ --coverage (Build and Test)"],
+      "code": []
+    }
+  ]
+}

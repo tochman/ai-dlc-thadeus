@@ -159,7 +159,10 @@ const keyOf = (t) => `${t.harness ?? 'claude'}-${t.sessionId}`;
  */
 export function planBackfill({ transcripts, journalFiles, index }) {
   // ponytail: matched on the id alone, not the harness; only Claude Code hooks set it and its ids are UUIDs.
-  const hooked = new Set([...journalFiles.values()].filter((j) => !j.rebuilt && j.harnessSessionId).map((j) => j.harnessSessionId));
+  // US-0096 AC3: every harness session a hook journal names counts, not only its first.
+  const hooked = new Set(
+    [...journalFiles.values()].filter((j) => !j.rebuilt).flatMap((j) => j.harnessSessionIds ?? (j.harnessSessionId ? [j.harnessSessionId] : []))
+  );
   return transcripts.filter((t) => {
     if (hooked.has(t.sessionId)) return false;
     const key = keyOf(t);
@@ -172,12 +175,15 @@ export function planBackfill({ transcripts, journalFiles, index }) {
 }
 
 const HEAD_BYTES = 4096;
-const HARNESS_SESSION = /"harnessSessionId":"([\w.:@-]{1,128})"/;
+const HARNESS_SESSION = /"harnessSessionId":"([\w.:@-]{1,128})"/g;
 
 /**
  * US-1504 FR4.1: whether the journal at `file` was rebuilt (its first line carries `rebuilt`) or written by the hooks,
- * as `{rebuilt, mtimeMs}`; null when there is none. Reads at most its first 4 KB. US-0092 AC2: also the first
- * `harnessSessionId` in those 4 KB, when there is one.
+ * as `{rebuilt, mtimeMs, size}`; null when there is none. A rebuilt journal is read only to its first 4 KB. US-0092 AC2,
+ * US-0096 AC3: a hook journal is read whole for every `harnessSessionId` it names (`harnessSessionIds`, first seen
+ * first), since one app tab can run several Claude sessions; `harnessSessionId` is the first of them.
+ * ponytail: a hook journal is read whole (at most the 5 MB journal cap) each time it changed; reading on from the last
+ * size is the upgrade if passes get slow.
  */
 export async function journalKind(file) {
   let fh;
@@ -186,10 +192,13 @@ export async function journalKind(file) {
     const st = await fh.stat();
     const buf = Buffer.alloc(Math.min(HEAD_BYTES, st.size));
     await fh.read(buf, 0, buf.length, 0);
-    const head = buf.toString('utf8');
-    const first = head.split('\n', 1)[0];
-    const harnessSessionId = HARNESS_SESSION.exec(head)?.[1];
-    return { rebuilt: /"rebuilt":true/.test(first), mtimeMs: st.mtimeMs, ...(harnessSessionId && { harnessSessionId }) };
+    const first = buf.toString('utf8').split('\n', 1)[0];
+    const rebuilt = /"rebuilt":true/.test(first);
+    const kind = { rebuilt, mtimeMs: st.mtimeMs, size: st.size };
+    if (rebuilt) return kind;
+    const all = buf.length < st.size ? await fs.readFile(file, 'utf8') : buf.toString('utf8');
+    const ids = [...new Set(Array.from(all.matchAll(HARNESS_SESSION), (m) => m[1]))];
+    return ids.length ? { ...kind, harnessSessionId: ids[0], harnessSessionIds: ids } : kind;
   } catch (err) {
     if (err.code === 'ENOENT') return null;
     throw err;
@@ -265,15 +274,15 @@ export function createBackfill({ root, projectsDir, watch, onUpdate = () => {}, 
   const journalDir = path.join(root, JOURNAL_DIR);
   const index = new Map(); // key -> {size, mtimeMs} of the transcript last rebuilt
   const failed = new Map(); // key -> {size, mtimeMs, error} of the transcript whose last rebuild failed
-  const kinds = new Map(); // key -> {rebuilt, harnessSessionId}; a journal's kind never changes once written
+  const kinds = new Map(); // key -> journalKind's result; a rebuilt journal stays rebuilt, a hook journal is read again when it changed
   let running = Promise.resolve();
   let timer = null;
   let watcher = null;
   let closed = false;
 
   /**
-   * The journals on disk as `key -> {rebuilt, mtimeMs, harnessSessionId?}`; a journal's head is read once per run, or
-   * again while a hook journal names no harnessSessionId yet (US-0092 AC2).
+   * The journals on disk as `key -> {rebuilt, mtimeMs, harnessSessionId?, harnessSessionIds?}`; a rebuilt journal's head
+   * is read once per run, a hook journal again whenever its size or mtime changed (US-0092 AC2, US-0096 AC3).
    */
   async function journalFiles() {
     const out = new Map();
@@ -288,12 +297,14 @@ export function createBackfill({ root, projectsDir, watch, onUpdate = () => {}, 
       const key = name.slice(0, -'.jsonl'.length);
       const file = path.join(journalDir, name);
       const cached = kinds.get(key);
-      const kind = cached && (cached.rebuilt || cached.harnessSessionId) ? cached : null;
-      const st = kind ? await fs.lstat(file).catch(() => null) : await journalKind(file);
-      if (!st) continue;
-      if (!kind) kinds.set(key, { rebuilt: st.rebuilt, harnessSessionId: st.harnessSessionId });
-      const { rebuilt, harnessSessionId } = kind ?? st;
-      out.set(key, { rebuilt, mtimeMs: st.mtimeMs, ...(harnessSessionId && { harnessSessionId }) });
+      const st = cached ? await fs.lstat(file).catch(() => null) : null;
+      if (cached && !st) continue;
+      const fresh = cached && (cached.rebuilt || (cached.size === st.size && cached.mtimeMs === st.mtimeMs));
+      const kind = fresh ? cached : await journalKind(file);
+      if (!kind) continue;
+      if (!fresh) kinds.set(key, kind);
+      const { rebuilt, harnessSessionId, harnessSessionIds } = kind;
+      out.set(key, { rebuilt, mtimeMs: (fresh ? st : kind).mtimeMs, ...(harnessSessionId && { harnessSessionId, harnessSessionIds }) });
     }
     return out;
   }

@@ -14,6 +14,8 @@ import {
   writeTitle
 } from '../../src/main/freeSessions.js';
 import { classifyTurns } from '../../src/shared/turnKind.js';
+import { cachedTurns } from '../../src/main/freeShareCache.js';
+import { markPending } from '../../src/main/promotions.js';
 import { loadCost } from '../../src/main/projectService.js';
 import { createSpeckitTokens } from '../../src/main/speckitTokens.js';
 import { tokenTotals, writeReadings } from '../../src/main/tokenReadings.js';
@@ -854,5 +856,37 @@ describe('one session in full (US-1505 FR3)', () => {
   it('refuses a key that is not a journal name', async () => {
     await expect(readSessionLines(root, '../etc/passwd')).rejects.toThrow(/bad session key/);
     await expect(readSessionLines(root, 'claude-..')).rejects.toThrow(/bad session key/);
+  });
+});
+
+describe('one app tab, several Claude sessions (US-0096)', () => {
+  /** A tab's hook journal: an `/aidlc` session, then `/clear`, then a session without AI-DLC that edited a file. */
+  const withHarness = (lines, harnessSessionId) => lines.map((l) => (l.name === 'stop' ? l : { ...l, harnessSessionId }));
+  const tabLines = () => [
+    ...withHarness([...turn(1, { command: '/aidlc go' }), ...turn(2)], 'h-a'),
+    ...withHarness([...turn(3, { head: 'h2' }), ...turn(4, { ...edit, head: 'h2' })], 'h-b')
+  ];
+
+  it('AC1, AC2: the session after /clear lists on its own key; the /aidlc session stays out', async () => {
+    await journal('claude-tab.jsonl', tabLines());
+    const sessions = await listFreeSessions(root, { activeIntent: '261214-x', exec: fakeExec().exec });
+    expect(sessions.map((s) => [s.key, s.sessionId, s.turns.map((t) => t.turn)])).toEqual([['claude-tab.h-b', 'tab', [3, 4]]]);
+    expect(sessions[0].changedFiles).toEqual(['src/a.js']);
+  });
+
+  it('AC4: titles, the timeline, promotions, turn costs and the free share go through the split key', async () => {
+    await journal('claude-tab.jsonl', tabLines());
+    const key = 'claude-tab.h-b';
+    await writeTitle(root, key, 'after clear');
+    await markPending(root, key, 'aidlc', 1);
+    const titles = await readTitles(root);
+    const [listed] = await listFreeSessions(root, { titles, activeIntent: '261214-x', exec: fakeExec().exec });
+    expect(listed.title).toBe('after clear');
+    expect(await listFreeSessions(root, { promoted: { [key]: { framework: 'aidlc', name: 'i' } }, exec: fakeExec().exec })).toEqual([]);
+    expect((await readSessionLines(root, key)).map((l) => l.turn)).toEqual([3, 3, 4, 4, 4]);
+    expect((await readSessionLines(root, 'claude-tab')).map((l) => l.turn)).toEqual([1, 1, 2, 2]);
+    expect(await lastTurnBucket(root, 'claude', 'tab', { activeIntent: '261214-x' })).toBe(`free-${key}`);
+    const shared = await cachedTurns(root, await readJournals(root), {}, at(10, 0));
+    expect(shared.length).toBeGreaterThan(0);
   });
 });
