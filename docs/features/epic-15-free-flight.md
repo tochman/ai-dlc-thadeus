@@ -10,7 +10,7 @@
 
 **Stories:** US-1501–US-1510
 
-**Status (2026-12-14):** ✅ US-1501, US-1502 and US-1503 released in v0.4.0. ✅ US-1504 released in v0.4.5. ✅ US-1505 released in v0.4.6. ✅ US-1506 released in v0.4.6. ✅ US-1507 released in v0.4.2. ✅ US-1508 released in v0.4.3. ✅ US-1509 released in v0.4.5. ✅ US-1510 done.
+**Status (2026-12-14):** ✅ US-1501, US-1502 and US-1503 released in v0.4.0. ✅ US-1504 released in v0.4.5. ✅ US-1505 released in v0.4.6. ✅ US-1506 released in v0.4.6. ✅ US-1507 released in v0.4.2. ✅ US-1508 released in v0.4.3. ✅ US-1509 released in v0.4.5. ✅ US-1510 done for v0.4.7.
 
 ---
 
@@ -167,7 +167,7 @@
 - **Notes:** Runs on the AI-DLC `express` plan (the person's choice), not quick-fix. Reference designs: the intents list and the other LCARS views (rule: ALWAYS follow the LCARS interface). Ask for a reference picture as soon as a design question is unclear, and build visual changes behind a switch until the rendered pictures are approved. Takes over the acceptance criteria of US-0088.
 - **Dependencies:** US-1503, US-1507
 
-**US-1510: Keep incidental activity out of Free flight** ✅ Done
+**US-1510: Keep incidental activity out of Free flight** ✅ Done for v0.4.7
 - As a **developer**, in order to **see useful work done outside AI-DLC and Spec Kit without noise from incidental agent activity**, I would like **Free flight to list meaningful work tied to a project feature, user story or task, including substantial code-related investigation even when it makes no file changes**.
 - **Epic:** EPIC-15
 - **Priority:** Medium
