@@ -1150,5 +1150,13 @@
     "scope": "express",
     "status": "complete",
     "request": "e9c48aa8"
+  },
+  {
+    "uuid": "01a274a2-a63c-7bfb-96f3-2043f5bcb4fd",
+    "slug": "astrometrics-layout",
+    "dirName": "261214-astrometrics-layout",
+    "scope": "quick-fix",
+    "status": "complete",
+    "request": "0c7ead59"
   }
 ]

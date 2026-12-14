@@ -2244,6 +2244,8 @@ button.tool-row-path:hover { color: var(--steel-text); }
 .pulse-hud::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; }
 .pulse-hud--tools::before { background: var(--coral-soft); }
 .pulse-hud--activity::before { background: var(--steel-text); }
+/* US-0095: an idle ring's activity block keeps its space in the arm, unseen, so the layout does not depend on live activity */
+.pulse-hud--idle { visibility: hidden; }
 .pulse-hud-title { align-self: flex-start; font-size: 12px; letter-spacing: 0.06em; }
 .pulse-hud--tools .pulse-hud-title { color: var(--coral-soft); }
 .pulse-hud--activity .pulse-hud-title { color: var(--steel-text); }
