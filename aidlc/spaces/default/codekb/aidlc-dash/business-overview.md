@@ -72,6 +72,12 @@ The intent was `spec-kit-framework` (classic, for v0.3.0). It lets a project fol
 
 The shared shell stays the same for both frameworks: the terminal, dialogs and hooks, the editor, git, the Features view and project settings. At `90031e2` every AI-DLC assumption hung on one boolean, `detection.isAidlc`. Where it is read and what a switch must touch is in `architecture.md` ("Where AI-DLC is assumed today") and `code-quality-assessment.md` ("Brownfield Notes for EPIC-14").
 
+## US-1412: Spec Kit overview alignment (focused scan, 2026-12-13)
+
+The current Spec Kit overview presents `SpeckitProgress` first, then `SpeckitFeatures` inside a shared LCARS `Frame`. The feature component owns the selectable feature list and selected feature's flow, task phases and read-only files; it also exposes command and archive actions. This scan compared that structure with the AI-DLC intent list/detail and FreeFlight's newer LCARS layout. The existing screen already offers substantial feature and task detail, but progress is visually above (and therefore precedes) the feature content. US-1412's design should make feature progress the primary overview signal while keeping tasks and artifacts reachable on demand; the source scan alone does not prescribe a specific interaction or layout change.
+
+Evidence and current component relationships are recorded under `architecture.md` and `component-inventory.md`. Renderer tests assert current shell ordering, feature selection/detail, task checkboxes, file reading and project routing; no tests or application were run in this scan.
+
 ## Previous Intents
 
 - **US-0608** (every planning change kept until it is pushed, EPIC-06): landed. `features:planningChanged` and `features:resolvePlanning` are now in the bridge. The notes in `architecture.md` and `code-quality-assessment.md` are from `39a3dbf` and were not re-verified.
@@ -82,3 +88,7 @@ The shared shell stays the same for both frameworks: the terminal, dialogs and h
 - **US-0212** (cost rule pack, done): `src/main/costRules.js`, `src/shared/costRules.js`, `CostRulesSection.jsx`. It writes a marked block in the memory files after a diff.
 - **US-0414** (shared tooltip, delivered): `Tooltip.jsx` with `tooltipPlacement.js`. `tests/renderer/noNativeTitle.test.jsx` forbids native `title=`.
 - **US-0507** (agent progress, delivered in #55): `AgentProgress.jsx`, `parsers/agentProgress.js`, `src/main/agentProgress.js`.
+
+## US-1412: Spec Kit overview
+
+The current Spec Kit screen leads with an agent-progress strip, followed by a feature navigator and the selected feature's workflow, task phases and artifact links. Its feature detail is useful but occupies the main overview continuously. Compared with AI-DLC's intent list/detail and FreeFlight's matching list/detail layout, Spec Kit has no cross-feature completion summary in the overview. Source evidence supports elevating feature progress and deferring selected-feature detail; it does not prescribe a specific design.

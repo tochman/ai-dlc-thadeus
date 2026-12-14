@@ -66,6 +66,12 @@ Classification: `pulse.js` is a service (store and hub) plus a pure classifier; 
 
 ## US-0807 Focused Area
 
+## US-1412 Focused Area (Spec Kit overview)
+
+Deep-read renderer files: `SpeckitFeatures.jsx`, `SpeckitFeatureDetail.jsx`, `SpeckitShell.jsx`, `SpeckitProgress.jsx`, `ProjectView.jsx`, `FreeFlightView.jsx`, `IntentList.jsx`, `IntentDetail.jsx`, `Lcars.jsx`, `App.jsx` (arm/view context), and the relevant Spec Kit, FreeFlight and shared layout rules in `theme.css`. Relevant tests read: `SpeckitFeatures.test.jsx`, `SpeckitShell.test.jsx`, `ProjectView.test.jsx` and `FreeFlightView.test.jsx`.
+
+Classification: the four `Speckit*.jsx` files are renderer views/components; `ProjectView.jsx` composes/routes views; `IntentList.jsx`, `IntentDetail.jsx`, `FreeFlightView.jsx` and `Lcars.jsx` are renderer views/shared UI; `App.jsx` is the application shell; `theme.css` is static styling; the four test files are renderer tests. The selected Spec Kit detail presently places flow steps and all task phases inline, followed by its read-only file list. Task checkboxes are disabled/read-only. `SpeckitShell` places the progress readout above that feature interface.
+
 The focused scan read five files: `src/main/projectService.js` (intent data/service), `src/main/ipc.js` (Electron IPC handlers and service wiring), `src/renderer/ResumeButton.jsx` (resume UI/orchestration), `src/renderer/AgentDialog.jsx` (agent-event dialog), and `src/shared/harnesses.js` (shared harness/command table). `ResumeButton` calls the bridge for an unpark and then resolves the command from the selected terminal harness; the shared table supports AI-DLC commands for Claude Code and opencode. The rest of this inventory retains earlier scan findings and was not re-verified in this run.
 
 ## File Classification
@@ -153,3 +159,36 @@ The assumption map is in `architecture.md`; the blast radius per file is in `dep
 ## Where US-0210 Landed (kept, not re-verified)
 
 `modelChoice.js` (a `from` field), `settings.js` (the critical and economy profile fields), `ipc.js` (a check in `watchSpace`'s `onChange` with a baseline), `preload/index.js`, `ProjectSettingsView.jsx`, an LCARS question dialog, and both locale files.
+
+## US-1412 focused scan addendum
+
+### Focused Renderer Area (US-1412)
+
+| File | Classification | Responsibility |
+|---|---|---|
+| `src/renderer/SpeckitFeatures.jsx` | View | Load/refresh features, selection, archived filter, errors, feature count and artifact opening. |
+| `src/renderer/SpeckitFeatureDetail.jsx` | View component | Render file-derived flow, tasks, next command and read-only file links. |
+| `src/renderer/SpeckitShell.jsx` | View composition | LCARS frame and heading; places progress before features. |
+| `src/renderer/SpeckitProgress.jsx` | View | Fetch and refresh active agent progress and waiting-question summary. |
+| `src/renderer/ProjectView.jsx` | View router | Mount framework-specific view and shared project surfaces. |
+| `src/renderer/FreeFlightView.jsx` | View | Drawer/list and selected-session detail reference for the newer LCARS layout. |
+| `src/renderer/IntentList.jsx` | View | Searchable/filterable/sortable AI-DLC intent drawer and progress rows. |
+| `src/renderer/IntentDetail.jsx` | View | Diagonal-frame intent detail with progress and tabs. |
+| `src/renderer/Lcars.jsx` | Shared UI | Frame, drawer, block, readout, tab and progress primitives. |
+| `src/renderer/App.jsx` | Application shell | Project tabs, arm navigation and framework-specific view selection. |
+| `src/renderer/theme.css` | Static styling | LCARS tokens, project layout, feature, intent and FreeFlight rules. |
+| `tests/renderer/SpeckitFeatures.test.jsx` | Test | Feature selection, flow/tasks, read-only artifacts, refresh, errors and archive behavior. |
+| `tests/renderer/SpeckitShell.test.jsx` | Test | Shell framing, region label and current progress-before-features order. |
+| `tests/renderer/ProjectView.test.jsx` | Test | Project framework routing and Spec Kit shell mounting. |
+| `tests/renderer/FreeFlightView.test.jsx` | Test | Drawer/detail layout and current LCARS behavior. |
+
+### Patterns and dependency path
+
+`App.jsx` → `ProjectView.jsx` → `SpeckitShell.jsx` → `SpeckitProgress.jsx` and `SpeckitFeatures.jsx` → `SpeckitFeatureDetail.jsx`, LCARS primitives and `ArtifactReader.FileView`. The Spec Kit components use translated UI strings; selected feature state is local and refreshed from the project bridge. AI-DLC uses `IntentList` + `IntentDetail`; FreeFlight uses `ListDrawer`, row primitives and a `DiagonalFrame` detail. Existing broader repository structure and prior scan findings remain in the durable CodeKB.
+
+### Layout comparison
+
+- Spec Kit: generic `Frame`, title, standalone progress strip, then `.speckit-layout` with a 260px feature navigation column and selected-feature detail; flow/tasks/files are inline in that detail.
+- AI-DLC: `.project-body` with `IntentList` in a `ListDrawer` beside `IntentDetail` in a `DiagonalFrame` with tabs.
+- FreeFlight: same `.project-mode > .project-body` and drawer/detail split; session detail uses `DiagonalFrame` and selectable tabs.
+- Shared style contract: LCARS palette/spacing/shape tokens; state is not conveyed by color alone; content is not boxed into generic cards.

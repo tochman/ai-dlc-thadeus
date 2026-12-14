@@ -208,6 +208,10 @@ Invalid actions are dropped on read; an unreadable file reads as empty (and warn
 
 ## 11. Free Flight Contracts (US-1509 focused scan, read at `6ea7890`)
 
+## 12. Spec Kit overview renderer contract (US-1412 focused scan)
+
+The renderer calls the named preload members `speckitFeatures(projectId)`, `getAgentProgress(projectId)` and subscribes using `onSpeckitChanged(callback)`; the Spec Kit progress component also subscribes to `agentEvents.onChanged`. Pushes are filtered by `projectId`. `speckitFeatures` supplies version support, features, the active feature and per-file errors. Feature records expose `dir`, optional `number`, `name`, `active`, `archived`, `flow`, task counts/phases and file paths. Selecting a file calls the existing artifact reader with `editable={false}`. No new API was identified or required by this scan. This entry describes renderer usage, not a fresh audit of main/preload implementation.
+
 ### Channels
 
 | Channel | Arguments | Returns or payload |
@@ -237,3 +241,19 @@ Bridge: `window.bridge.freeFlight.{list, rename, onChanged}` (`preload/index.js:
 - `.thadeus/journal/<harness>-<sessionId>.jsonl` (US-1501 format)
 - `.thadeus/sessions.json` (`{[key]: title}`)
 - `<userData>/free-flight/<sha1(root)>.json` (index version 2)
+
+## US-1412 focused scan addendum
+
+The application has no network API. This focused scan documents renderer-facing bridge usage only; main/preload implementation was not deeply inspected.
+
+### Spec Kit overview bridge usage
+
+| Member | Renderer consumer | Usage / expected data |
+|---|---|---|
+| `speckitFeatures(projectId)` | `SpeckitFeatures` | Feature collection including version support, active feature, flow, task totals/phases, file paths and per-file errors. |
+| `onSpeckitChanged(callback)` | `SpeckitFeatures`, `SpeckitProgress` | Project-scoped notification; features reload, and progress refreshes. |
+| `getAgentProgress(projectId)` | `SpeckitProgress` | Agent progress result with waiting-question and active-feature summaries. |
+| `agentEvents.onChanged(callback)` | `SpeckitProgress` | Project-scoped event prompting progress refresh. |
+| Existing artifact read bridge | `ArtifactReader.FileView` via feature detail | Reads a selected relative file; the view is passed `editable={false}`. |
+
+No additional API or endpoint was identified or required by this scan. This is a bounded account of renderer calls, not a complete bridge contract audit. Existing product bridge inventory is retained in the durable CodeKB.

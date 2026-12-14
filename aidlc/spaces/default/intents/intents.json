@@ -1134,5 +1134,13 @@
     "scope": "quick-fix",
     "status": "complete",
     "request": "0e4b0d51"
+  },
+  {
+    "uuid": "01a2710e-428e-74cf-8b76-f7bd8f27aa70",
+    "slug": "speckit-overview",
+    "dirName": "261213-speckit-overview",
+    "scope": "express",
+    "status": "complete",
+    "request": "54175ccb"
   }
 ]

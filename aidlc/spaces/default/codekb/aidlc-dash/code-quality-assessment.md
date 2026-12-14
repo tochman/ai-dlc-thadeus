@@ -2,6 +2,10 @@
 
 ## Tests
 
+### US-1412 Focused Renderer Scan Limits
+
+Read `tests/renderer/SpeckitFeatures.test.jsx`, `SpeckitShell.test.jsx`, `ProjectView.test.jsx`, and `FreeFlightView.test.jsx`; did not execute them. The Spec Kit tests assert that progress precedes features in the shell, that the shell is an LCARS frame/labelled region, and feature-list selection, flow/task display, read-only artifact opening, refreshes, errors, archives, and command behavior. ProjectView tests cover framework routing and that the Spec Kit shell is the first view for Spec Kit projects; FreeFlight tests establish the newer LCARS drawer/detail structure. These are current-behavior checks, not visual layout/pixel tests or approval of the US-1412 target. No tests, builds, screenshots or app runs were performed.
+
 ### US-1509 Focused Scan Limits
 
 The scan listed the Free flight tests by name only:
@@ -185,3 +189,23 @@ Read from the code only; nothing was measured. These are the likely costs, ranke
 ## Brownfield Notes for US-0303 (kept, not re-verified)
 
 `runtime-graph.json` is git-ignored; the shards are per machine; missing is not empty; repeated stages sum their runs; story history from `git log` is often a zero span after a squash merge; a shallow clone has no tag dates.
+
+## US-1412 focused scan addendum
+
+### US-1412 focused scan
+
+- **Naming clarity: good.** Focused views and bridge calls are feature-oriented and identifiable.
+- **Responsibility: good/fair.** Progress and feature data are separate; `SpeckitFeatures` owns loading, selection, filtering, metadata and detail composition, while `SpeckitFeatureDetail` renders dense selected-feature content.
+- **Error handling: fair/good.** Feature load errors and file-level errors are surfaced; progress failures are logged and surfaced as an alert state.
+- **Test presence: good for current behavior.** Four focused renderer test files cover component behavior and routing. They assert the current shell order and do not establish the target redesign.
+- **Accessibility/style signals: good.** Labelled region/list, keyboard-focusable controls, translated text, read-only task checkboxes, and existing LCARS primitives are present.
+- **Visual validation: not performed.** No tests, builds, screenshots or application programs were run, as instructed.
+
+### Risks and follow-up
+
+1. The current shell test requires progress before features; a redesign that changes hierarchy must intentionally update this assertion.
+2. The overview lacks an aggregate feature-completion model; any new summary should state its source/counting semantics and remain distinct from agent activity.
+3. Keep task and artifact detail discoverable without making the overview perpetually dense; retain read-only artifact behavior.
+4. Compare layout in the actual app after design approval; jsdom tests cannot establish visual hierarchy or responsive fit.
+
+Broader historical quality notes are preserved in the durable CodeKB and were not re-verified.
