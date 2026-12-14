@@ -246,7 +246,8 @@ describe('PulseView', () => {
 
   // US-0063: render the view with stubbed layout and return the stage height it sets.
   let lastShort = null; // US-0063 FR10: whether the last fit switched the frame to its short layout
-  const fittedHeight = async (snapshot, framePad, footTop = 900) => {
+  // `during` runs with the layout still stubbed, after the first fit (US-0095 AC2).
+  const fittedHeight = async (snapshot, framePad, footTop = 900, during) => {
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -255,16 +256,17 @@ describe('PulseView', () => {
       }
     );
     const rects = {
-      'terminal-footbar': { top: footTop, height: 28 },
-      'lcars-df-arm': { height: 300 },
-      'pulse-stage': { top: 200 },
-      'pulse-hud-tools': { height: 40 },
-      'pulse-hud-activity': { height: 60 }
+      'terminal-footbar': () => ({ top: footTop, height: 28 }),
+      // US-0095: the arm is as tall as its blocks; the activity block (60 px) adds to it whenever it is in the arm, hidden or not
+      'lcars-df-arm': (el) => ({ height: 240 + (el.querySelector('[data-testid="pulse-hud-activity"]') ? 60 : 0) }),
+      'pulse-stage': () => ({ top: 200 }),
+      'pulse-hud-tools': () => ({ height: 40 }),
+      'pulse-hud-activity': () => ({ height: 60 })
     };
     const orig = HTMLElement.prototype.getBoundingClientRect;
     HTMLElement.prototype.getBoundingClientRect = function () {
       const key = Object.keys(rects).find((k) => this.classList.contains(k));
-      return { top: 100, bottom: 100, height: 0, ...rects[key] };
+      return { top: 100, bottom: 100, height: 0, ...rects[key]?.(this) };
     };
     const shell = document.createElement('div');
     shell.innerHTML = '<section class="terminal-panel"><div class="terminal-footbar"></div></section>';
@@ -273,10 +275,20 @@ describe('PulseView', () => {
     document.body.append(shell);
     document.head.append(sheet);
     try {
-      window.bridge = { pulse: { list: vi.fn(async () => snapshot), onChanged: vi.fn(() => () => {}) } };
+      window.bridge = {
+        pulse: {
+          list: vi.fn(async () => snapshot),
+          onChanged: vi.fn((cb) => {
+            changed = cb;
+            return () => {};
+          })
+        }
+      };
       render(<PulseView projectId="p1" />);
       await settle();
-      lastShort = document.querySelector('.pulse-view').classList.contains('pulse-view--short');
+      const isShort = () => document.querySelector('.pulse-view').classList.contains('pulse-view--short');
+      lastShort = isShort();
+      await during?.(isShort);
       return screen.getByTestId('pulse-canvas').parentElement.style.height;
     } finally {
       HTMLElement.prototype.getBoundingClientRect = orig;
@@ -320,6 +332,40 @@ describe('PulseView', () => {
     // 700 px above the foot bar; the arm needs 286 + 300 + 70, and the frame's 70 px bottom padding comes under that
     await fittedHeight(SNAP, '70px', 814);
     expect(lastShort).toBe(true);
+  });
+
+  // US-0095: room 740 - 14 - 100 = 626 px. A 300 px arm needs 286 + 300 + 70 = 656, a 240 px arm only 596, so an arm that grew
+  // with the activity block would give a live project the short layout and an idle one the tall layout.
+  it('gives a live and an idle project the same layout at the same window size (US-0095 AC1)', async () => {
+    await fittedHeight(SNAP, undefined, 740);
+    const live = lastShort;
+    cleanup();
+    await fittedHeight({ ...SNAP, touches: [] }, undefined, 740);
+    expect(lastShort).toBe(live);
+  });
+
+  it('keeps the activity block in the arm when idle, hidden with its space kept (US-0095 AC1, US-0423 FR2)', async () => {
+    mount({ ...SNAP, touches: [] });
+    await settle();
+    const block = screen.getByTestId('pulse-hud-activity');
+    expect(block.closest('.lcars-df-arm')).not.toBeNull();
+    expect(block.classList.contains('pulse-hud--idle')).toBe(true);
+    expect(block.getAttribute('aria-hidden')).toBe('true');
+    cleanup();
+    mount();
+    await settle();
+    const live = screen.getByTestId('pulse-hud-activity');
+    expect(live.classList.contains('pulse-hud--idle')).toBe(false);
+    expect(live.hasAttribute('aria-hidden')).toBe(false);
+  });
+
+  it('does not change the layout when an open idle view goes live (US-0095 AC2)', async () => {
+    await fittedHeight({ ...SNAP, touches: [] }, undefined, 740, async (isShort) => {
+      const before = isShort();
+      await act(async () => changed({ projectId: 'p1', snapshot: SNAP }));
+      await act(async () => window.dispatchEvent(new Event('resize'))); // any later refit measures the arm again
+      expect(isShort()).toBe(before);
+    });
   });
 
   it('keeps the stage height when the first touch arrives (US-0063 FR2)', async () => {
@@ -403,8 +449,8 @@ describe('PulseView', () => {
     expect(screen.getByTestId('pulse-empty')).toBeTruthy();
     expect(screen.getByText(t('pulse.emptyTitle'))).toBeTruthy();
     expect(screen.getByText(t('pulse.empty'))).toBeTruthy();
-    // US-0423 FR2: an idle ring shows no activity panel.
-    expect(screen.queryByTestId('pulse-hud-activity')).toBeNull();
+    // US-0423 FR2, US-0095: an idle ring shows no activity panel; the block keeps its slot in the arm, hidden.
+    expect(screen.getByTestId('pulse-hud-activity').getAttribute('aria-hidden')).toBe('true');
     expect(screen.queryByTestId('pulse-foot')).toBeNull();
   });
 

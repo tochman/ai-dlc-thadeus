@@ -1,0 +1,38 @@
+{
+  "story": "US-0095",
+  "criteria": [
+    {
+      "id": "AC1",
+      "text": "Same window size, live or idle: the same layout.",
+      "tests": [
+        "tests/renderer/PulseView.test.jsx > gives a live and an idle project the same layout at the same window size (US-0095 AC1)",
+        "tests/renderer/PulseView.test.jsx > keeps the activity block in the arm when idle, hidden with its space kept (US-0095 AC1, US-0423 FR2)"
+      ],
+      "code": ["src/renderer/PulseView.jsx (activity arm block, always rendered)", "src/renderer/theme.css (.pulse-hud--idle)"]
+    },
+    {
+      "id": "AC2",
+      "text": "Going live or idle while open does not change the layout.",
+      "tests": ["tests/renderer/PulseView.test.jsx > does not change the layout when an open idle view goes live (US-0095 AC2)"],
+      "code": ["src/renderer/PulseView.jsx (activity arm block, fit() comment)"]
+    },
+    {
+      "id": "AC3",
+      "text": "The short-window row layout still appears when the window is too short (US-0063 FR10).",
+      "tests": [
+        "tests/renderer/PulseView.test.jsx > switches to the short layout when the side arm would push the frame past the foot bar (US-0063 FR10)",
+        "tests/renderer/PulseView.test.jsx > counts the frame bottom padding under the side arm when it picks the short layout (US-0063 FR10)"
+      ],
+      "code": ["src/renderer/PulseView.jsx (fit(), unchanged logic)"]
+    },
+    {
+      "id": "AC4",
+      "text": "A failing test shows the cause before the fix and passes after it; the existing suite stays green.",
+      "tests": [
+        "Red/Green record in unit-test-instructions.md",
+        "Full suite: npx vitest run tests/ --coverage (see code-summary.md)"
+      ],
+      "code": []
+    }
+  ]
+}
