@@ -1410,6 +1410,8 @@ describe('US-1503 free flight IPC (FR1, FR4.1, FR5)', () => {
     { name: 'prompt', turn: n, atMs: n, command },
     { name: 'stop', turn: n, atMs: n }
   ];
+  /** US-1510 FR2.1: a project-file edit in turn n, so the session qualifies for the list. */
+  const edited = (n) => ({ name: 'toolStart', turn: n, atMs: n, tool: 'Edit', path: 'src/a.js' });
   const usageEnd = (projectId, sessionId) => ({ projectId, harness: 'claude', sessionId, kind: 'usage', parsed: { usage: { cost: 1 } } });
   const fire = async (note) => {
     for (const fn of m.onSignal) fn(note);
@@ -1418,7 +1420,7 @@ describe('US-1503 free flight IPC (FR1, FR4.1, FR5)', () => {
   };
 
   it('freeflight:list returns the free sessions of the project, and no project-wide total (US-1507 FR8)', async () => {
-    const { root, done } = await withJournal('claude-s1', turn(1));
+    const { root, done } = await withJournal('claude-s1', [...turn(1), edited(1)]);
     try {
       const { projectId } = await openProject(root, PLAIN);
       const res = await call('freeflight:list', {}, projectId);
@@ -1571,8 +1573,8 @@ describe('US-1503 free flight IPC (FR1, FR4.1, FR5)', () => {
     }
   });
 
-  it('a new intent after project:changed resolves the promotion, sends freeflight:changed, and the list shows it', async () => {
-    const { root, done } = await withJournal('claude-s1', turn(1));
+  it('a new intent after project:changed resolves the promotion, sends freeflight:changed, and the session leaves the list (US-1510 FR1.3)', async () => {
+    const { root, done } = await withJournal('claude-s1', [...turn(1), edited(1)]);
     try {
       const { projectId, sender } = await openProject(root, { framework: 'aidlc', isAidlc: true, activeSpace: 'default' });
       const { onChange } = svc.watchIntents.mock.calls.at(-1)[0];
@@ -1583,8 +1585,9 @@ describe('US-1503 free flight IPC (FR1, FR4.1, FR5)', () => {
       await flush();
       await new Promise((r) => setTimeout(r, 20));
       expect(sender.send).toHaveBeenCalledWith('freeflight:changed', { projectId });
+      expect((await readRecord(root)).promoted['claude-s1']).toMatchObject({ framework: 'aidlc', name: '261210-new' });
       const { sessions } = await call('freeflight:list', {}, projectId);
-      expect(sessions[0].promotedTo).toEqual({ framework: 'aidlc', name: '261210-new' });
+      expect(sessions).toEqual([]);
     } finally {
       svc.loadIntentList.mockResolvedValue({ intents: [] });
       await done();

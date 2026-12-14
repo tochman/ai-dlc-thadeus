@@ -20,7 +20,7 @@ T.H.A.D.E.U.S. (package `thadeus`, repository `aidlc-dash`) is a desktop "bridge
 | AI-DLC configuration | Reading and changing settings, guards, plans and models through the `aidlc` CLI | EPIC-09 |
 | Editing | Monaco editor tabs with hash-checked saves | EPIC-10 |
 | Open source and team | The public-readiness review, licences, the secret scan; the team view | EPIC-11, EPIC-12 |
-| Free flight | A journal of every agent session (`.thadeus/journal/`), each turn classified as AI-DLC, Spec Kit or free, and a Free flight view listing the all-free sessions with files, commits, turns and cost; sessions run outside the app are rebuilt from transcripts (US-1501 to US-1508) | EPIC-15 |
+| Free flight | A journal of every agent session (`.thadeus/journal/`), each turn classified as AI-DLC, Spec Kit or free, and a Free flight view listing the all-free sessions with files, commits, turns and cost; sessions run outside the app are rebuilt from transcripts (US-1501 to US-1509) | EPIC-15 |
 
 ## Business Rules That Shape the Code
 
@@ -33,23 +33,35 @@ T.H.A.D.E.U.S. (package `thadeus`, repository `aidlc-dash`) is a desktop "bridge
 - **No agent text in an activity row** (US-0214 NFR2), except the deliberate US-0030 fields.
 - **Release planning never disturbs the work** (US-0606): on a branch other than the target, the app commits in a temporary worktree on its own branch `dash/planning`, never in the checkout.
 - **Astrometrics keeps no file content** (US-0418 FR5): only project-relative paths, one `outside` mark for anything outside the project, in memory for 15 minutes and at most 5,000 touches.
+- **The journal keeps no prompt, tool input or message text** (US-1501 FR1.1, US-1510 AC5). It keeps identifiers, tool names, project-relative written paths, git state at turn edges and the audit shard's byte size.
 
-## US-1509: Free flight overhaul (current intent)
+## US-1509: Free flight overhaul (previous intent, released in v0.4.5)
 
-The person called the Free flight UI "a damn joke" (2026-12-06). US-1509 rebuilds the list and the detail so that they cannot be told apart from the intents list and detail. It covers:
+The person called the Free flight UI "a damn joke" (2026-12-06). US-1509 rebuilt the list and the detail so that they cannot be told apart from the intents list and detail. It covered:
 - the LCARS framing, the arm and sub-blocks, the rows, colours, type, spacing and states;
 - a list that scrolls inside its view and never covers the terminal;
 - rows that tell sessions apart;
 - a detail that shows files, commits, turns and cost.
 
-It runs on the `express` plan. Rendered pictures are approved before the build, and visual changes go behind a switch. The focused scan (`6ea7890`) read the view, the intents list and detail it must match, the LCARS primitives, the layout CSS and the main-side session reader. The gap table is in `component-inventory.md` ("Free flight vs the intents list"). The data path is in `architecture.md` ("Free flight list and detail").
+It ran on the `express` plan. Rendered pictures were approved before the build, and visual changes went behind a switch that is now gone (US-1509 FR2.3). The focused scan (`6ea7890`) read the view, the intents list and detail it must match, the LCARS primitives, the layout CSS and the main-side session reader. The gap table is in `component-inventory.md` ("Free flight vs the intents list") and is now history: the current view has the drawer, filters, sort, tiles and detail frame the table asked for. The data path is in `architecture.md` ("Free flight list and detail").
 
-Business rules to keep:
-- A session is listed only when every turn is free (US-1507 FR8).
-- Its cost is only its `free-<harness>-<sessionId>` bucket.
-- The view's total sums the listed sessions.
+Business rules that still hold:
+- A session is listed only when every turn is free (US-1507 FR8), and one AI-DLC or Spec Kit turn removes the whole session (US-1510 AC1, already implemented by that rule).
+- Its cost is its `free-<harness>-<sessionId>` bucket, plus `stories-<...>` when the session wrote an epic file; a stories session's cost counts apart from the free total.
+- The view's total sums the listed non-stories sessions.
 - Titles live in `.thadeus/sessions.json`.
 - The journal keeps no prompt, input or message text (US-1501).
+
+## US-1510: Keep incidental activity out of Free flight (current intent, 2026-12-14)
+
+The person's clarification of 2026-12-14: Free flight should show useful work done outside AI-DLC and Spec Kit, not every agent session. The story asks for:
+- any session containing an AI-DLC intent or Spec Kit feature turn to be excluded entirely;
+- meaningful work tied to a project feature, user story, task or code concern to appear, including substantial investigation that changes no project file;
+- incidental or trivial activity to be hidden;
+- the journal to keep recording for Activity, cost and history, so hiding is a Free flight choice only;
+- the criteria to be explicit, testable, and to need no prompt text or tool input in the journal.
+
+What the code does today (this scan): `listFreeSessions` keeps only all-free sessions (`freeSessions.js:431`), which already satisfies AC1 through US-1502/US-1508's turn rules. There is no qualification signal or threshold of any kind — no incidental/meaningful notion, no per-turn tool or file count, no investigation measure — in `freeSessions.js`, `turnKind.js`, `journal.js` or the view. AC2–AC5 are therefore open, and the qualification signal is the design work of the requirements stage. The scanned code can already supply inputs: written paths and turn count (`changedFiles`, `turns`), per-turn first-line times (`turnList`), tool identifiers (`tool`, kept in the journal but dropped by `compactLine`/`RULE_FIELDS`), and the audit/shard signals the rules read.
 
 ## US-0428: Astrometrics profiling (previous intent)
 
@@ -70,7 +82,13 @@ The intent was `spec-kit-framework` (classic, for v0.3.0). It lets a project fol
 - detection and a framework choice on first open (US-1406), switching later (US-1407), and the choice kept in the repository (US-1408);
 - a token log per feature (US-1409), and waiting questions and agent progress in a Spec Kit project (US-1410).
 
-The shared shell stays the same for both frameworks: the terminal, dialogs and hooks, the editor, git, the Features view and project settings. At `90031e2` every AI-DLC assumption hung on one boolean, `detection.isAidlc`. Where it is read and what a switch must touch is in `architecture.md` ("Where AI-DLC is assumed today") and `code-quality-assessment.md` ("Brownfield Notes for EPIC-14").
+The shared shell stays the same for both frameworks: the terminal, dialogs and hooks, the editor, git, the Features view and project settings. At `90031e2` every AI-DLC assumption hung on one boolean, `detection.isAidlc`. Where it is read and what a switch must touch is in `architecture.md` ("Where AI-DLC is assumed today") and `code-quality-assessment.md` ("Brownfield Notes for EPIC-14"). US-1410's Spec Kit question and progress path now exists (`SpeckitProgress`), and `activeFeature(p.root)` is read by `turnContext`, so a Spec Kit turn can be classified without a project space.
+
+## US-1412: Spec Kit overview alignment (focused scan, 2026-12-13)
+
+The Spec Kit overview presented `SpeckitProgress` first, then `SpeckitFeatures` inside a shared LCARS `Frame`. The feature component owns the selectable feature list and selected feature's flow, task phases and read-only files; it also exposes command and archive actions. This scan compared that structure with the AI-DLC intent list/detail and FreeFlight's newer LCARS layout. The existing screen already offered substantial feature and task detail, but progress was visually above (and therefore preceded) the feature content. US-1412's design should make feature progress the primary overview signal while keeping tasks and artifacts reachable on demand; the source scan alone does not prescribe a specific interaction or layout change.
+
+Evidence and current component relationships are recorded under `architecture.md` and `component-inventory.md`. Renderer tests assert the then-current shell ordering, feature selection/detail, task checkboxes, file reading and project routing; no tests or application were run in that scan. The store still describes the Spec Kit shell as it was read; this run did not re-read it.
 
 ## US-1412: Spec Kit overview alignment (focused scan, 2026-12-13)
 
@@ -80,6 +98,7 @@ Evidence and current component relationships are recorded under `architecture.md
 
 ## Previous Intents
 
+- **US-1506, US-1505, US-0089, US-0093, US-0430** (free share, timeline, stories, committed files, commit caching): landed in the same area. This scan reads their current code (`freeShare.js`, `freeShareCache.js`, `journalSpans.js`, `promotions.js`, the commit cache in `freeSessions.js`) and records it under "Free flight" sections.
 - **US-0608** (every planning change kept until it is pushed, EPIC-06): landed. `features:planningChanged` and `features:resolvePlanning` are now in the bridge. The notes in `architecture.md` and `code-quality-assessment.md` are from `39a3dbf` and were not re-verified.
 - **US-0030** (agent progress honesty, EPIC-00): the notes are kept in `architecture.md` ("Agent progress today") and `code-quality-assessment.md`.
 - **US-0210** (model profile switch, built). It asks to switch to a stronger model profile when an intent on a critical plan starts, and switches back when it ends. Its building blocks and limits are kept in `architecture.md` and `code-quality-assessment.md`. The main limit: a saved AI-DLC profile holds only efforts per group, not models.

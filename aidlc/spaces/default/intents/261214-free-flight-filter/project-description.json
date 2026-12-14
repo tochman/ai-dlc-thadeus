@@ -1,0 +1,1 @@
+"Implement US-1510: filter FreeFlight to hide incidental activity, exclude any session with a turn belonging to an intent/spec, include substantial project investigation even without file changes, and keep journals available for Activity, cost, and history. Target release v0.4.7."
