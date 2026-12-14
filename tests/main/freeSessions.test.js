@@ -106,6 +106,8 @@ const turn = (n, { command, head = 'h1', extra = [] } = {}) => [
   ...extra.map((e) => ({ turn: n, atMs: at(9, n), ...e })),
   { name: 'stop', turn: n, atMs: at(9, n), git: git(head) }
 ];
+/** US-1510 FR2.1: one project-file edit, so a session qualifies for the list. */
+const edit = { extra: [{ name: 'toolStart', tool: 'Edit', path: 'src/a.js' }] };
 
 describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
   it('US-1507 FR8: a mixed session (AI-DLC turns plus free ones) is left out', async () => {
@@ -117,7 +119,7 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
   it('US-1507 FR8: one AI-DLC or one Spec Kit turn among free ones leaves the session out; only free turns list it', async () => {
     await journal('claude-s1.jsonl', [...turn(1, { command: '/aidlc go' }), ...turn(2), ...turn(3)]);
     await journal('claude-s2.jsonl', [...turn(1), ...turn(2, { command: '/speckit-plan' }), ...turn(3)]);
-    await journal('claude-s3.jsonl', [...turn(1), ...turn(2)]);
+    await journal('claude-s3.jsonl', [...turn(1, { extra: [{ name: 'toolStart', tool: 'Edit', path: 'src/a.js' }] }), ...turn(2)]);
     const sessions = await listFreeSessions(root, { exec: fakeExec().exec });
     expect(sessions.map((s) => s.key)).toEqual(['claude-s3']);
     expect(sessions[0].turns.every((x) => x.kind === 'free')).toBe(true);
@@ -125,7 +127,7 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
 
   it('US-1508 FR1.3: a session whose only framework sign is an audit turn is left out', async () => {
     await journal('claude-s1.jsonl', [...turn(1), ...turn(2)]);
-    await journal('claude-s2.jsonl', [...turn(1), ...turn(2)]);
+    await journal('claude-s2.jsonl', [...turn(1), ...turn(2, { extra: [{ name: 'toolStart', tool: 'Edit', path: 'src/a.js' }] })]);
     const auditTurns = [{ session: 's1', atMs: at(9, 2), intent: '261206-x' }];
     expect((await listFreeSessions(root, { auditTurns, exec: fakeExec().exec })).map((s) => s.key)).toEqual(['claude-s2']);
   });
@@ -134,6 +136,27 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
     await journal('claude-s1.jsonl', turn(1, { command: '/aidlc go' }));
     await journal('opencode-o1.jsonl', turn(1, { command: '/speckit-plan' }));
     expect(await listFreeSessions(root, { exec: fakeExec().exec })).toEqual([]);
+  });
+
+  it('US-1510 FR2.1, FR3.1: an all-free session that changed a project file stays in the list', async () => {
+    await journal('claude-s1.jsonl', turn(1, { extra: [{ name: 'toolStart', tool: 'Edit', path: 'src/a.js' }] }));
+    const sessions = await listFreeSessions(root, { exec: fakeExec().exec });
+    expect(sessions.map((s) => s.key)).toEqual(['claude-s1']);
+    expect(sessions[0].changedFiles).toEqual(['src/a.js']);
+  });
+
+  it('US-1510 FR2.2, FR2.4, FR3.1, FR3.3: an all-free session that changed no project file and made no commit is left out, with no row', async () => {
+    await journal('claude-s1.jsonl', turn(1, { extra: [{ name: 'toolStart', tool: 'Edit', path: 'aidlc/spaces/default/memory/org.md' }] }));
+    await journal('claude-s2.jsonl', [...turn(1), { name: 'toolStart', tool: 'Edit', path: '.thadeus/tokens/x.json' }]);
+    expect(await listFreeSessions(root, { exec: fakeExec().exec })).toEqual([]);
+  });
+
+  it('US-1510 FR1.3: a session with promotedTo set is left out even when its turns are free', async () => {
+    await journal('claude-s1.jsonl', turn(1, { extra: [{ name: 'toolStart', tool: 'Edit', path: 'src/a.js' }] }));
+    await journal('claude-s2.jsonl', turn(1, { extra: [{ name: 'toolStart', tool: 'Edit', path: 'src/b.js' }] }));
+    const promoted = { 'claude-s1': { framework: 'aidlc', name: '261210-login', at: 5 } };
+    const sessions = await listFreeSessions(root, { promoted, exec: fakeExec().exec });
+    expect(sessions.map((s) => [s.key, s.promotedTo])).toEqual([['claude-s2', null]]);
   });
 
   it('FR2.2: lists each file once, in the order first touched', async () => {
@@ -145,7 +168,7 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
 
   it('US-0089 AC2, AC4: a session that wrote an epic file is stories; one without is listed as before with no sub', async () => {
     await journal('claude-s1.jsonl', turn(1, { extra: [{ name: 'tool', tool: 'Edit', path: 'docs/features/epic-00-fixes.md' }] }));
-    await journal('claude-s2.jsonl', turn(1, { extra: [{ name: 'tool', tool: 'Read', path: 'docs/features/epic-00-fixes.md' }] }));
+    await journal('claude-s2.jsonl', turn(1, { extra: [{ name: 'tool', tool: 'Read', path: 'docs/features/epic-00-fixes.md' }, ...edit.extra] }));
     const sessions = await listFreeSessions(root, { exec: fakeExec().exec });
     expect(Object.fromEntries(sessions.map((s) => [s.key, s.sub]))).toEqual({ 'claude-s1': 'stories', 'claude-s2': null });
   });
@@ -247,7 +270,7 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
     await on(1, 'free-opencode-o1'); // first sight: what came before is never the session's
     await on(3, 'free-opencode-o1'); // a free turn: +2
     await on(10, null); // an /aidlc turn: not the session's
-    await journal('opencode-o1.jsonl', turn(1));
+    await journal('opencode-o1.jsonl', turn(1, edit));
     const [s] = await listFreeSessions(root, { costs: (await tokenTotals(root)).byKey, exec: fakeExec().exec });
     expect(s.cost).toBe(2);
   });
@@ -257,7 +280,7 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
     await writeReadings(root, 'free-claude-s1', reading(2));
     await writeReadings(root, '261204-x', reading(5));
     await writeReadings(root, 'speckit-001-login', reading(3));
-    await journal('claude-s1.jsonl', turn(1));
+    await journal('claude-s1.jsonl', turn(1, edit));
     const { byKey } = await tokenTotals(root);
     const free = (await listFreeSessions(root, { costs: byKey, exec: fakeExec().exec })).reduce((sum, s) => sum + s.cost, 0);
     expect(free + byKey['261204-x'].usd + byKey['speckit-001-login'].usd).toBe((await loadCost(root)).tokens.total.usd);
@@ -280,8 +303,11 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
   });
 
   it('US-1507 NFR2: without a saved title the title is null (the view builds its own); a saved title wins', async () => {
-    await journal('claude-s1.jsonl', turn(5));
-    await journal('claude-s2.jsonl', [{ name: 'prompt', turn: 1 }]);
+    await journal('claude-s1.jsonl', turn(5, edit));
+    await journal('claude-s2.jsonl', [
+      { name: 'prompt', turn: 1 },
+      { name: 'toolStart', turn: 1, tool: 'Edit', path: 'src/a.js' }
+    ]);
     const [s1, s2] = await listFreeSessions(root, { exec: fakeExec().exec });
     expect(s1.title).toBeNull();
     expect(s1.startMs).toBe(at(9, 5));
@@ -291,20 +317,11 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
     expect(named.title).toBe('Login fix');
   });
 
-  it('US-1506 FR3.1, FR3.2: a promoted session carries promotedTo from the promotion record, the others null', async () => {
-    await journal('claude-s1.jsonl', turn(1));
-    await journal('claude-s2.jsonl', turn(1));
-    const promoted = { 'claude-s1': { framework: 'aidlc', name: '261210-login', at: 5 } };
-    const [s1, s2] = await listFreeSessions(root, { promoted, exec: fakeExec().exec });
-    expect(s1.promotedTo).toEqual({ framework: 'aidlc', name: '261210-login' });
-    expect(s2.promotedTo).toBeNull();
-  });
-
   it('US-1504 FR6.1, FR6.2: a rebuilt journal lists as rebuilt, and its framework turns still keep it out', async () => {
     const rebuilt = (lines) => lines.map((l) => ({ ...l, rebuilt: true }));
-    await journal('claude-s1.jsonl', rebuilt([...turn(1), ...turn(2)]));
+    await journal('claude-s1.jsonl', rebuilt([...turn(1, edit), ...turn(2)]));
     await journal('claude-s2.jsonl', rebuilt([...turn(1), ...turn(2, { command: '/aidlc go' })]));
-    await journal('claude-s3.jsonl', turn(1));
+    await journal('claude-s3.jsonl', turn(1, edit));
     const sessions = await listFreeSessions(root, { exec: fakeExec().exec });
     expect(sessions.map((s) => [s.key, s.rebuilt])).toEqual([
       ['claude-s1', true],
@@ -315,9 +332,9 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
   it('US-1504 FR5.2: a session whose last rebuild failed carries the error; the others carry null', async () => {
     await journal(
       'claude-s1.jsonl',
-      turn(1).map((l) => ({ ...l, rebuilt: true }))
+      turn(1, edit).map((l) => ({ ...l, rebuilt: true }))
     );
-    await journal('claude-s2.jsonl', turn(1));
+    await journal('claude-s2.jsonl', turn(1, edit));
     const [s1, s2] = await listFreeSessions(root, { errors: { 'claude-s1': 'line 2 is not JSON' }, exec: fakeExec().exec });
     expect(s1.error).toBe('line 2 is not JSON');
     expect(s2.error).toBeNull();
@@ -767,7 +784,7 @@ describe('session summary for the overhauled view (US-1509 FR4.3, FR4.4, FR6.4, 
 
   it('FR6.4, FR8.2: turnList has one entry per turn with its time, its prompt cleaned and shortened, and a cost only with a reading', async () => {
     const long = 'word '.repeat(60);
-    const lines = rebuilt([...turn(1), ...turn(2), ...turn(3)]);
+    const lines = rebuilt([...turn(1), ...turn(2), ...turn(3, edit)]);
     lines[0].prompt = '## **Fix** the `login` 🚀 form\nsecond line';
     lines[2].prompt = long;
     await journal('claude-s1.jsonl', lines);
@@ -786,11 +803,11 @@ describe('session summary for the overhauled view (US-1509 FR4.3, FR4.4, FR6.4, 
   });
 
   it('FR4.4: firstPrompt is set for every session; a rebuilt one takes it from its transcript, a hook one its command or null', async () => {
-    const lines = rebuilt([...turn(1), ...turn(2)]);
+    const lines = rebuilt([...turn(1), ...turn(2, edit)]);
     lines[0].prompt = 'Refactor the login form';
     await journal('claude-r1.jsonl', lines);
-    await journal('claude-h1.jsonl', turn(1, { command: '/review' }));
-    await journal('claude-h2.jsonl', turn(1));
+    await journal('claude-h1.jsonl', turn(1, { command: '/review', ...edit }));
+    await journal('claude-h2.jsonl', turn(1, edit));
     const byKey = Object.fromEntries((await listFreeSessions(root, { exec: fakeExec().exec })).map((s) => [s.key, s]));
     expect(byKey['claude-r1'].firstPrompt).toBe('Refactor the login form');
     expect(byKey['claude-h1'].firstPrompt).toBe('/review');
@@ -798,7 +815,7 @@ describe('session summary for the overhauled view (US-1509 FR4.3, FR4.4, FR6.4, 
   });
 
   it("FR7.1: a session's cost comes only from its free-<key> bucket", async () => {
-    await journal('claude-s1.jsonl', turn(1));
+    await journal('claude-s1.jsonl', turn(1, edit));
     const costs = { 'claude-s1': { usd: 9 }, '261204-x': { usd: 4 }, 'free-claude-s1': { usd: 1.25 } };
     const [s] = await listFreeSessions(root, { costs, exec: fakeExec().exec });
     expect(s.cost).toBe(1.25);

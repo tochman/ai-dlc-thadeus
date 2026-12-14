@@ -10,6 +10,7 @@ import { JOURNAL_DIR } from './journal.js';
 import { changedFiles as committedFiles, commitsBetween } from './git.js';
 import { matchPull } from './teamActivity.js';
 import { classifyTurns } from '../shared/turnKind.js';
+import { qualifiesFreeSession } from '../shared/freeQualification.js';
 import { shortPrompt } from '../shared/agentText.js';
 
 const TITLES_FILE = '.thadeus/sessions.json';
@@ -380,6 +381,8 @@ function turnListOf(lines, readings) {
  * and `firstPrompt` the first turn's prompt or command, else null. US-0093 AC1: `files` and `changedFiles` also carry
  * the files the session's commits changed, after the written paths, each path once. US-1506 FR3.2: `promotedTo` from
  * `promoted` (promotions.js's record), else null.
+ * US-1510 FR1.3, FR2.1–FR2.5: a session that was promoted, or that changed no project file and made no commit, is left
+ * out of the list altogether (freeQualification.js decides; see the two rules below the free list).
  */
 /**
  * US-0430 FR5.2 (Step 1: one `git log` per session on every reload, 76% of main's time in Free flight): the commits
@@ -421,6 +424,12 @@ async function cachedCommits(root, from, to, exec) {
   return COMMITS.get(key);
 }
 
+/** US-1507 FR8: the one membership rule, kept as it is (US-1510 FR1.1, FR1.2): every turn must be free, and there must be one. */
+const allTurnsFree = (turns) => turns.length > 0 && turns.every((t) => t.kind === 'free');
+
+/** US-1510 FR1.3: a promoted session belongs to the intent or feature it was promoted to, not to Free flight. */
+const isPromoted = (promotedTo) => promotedTo !== null;
+
 export async function listFreeSessions(
   root,
   { auditTurns, activeIntent, activeFeature, pulls, titles = {}, promoted = {}, costs = {}, errors = {}, exec, indexDir, readingsOf } = {}
@@ -428,7 +437,7 @@ export async function listFreeSessions(
   const free = [];
   for (const s of await readJournals(root, { indexDir })) {
     const turns = classifyTurns(s.lines, { sessionId: s.sessionId, auditTurns, activeIntent, activeFeature });
-    if (turns.length > 0 && turns.every((t) => t.kind === 'free')) free.push({ ...s, turns });
+    if (allTurnsFree(turns)) free.push({ ...s, turns });
   }
   // US-0430 FR5.3: a first load asks git for up to GIT_POOL sessions at once instead of one after the other
   const ranges = new Array(free.length);
@@ -442,6 +451,10 @@ export async function listFreeSessions(
   await Promise.all(Array.from({ length: Math.min(GIT_POOL, free.length) }, worker));
   const out = [];
   for (const [i, { key, harness, sessionId, lines, files, changedFiles, branch, startMs, rebuilt, turns }] of free.entries()) {
+    // US-1506 FR3.1, FR3.2: the intent or feature it was promoted to (promotions.json's `promoted`), else null.
+    const promotedTo = promoted[key]?.name ? { framework: promoted[key].framework, name: promoted[key].name } : null;
+    // US-1510 FR1.3, FR2.1–FR2.5: a promoted session belongs elsewhere; an incidental one changed no project file and made no commit.
+    if (isPromoted(promotedTo) || !qualifiesFreeSession({ turns, changedFiles, commits: ranges[i].commits })) continue;
     const commits = ranges[i].commits.map((c) => ({
       ...c,
       pull: matchPull(pulls, c.subject.match(/US-\d+/gi) ?? [])
@@ -472,8 +485,8 @@ export async function listFreeSessions(
       cost: costOf(costs, key), // US-0089 AC3: a stories session's turns before its epic write stayed in free-
       rebuilt,
       error: errors[key] ?? null,
-      // US-1506 FR3.1, FR3.2: the intent or feature it was promoted to (promotions.json's `promoted`), else null
-      promotedTo: promoted[key]?.name ? { framework: promoted[key].framework, name: promoted[key].name } : null
+      // US-1506 FR3.1, FR3.2: always null here, since a promoted session left the list above (US-1510 FR1.3)
+      promotedTo
     });
   }
   return out;

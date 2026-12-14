@@ -72,6 +72,17 @@ describe('turnsOfSession (US-1506 FR4.2)', () => {
   it('gives [] for no lines', () => {
     expect(turnsOfSession([], {}, 0)).toEqual([]);
   });
+
+  it('US-1510 FR5.1: an all-free session that changed no file and made no commit still counts in the weekly share', () => {
+    const lines = [
+      { name: 'prompt', turn: 1, atMs: MON },
+      { name: 'toolStart', tool: 'Read', toolId: 't1', path: 'src/a.js', turn: 1, atMs: MON + 1000 },
+      { name: 'toolEnd', toolId: 't1', turn: 1, atMs: MON + 2000 },
+      { name: 'stop', turn: 1, atMs: MON + 4000 }
+    ];
+    const res = freeShareByWeek([...turnsOfSession(lines, { sessionId: 's1' }, MON + 5000), turn('aidlc', MON + 6 * DAY, 4000, 0)]);
+    expect(res[0]).toMatchObject({ freeMs: 4000, allMs: 8000, timeShare: 0.5 });
+  });
 });
 
 describe('costTurns (US-1506 FR4.2)', () => {
