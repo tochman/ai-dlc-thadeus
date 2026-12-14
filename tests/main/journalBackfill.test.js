@@ -309,6 +309,23 @@ describe('scan on open and on change (FR2.1, FR2.2, FR3.1, NFR2)', () => {
     expect(onUpdate).toHaveBeenCalledTimes(1);
   });
 
+  it('US-0096 AC3: rebuilds none of the Claude sessions a hook journal names, past its first 4 KB and after it grows', async () => {
+    const hook = path.join(root, JOURNAL_DIR, 'claude-chan-1.jsonl');
+    const line = (harnessSessionId, n) => JSON.stringify({ name: 'text', turn: n, harnessSessionId, pad: 'x'.repeat(200) }) + '\n';
+    await fs.mkdir(path.dirname(hook), { recursive: true });
+    await fs.writeFile(hook, line('plain', 1) + Array.from({ length: 30 }, (_, i) => line('plain', i)).join('') + line('slash', 31));
+    backfill.start();
+    vi.advanceTimersByTime(0);
+    await backfill.idle();
+    expect(await journals()).toEqual(['claude-chan-1.jsonl', 'claude-grown.jsonl']);
+    rebuild.mockClear();
+    await fs.appendFile(hook, line('grown', 32));
+    await put('grown.jsonl', 'grown-longer.jsonl');
+    fire([`${base()}/grown.jsonl`]);
+    await backfill.idle();
+    expect(rebuild).not.toHaveBeenCalled();
+  });
+
   it('close stops the deferred pass and the watcher', async () => {
     backfill.start();
     await backfill.close();

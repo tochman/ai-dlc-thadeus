@@ -53,8 +53,9 @@ async function cacheOf(root, indexDir) {
       if (saved?.version === INDEX_VERSION && isObject(saved.files)) {
         for (const [name, e] of Object.entries(saved.files)) {
           const ok = isObject(e) && Number.isFinite(e.ino) && Number.isFinite(e.mtimeMs) && Number.isInteger(e.size);
-          if (ok && isObject(e.summary) && Array.isArray(e.summary.turns) && Array.isArray(e.summary.files) && Array.isArray(e.summary.changed))
-            cache.set(name, e);
+          // US-0096: an entry saved before the split has no `parts`, so that journal is read whole once.
+          const parts = ok && Array.isArray(e.parts) && e.parts.length && Number.isInteger(e.cur) && e.parts[e.cur] ? e.parts : null;
+          if (parts?.every(({ summary: s }) => isObject(s) && Array.isArray(s.turns) && Array.isArray(s.files) && Array.isArray(s.changed))) cache.set(name, e);
         }
       }
     } catch (err) {
@@ -89,10 +90,36 @@ async function refresh(file, name, prev) {
   const start = grown ? prev.size : 0;
   const buf = grown ? await readFrom(file, start, st.size - start) : await fs.readFile(file);
   const end = buf.lastIndexOf(0x0a) + 1;
-  const summary = grown ? prev.summary : newSummary();
-  for (const line of parseLines(buf.subarray(0, end).toString('utf8'), name)) addLine(summary, line);
-  return { ino: st.ino, mtimeMs: st.mtimeMs, size: start + end, summary };
+  const parts = grown ? prev.parts : [{ hsid: null, summary: newSummary() }];
+  let cur = grown ? prev.cur : 0;
+  for (const line of parseLines(buf.subarray(0, end).toString('utf8'), name)) {
+    cur = partOf(parts, cur, line, () => ({ summary: newSummary() }));
+    addLine(parts[cur].summary, line);
+  }
+  return { ino: st.ino, mtimeMs: st.mtimeMs, size: start + end, parts, cur };
 }
+
+/**
+ * US-0096: the index in `parts` of the Claude session `line` belongs to. One app tab's journal can hold several harness
+ * sessions (`/clear` starts a new one), each its own free-flight session. A line naming a `harnessSessionId` goes to that
+ * session's part, a new one (`make()` plus `hsid`) when it is new; a line naming none (a stop, a wait) stays with the
+ * current part. The first id seen names the first part, so a journal with one harness session stays one part.
+ */
+function partOf(parts, cur, line, make) {
+  const hsid = typeof line.harnessSessionId === 'string' && line.harnessSessionId ? line.harnessSessionId : null;
+  if (!hsid) return cur;
+  const at = parts.findIndex((p) => p.hsid === hsid);
+  if (at !== -1) return at;
+  if (parts[cur].hsid === null) {
+    parts[cur].hsid = hsid;
+    return cur;
+  }
+  parts.push({ ...make(), hsid });
+  return parts.length - 1;
+}
+
+/** US-0096: a part's session key: the journal's own key for the first part, so a one-session journal keeps it; `<key>.<hsid>` after. */
+const partKey = (fileKey, parts, i) => (i === 0 ? fileKey : `${fileKey}.${parts[i].hsid}`);
 
 /** The bytes of `file` from `start`, at most `length` of them. */
 async function readFrom(file, start, length) {
@@ -181,7 +208,8 @@ const summaryLines = (s) => s.turns.flat();
  * the summary's compact lines (FR2.1, loop-back 1), the rest the summary's counts and running values. Only bytes added
  * since the last load are read. An unreadable file or a broken line is skipped with a log line; the rest still show. No
  * journal gives []. With `indexDir`, the cache is saved there after a load that read something, and loaded from there
- * after a restart (FR3); without it nothing is saved.
+ * after a restart (FR3); without it nothing is saved. US-0096: a file holding several harness sessions gives one entry
+ * each (partOf, partKey), all with the file's `sessionId` and its name as `file`.
  */
 export async function readJournals(root, { indexDir } = {}) {
   const dir = path.join(root, JOURNAL_DIR);
@@ -218,23 +246,27 @@ export async function readJournals(root, { indexDir } = {}) {
     if (entry !== cache.get(name)) changed = true;
     cache.set(name, entry);
     kept.add(name);
-    const key = keyOf(name);
-    const cut = key.indexOf('-');
-    const { lineCount, files: touched, changed: written, firstHead, lastHead, branch, startMs, rebuilt } = entry.summary;
-    out.push({
-      key,
-      harness: key.slice(0, cut),
-      sessionId: key.slice(cut + 1),
-      lines: summaryLines(entry.summary),
-      lineCount,
-      files: touched,
-      changedFiles: written, // US-1509 FR4.3
-      firstHead,
-      lastHead,
-      branch,
-      startMs,
-      rebuilt: rebuilt === true // US-1504 FR6.2; an index saved before US-1504 has no such field
-    });
+    const fileKey = keyOf(name);
+    const cut = fileKey.indexOf('-');
+    // US-0096: one entry per harness session in the file; `sessionId` stays the app tab's, `file` names the journal.
+    for (const [i, { summary }] of entry.parts.entries()) {
+      const { lineCount, files: touched, changed: written, firstHead, lastHead, branch, startMs, rebuilt } = summary;
+      out.push({
+        key: partKey(fileKey, entry.parts, i),
+        harness: fileKey.slice(0, cut),
+        sessionId: fileKey.slice(cut + 1),
+        file: name,
+        lines: summaryLines(summary),
+        lineCount,
+        files: touched,
+        changedFiles: written, // US-1509 FR4.3
+        firstHead,
+        lastHead,
+        branch,
+        startMs,
+        rebuilt: rebuilt === true // US-1504 FR6.2; an index saved before US-1504 has no such field
+      });
+    }
   }
   for (const name of [...cache.keys()]) {
     if (kept.has(name)) continue;
@@ -253,9 +285,24 @@ export async function readJournals(root, { indexDir } = {}) {
  */
 export async function readSessionLines(root, key) {
   if (typeof key !== 'string' || !KEY.test(key) || key.includes('..')) throw new Error(`bad session key: ${key}`);
-  const name = `${key}.jsonl`;
+  // US-0096: a key is a journal name (its first harness session), else `<journal>.<hsid>` (a later one).
+  // ponytail: split at the last dot, so a harness session id with a dot never resolves; Claude's and opencode's have none.
+  const dot = key.lastIndexOf('.');
+  const exists = await fs.stat(path.join(root, JOURNAL_DIR, `${key}.jsonl`)).then(
+    () => true,
+    () => dot === -1
+  );
+  const name = exists ? `${key}.jsonl` : `${key.slice(0, dot)}.jsonl`;
   const text = await fs.readFile(path.join(root, JOURNAL_DIR, name), 'utf8');
-  return [...parseLines(text.slice(0, text.lastIndexOf('\n') + 1), name)];
+  const parts = [{ hsid: null, lines: [] }];
+  let cur = 0;
+  for (const line of parseLines(text.slice(0, text.lastIndexOf('\n') + 1), name)) {
+    cur = partOf(parts, cur, line, () => ({ lines: [] }));
+    parts[cur].lines.push(line);
+  }
+  const part = exists ? parts[0] : parts.find((p, i) => i > 0 && p.hsid === key.slice(dot + 1));
+  if (!part) throw Object.assign(new Error(`no session ${key}`), { code: 'ENOENT' });
+  return part.lines;
 }
 
 /** The journal objects of one file's text, one at a time (NFR2); a broken line is skipped with a log line. */
@@ -339,9 +386,11 @@ export async function lastTurnBucket(root, harness, sessionId, { auditTurns, act
     return null;
   }
   cache.set(name, entry);
-  const free = classifyTurns(summaryLines(entry.summary), { sessionId, auditTurns, activeIntent, activeFeature }).at(-1)?.kind === 'free'; // US-1508 FR4.1
+  // US-0096: the last turn is in the harness session the journal is on now, which is classified and credited on its own.
+  const { summary } = entry.parts[entry.cur];
+  const free = classifyTurns(summaryLines(summary), { sessionId, auditTurns, activeIntent, activeFeature }).at(-1)?.kind === 'free'; // US-1508 FR4.1
   if (!free) return null;
-  return `${subOfWritten(entry.summary.changed) ?? 'free'}-${key}`;
+  return `${subOfWritten(summary.changed) ?? 'free'}-${partKey(key, entry.parts, entry.cur)}`;
 }
 
 /**

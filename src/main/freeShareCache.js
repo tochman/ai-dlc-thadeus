@@ -52,10 +52,10 @@ export async function cachedTurns(root, journals, context, now, { indexDir } = {
   const listed = new Set();
   const turns = [];
   let changed = false;
-  for (const { key, sessionId } of journals) {
+  for (const { key, sessionId, file } of journals) {
     listed.add(key);
     try {
-      const st = await fs.stat(path.join(root, JOURNAL_DIR, `${key}.jsonl`));
+      const st = await fs.stat(path.join(root, JOURNAL_DIR, file ?? `${key}.jsonl`)); // US-0096: split sessions share their tab's file
       let entry = cache.get(key);
       if (!entry || entry.size !== st.size || entry.mtimeMs !== st.mtimeMs) {
         const lines = await readSessionLines(root, key);
