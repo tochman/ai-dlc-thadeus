@@ -8,9 +8,9 @@
 >
 > Planned 2026-11-24 as its own minor release, v0.4.0 (journal, turn kinds and the view), followed by v0.4.5 (transcript backfill, the bridge visuals and promotion; planned as v0.4.1, moved to v0.4.2 on 2026-12-04 when the US-0077 fix took v0.4.1, and to v0.4.5 on 2026-12-05 when the performance fixes took v0.4.2), as the project rule asks for a large addition.
 
-**Stories:** US-1501–US-1509
+**Stories:** US-1501–US-1510
 
-**Status (2026-12-10):** ✅ US-1501, US-1502 and US-1503 released in v0.4.0. ✅ US-1504 released in v0.4.5. ✅ US-1505 released in v0.4.6. ✅ US-1506 released in v0.4.6. ✅ US-1507 released in v0.4.2. ✅ US-1508 released in v0.4.3. ✅ US-1509 released in v0.4.5.
+**Status (2026-12-14):** ✅ US-1501, US-1502 and US-1503 released in v0.4.0. ✅ US-1504 released in v0.4.5. ✅ US-1505 released in v0.4.6. ✅ US-1506 released in v0.4.6. ✅ US-1507 released in v0.4.2. ✅ US-1508 released in v0.4.3. ✅ US-1509 released in v0.4.5. 📋 US-1510 planned.
 
 ---
 
@@ -166,3 +166,18 @@
   - [x] Tests are written first for each behaviour; the existing suite stays green; the app is never opened visibly on the person's screen by tests or perf runs.
 - **Notes:** Runs on the AI-DLC `express` plan (the person's choice), not quick-fix. Reference designs: the intents list and the other LCARS views (rule: ALWAYS follow the LCARS interface). Ask for a reference picture as soon as a design question is unclear, and build visual changes behind a switch until the rendered pictures are approved. Takes over the acceptance criteria of US-0088.
 - **Dependencies:** US-1503, US-1507
+
+**US-1510: Keep incidental activity out of Free flight** 📋 Planned
+- As a **developer**, in order to **see useful work done outside AI-DLC and Spec Kit without noise from incidental agent activity**, I would like **Free flight to list meaningful work tied to a project feature, user story or task, including substantial code-related investigation even when it makes no file changes**.
+- **Epic:** EPIC-15
+- **Priority:** Medium
+- **Complexity:** Medium
+- **Source:** the person's clarification, 2026-12-14.
+- **Acceptance Criteria:**
+  - [ ] **Given** a session contains any AI-DLC intent or Spec Kit feature turn, **then** the entire session is excluded from the Free flight list.
+  - [ ] **Given** work outside AI-DLC and Spec Kit is meaningfully related to a project feature, user story, task or code concern, **then** it appears in Free flight; substantial investigation qualifies even if no project file changes.
+  - [ ] **Given** activity is incidental or trivial and is not meaningful project work, **then** it does not appear in the Free flight list.
+  - [ ] Sessions hidden from Free flight remain in the existing minimal journal for Activity, cost and history; this story does not stop journal recording.
+  - [ ] The criteria used to distinguish meaningful project work from incidental activity are explicit, testable and do not require storing prompt text or tool input in the journal.
+- **Notes:** The person chose to keep journal data for other views while hiding non-qualifying sessions from Free flight. The qualification signal and threshold remain to be designed; do not infer them from arbitrary agent activity.
+- **Dependencies:** US-1501, US-1502, US-1503, US-1507, US-1508
