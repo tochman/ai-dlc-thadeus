@@ -224,6 +224,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
       // US-0063 FR10: the floated side arm (286 px down, then its blocks, its 70 px margin and the frame's bottom padding) sets the frame's
       // least height. When the window is too short for it, the arm becomes a row above the stage, so nothing below moves down.
       // The arm and the padding are measured only in their tall form, so the switch cannot flip back and forth.
+      // US-0095: the arm always holds the activity block (hidden when idle), so its height, and the layout, do not follow live activity.
       // US-0063 FR3: the frame's bottom padding (it holds the LCARS bottom bar) comes off too, so the frame ends above the foot bar.
       const inner = frame.querySelector('.lcars-df-in');
       const pad = inner ? parseFloat(getComputedStyle(inner).paddingBottom) || 0 : 0;
@@ -481,9 +482,14 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
           </Tooltip>
         </ul>
       </div>
-      {/* US-0423 FR2: an idle ring has no activity block. */}
-      {r && hasTouches && (
-        <div className={hudClass('activity')} data-testid="pulse-hud-activity">
+      {/* US-0423 FR2: an idle ring shows no activity block. US-0095: it stays in the arm, hidden with its space kept, so the arm
+          is as tall live as idle and fit() picks one layout for both. */}
+      {r && (
+        <div
+          className={`${hudClass('activity')}${hasTouches ? '' : ' pulse-hud--idle'}`}
+          data-testid="pulse-hud-activity"
+          aria-hidden={hasTouches ? undefined : 'true'}
+        >
           <span className="pulse-hud-title">{t('pulse.window')}</span>
           <Bars bars={r.bars} />
           <span className="pulse-hud-key" aria-hidden="true">
