@@ -8,6 +8,8 @@ import { COST_RULES_END, COST_RULES_PACK, COST_RULES_START } from '../../src/sha
 const TMP = path.resolve(__dirname, '../.tmp/cost-rules');
 
 const ONE_COMMITTER = 'On `main`, NEVER commit `docs/FEATURES.md`, `docs/features/` or `docs/releases/`; THADEUS commits and pushes them.';
+const BACK_TO_MAIN =
+  'Once a PR is merged and the work is done, go back to `main`: stash only `.thadeus/`, switch, `git pull --ff-only`, pop. If the pop fails, keep the newest files and lose nothing.';
 
 const PROJECT = ['# Project-Level Rules', '', '## Corrections', '', '- ALWAYS keep stage documents short.', ''].join('\n');
 
@@ -94,6 +96,16 @@ describe('cost rule clashes (US-0212 FR6)', () => {
     const team = await fs.readFile(path.resolve(__dirname, '../..', file), 'utf8');
     expect(team).toContain('Docs and small chores may go straight to `main`');
     expect(findClashes([ONE_COMMITTER], [{ space: 'default', file, text: team }])).toEqual([]);
+  });
+
+  it('the shipped pack carries the rule to return to an up-to-date `main` after a merge (US-0097 AC1)', () => {
+    expect(COST_RULES_PACK.project).toContain(BACK_TO_MAIN);
+  });
+
+  it("the return-to-main rule finds no clash with this repository's team.md (US-0097 AC1)", async () => {
+    const file = 'aidlc/spaces/default/memory/team.md';
+    const team = await fs.readFile(path.resolve(__dirname, '../..', file), 'utf8');
+    expect(findClashes([BACK_TO_MAIN], [{ space: 'default', file, text: team }])).toEqual([]);
   });
 
   it('the shipped pack is at most 8 lines and 800 characters (NFR2)', () => {
