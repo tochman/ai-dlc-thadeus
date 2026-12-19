@@ -14,16 +14,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { locale } from '../shared/i18n.js';
 import { dropEmoji, shortPrompt } from '../shared/agentText.js';
-import { formatDuration, formatUsd } from './format.js';
-import { Block, DiagonalFrame, Dots, Frame, ListDrawer, Pill, ReadoutTable, TabIn, progressStates, stagger, useEntrance } from './Lcars.jsx';
+import { formatDuration, formatUsd, tokenBreakdown } from './format.js';
+import { Block, Dots, Frame, ListDrawer, Pill, ReadoutTable, progressStates, useEntrance } from './Lcars.jsx';
+import { IntentRow } from './IntentList.jsx';
 import Tooltip from './Tooltip.jsx';
 import { harnessLabel } from './AgentHooksPreview.jsx';
 import { useEditor } from './editor/EditorContext.jsx';
-import { RenameControl } from './IntentDetail.jsx';
+import { DetailShell, RenameControl } from './IntentDetail.jsx';
+import { CostLabel } from './CostTab.jsx';
 import { memoByValue } from './memoByValue.js';
 import Waterfall from './Waterfall.jsx';
 import Replay from './Replay.jsx';
 import AgentTree from './AgentTree.jsx';
+import { lazyView } from './LazyView.jsx';
+const TokenView = lazyView(() => import('./TokenView.jsx')); // US-0082 FR1.1, as the intents detail loads it
+const TokenDetail = lazyView(() => import('./TokenDetail.jsx')); // US-0082 FR1.1
 import { useAgentAvailability } from './useAgentAvailability.js';
 import { promoteText } from '../shared/promoteRequest.js';
 
@@ -156,17 +161,26 @@ function PromoteMenu({ projectId, session: s, frameworks, className, testId }) {
   );
 }
 
-/** US-1506 FR3.2: "Promoted to <name>", opening the intent (AI-DLC) or the feature's spec in the editor (Spec Kit). */
-function PromotedLink({ to, onOpenIntent }) {
-  const { t } = useTranslation();
+/**
+ * US-1506 FR3.2, US-0099 FR2.2: a pill that opens an intent (AI-DLC) or a feature's spec in the editor (Spec Kit); for
+ * "Promoted to <name>" and for a framework turn's link. Without a name it only names the framework.
+ */
+function FrameworkLink({ framework, name, label, testId, onOpenIntent }) {
   const editor = useEditor();
   // ponytail: a Spec Kit feature opens its spec.md in the editor, which works in every framework; the feature view if asked.
-  const open = to.framework === 'speckit' ? () => editor?.open(`specs/${to.name}/spec.md`) : onOpenIntent && (() => onOpenIntent(to.name));
+  const open = !name ? null : framework === 'speckit' ? () => editor?.open(`specs/${name}/spec.md`) : onOpenIntent && (() => onOpenIntent(name));
   return (
-    <Pill tone="quiet" onClick={open || undefined} disabled={!open} data-testid="free-promoted-link">
-      {t('freeFlight.promote.promotedTo', { name: to.name })}
+    <Pill tone="quiet" onClick={open || undefined} disabled={!open} data-testid={testId}>
+      {label}
     </Pill>
   );
+}
+
+/** US-1506 FR3.2: "Promoted to <name>". */
+function PromotedLink({ to, onOpenIntent }) {
+  const { t } = useTranslation();
+  const label = t('freeFlight.promote.promotedTo', { name: to.name });
+  return <FrameworkLink framework={to.framework} name={to.name} label={label} testId="free-promoted-link" onOpenIntent={onOpenIntent} />;
 }
 
 /** US-1506 FR4.1, FR4.3–FR4.5: the free share of agent time and cost per ISO week, newest first; informs, never warns. */
@@ -202,55 +216,66 @@ function FreeShare({ share }) {
   );
 }
 
-/** US-1509 FR1.2, FR5.1, FR5.2: one session as an intents row: status strip, name, badge, cost, meta left and turns right. */
-const FreeRow = memoByValue(function FreeRow({ s, n, live, selected, onSelect, projectId, frameworks }) {
+/**
+ * US-0099 FR2.1: one session as the intent list's own row (IntentRow), with its title, tool, branch, files, commits and
+ * cost; memoised by value like the intents list's rows (US-0428), so a reload re-renders only the rows that changed.
+ */
+const SessionRow = memoByValue(function SessionRow({ s, n, live, selected, onSelect, projectId, frameworks }) {
   const { t } = useTranslation();
   const turns = s.turns.length;
   const when = dateTimeOf(s.startMs);
   const costTip = s.cost === null ? t('freeFlight.costNone') : t('cost.label');
+  const meta = [
+    timeOf(s.startMs),
+    harnessLabel(s.harness),
+    s.branch,
+    t('freeFlight.rowFiles', { n: (s.changedFiles ?? []).length }),
+    t('freeFlight.rowCommits', { n: (s.commits ?? []).length })
+  ];
   return (
-    <li className="lcars-e-rise" style={stagger(n)} data-testid="free-flight-session">
-      <Tooltip text={when} focusText={[when, costTip, t('freeFlight.turnCount', { n: turns })].join('\n')}>
-        <button
-          role="option"
-          aria-selected={selected}
-          className={`intent-row status-${live ? 'live' : 'done'} ${selected ? 'is-selected' : ''}`}
-          onClick={() => onSelect(s.key)}
-          data-testid="free-flight-open"
-        >
-          <span className="intent-row-top">
-            <span className="intent-slug">{rowTitle(s)}</span>
-            {s.rebuilt && (
-              <span className="intent-badge" data-testid="free-flight-rebuilt-badge">
-                {t('freeFlight.rebuilt')}
-              </span>
-            )}
-            {s.sub && (
-              <span className="intent-badge" data-testid="free-flight-kind">
-                {t(`freeFlight.kind.${s.sub}`)}
-              </span>
-            )}
-            {s.promotedTo && (
-              <span className="intent-badge" data-testid="free-flight-promoted-badge">
-                {t('freeFlight.promote.promotedTo', { name: s.promotedTo.name })}
-              </span>
-            )}
-            <Tooltip text={costTip}>
-              <span className="intent-cost">{formatUsd(s.cost)}</span>
-            </Tooltip>
-          </span>
-          <span className="intent-row-meta">
-            <span>{[timeOf(s.startMs), harnessLabel(s.harness), s.branch].filter(Boolean).join(' · ')}</span>
-            <span className="intent-steps">
-              <Dots states={progressStates(turns, turns, live)} small />
-              <span>{t('freeFlight.turnCount', { n: turns })}</span>
+    <IntentRow
+      id={s.key}
+      n={n}
+      title={rowTitle(s)}
+      status={live ? 'live' : 'done'}
+      isSelected={selected}
+      onSelect={onSelect}
+      tip={when}
+      focusTip={[when, costTip, t('freeFlight.turnCount', { n: turns })].join('\n')}
+      badges={
+        <>
+          {s.rebuilt && (
+            <span className="intent-badge" data-testid="free-flight-rebuilt-badge">
+              {t('freeFlight.rebuilt')}
             </span>
-          </span>
-        </button>
-      </Tooltip>
-      {/* US-1506 FR1.1: below the row, where the intents list keeps Resume (.intent-rows .resume) */}
-      <PromoteMenu projectId={projectId} session={s} frameworks={frameworks} className="resume" testId="free-row-promote" />
-    </li>
+          )}
+          {s.sub && (
+            <span className="intent-badge" data-testid="free-flight-kind">
+              {t(`freeFlight.kind.${s.sub}`)}
+            </span>
+          )}
+          {s.promotedTo && (
+            <span className="intent-badge" data-testid="free-flight-promoted-badge">
+              {t('freeFlight.promote.promotedTo', { name: s.promotedTo.name })}
+            </span>
+          )}
+        </>
+      }
+      cost={
+        <Tooltip text={costTip}>
+          <span className="intent-cost">{formatUsd(s.cost)}</span>
+        </Tooltip>
+      }
+      meta={meta.filter(Boolean).join(' · ')}
+      steps={
+        <>
+          <Dots states={progressStates(turns, turns, live)} small />
+          <span>{t('freeFlight.turnCount', { n: turns })}</span>
+        </>
+      }
+      // US-1506 FR1.1: below the row, where the intents list keeps Resume (.intent-rows .resume)
+      below={<PromoteMenu projectId={projectId} session={s} frameworks={frameworks} className="resume" testId="free-row-promote" />}
+    />
   );
 });
 
@@ -281,12 +306,13 @@ function detailTitleOf(s) {
 }
 
 /**
- * US-1505 FR4, FR4.4, FR4.5: the Timeline tab: the waterfall, then the subagent graph, then Replay, from the session's
- * journal (freeflight:timeline). It reads again whenever the list loads (`loaded`, the list's answer), so it follows
+ * US-1505 FR4, FR4.4, FR4.5: the session's journal (freeflight:timeline) as one `part`; US-0099 FR2.2: each its own
+ * tab, as in the intents detail: `waterfall`, `replay`, or `timeline` (the subagent graph). It reads again whenever the
+ * list loads (`loaded`, the list's answer), so it follows
  * the session's activity at the list's pace (at most once a second). An empty journal and a failed read say so apart.
  * ponytail: any session's activity reloads the list and so this timeline; a per-session trigger if that reads too often.
  */
-function FreeTimeline({ projectId, session: s, live, loaded }) {
+function FreeTimeline({ projectId, session: s, live, loaded, part }) {
   const { t } = useTranslation();
   const [res, setRes] = useState(null);
   useEffect(() => {
@@ -319,159 +345,270 @@ function FreeTimeline({ projectId, session: s, live, loaded }) {
           {t('freeFlight.timeline.rebuiltNote')}
         </p>
       )}
-      <Waterfall spans={res.spans} cost={null} finished={!live} />
-      <AgentTree spans={res.spans} />
-      <Replay spans={res.spans} commits={res.commits} live={live} />
+      {part === 'waterfall' && <Waterfall spans={res.spans} cost={null} finished={!live} />}
+      {part === 'timeline' && <AgentTree spans={res.spans} />}
+      {part === 'replay' && <Replay spans={res.spans} commits={res.commits} live={live} />}
     </div>
   );
 }
 
-/** US-1509 FR1.3, FR6: the chosen session in the intents detail frame, with tiles for its turns, files and commits. */
-function FreePanel({ projectId, session: s, live, loaded, onRenamed, frameworks, onOpenIntent }) {
+/** US-0099 FR2.2: a free session's tabs, in the intents detail's order and tones; the last four only Free flight has. */
+const FREE_TABS = [
+  { id: 'waterfall', tone: 'steel', key: 'intents.tabs.waterfall' },
+  { id: 'replay', tone: 'dark', key: 'intents.tabs.replay' },
+  { id: 'cost', key: 'intents.tabs.cost' },
+  { id: 'timeline', tone: 'dark', key: 'freeFlight.tabs.timeline' },
+  { id: 'turns', key: 'freeFlight.tabs.turns' },
+  { id: 'files', tone: 'steel', key: 'freeFlight.tabs.files' },
+  { id: 'commits', tone: 'dark', key: 'freeFlight.tabs.commits' }
+];
+
+/** US-0099 FR2.3: the session's token log, the bucket its readings are kept in (as main names it for the turn costs). */
+const bucketOf = (s) => `${s.sub ?? 'free'}-${s.key}`;
+
+/**
+ * US-0099 FR2.3: the session's tokens and cost in the shape `project:cost` gives an intent (`perIntent[bucket]`), so the
+ * token arm and the token detail read a session as they read an intent; null without a cost reading.
+ */
+function sessionCostOf(s) {
+  if (s.cost == null) return null;
+  const tokens = s.tokens ?? null;
+  const totalTokens = tokens ? tokens.input + tokens.output + tokens.cacheWrite + tokens.cacheRead : null;
+  const entry = { complete: true, total: { usd: s.cost, tokens, totalTokens }, byStage: [], byAgent: [], byModel: [] };
+  return { available: true, perIntent: { [bucketOf(s)]: entry } };
+}
+
+/** US-0099 FR2.2: the Cost tab of a session: its total and its tokens, laid out as the intents Cost tab's total. */
+function FreeCost({ session: s }) {
+  const { t } = useTranslation();
+  if (s.cost == null)
+    return (
+      <p className="muted" data-testid="free-cost-none">
+        {t('freeFlight.costNone')}
+      </p>
+    );
+  return (
+    <div className="cost-tab" data-testid="cost-tab">
+      <div className="cost-total">
+        <CostLabel />
+        <span className="cost-total-usd" data-testid="cost-tab-total">
+          {formatUsd(s.cost)}
+        </span>
+        {s.tokens && <span className="muted">{tokenBreakdown(s.tokens)}</span>}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * US-1509 FR1.3, FR6; US-0099 FR2.2, FR2.3: the chosen session on the intents detail's own shell (DetailShell): its
+ * header, the token arm and the tab bar, with the tabs Waterfall, Replay, Cost, Timeline, Turns, Files and Commits.
+ * No pipeline, units or velocity tab and no resume, park or archive action: a session has none of them.
+ */
+function FreeDetail({ projectId, session: s, live, loaded, onRenamed, frameworks, onOpenIntent }) {
   const { t } = useTranslation();
   const editor = useEditor();
   const entering = useEntrance(`freeflight:${s.key}`);
   const [tab, setTab] = useState('turns');
+  const [showTokens, setShowTokens] = useState(false);
+  const tokensRef = useRef(null);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (!showTokens && wasOpen.current) tokensRef.current?.focus(); // US-0208 FR1: focus goes back to the Activity button
+    wasOpen.current = showTokens;
+  }, [showTokens]);
   // FR6.6: a rebuilt session has no files, branch or commits on record, so it says so instead of showing empty tiles.
-  // US-1505 FR4.4: both kinds get the Timeline tab.
-  const tabs = s.rebuilt ? ['turns', 'timeline'] : ['turns', 'files', 'commits', 'timeline'];
-  const shown = tabs.includes(tab) ? tab : 'turns';
+  const tabs = FREE_TABS.filter((x) => !(s.rebuilt && (x.id === 'files' || x.id === 'commits'))).map((x) => ({ ...x, label: t(x.key) }));
+  const shown = tabs.some((x) => x.id === tab) ? tab : 'turns';
   const save = (name) => window.bridge.freeFlight.rename(projectId, s.key, name).then(() => (onRenamed(), { ok: true }));
   const head = detailTitleOf(s);
   const anyPrompt = (s.turnList ?? []).some((x) => shortPrompt(x.prompt ?? ''));
-  return (
-    <article className={`intent-detail${entering ? ' is-entering' : ''}`} data-testid="free-flight-detail">
-      <DiagonalFrame
-        className="intent-df lcars-df--plain-title"
-        title={head.title}
-        sub={head.sub ?? harnessLabel(s.harness)}
-        tag={s.sessionId.slice(0, 8)}
-        corner={{ label: t('freeFlight.readout.turns'), value: String(s.turns.length) }}
-        footer={<span>{t('freeFlight.turnCount', { n: s.turns.length })}</span>}
-        readouts={readoutsOf(t, s)}
-      >
-        {/* The intents detail's head: the chips row, the actions row beneath it (US-1509 FR6.1). */}
-        <header className="intent-head">
-          <div className="intent-head-main">
-            <div className="lcars-chips">
-              <span className="lcars-chip">{harnessLabel(s.harness)}</span>
-              {s.branch && <span className="lcars-chip">{s.branch}</span>}
-              {s.rebuilt && (
-                <Tooltip text={t('freeFlight.rebuiltTitle')} focusable>
-                  <span className="lcars-chip" data-testid="free-flight-rebuilt-badge">
-                    {t('freeFlight.rebuilt')}
-                  </span>
-                </Tooltip>
-              )}
-              {s.promotedTo && <PromotedLink to={s.promotedTo} onOpenIntent={onOpenIntent} />}
-            </div>
-            <div className="intent-head-actions">
-              <PromoteMenu projectId={projectId} session={s} frameworks={frameworks} className="intent-park" testId="free-detail-promote" />
-              <RenameControl
-                key={`rename:${s.key}`}
-                projectId={projectId}
-                intent={{ dirName: s.key, slug: s.title ?? '' }}
-                onSave={save}
-                hint={t('freeFlight.renameHint')}
-                maxLength={200}
-              />
-            </div>
+  const links = s.frameworkLinks ?? [];
+  const linkOf = (i) => links.find((l) => l.turns.includes(s.turns[i]?.turn ?? i + 1));
+  const cost = sessionCostOf(s);
+  const openTokens = () => setShowTokens(true);
+
+  if (showTokens)
+    return (
+      <article className="intent-detail" data-testid="free-flight-detail">
+        <TokenDetail
+          projectId={projectId}
+          dirName={bucketOf(s)}
+          intent={{ slug: head.title }}
+          cost={cost}
+          live={live}
+          refreshKey={loaded}
+          onBack={() => setShowTokens(false)}
+        />
+      </article>
+    );
+
+  // The token arm as the intents detail has it: the live meters while the session works, else the way into Activity.
+  const arm = live ? (
+    <TokenView cost={cost} dirName={bucketOf(s)} live onOpen={openTokens} />
+  ) : (
+    cost && (
+      <Block as="button" tone="dark" size="sm" onClick={openTokens} data-testid="token-view-open">
+        {t('tokenDetail.openShort')}
+      </Block>
+    )
+  );
+
+  const body = (
+    <>
+      {(shown === 'waterfall' || shown === 'replay' || shown === 'timeline') && (
+        <FreeTimeline key={shown} projectId={projectId} session={s} live={live} loaded={loaded} part={shown} />
+      )}
+      {shown === 'cost' && <FreeCost session={s} />}
+      {shown === 'turns' && (
+        <ReadoutTable
+          caption={t('freeFlight.tabs.turns')}
+          // FR6.4: a hook-recorded session has no prompt text, so its Prompt column is left out rather than all "–".
+          columns={[
+            { label: t('freeFlight.col.time') },
+            anyPrompt && { label: t('freeFlight.col.prompt') },
+            links.length > 0 && { label: t('freeFlight.col.framework') },
+            { label: t('freeFlight.col.cost'), align: 'right', value: true }
+          ].filter(Boolean)}
+          rows={(s.turnList ?? []).map((x, i) => {
+            const link = linkOf(i);
+            return {
+              id: i,
+              attrs: { 'data-testid': 'free-flight-turn' },
+              cells: [
+                timeOf(x.at),
+                ...(anyPrompt ? [shortPrompt(x.prompt ?? '') ?? '–'] : []),
+                // US-0099 FR2.2 (US-0098 FR1.2): a framework turn links its intent or feature
+                ...(links.length > 0
+                  ? [
+                      link ? (
+                        <FrameworkLink
+                          key="f"
+                          framework={link.kind}
+                          name={link.ref}
+                          label={t(`freeFlight.frameworkLink.${link.kind}`, { name: link.ref ?? '–' })}
+                          testId="free-flight-framework-link"
+                          onOpenIntent={onOpenIntent}
+                        />
+                      ) : (
+                        '–'
+                      )
+                    ]
+                  : []),
+                formatUsd(x.costUsd)
+              ]
+            };
+          })}
+        />
+      )}
+      {shown === 'files' &&
+        (s.changedFiles?.length ? (
+          <div className="lcars-chips">
+            {s.changedFiles.map((p) => (
+              <Pill key={p} tone="quiet" onClick={() => editor?.open(p)} data-testid="free-flight-file">
+                {dropEmoji(p)}
+              </Pill>
+            ))}
           </div>
-        </header>
-        <div className="intent-progress" data-testid="free-flight-readouts">
-          {readoutRowOf(t, s).map(([k, v]) => (
-            <span key={k} className="intent-progress-step">
-              {k} {v}
-            </span>
-          ))}
-          {live && <span className="intent-progress-now">{t('freeFlight.status.live')}</span>}
-        </div>
-        {s.error && (
-          <p className="banner banner-warn" role="alert" data-testid="free-flight-rebuild-error">
-            {t('freeFlight.rebuildError', { reason: s.error })}
-          </p>
-        )}
-        {s.rebuilt && (
-          <p className="muted" data-testid="free-flight-not-recorded">
-            {t('freeFlight.notRecorded')}
-          </p>
-        )}
-        <div className="detail-tabs" role="tablist" aria-label={t('freeFlight.title')}>
-          {tabs.map((id, i) => (
-            <Block
-              key={id}
-              as="button"
-              role="tab"
-              aria-selected={shown === id}
-              selected={shown === id}
-              strip={shown === id ? 'live' : undefined}
-              tone={i % 2 ? 'dark' : undefined}
-              index={i}
-              className="lcars-tile"
-              onClick={() => setTab(id)}
-              data-testid={`free-flight-tab-${id}`}
-            >
-              {t(`freeFlight.tabs.${id}`)}
-            </Block>
-          ))}
-        </div>
-        <TabIn tab={shown} className="detail-body" role="tabpanel">
-          {shown === 'turns' && (
-            <ReadoutTable
-              caption={t('freeFlight.tabs.turns')}
-              // FR6.4: a hook-recorded session has no prompt text, so its Prompt column is left out rather than all "–".
-              columns={[
-                { label: t('freeFlight.col.time') },
-                anyPrompt && { label: t('freeFlight.col.prompt') },
-                { label: t('freeFlight.col.cost'), align: 'right', value: true }
-              ].filter(Boolean)}
-              rows={(s.turnList ?? []).map((x, i) => ({
-                id: i,
-                attrs: { 'data-testid': 'free-flight-turn' },
-                cells: [timeOf(x.at), ...(anyPrompt ? [shortPrompt(x.prompt ?? '') ?? '–'] : []), formatUsd(x.costUsd)]
-              }))}
-            />
+        ) : (
+          <p className="muted">{t('freeFlight.noFiles')}</p>
+        ))}
+      {shown === 'commits' &&
+        (s.commits.length ? (
+          <ReadoutTable
+            caption={t('freeFlight.tabs.commits')}
+            columns={[{ label: t('freeFlight.col.commit') }, { label: t('freeFlight.col.subject') }, { label: t('freeFlight.col.pull'), align: 'right' }]}
+            rows={s.commits.map((c) => ({
+              id: c.hash,
+              attrs: { 'data-testid': 'free-flight-commit' },
+              cells: [
+                <code key="h">{c.hash.slice(0, 7)}</code>,
+                dropEmoji(c.subject),
+                c.pull ? (
+                  <a key="p" className="lcars-pill lcars-pill--quiet" href={c.pull.url} target="_blank" rel="noreferrer">
+                    #{c.pull.number}
+                  </a>
+                ) : (
+                  '–'
+                )
+              ]
+            }))}
+          />
+        ) : (
+          <p className="muted">{t('freeFlight.noCommits')}</p>
+        ))}
+    </>
+  );
+
+  return (
+    <DetailShell
+      testId="free-flight-detail"
+      entering={entering}
+      frame={{
+        className: 'intent-df lcars-df--plain-title',
+        title: head.title,
+        sub: head.sub ?? harnessLabel(s.harness),
+        tag: s.sessionId.slice(0, 8),
+        corner: { label: t('freeFlight.readout.turns'), value: String(s.turns.length) },
+        footer: <span>{t('freeFlight.turnCount', { n: s.turns.length })}</span>,
+        readouts: readoutsOf(t, s)
+      }}
+      arm={arm}
+      chips={
+        <>
+          <span className="lcars-chip">{harnessLabel(s.harness)}</span>
+          {s.branch && <span className="lcars-chip">{s.branch}</span>}
+          {s.rebuilt && (
+            <Tooltip text={t('freeFlight.rebuiltTitle')} focusable>
+              <span className="lcars-chip" data-testid="free-flight-rebuilt-badge">
+                {t('freeFlight.rebuilt')}
+              </span>
+            </Tooltip>
           )}
-          {shown === 'files' &&
-            (s.changedFiles?.length ? (
-              <div className="lcars-chips">
-                {s.changedFiles.map((p) => (
-                  <Pill key={p} tone="quiet" onClick={() => editor?.open(p)} data-testid="free-flight-file">
-                    {dropEmoji(p)}
-                  </Pill>
-                ))}
-              </div>
-            ) : (
-              <p className="muted">{t('freeFlight.noFiles')}</p>
-            ))}
-          {shown === 'commits' &&
-            (s.commits.length ? (
-              <ReadoutTable
-                caption={t('freeFlight.tabs.commits')}
-                columns={[{ label: t('freeFlight.col.commit') }, { label: t('freeFlight.col.subject') }, { label: t('freeFlight.col.pull'), align: 'right' }]}
-                rows={s.commits.map((c) => ({
-                  id: c.hash,
-                  attrs: { 'data-testid': 'free-flight-commit' },
-                  cells: [
-                    <code key="h">{c.hash.slice(0, 7)}</code>,
-                    dropEmoji(c.subject),
-                    c.pull ? (
-                      <a key="p" className="lcars-pill lcars-pill--quiet" href={c.pull.url} target="_blank" rel="noreferrer">
-                        #{c.pull.number}
-                      </a>
-                    ) : (
-                      '–'
-                    )
-                  ]
-                }))}
-              />
-            ) : (
-              <p className="muted">{t('freeFlight.noCommits')}</p>
-            ))}
-          {shown === 'timeline' && <FreeTimeline projectId={projectId} session={s} live={live} loaded={loaded} />}
-        </TabIn>
-      </DiagonalFrame>
-    </article>
+          {s.promotedTo && <PromotedLink to={s.promotedTo} onOpenIntent={onOpenIntent} />}
+        </>
+      }
+      actions={
+        <div className="intent-head-actions">
+          <PromoteMenu projectId={projectId} session={s} frameworks={frameworks} className="intent-park" testId="free-detail-promote" />
+          <RenameControl
+            key={`rename:${s.key}`}
+            projectId={projectId}
+            intent={{ dirName: s.key, slug: s.title ?? '' }}
+            onSave={save}
+            hint={t('freeFlight.renameHint')}
+            maxLength={200}
+          />
+        </div>
+      }
+      tokensRef={tokensRef}
+      onTokens={openTokens}
+      tabs={tabs}
+      tab={shown}
+      onTab={setTab}
+      tabsLabel={t('freeFlight.title')}
+      tabTestId="free-flight-tab"
+      body={body}
+    >
+      <div className="intent-progress" data-testid="free-flight-readouts">
+        {readoutRowOf(t, s).map(([k, v]) => (
+          <span key={k} className="intent-progress-step">
+            {k} {v}
+          </span>
+        ))}
+        {live && <span className="intent-progress-now">{t('freeFlight.status.live')}</span>}
+      </div>
+      {s.error && (
+        <p className="banner banner-warn" role="alert" data-testid="free-flight-rebuild-error">
+          {t('freeFlight.rebuildError', { reason: s.error })}
+        </p>
+      )}
+      {s.rebuilt && (
+        <p className="muted" data-testid="free-flight-not-recorded">
+          {t('freeFlight.notRecorded')}
+        </p>
+      )}
+    </DetailShell>
   );
 }
 
@@ -650,7 +787,7 @@ export default function FreeFlightView({ projectId, hidden = false, onMeta, onOp
               )}
               <ul className="intent-rows" role="listbox" aria-label={t('freeFlight.title')} tabIndex={-1}>
                 {visible.map((s, n) => (
-                  <FreeRow
+                  <SessionRow
                     key={s.key}
                     s={s}
                     n={n}
@@ -677,7 +814,7 @@ export default function FreeFlightView({ projectId, hidden = false, onMeta, onOp
         </aside>
         <section className="content">
           {chosen ? (
-            <FreePanel
+            <FreeDetail
               key={chosen.key}
               projectId={projectId}
               session={chosen}

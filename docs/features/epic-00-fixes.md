@@ -8,7 +8,7 @@
 
 **Stories:** US-0001, US-0002, US-0003, US-0004, US-0005, US-0006, US-0007, US-0008, US-0009, US-0010, US-0011, US-0012, US-0013, US-0014, US-0015, US-0016, US-0017, US-0018, US-0019, US-0020, US-0021, US-0022, US-0023, US-0024, US-0025, US-0026, US-0027, US-0028, US-0029, US-0030, US-0031, US-0032, US-0033, US-0034, US-0035, US-0036, US-0037, US-0038, US-0039, US-0040, US-0041, US-0042, US-0043, US-0044, US-0045, US-0046, US-0047, US-0048, US-0049, US-0050, US-0051, US-0052, US-0053, US-0054, US-0055, US-0056, US-0057, US-0058, US-0059, US-0060, US-0061, US-0062, US-0063, US-0064, US-0065, US-0066, US-0067, US-0068, US-0069, US-0070, US-0071, US-0072, US-0073, US-0074, US-0075, US-0076, US-0077, US-0079, US-0084, US-0085, US-0086, US-0087, US-0088, US-0089, US-0090, US-0091, US-0096, US-0097
 
-**Status (2026-12-19):** ✅ US-0001–US-0020 released (v0.2.3–v0.2.6). ✅ US-0021–US-0023 released in v0.2.7. ✅ US-0024 released in v0.2.8. ✅ US-0025 released in v0.2.9. ✅ US-0026 released in v0.2.9. ✅ US-0027 released in v0.2.9. ✅ US-0028 released in v0.2.10. ✅ US-0029 released in v0.2.10. ✅ US-0030 released in v0.2.10. ✅ US-0031 released in v0.2.10. ✅ US-0032 released in v0.2.11. ✅ US-0033 released in v0.2.11. ✅ US-0034 released in v0.2.12. ✅ US-0035 and US-0036 released in v0.2.13. ✅ US-0037, US-0038, US-0039, US-0040, US-0041 and US-0042 released in v0.2.14. ✅ US-0043 released in v0.2.15. ✅ US-0044 released in v0.2.15. ✅ US-0045 released in v0.2.15. ✅ US-0046 released in v0.2.15. ✅ US-0047 released in v0.3.0. ✅ US-0048 released in v0.3.0. ✅ US-0049 released in v0.3.0. ✅ US-0050, US-0051, US-0052, US-0053 and US-0054 released in v0.3.1. ✅ US-0055 released in v0.3.2. ✅ US-0056 released in v0.3.2. ✅ US-0057 released in v0.3.38. ✅ US-0058 released in v0.3.32. ✅ US-0059 released in v0.3.40. ✅ US-0060 released in v0.3.40. ✅ US-0061 released in v0.3.33 (first tagged v0.3.4). ✅ US-0062 released in v0.3.38. ✅ US-0063 released in v0.3.34. ✅ US-0064 released in v0.3.35. ✅ US-0065 released in v0.3.35. ✅ US-0066 released in v0.3.35. ✅ US-0067 released in v0.3.36. ✅ US-0068 released in v0.3.36. ✅ US-0069 released in v0.3.36. ✅ US-0070 released in v0.3.36. ✅ US-0071 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0072 released in v0.3.38. ✅ US-0073 released in v0.3.40. 📋 US-0074 planned. ✅ US-0075 and US-0076 released in v0.4.0. ✅ US-0077 and US-0079 released in v0.4.1. ✅ US-0080, US-0081, US-0082, US-0083, US-0084, US-0085 and US-0086 released in v0.4.2 · ✅ US-0087 and US-0090 released in v0.4.3 · ➡️ US-0088 moved to US-1509. ✅ US-0089 released in v0.4.6. ✅ US-0091 released in v0.4.4. ✅ US-0092 released in v0.4.6. ✅ US-0093 released in v0.4.6. ✅ US-0094 released in v0.4.6. ✅ US-0095 released in v0.4.7. ✅ US-0096 released in v0.4.8. ✅ US-0097 done. 📋 US-0098, US-0099 and US-0100 planned for v0.4.9. Each story names its release.
+**Status (2026-12-19):** ✅ US-0001–US-0020 released (v0.2.3–v0.2.6). ✅ US-0021–US-0023 released in v0.2.7. ✅ US-0024 released in v0.2.8. ✅ US-0025 released in v0.2.9. ✅ US-0026 released in v0.2.9. ✅ US-0027 released in v0.2.9. ✅ US-0028 released in v0.2.10. ✅ US-0029 released in v0.2.10. ✅ US-0030 released in v0.2.10. ✅ US-0031 released in v0.2.10. ✅ US-0032 released in v0.2.11. ✅ US-0033 released in v0.2.11. ✅ US-0034 released in v0.2.12. ✅ US-0035 and US-0036 released in v0.2.13. ✅ US-0037, US-0038, US-0039, US-0040, US-0041 and US-0042 released in v0.2.14. ✅ US-0043 released in v0.2.15. ✅ US-0044 released in v0.2.15. ✅ US-0045 released in v0.2.15. ✅ US-0046 released in v0.2.15. ✅ US-0047 released in v0.3.0. ✅ US-0048 released in v0.3.0. ✅ US-0049 released in v0.3.0. ✅ US-0050, US-0051, US-0052, US-0053 and US-0054 released in v0.3.1. ✅ US-0055 released in v0.3.2. ✅ US-0056 released in v0.3.2. ✅ US-0057 released in v0.3.38. ✅ US-0058 released in v0.3.32. ✅ US-0059 released in v0.3.40. ✅ US-0060 released in v0.3.40. ✅ US-0061 released in v0.3.33 (first tagged v0.3.4). ✅ US-0062 released in v0.3.38. ✅ US-0063 released in v0.3.34. ✅ US-0064 released in v0.3.35. ✅ US-0065 released in v0.3.35. ✅ US-0066 released in v0.3.35. ✅ US-0067 released in v0.3.36. ✅ US-0068 released in v0.3.36. ✅ US-0069 released in v0.3.36. ✅ US-0070 released in v0.3.36. ✅ US-0071 released in v0.3.38 (tagged v0.3.37, not published). ✅ US-0072 released in v0.3.38. ✅ US-0073 released in v0.3.40. 📋 US-0074 planned. ✅ US-0075 and US-0076 released in v0.4.0. ✅ US-0077 and US-0079 released in v0.4.1. ✅ US-0080, US-0081, US-0082, US-0083, US-0084, US-0085 and US-0086 released in v0.4.2 · ✅ US-0087 and US-0090 released in v0.4.3 · ➡️ US-0088 moved to US-1509. ✅ US-0089 released in v0.4.6. ✅ US-0091 released in v0.4.4. ✅ US-0092 released in v0.4.6. ✅ US-0093 released in v0.4.6. ✅ US-0094 released in v0.4.6. ✅ US-0095 released in v0.4.7. ✅ US-0096 released in v0.4.8. ✅ US-0097 done. ✅ US-0098, US-0099 and US-0100 done for v0.4.9. Each story names its release.
 
 ---
 
@@ -1449,48 +1449,48 @@
 - **Notes:** Made as a plain pull request, outside an AI-DLC workflow. Touches `src/shared/costRules.js` and `tests/main/costRules.test.js`.
 - **Dependencies:** US-0212, US-0032
 
-**US-0098: Free flight shows every session that did project work outside an intent or a spec** 📋 Planned for v0.4.9
+**US-0098: Free flight shows every session that did project work outside an intent or a spec** ✅ Done for v0.4.9
 - As a **developer who asks agents for work outside AI-DLC and Spec Kit**, in order to **see all of that work in Free flight**, I would like **every session part that changed project files or made commits, and that is not inside an intent or a Spec Kit feature, to show as free flight, while small questions do not**.
 - **Epic:** EPIC-00
 - **Priority:** High
 - **Complexity:** Medium
 - **Background:** Reported 2026-12-19, after v0.4.8. Free flight shows 5 sessions in this project and 5 in visinv, while 45 here and 8 in visinv did real work and are dropped (2026-12-19 analysis by the app's own rule). Causes: one turn of another kind drops the whole session (`allTurnsFree`, `src/main/freeSessions.js`); a turn counts as AI-DLC when the clone's shared audit shard grows during it, so an AI-DLC session in another tab turns free work into AI-DLC (`src/shared/turnKind.js`); a `/aidlc` or `/speckit-` command gives its kind to every turn of the session, also the ones before it and the free ones after it without `/clear`; sessions rebuilt from transcripts carry no file paths or git heads (`linesOfTranscript`, `src/main/journalBackfill.js`); opencode journals carry no file paths; and the commit count takes everything between the first and last HEAD, including other sessions' commits (one session shows 491).
 - **Acceptance Criteria:**
-  - [ ] **Given** a session whose turns are free except one marked AI-DLC or Spec Kit, **then** its free turns that changed files or made commits show as free flight, and the framework turns stay linked to their intent or feature.
-  - [ ] **Given** an AI-DLC session writing to the audit shard in another tab, **then** a free session's turns are not marked AI-DLC because of it.
-  - [ ] **Given** a session that runs `/aidlc` and later does free work without `/clear`, **then** the free work after the AI-DLC work ends shows as free flight.
-  - [ ] **Given** a session rebuilt from a transcript that used Edit or Write, **then** it carries the file paths and shows as free flight.
-  - [ ] **Given** an opencode session that changed files, **then** its file paths are recorded and it shows as free flight.
-  - [ ] **Given** a session part with only questions and reads (no changed file, no commit), **then** it does not show.
-  - [ ] A session's commits are only those its own turns made, not commits from other sessions or pulls.
-  - [ ] **Given** the real journals of this project and visinv, **then** the sessions named in the analysis (for example claude-34bca503, claude-4f2dd089, claude-3a5d9cb1) show; a failing test shows each cause before the fix.
+  - [x] **Given** a session whose turns are free except one marked AI-DLC or Spec Kit, **then** its free turns that changed files or made commits show as free flight, and the framework turns stay linked to their intent or feature.
+  - [x] **Given** an AI-DLC session writing to the audit shard in another tab, **then** a free session's turns are not marked AI-DLC because of it.
+  - [x] **Given** a session that runs `/aidlc` and later does free work without `/clear`, **then** the free work after the AI-DLC work ends shows as free flight.
+  - [x] **Given** a session rebuilt from a transcript that used Edit or Write, **then** it carries the file paths and shows as free flight.
+  - [x] **Given** an opencode session that changed files, **then** its file paths are recorded and it shows as free flight.
+  - [x] **Given** a session part with only questions and reads (no changed file, no commit), **then** it does not show.
+  - [x] A session's commits are only those its own turns made, not commits from other sessions or pulls.
+  - [x] **Given** the real journals of this project and visinv, **then** the sessions named in the analysis (for example claude-34bca503, claude-4f2dd089, claude-3a5d9cb1) show; a failing test shows each cause before the fix.
 - **Dependencies:** US-1502, US-1503, US-1504, US-0092, US-0093, US-0096
 
-**US-0099: Free flight's list and detail look and work like the AI-DLC intent view** 📋 Planned for v0.4.9
+**US-0099: Free flight's list and detail look and work like the AI-DLC intent view** ✅ Done for v0.4.9
 - As a **developer who follows both intents and free work**, in order to **read a free session the same way as an intent**, I would like **the Free flight list rows and the session detail built from the same parts as the intent list and intent detail**.
 - **Epic:** EPIC-00
 - **Priority:** High
 - **Complexity:** Medium
 - **Background:** Reported 2026-12-19. The list uses its own `FreeRow` (`src/renderer/FreeFlightView.jsx`), not the intent row; the US-1509 criterion "the same row shape … as the intents" is still open in practice. The detail has four tabs (turns, files, commits, timeline) and stacks Waterfall, AgentTree and Replay in one timeline panel, while `IntentDetail.jsx` gives Waterfall, Replay and Cost their own tabs and shows the token arm and token detail.
 - **Acceptance Criteria:**
-  - [ ] **Given** the Free flight list, **then** each row is the intent row component with the same shape, colours, spacing and chips, showing the session's title, kind of tool, branch, files, commits and cost.
-  - [ ] **Given** a free session opened, **then** its detail uses the intent detail's header, tab bar and arm, with Waterfall, Replay and Cost as their own tabs, plus the tabs only free flight has (turns, files, commits).
-  - [ ] **Given** a free session, **then** the token arm and token detail show its tokens like an intent's.
-  - [ ] Visual tests: a Playwright screenshot of the Free flight list and of a session detail is compared with the intent list and intent detail on the same fixture, and the screenshots are added as baselines that fail on a layout change.
-  - [ ] All text goes through `t()` in Swedish and English, in the LCARS look.
+  - [x] **Given** the Free flight list, **then** each row is the intent row component with the same shape, colours, spacing and chips, showing the session's title, kind of tool, branch, files, commits and cost.
+  - [x] **Given** a free session opened, **then** its detail uses the intent detail's header, tab bar and arm, with Waterfall, Replay and Cost as their own tabs, plus the tabs only free flight has (turns, files, commits).
+  - [x] **Given** a free session, **then** the token arm and token detail show its tokens like an intent's.
+  - [x] Visual tests: a Playwright screenshot of the Free flight list and of a session detail is compared with the intent list and intent detail on the same fixture, and the screenshots are added as baselines that fail on a layout change.
+  - [x] All text goes through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-1503, US-1509, US-0098
 
-**US-0100: Astrometrics fills its view, shows free sessions and readable labels** 📋 Planned for v0.4.9
+**US-0100: Astrometrics fills its view, shows free sessions and readable labels** ✅ Done for v0.4.9
 - As a **developer watching my agents in Astrometrics**, in order to **read what they touch**, I would like **the ring to fill the view without being cut off, free sessions to show under "All project activity", and labels to read as names, not raw ids**.
 - **Epic:** EPIC-00
 - **Priority:** High
 - **Complexity:** Medium
 - **Background:** Reported 2026-12-19 with a screenshot of the full-screen view: the ring is about 200 px wide in a much larger area, its bottom is cut off by the frame bar, and a large empty area is left below; the labels in the ring cannot be read. The Busiest tile shows `aidlc-developer-agent · a545 · Claude Code [CLD]` (an agent id fragment and the tool code, wrapped). The Tools tile lists the coding tools, and the READ / WRITE / DELETE legend shows empty boxes. Free sessions do not show in the ring.
 - **Acceptance Criteria:**
-  - [ ] **Given** Astrometrics in full screen and in the normal window, **then** the ring takes the free space of the view and is never cut off by the frame or the terminal.
-  - [ ] **Given** a ring with files, **then** its labels are readable at 100% zoom, without emojis or raw markdown.
-  - [ ] **Given** a subagent is busiest, **then** the Busiest tile shows the agent's name and its tool on one line, without an id fragment.
-  - [ ] **Given** the READ / WRITE / DELETE legend, **then** each box shows its colour as drawn in the chart.
-  - [ ] **Given** "All project activity" and a free session that touches files, **then** its files show in the ring like those of an intent.
-  - [ ] Visual tests: Playwright screenshots of Astrometrics in full screen and in the window, on a fixture with live agents, are added as baselines that fail when the ring is cut off or shrinks.
+  - [x] **Given** Astrometrics in full screen and in the normal window, **then** the ring takes the free space of the view and is never cut off by the frame or the terminal.
+  - [x] **Given** a ring with files, **then** its labels are readable at 100% zoom, without emojis or raw markdown.
+  - [x] **Given** a subagent is busiest, **then** the Busiest tile shows the agent's name and its tool on one line, without an id fragment.
+  - [x] **Given** the READ / WRITE / DELETE legend, **then** each box shows its colour as drawn in the chart.
+  - [x] **Given** "All project activity" and a free session that touches files, **then** its files show in the ring like those of an intent.
+  - [x] Visual tests: Playwright screenshots of Astrometrics in full screen and in the window, on a fixture with live agents, are added as baselines that fail when the ring is cut off or shrinks.
 - **Dependencies:** US-0091, US-0095, US-0098

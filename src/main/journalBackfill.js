@@ -5,10 +5,13 @@
 // replaced only after its whole source was read (FR5.1). Free flight (freeSessions.js) lists and classifies the result.
 // US-0092 AC2, AC3: a transcript whose session a hook journal already holds under the app's channel id (its
 // `harnessSessionId`) is not rebuilt, so a session from the app's terminal shows once.
+// US-0098 FR1.5, FR1.6: each rebuilt turn end carries `paths` and `writesProject`, as journal.js writes them live. A
+// transcript holds no git heads, so a rebuilt turn has none.
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { insideDir } from './contextSize.js';
-import { COMMAND, JOURNAL_DIR, SESSION_ID, assertPlainDir } from './journal.js';
+import { COMMAND, JOURNAL_DIR, SESSION_ID, assertPlainDir, shellWritesProject } from './journal.js';
+import { pulsePaths } from './pulse.js';
 import { readOpencodeSessionRows, readOpencodeSessions } from './opencodeDb.js';
 import { shortPrompt } from '../shared/agentText.js';
 
@@ -69,6 +72,17 @@ function lineBuilder(harness, sessionId) {
   const out = [];
   let turn = 0;
   let open = false;
+  let paths = new Set();
+  let writes = false;
+  /**
+   * US-0098 FR1.5, FR1.6, ADR-003: a tool call's facts for its turn, as journal.js keeps them for live lines: the
+   * project-relative paths it writes (pulsePaths, against `root`) and whether its shell command is on the write list.
+   */
+  const touch = (tool, input, root) => {
+    if (!isObject(input)) return;
+    for (const e of pulsePaths(tool, input, root ?? null, root ?? null) ?? []) if (e.kind === 'write' && e.path) paths.add(e.path);
+    if (shellWritesProject(input.command)) writes = true;
+  };
   const emit = (atMs, name, fields = {}) => {
     const line = { sessionId, harness, atMs, name };
     for (const [k, v] of Object.entries(fields)) if (v != null) line[k] = v;
@@ -80,13 +94,15 @@ function lineBuilder(harness, sessionId) {
   const prompt = (atMs, command, text) => {
     turn += 1;
     open = true;
+    paths = new Set();
+    writes = false;
     emit(atMs, 'prompt', { command, prompt: command ? null : shortPrompt(text) });
   };
   const end = (atMs) => {
-    if (open) emit(atMs, 'stop');
+    if (open) emit(atMs, 'stop', { paths: [...paths], writesProject: writes });
     open = false;
   };
-  return { out, emit, prompt, end };
+  return { out, emit, prompt, end, touch };
 }
 
 /** A line the person typed: not a subagent's, not expanded skill text, not a tool result or an interruption notice. */
@@ -109,7 +125,7 @@ function isPrompt(row) {
 export function linesOfTranscript(text, { sessionId }) {
   const rows = String(text).split('\n');
   rows.pop(); // '' after the last newline, or a cut-off last line
-  const { out, emit, prompt, end } = lineBuilder('claude', sessionId);
+  const { out, emit, prompt, end, touch } = lineBuilder('claude', sessionId);
   let lastAt = null;
   const agents = new Set();
   rows.forEach((raw, i) => {
@@ -131,6 +147,7 @@ export function linesOfTranscript(text, { sessionId }) {
       for (const c of content) {
         if (row.type === 'assistant' && c?.type === 'tool_use') {
           emit(atMs, 'toolStart', { tool: ident(c.name), toolId: ident(c.id) });
+          touch(c.name, c.input, typeof row.cwd === 'string' ? row.cwd : null); // US-0098 FR1.5: Claude Code's cwd is the project
           if (AGENT_TOOLS.has(c.name)) {
             agents.add(c.id);
             emit(atMs, 'agentStart', { agentId: ident(c.id), agentType: ident(c.input?.subagent_type) });
@@ -375,7 +392,7 @@ export function createBackfill({ root, projectsDir, watch, onUpdate = () => {}, 
  * `assistant` row gives `toolStart` and `toolEnd`, and each child session `agentStart` and `agentEnd`, in time order.
  * Only identifiers are copied. A row whose data is not JSON throws.
  */
-export function linesOfOpencodeSession({ rows, children = [] }, { sessionId }) {
+export function linesOfOpencodeSession({ rows, children = [] }, { sessionId, root = null }) {
   const events = [];
   for (const [i, row] of rows.entries()) {
     let data;
@@ -391,7 +408,7 @@ export function linesOfOpencodeSession({ rows, children = [] }, { sessionId }) {
     else if (row.type === 'assistant' && Array.isArray(data.content)) {
       const done = Number.isFinite(data.time.completed) ? data.time.completed : at;
       for (const c of data.content.filter((c) => c?.type === 'tool')) {
-        events.push({ atMs: at, name: 'toolStart', tool: ident(c.name), toolId: ident(c.id) });
+        events.push({ atMs: at, name: 'toolStart', tool: ident(c.name), toolId: ident(c.id), facts: [c.name, c.state?.input] });
         events.push({ atMs: done, name: 'toolEnd', toolId: ident(c.id) });
       }
     }
@@ -401,13 +418,16 @@ export function linesOfOpencodeSession({ rows, children = [] }, { sessionId }) {
     events.push({ atMs: c.time_updated, name: 'agentEnd', agentId: ident(c.id) });
   }
   events.sort((a, b) => a.atMs - b.atMs); // stable, so a row's own order holds within one instant
-  const { out, emit, prompt, end } = lineBuilder('opencode', sessionId);
-  for (const { atMs, name, command, text, ...fields } of events) {
+  const { out, emit, prompt, end, touch } = lineBuilder('opencode', sessionId);
+  for (const { atMs, name, command, text, facts, ...fields } of events) {
     if (name === 'prompt') {
       end(atMs);
       prompt(atMs, command, text);
     } else if (name === 'stop') end(atMs);
-    else emit(atMs, name, fields);
+    else {
+      emit(atMs, name, fields);
+      if (facts) touch(...facts, root); // US-0098 FR1.6: opencode's absolute paths, against the project root
+    }
   }
   return out;
 }
@@ -427,6 +447,7 @@ export function opencodeSource(root, { readSessions = readOpencodeSessions, read
         .map((s) => ({
           harness: 'opencode',
           sessionId: s.id,
+          root, // US-0098 FR1.6: linesOfOpencodeSession makes the tool paths relative to it
           size: s.messages,
           mtimeMs: s.time_updated,
           read: async () => ({ rows: await readRows([s.id]), children: sessions.filter((c) => c.parent_id === s.id) }),

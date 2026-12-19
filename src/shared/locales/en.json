@@ -552,11 +552,6 @@
     "window": "Last 15 minutes",
     "agents": "{n, plural, one {# agent} other {# agents}}",
     "tools": "Tools",
-    "kindShort": {
-      "read": "R",
-      "write": "W",
-      "delete": "D"
-    },
     "kind": {
       "read": "read",
       "write": "write",
@@ -2554,6 +2549,12 @@
     "sourceUnavailable": "{harness}: sessions run outside the app cannot be rebuilt. {reason, select, noReader {The app cannot read its local history.} other {{reason}}}",
     "loading": "Reading the sessions…",
     "turnCount": "{n, plural, one {# turn} other {# turns}}",
+    "rowFiles": "{n, plural, one {# file} other {# files}}",
+    "rowCommits": "{n, plural, one {# commit} other {# commits}}",
+    "frameworkLink": {
+      "aidlc": "AI-DLC: {name}",
+      "speckit": "Spec Kit: {name}"
+    },
     "notRecorded": "Rebuilt from the coding tool's history: its files, branch and commits were not recorded.",
     "searchLabel": "Search the sessions",
     "searchPlaceholder": "Search title, branch or file",
@@ -2563,7 +2564,7 @@
     "source": { "all": "All sources", "rebuilt": "Rebuilt", "recorded": "Recorded" },
     "readout": { "started": "Started", "duration": "Duration", "turns": "Turns", "cost": "Cost", "branch": "Branch", "none": "Not recorded" },
     "tabs": { "turns": "Turns", "files": "Files", "commits": "Commits", "timeline": "Timeline" },
-    "col": { "time": "Time", "prompt": "Prompt", "cost": "Cost", "commit": "Commit", "subject": "Subject", "pull": "Pull request" },
+    "col": { "time": "Time", "prompt": "Prompt", "cost": "Cost", "commit": "Commit", "subject": "Subject", "pull": "Pull request", "framework": "Framework" },
     "renameHint": "At most 200 characters. Empty shows the session's default name again.",
     "costNone": "No token readings for this session",
     "noFiles": "The session changed no file.",

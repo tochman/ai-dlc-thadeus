@@ -629,3 +629,58 @@ Text fallback: main reads the journal incrementally, classifies each turn, appli
 - `docs/features/epic-15-free-flight.md` (`:170-183`) is the only statement of US-1510's five acceptance criteria; no code, test or setting mentions an "incidental" or "meaningful" notion.
 - The renderer and its journal are the whole subject of this scan. The Activity, Cost and Velocity views were not re-read; that they read the journal and the token log rather than this list is stated from the IPC/preload surface and the module imports, not from those views' code.
 - No test, build, program or the app was run.
+
+## v0.4.9 focused scan addendum (US-0098, US-0099, US-0100; read at `7bc7bd5`)
+
+### Architecture Analysis
+
+#### Where a session's membership is decided today
+- `listFreeSessions` (`freeSessions.js:482`) classifies every summary with `classifyTurns`, keeps a session only when **all** turns are free (`allTurnsFree`, `:477`), then asks `qualifiesFreeSession` (`freeQualification.js:39`), which again refuses any framework turn and requires a changed project file or a commit.
+- Turn kinds (`turnKind.js`): `command` → `audit` → `shard` → `carry` → `session` → `free`.
+  - `byShard` (`:70`): the clone's shared audit shard grew during the turn. Any AI-DLC session in another tab grows it, so a free turn becomes `aidlc`.
+  - `bySession` (`:84`, seeded `:107`): an undecided turn takes the nearest earlier framework command, else the session's first one, so turns before `/aidlc` and free turns after the AI-DLC work become `aidlc`.
+- Data the rule needs but does not have: the summary keeps `changed` paths and `firstHead`/`lastHead` per session (`newSummary`, `:153`), not per turn; `RULE_FIELDS` (`:148`) drops `path` and `git` from kept turn lines.
+- Sources without paths: `linesOfTranscript` and `linesOfOpencodeSession` (`journalBackfill.js:109`, `:378`) emit only tool name and id, no `path`, no `git`; opencode hook tool starts resolve paths with `cwd = d.cwd ?? null` (`agentAdapters.js:356`), so an absolute `filePath` is "outside" and no `path` is journalled (`pulse.js relativePath`).
+- Commits: `cachedCommits(firstHead, lastHead)` (`:460`) takes every commit in the range, including pulls and other sessions' commits.
+
+#### Free flight list and detail vs the intent view
+- `FreeRow` (`FreeFlightView.jsx:206`) reproduces `IntentRow` (`IntentList.jsx:189`, not exported) by classes. `FreePanel` (`:330`) uses `DiagonalFrame` without `arm`, with tabs turns/files/commits/timeline; Timeline stacks `Waterfall`, `AgentTree`, `Replay`. `IntentDetail` (`:27` TABS) has nine tabs, a token `arm` (`TokenView` live, else a button to `TokenDetail`) and costs from `cost.perIntent[dirName]`. Free costs are token buckets `free-<key>` / `stories-<key>`.
+
+#### Astrometrics layout and labels
+- Ring size: `fitRing(w, h)` (`scene.js:436`) fills `min(w, h)` of the stage canvas; the stage height is set in `PulseView.jsx` `fit()` (`:219`) from `.terminal-footbar` top minus the stage top and frame padding, floored at `STAGE_MIN = 160`, with a `pulse-view--short` switch from the arm height. A small, cut-off ring points at this measurement (cause not reproduced in this scan).
+- Busiest: `readouts(...).busiest` with `name(a) · harness [TAG]` (`PulseView.jsx:450`); `a.name` is `agentName` = `<agentType> · <4-char id>` (`pulse.js:151`).
+- Legend: `.pulse-key` is a border-only box (`theme.css:2271`). Tools HUD lists all `HARNESSES` statically.
+- Free sessions: the ring holds live hook touches only (`pulse:list`); a focus option `free:<sessionId>` exists per agent group, but rebuilt sessions and journals never feed the pulse.
+
+#### Improvement Opportunities
+- Classify and qualify per turn (or per contiguous free run), with per-turn `changed` paths and turn-edge heads kept in the summary (index version 4).
+- Drop the shard rule's clone-wide signal, or bind it to the session; make `bySession` carry only forward and stop at a turn with no framework activity.
+- Give rebuilt and opencode lines `path` from the transcript's tool input (through `pulsePaths` with the project root).
+- Export `IntentRow` and the detail shell (frame, head, tabs, arm) and feed them free-session data, instead of look-alikes.
+
+### Interaction Diagrams
+
+#### Free flight membership today
+
+```mermaid
+sequenceDiagram
+  participant R as Renderer FreeFlightView
+  participant I as ipc freeflight:list
+  participant F as freeSessions.listFreeSessions
+  participant K as turnKind.classifyTurns
+  participant Q as freeQualification
+  participant G as git commitsBetween
+  R->>I: list(projectId)
+  I->>F: root, auditTurns, activeIntent
+  F->>F: readJournals (summaries, per session)
+  F->>K: summary lines
+  K-->>F: kinds per turn (shard, session rules can mark free turns aidlc)
+  F->>F: allTurnsFree? else drop whole session
+  F->>G: firstHead..lastHead
+  G-->>F: commits (whole range)
+  F->>Q: turns, changedFiles, commits
+  Q-->>F: keep or drop
+  F-->>R: sessions
+```
+
+Text fallback: the view asks `freeflight:list`; the reader summarises each journal, classifies turns, drops any session with a non-free turn, asks git for the whole head range, and keeps the session only if it changed a project file or has a commit.

@@ -68,7 +68,22 @@ describe('transcript folder and boundary (NFR1)', () => {
 });
 
 const read = (fixture) => fs.readFile(path.join(FIX, fixture), 'utf8');
-const ALLOWED = new Set(['sessionId', 'harness', 'atMs', 'name', 'tool', 'toolId', 'agentId', 'agentType', 'turn', 'command', 'rebuilt', 'prompt']);
+const ALLOWED = new Set([
+  'sessionId',
+  'harness',
+  'atMs',
+  'name',
+  'tool',
+  'toolId',
+  'agentId',
+  'agentType',
+  'turn',
+  'command',
+  'rebuilt',
+  'prompt',
+  'paths',
+  'writesProject'
+]);
 const count = (lines, name) => lines.filter((l) => l.name === name).length;
 
 describe('transcript to journal lines (FR1.1–FR1.3)', () => {
@@ -109,6 +124,32 @@ describe('transcript to journal lines (FR1.1–FR1.3)', () => {
     expect(prompts).toHaveLength(2); // the expanded skill text (isMeta) starts no turn
     expect(prompts[0].command).toBe('/speckit-plan');
     expect('command' in prompts[1]).toBe(false);
+  });
+
+  it('US-0098 FR1.5, NFR3: each turn end carries the project paths its Edit and Write calls touched and writesProject, as live lines do', () => {
+    const row = (o) => JSON.stringify({ timestamp: '2026-12-01T10:00:00.000Z', cwd: '/proj', ...o });
+    const use = (id, name, input) => ({ type: 'tool_use', id, name, input });
+    const text = [
+      row({ type: 'user', message: { content: 'Fix the form' } }),
+      row({
+        type: 'assistant',
+        message: {
+          content: [
+            use('t1', 'Edit', { file_path: '/proj/src/a.js', old_string: 'SECRET-IN' }),
+            use('t2', 'Write', { file_path: '/elsewhere/x.js', content: 'SECRET-IN' }),
+            use('t3', 'Bash', { command: 'npm install SECRET-CMD' })
+          ]
+        }
+      }),
+      row({ type: 'user', message: { content: 'Now just look' } }),
+      row({ type: 'assistant', message: { content: [use('t4', 'Read', { file_path: '/proj/src/b.js' }), use('t5', 'Bash', { command: 'git status' })] } })
+    ].join('\n');
+    const lines = linesOfTranscript(text + '\n', { sessionId: 's' });
+    expect(lines.filter((l) => l.name === 'stop').map((l) => [l.paths, l.writesProject])).toEqual([
+      [['src/a.js'], true],
+      [[], false]
+    ]);
+    expect(JSON.stringify(lines)).not.toContain('SECRET');
   });
 
   it('throws on a broken line, and holds back a cut-off last line', async () => {
@@ -383,6 +424,25 @@ describe('opencode and other harnesses (FR7.2, FR7.3)', () => {
     expect(lines.every((l) => l.harness === 'opencode' && l.rebuilt === true)).toBe(true);
     expect(JSON.stringify(lines.map((l) => ({ ...l, prompt: undefined })))).not.toContain('SECRET');
     expect(lines.filter((l) => l.prompt).every((l) => l.name === 'prompt' && [...l.prompt].length <= 81)).toBe(true);
+  });
+
+  it('US-0098 FR1.5, FR1.6, NFR3: an opencode turn end carries its edit and write paths relative to the project, and writesProject', async () => {
+    const rows = [
+      msg('user', { time: { created: 1000 }, text: 'Edit it' }),
+      msg('assistant', {
+        time: { created: 1100 },
+        content: [
+          { type: 'tool', id: 'c1', name: 'edit', state: { input: { filePath: `${root}/src/b.js`, oldString: 'SECRET-OC' } } },
+          { type: 'tool', id: 'c2', name: 'bash', state: { input: { command: 'git commit -m SECRET-OC' } } }
+        ]
+      }),
+      msg('idle', { time: { created: 2000 } })
+    ];
+    const src = opencodeSource(root, { readSessions: async () => SESSIONS.slice(0, 1), readRows: async () => rows });
+    const [entry] = await src.list();
+    const lines = entry.toLines(await entry.read(), entry);
+    expect(lines.at(-1)).toMatchObject({ name: 'stop', turn: 1, paths: ['src/b.js'], writesProject: true });
+    expect(JSON.stringify(lines)).not.toContain('SECRET');
   });
 
   it('rebuilds opencode sessions in a pass, never one the plugin journaled', async () => {

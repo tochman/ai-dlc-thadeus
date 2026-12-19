@@ -351,6 +351,33 @@ describe('activity (US-0214)', () => {
     expect(act('opencode', { type: 'session.created', data: { info: { id: 'm' } } })).toMatchObject({ ok: false }); // the main chat is kind session
     expect(act('opencode', { type: 'message.updated', data: {} })).toMatchObject({ ok: false, reason: 'unknown activity event' });
   });
+
+  it('US-0098 FR1.6: an opencode tool start with an absolute path gets it relative to the project root it is given', () => {
+    const body = Buffer.from(
+      JSON.stringify({
+        type: 'session.tool.input.started',
+        data: { sessionID: 'm', callID: 'c1', tool: 'edit', input: { filePath: '/Users/dev/proj/src/a.js' } }
+      })
+    );
+    expect(adapters.opencode.parse('activity', body, { root: '/Users/dev/proj' }).activity).toMatchObject({
+      paths: [{ path: 'src/a.js', kind: 'write' }],
+      path: 'src/a.js'
+    });
+    expect(adapters.opencode.parse('activity', body).activity.path).toBeUndefined(); // no root: the path stays hidden
+  });
+
+  it('US-0098 FR1.1, NFR3: a shell call on the known write list sets writesProject; the command never passes', () => {
+    const bash = (command) =>
+      act('claude', { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_use_id: 't', cwd: '/p', tool_input: { command } }).activity;
+    expect(bash('npm install SECRET').writesProject).toBe(true);
+    expect(JSON.stringify(bash('npm install SECRET'))).not.toContain('SECRET');
+    expect(bash('ls -la')).not.toHaveProperty('writesProject');
+    const oc = act('opencode', {
+      type: 'session.tool.input.started',
+      data: { sessionID: 'm', callID: 'c', tool: 'bash', input: { command: 'git commit -m x' } }
+    });
+    expect(oc.activity.writesProject).toBe(true);
+  });
 });
 
 // US-0030 FR2.1, FR4.1, FR4.2, FR1.1, NFR1: the two bounded texts (a tool call's description, an agent's task) and the

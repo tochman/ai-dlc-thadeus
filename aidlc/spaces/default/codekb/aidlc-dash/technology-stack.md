@@ -95,3 +95,8 @@ No package or framework addition is indicated by the scanned paths. Package mani
 | `git` through `runFixed` | Commit ranges and their changed files. |
 
 No package or framework addition is indicated by the scanned paths. `package.json` and the lockfile were not re-read in this run; the versions above are the durable store's and are unchanged here.
+
+## v0.4.9 focused scan addendum
+
+### Visual test stack
+- @playwright/test ^1.65.1 through `_electron` with electron ^45.3.1; no browser download. Visual baselines would use `expect(page).toHaveScreenshot()` with a committed snapshot folder; nothing of that is set up (`playwright.config.mjs` has no `expect` or `snapshotPathTemplate`). Existing design passes use `--force-device-scale-factor=2` and a hidden window.

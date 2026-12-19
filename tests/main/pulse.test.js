@@ -1,6 +1,11 @@
-// US-0418 FR2, FR7, FR9; US-0420 FR3–FR4: Pulse store with session attribution.
+// US-0418 FR2, FR7, FR9; US-0420 FR3–FR4: Pulse store with session attribution. US-0100 FR3.5: free-session touches.
+import { promises as fs } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createPulseHub, createPulseStore, FADE_MS, GROUP_LIMIT, HISTORY_MS, pulsePaths, TOUCH_LIMIT, UNATTRIBUTED, wirePulse } from '../../src/main/pulse.js';
+import { readJournals } from '../../src/main/freeSessions.js';
+import { JOURNAL_DIR } from '../../src/main/journal.js';
 
 const T0 = 1_000_000;
 const dev = { id: 's1', label: 'Main', group: 'Main' };
@@ -268,6 +273,78 @@ describe('wirePulse', () => {
     await new Promise((r) => setTimeout(r, 10));
     expect(pushed).toHaveLength(1);
     expect(pushed[0][1].files.map((f) => f.path)).toEqual(['a.js']);
+    hub.close();
+  });
+});
+
+// US-0100 FR3.5, ADR-005: under "All project activity" the ring also gets the files free sessions changed, from the
+// free-session index (U1, v4), rebuilt sessions included, next to the live hook touches.
+describe('free-session touches (US-0100 FR3.5)', () => {
+  const journal = async (root, key, lines) => {
+    await fs.mkdir(path.join(root, JOURNAL_DIR), { recursive: true });
+    await fs.writeFile(path.join(root, JOURNAL_DIR, `${key}.jsonl`), lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
+  };
+  const turn = (n, at, paths, extra = {}) => [
+    { turn: n, atMs: at - 30_000, name: 'prompt', ...extra },
+    { turn: n, atMs: at, name: 'stop', paths, ...extra }
+  ];
+  async function fixture() {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'pulse-free-'));
+    await journal(root, 'claude-s1', turn(1, T0 - 60_000, ['src/a.js'])); // a hook-recorded free session
+    await journal(root, 'claude-r2', turn(1, T0 - 90_000, ['docs/b.md'], { rebuilt: true })); // rebuilt from a transcript
+    await journal(root, 'claude-f3', turn(1, T0 - 10_000, ['aidlc/x.md'], { command: '/aidlc' })); // a framework turn
+    await journal(root, 'claude-old', turn(1, T0 - HISTORY_MS - 1, ['old.js'])); // outside the 15 minutes
+    return root;
+  }
+  const watch = () => ({ close() {} });
+
+  it('lists the files free turns changed, rebuilt ones included, beside the live touches; the index read is cached', async () => {
+    const root = await fixture();
+    let reads = 0;
+    const freeOf = async () => (reads++, { entries: await readJournals(root, { indexDir: path.join(root, 'index') }), context: {} });
+    const hub = createPulseHub({ watch, push: () => {}, now: () => T0, freeOf });
+    hub.touch({ projectId: 'p1', agent: { id: 'main:live', group: 'live' }, tool: 'Read', toolId: 't1', paths: [{ path: 'README.md', kind: 'read' }], at: T0 });
+    const snap = await hub.listAll('p1');
+    expect(snap.files.map((f) => f.path).sort()).toEqual(['README.md', 'docs/b.md', 'src/a.js']);
+    expect(snap.touches.find((t) => t.path === 'docs/b.md')).toMatchObject({
+      agent: 'main:r2',
+      harness: 'claude',
+      intentId: null,
+      kind: 'write',
+      at: T0 - 90_000
+    });
+    expect(snap.agents.find((a) => a.id === 'main:s1')).toMatchObject({ group: 's1', intentId: null, count: 1 });
+    await hub.listAll('p1');
+    const again = await hub.listAll('p1');
+    expect(reads).toBe(1);
+    expect(again.touches.filter((t) => t.path === 'src/a.js')).toHaveLength(1); // each turn is added once
+    hub.close();
+    await fs.rm(root, { recursive: true, force: true });
+  });
+
+  it('does not add again a file the live agent of the same session already touched', async () => {
+    const root = await fixture();
+    const freeOf = async () => ({ entries: await readJournals(root), context: {} });
+    const hub = createPulseHub({ watch, push: () => {}, now: () => T0, freeOf });
+    hub.touch({
+      projectId: 'p1',
+      agent: { id: 'main:s1', group: 's1' },
+      tool: 'Edit',
+      toolId: 't1',
+      paths: [{ path: 'src/a.js', kind: 'write' }],
+      at: T0 - 70_000
+    });
+    const snap = await hub.listAll('p1');
+    expect(snap.touches.filter((t) => t.path === 'src/a.js')).toHaveLength(1);
+    expect(snap.files.find((f) => f.path === 'src/a.js').lastAt).toBe(T0 - 70_000);
+    hub.close();
+    await fs.rm(root, { recursive: true, force: true });
+  });
+
+  it('keeps the live list when the index cannot be read', async () => {
+    const hub = createPulseHub({ watch, push: () => {}, now: () => T0, freeOf: async () => Promise.reject(new Error('gone')) });
+    hub.touch({ projectId: 'p1', agent: null, tool: 'Read', toolId: 't1', paths: [{ path: 'a.js', kind: 'read' }], at: T0 });
+    expect((await hub.listAll('p1')).files.map((f) => f.path)).toEqual(['a.js']);
     hub.close();
   });
 });

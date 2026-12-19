@@ -181,13 +181,14 @@ test('US-1509 FR2.2: the design pass screenshots, off screen', async () => {
   await fs.cp(path.resolve('tests/fixtures/plain-folder'), project, { recursive: true });
   await writeFixtureSessions(project);
   let page = await launch(project, 'none');
-  await expect(page.getByTestId('free-flight-session')).toHaveCount(16);
+  const freeRows = page.getByTestId('free-flight-view').getByTestId('intent-list-row'); // US-0099 FR2.1: the intent row
+  await expect(freeRows).toHaveCount(16);
   await page.waitForTimeout(1500); // the rows' entrance and the costs settle
   await shot(page, 'free-flight-list');
   const freeSearch = await box(page, '[data-testid="free-flight-search"]'); // checked against the intents list below
 
   // A session with commits: its turns, then its commits.
-  await page.getByTestId('free-flight-open').filter({ hasText: 'Free flight list polish' }).click();
+  await freeRows.filter({ hasText: 'Free flight list polish' }).click();
   await expect(page.getByTestId('free-flight-turn')).toHaveCount(4);
   await page.waitForTimeout(800);
   await shot(page, 'free-flight-detail');
@@ -197,7 +198,7 @@ test('US-1509 FR2.2: the design pass screenshots, off screen', async () => {
   await shot(page, 'free-flight-detail-commits');
 
   // The rebuilt session.
-  await page.getByTestId('free-flight-open').filter({ hasText: 'Why does the cost tile' }).click();
+  await freeRows.filter({ hasText: 'Why does the cost tile' }).click();
   await expect(page.getByTestId('free-flight-not-recorded')).toBeVisible();
   await page.waitForTimeout(800);
   await shot(page, 'free-flight-rebuilt');

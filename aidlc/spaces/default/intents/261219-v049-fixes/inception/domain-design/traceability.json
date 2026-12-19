@@ -1,0 +1,24 @@
+{
+  "stage": "domain-design",
+  "upstream_ids": ["FR1.1", "FR1.2", "FR1.3", "FR1.4", "FR1.5", "FR1.6", "FR1.7", "FR2.1", "FR2.2", "FR2.3", "FR3.1", "FR3.2", "FR3.3", "FR3.4", "FR3.5", "FR4.1", "FR4.2"],
+  "coverage": [
+    { "id": "FR1.1", "status": "OK", "target": "FreeQualification" },
+    { "id": "FR1.2", "status": "OK", "target": "FreeQualification" },
+    { "id": "FR1.3", "status": "OK", "target": "TurnClassifier" },
+    { "id": "FR1.4", "status": "OK", "target": "TurnClassifier" },
+    { "id": "FR1.5", "status": "OK", "target": "TranscriptBackfill" },
+    { "id": "FR1.6", "status": "OK", "target": "TurnRecorder" },
+    { "id": "FR1.7", "status": "OK", "target": "FreeSessionIndex" },
+    { "id": "FR2.1", "status": "OK", "target": "IntentViewShell" },
+    { "id": "FR2.2", "status": "OK", "target": "FreeFlightView" },
+    { "id": "FR2.3", "status": "OK", "target": "FreeFlightView" },
+    { "id": "FR3.1", "status": "OK", "target": "AstrometricsView" },
+    { "id": "FR3.2", "status": "OK", "target": "AstrometricsView" },
+    { "id": "FR3.3", "status": "OK", "target": "AstrometricsView" },
+    { "id": "FR3.4", "status": "OK", "target": "AstrometricsView" },
+    { "id": "FR3.5", "status": "OK", "target": "PulseFeed" },
+    { "id": "FR4.1", "status": "OK", "target": "VisualTestSuite" },
+    { "id": "FR4.2", "status": "OK", "target": "VisualTestSuite" }
+  ],
+  "reverse": []
+}

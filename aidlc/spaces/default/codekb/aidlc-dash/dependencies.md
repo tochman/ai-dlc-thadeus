@@ -232,3 +232,16 @@ Dependency facts worth naming for US-1510:
 Unchanged by any likely shape: `journalBackfill.js`, `promotions.js`, `parsers/journalSpans.js`, `shared/freeShare.js`, `shared/turnKind.js`, `freeShareCache.js`, the Activity and Cost views (they read the journal directly, not this list — see `architecture.md`).
 
 Impact: medium-low and concentrated in one module plus its tests; the risk is the shared weekly share reader, which consumes the same session set.
+
+## v0.4.9 focused scan addendum (read at `7bc7bd5`)
+
+### Free flight path
+`agentAdapters` (tool start, `pulsePaths`) → `journal.record` → `.thadeus/journal/*.jsonl` ← `journalBackfill` (rebuilt) → `freeSessions.readJournals` → `turnKind.classifyTurns` (+ `auditTurns`) → `freeQualification` → `git.commitsBetween` / `changedFiles` → `ipc freeflight:list` → `FreeFlightView` (imports `RenameControl` from `IntentDetail`, `Waterfall`, `Replay`, `AgentTree`).
+
+### Astrometrics path
+hook store → `pulse.js` (`agentOf`, `agentName`) → `pulse:list` / `pulse:changed` → `PulseView` → `pulse/scene.js` (+ `pulse/vendor/`).
+
+### Blast radius for v0.4.9
+- US-0098: `freeSessions.js`, `turnKind.js`, `freeQualification.js`, `journalBackfill.js`, `agentAdapters.js` (opencode cwd), possibly `freeShareCache.js` (same turn kinds); tests `freeSessions`, `turnKind`, `journalBackfill`, `agentAdapters`, `freeShareCache`. High: list, weekly share and token buckets all read the same kinds.
+- US-0099: `FreeFlightView.jsx`, `IntentList.jsx` (export the row), `IntentDetail.jsx` (detail shell), the token views' cost input; `tests/renderer/FreeFlightView.test.jsx`, e2e. Medium.
+- US-0100: `PulseView.jsx`, `pulse/scene.js`, `pulse.js` (agent name), `theme.css` (legend); new e2e spec. Medium.

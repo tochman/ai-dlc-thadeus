@@ -1,10 +1,13 @@
 // US-1510 FR2.1–FR2.5, FR1.1, FR1.2: whether a free session was meaningful project work, and which paths count as project
 // work. One case per rule; the predicate is pure, so no journal, no git and no prompt text is involved.
 import { describe, expect, it } from 'vitest';
-import { isProjectFilePath, qualifiesFreeSession } from '../../src/shared/freeQualification.js';
+import { isProjectFilePath, qualifiesFreeSession, turnDidProjectWork } from '../../src/shared/freeQualification.js';
 
-const freeTurn = { kind: 'free' };
-const session = (extra = {}) => ({ turns: [freeTurn], changedFiles: [], commits: [], ...extra });
+// Each turn carries its own facts: changed paths, commits and writesProject.
+const free = (facts = {}) => ({ kind: 'free', paths: [], commits: [], writesProject: false, ...facts });
+const framework = (facts = {}) => ({ ...free(facts), kind: 'aidlc' });
+const freeTurn = free();
+const session = (extra = {}) => ({ turns: [free({ paths: extra.changedFiles ?? [], commits: extra.commits ?? [] })] });
 
 describe('isProjectFilePath (US-1510 FR2.2, FR2.3)', () => {
   it('counts a file inside the project root', () => {
@@ -35,7 +38,7 @@ describe('isProjectFilePath (US-1510 FR2.2, FR2.3)', () => {
 describe('qualifiesFreeSession (US-1510 FR2.1–FR2.5)', () => {
   it('does not qualify a session with no commit and no changed file: tool calls alone are incidental (FR2.4)', () => {
     expect(qualifiesFreeSession(session())).toBe(false);
-    expect(qualifiesFreeSession({ turns: [freeTurn, freeTurn], changedFiles: [], commits: [] })).toBe(false);
+    expect(qualifiesFreeSession({ turns: [freeTurn, freeTurn] })).toBe(false);
   });
 
   it('qualifies a session that made a commit (FR2.1)', () => {
@@ -62,12 +65,35 @@ describe('qualifiesFreeSession (US-1510 FR2.1–FR2.5)', () => {
     expect(qualifiesFreeSession(session({ changedFiles: ['/Users/someone/elsewhere/a.js', '../other/b.js'] }))).toBe(false);
   });
 
-  it('does not qualify a session with an AI-DLC or Spec Kit turn, whatever it changed (FR1.1, FR1.2)', () => {
-    expect(qualifiesFreeSession(session({ turns: [freeTurn, { kind: 'aidlc' }], changedFiles: ['src/a.js'], commits: [{ hash: 'c1' }] }))).toBe(false);
-    expect(qualifiesFreeSession(session({ turns: [{ kind: 'speckit' }], changedFiles: ['src/a.js'] }))).toBe(false);
+  it('qualifies a session whose turns are all free and that changed a project file', () => {
+    expect(qualifiesFreeSession({ turns: [freeTurn, free({ paths: ['src/a.js'] })] })).toBe(true);
+  });
+});
+
+describe('project work per turn and the mostly-free rule (US-0098 FR1.1, FR1.2)', () => {
+  it('FR1.1: a free turn counts when it changed a project file, made a commit, or ran a shell command that writes', () => {
+    expect(turnDidProjectWork(free({ paths: ['src/a.js'] }))).toBe(true);
+    expect(turnDidProjectWork(free({ commits: [{ hash: 'c1' }] }))).toBe(true);
+    expect(turnDidProjectWork(free({ writesProject: true }))).toBe(true);
+    expect(turnDidProjectWork(free({ paths: ['aidlc/x.md', '.thadeus/y.json'] }))).toBe(false);
+    expect(qualifiesFreeSession({ turns: [free({ writesProject: true })] })).toBe(true); // an install, no file and no commit
   });
 
-  it('qualifies a session whose turns are all free and that changed a project file', () => {
-    expect(qualifiesFreeSession(session({ turns: [freeTurn, freeTurn], changedFiles: ['src/a.js'] }))).toBe(true);
+  it('FR1.1: a session of questions, reads and read-only commands does not show', () => {
+    expect(qualifiesFreeSession({ turns: [free(), free(), free()] })).toBe(false);
+  });
+
+  it('FR1.2: a mixed session shows when more than half of its changed files and commits came from free turns', () => {
+    const mostlyFree = [free({ paths: ['src/a.js', 'src/b.js'], commits: [{ hash: 'c1' }] }), framework({ paths: ['src/c.js'], commits: [{ hash: 'c2' }] })];
+    expect(qualifiesFreeSession({ turns: mostlyFree })).toBe(true);
+    const half = [free({ paths: ['src/a.js'] }), framework({ paths: ['src/c.js'] })];
+    expect(qualifiesFreeSession({ turns: half })).toBe(false);
+    const mostlyFramework = [free({ writesProject: true }), framework({ paths: ['src/c.js', 'src/d.js'] })];
+    expect(qualifiesFreeSession({ turns: mostlyFramework })).toBe(false);
+  });
+
+  it('FR1.2: a framework turn no longer refuses the session by itself; one with no free project work still does not show', () => {
+    expect(qualifiesFreeSession({ turns: [free({ paths: ['src/a.js'] }), { ...framework(), kind: 'speckit' }] })).toBe(true);
+    expect(qualifiesFreeSession({ turns: [free(), framework({ paths: ['src/a.js'] })] })).toBe(false);
   });
 });

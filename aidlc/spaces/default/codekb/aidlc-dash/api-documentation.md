@@ -274,3 +274,18 @@ The application has no network API. That scan documented renderer-facing bridge 
 - A new per-session field must be added in `freeSessions.js` only; `preload/index.js` needs a one-line comment change at most, and no new channel is needed if the rule stays internal.
 - The journal format is owned by `journal.js`; its `FIELDS` whitelist is what a hook event may persist. Adding a persisted field is a format change that the 90-day prune and the 5 MB cap do not protect against, so a derived measure is preferable to a persisted one.
 - Activity, cost and history views read the journal and the token log directly, not `freeflight:list`. Anything removed from the list remains available there; a filter must not delete journal files.
+
+## v0.4.9 focused scan addendum (read at `7bc7bd5`)
+
+### Free flight contracts the fixes touch
+- Journal line (`journal.js` `FIELDS`): `path` is written only from `ev.path` when project-relative; turn edges carry `git {head, branch, dirty}` and `shard`. Rebuilt lines carry `rebuilt: true`, `prompt` on the first line, no `path`, no `git`.
+- Summary index: `INDEX_VERSION = 3` under the app's folder; an entry with `parts[]` (US-0096). A per-turn field needs version 4, or the old summaries stay.
+- `listFreeSessions` output (unchanged shape): `{key, harness, sessionId, title, startMs, branch, turns, sub, files, changedFiles, turnList, firstPrompt, commits, cost, rebuilt, error, promotedTo}`. `cost` is dollars from `free-<key>` + `stories-<key>` buckets, not the `cost.perIntent` shape `TokenView`/`TokenDetail`/`CostTab` take.
+- `qualifiesFreeSession({turns, changedFiles|changed, commits})`: false on any framework turn; true on a commit; else any `isProjectFilePath` path.
+
+### Astrometrics contracts
+- `pulse:list` agents carry `{id, label, name, group, harness, intentId}`; `name` = `<agentType> · <4-char id>` for subagents, null for the main session; `group` is the app session id.
+- `readouts(snapshot, now, name)` returns `{perMinute, files, busiest, bars}`; `busiest` is the passed `name()` of the agent with the highest `count`.
+
+### Test contract for visual baselines
+- `playwright.config.mjs` sets no `expect.toHaveScreenshot` options and no `snapshotPathTemplate`; e2e launches `out/main/index.js` with `THADEUS_E2E_USER_DATA`, and design passes skip unless `THADEUS_PERF_HIDDEN=1`.

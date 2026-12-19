@@ -238,6 +238,79 @@ export function RenameControl({ projectId, intent, onSave, hint, maxLength = 60 
   );
 }
 
+/**
+ * US-0099 FR2.2: the detail's shell, shared by an intent and a Free flight session (ADR-004): the article with its
+ * entrance, the diagonal frame (`frame`: title, sub, tag, corner, footer, readouts) with its `arm`, the head (the
+ * `chips` row, the `actions`, the Activity button when `onTokens` is given), what sits between the head and the tabs
+ * (`children`), the tab tiles (`tabs`: `{id, tone, label}`, testids `<tabTestId>-<id>`) and the shown tab's `body`.
+ */
+export function DetailShell({
+  testId,
+  entering,
+  frame,
+  arm,
+  chips,
+  actions,
+  tokensRef,
+  onTokens,
+  tabs,
+  tab,
+  onTab,
+  tabsLabel,
+  tabTestId,
+  bodyTestId,
+  body,
+  children
+}) {
+  const { t } = useTranslation();
+  return (
+    <article className={`intent-detail${entering ? ' is-entering' : ''}`} data-testid={testId}>
+      <DiagonalFrame {...frame} arm={arm}>
+        <header className="intent-head">
+          <div className="intent-head-main">
+            <div className="lcars-chips">{chips}</div>
+          </div>
+          {actions}
+          {/* US-0022: the way into Activity where the frame's arm is hidden (narrow windows). */}
+          {onTokens && (
+            <Block as="button" ref={tokensRef} tone="dark" size="sm" className="intent-tokens-open" onClick={onTokens} data-testid="intent-detail-tokens">
+              {t('tokenDetail.activity')}
+            </Block>
+          )}
+        </header>
+
+        {children}
+
+        <div className="detail-tabs" role="tablist" aria-label={tabsLabel}>
+          {/* US-0417: the tabs are tiles, their state in a strip on top; selection is brightness. */}
+          {tabs.map((x, i) => (
+            <Block
+              key={x.id}
+              as="button"
+              role="tab"
+              aria-selected={tab === x.id}
+              selected={tab === x.id}
+              strip={tab === x.id ? 'live' : undefined}
+              tone={x.tone}
+              index={i}
+              className="lcars-tile"
+              onClick={() => onTab(x.id)}
+              data-testid={`${tabTestId}-${x.id}`}
+            >
+              {x.label}
+            </Block>
+          ))}
+        </div>
+
+        {/* US-0050 item 2: the tab's content slides in on a switch (TabIn, keyed by the tab). */}
+        <TabIn tab={tab} className="detail-body" role="tabpanel" data-testid={bodyTestId}>
+          {body}
+        </TabIn>
+      </DiagonalFrame>
+    </article>
+  );
+}
+
 export default function IntentDetail({
   projectId,
   space = 'default',
@@ -350,190 +423,161 @@ export default function IntentDetail({
     </>
   );
 
+  const tabBody = (
+    <>
+      {/* US-0412 FR2.2: keyed by intent, so another intent's pipeline mounts fresh and powers up without a sweep. */}
+      {tab === 'pipeline' && (
+        <Pipeline
+          key={detail.dirName}
+          pipeline={pipeline}
+          files={detail.files}
+          hasGraph={!!detail.graph}
+          onOpenFile={showFile}
+          cost={intentCost}
+          goBackIntent={agentIntent}
+          events={detail.events}
+        />
+      )}
+      {tab === 'cost' && (
+        <CostTab
+          cost={cost}
+          intentCost={intentCost}
+          pipeline={pipeline}
+          models={models}
+          rework={rework.dirName === detail.dirName ? rework.value : null}
+          projectId={projectId}
+          space={space}
+          dirName={detail.dirName}
+          onView={onView}
+        />
+      )}
+      {tab === 'velocity' && <IntentVelocity events={detail.events} finished={finished} />}
+      {tab === 'timeline' && <Timeline events={detail.events} newKeys={newKeys} agentIntent={agentIntent} focusKey={focusKey} />}
+      {tab === 'units' && <BoltDag dag={detail.graph?.boltDag ?? null} statuses={detail.units} info={detail.unitInfo} live={live} onOpenFile={showFile} />}
+      {tab === 'waterfall' && (
+        <Waterfall
+          spans={detail.spans}
+          cost={intentCost}
+          finished={finished}
+          onEventClick={(key) => {
+            setFocusKey(key);
+            setTab('timeline');
+          }}
+        />
+      )}
+      {tab === 'replay' && <Replay events={detail.events} spans={detail.spans} pipeline={detail.pipeline} live={live} />}
+      {tab === 'comments' && (
+        <StoryComments projectId={projectId} space={space} dirName={detail.dirName} files={detail.files} onOpenFile={showFile} agentIntent={agentIntent} />
+      )}
+      {tab === 'files' && <ArtifactReader projectId={projectId} groups={detail.files} selected={openFile} onSelect={setOpenFile} />}
+    </>
+  );
+
   return (
-    <article className={`intent-detail${entering ? ' is-entering' : ''}`} data-testid="intent-detail">
-      <DiagonalFrame
-        className="intent-df"
-        title={intent?.slug ?? detail.dirName}
-        sub={plan /* the step stays once, in the progress row (US-0037 FR3.4) */}
-        tag={detail.dirName}
-        corner={{ label: t('intents.readoutStages'), value: `${pipeline.done} / ${pipeline.executed}` }}
-        footer={<span data-testid="intent-detail-stages">{`${t('intents.readoutStages')} ${pipeline.done}/${pipeline.executed}`}</span>}
-        readouts={headReadouts(t, { intentCost, intent, directive: detail.directive })}
-        arm={arm}
-      >
-        <header className="intent-head">
-          <div className="intent-head-main">
-            <div className="lcars-chips">
-              <Tooltip text={state?.plan ? t('intents.basedOn', { scope }) : t('intents.scopeLabel')} focusable>
-                <span className="lcars-chip">{plan}</span>
+    <DetailShell
+      testId="intent-detail"
+      entering={entering}
+      frame={{
+        className: 'intent-df',
+        title: intent?.slug ?? detail.dirName,
+        sub: plan /* the step stays once, in the progress row (US-0037 FR3.4) */,
+        tag: detail.dirName,
+        corner: { label: t('intents.readoutStages'), value: `${pipeline.done} / ${pipeline.executed}` },
+        footer: <span data-testid="intent-detail-stages">{`${t('intents.readoutStages')} ${pipeline.done}/${pipeline.executed}`}</span>,
+        readouts: headReadouts(t, { intentCost, intent, directive: detail.directive })
+      }}
+      arm={arm}
+      chips={
+        <>
+          <Tooltip text={state?.plan ? t('intents.basedOn', { scope }) : t('intents.scopeLabel')} focusable>
+            <span className="lcars-chip">{plan}</span>
+          </Tooltip>
+          <span className="lcars-chip">{t('intents.depth', { depth: state?.depth ?? '–' })}</span>
+          <span className="lcars-chip">{t('intents.test', { strategy: state?.testStrategy ?? '–' })}</span>
+          {/* Stories in the feature docs that this intent mentions (EPIC-06 FR2.6). */}
+          {onOpenStory &&
+            stories.map((id) => (
+              <Tooltip key={id} text={t('intents.openStory', { id })}>
+                <button className="lcars-chip lcars-chip--active" onClick={() => onOpenStory(id)} data-testid="intent-detail-story-link">
+                  {id}
+                </button>
               </Tooltip>
-              <span className="lcars-chip">{t('intents.depth', { depth: state?.depth ?? '–' })}</span>
-              <span className="lcars-chip">{t('intents.test', { strategy: state?.testStrategy ?? '–' })}</span>
-              {/* Stories in the feature docs that this intent mentions (EPIC-06 FR2.6). */}
-              {onOpenStory &&
-                stories.map((id) => (
-                  <Tooltip key={id} text={t('intents.openStory', { id })}>
-                    <button className="lcars-chip lcars-chip--active" onClick={() => onOpenStory(id)} data-testid="intent-detail-story-link">
-                      {id}
-                    </button>
-                  </Tooltip>
-                ))}
-              {detail.stale && <span className="lcars-chip lcars-chip--warn">{t('intents.stale')}</span>}
-            </div>
-          </div>
-          {/* US-0513: the actions wrap in a narrow frame. US-0037 FR3.1, FR3.6: Park and Resume as one group, the same
-              height, wrapping together. */}
-          {intent && (
-            <div className="intent-head-actions" data-testid="intent-head-actions">
-              <RenameControl key={`rename:${intent.dirName}`} projectId={projectId} intent={intent} />
-              <ArchiveControls key={`archive:${intent.dirName}`} projectId={projectId} intent={intent} space={space} activeSpace={activeSpace} />
-              <PlanChange
-                key={`plan:${intent.dirName}`}
+            ))}
+          {detail.stale && <span className="lcars-chip lcars-chip--warn">{t('intents.stale')}</span>}
+        </>
+      }
+      tokensRef={headTokensRef}
+      onTokens={openTokens('head')}
+      tabs={TABS.map((x) => ({ ...x, label: t(`intents.tabs.${x.id}`) }))}
+      tab={tab}
+      onTab={setTab}
+      tabsLabel={t('intents.tabsLabel')}
+      tabTestId="intent-detail-tab"
+      bodyTestId="intent-detail-tab-content"
+      body={tabBody}
+      /* US-0513: the actions wrap in a narrow frame. US-0037 FR3.1, FR3.6: Park and Resume as one group, the same
+         height, wrapping together. */
+      actions={
+        intent && (
+          <div className="intent-head-actions" data-testid="intent-head-actions">
+            <RenameControl key={`rename:${intent.dirName}`} projectId={projectId} intent={intent} />
+            <ArchiveControls key={`archive:${intent.dirName}`} projectId={projectId} intent={intent} space={space} activeSpace={activeSpace} />
+            <PlanChange
+              key={`plan:${intent.dirName}`}
+              projectId={projectId}
+              intent={intent}
+              detail={detail}
+              space={space}
+              activeSpace={activeSpace}
+              activeIntent={activeIntent}
+            />
+            <div className="intent-head-work">
+              <ParkControls key={intent.dirName} projectId={projectId} intent={intent} activeDirName={activeDirName} parkBusy={parkBusy} onBusy={setParkBusy} />
+              <ResumeButton
                 projectId={projectId}
                 intent={intent}
-                detail={detail}
-                space={space}
-                activeSpace={activeSpace}
+                activeDirName={activeDirName}
                 activeIntent={activeIntent}
+                position={position}
+                parkBusy={parkBusy}
+                onBusy={setParkBusy}
               />
-              <div className="intent-head-work">
-                <ParkControls
-                  key={intent.dirName}
-                  projectId={projectId}
-                  intent={intent}
-                  activeDirName={activeDirName}
-                  parkBusy={parkBusy}
-                  onBusy={setParkBusy}
-                />
-                <ResumeButton
-                  projectId={projectId}
-                  intent={intent}
-                  activeDirName={activeDirName}
-                  activeIntent={activeIntent}
-                  position={position}
-                  parkBusy={parkBusy}
-                  onBusy={setParkBusy}
-                />
-              </div>
             </div>
-          )}
-          {/* US-0022: the way into Activity where the frame's arm is hidden (narrow windows). */}
-          <Block
-            as="button"
-            ref={headTokensRef}
-            tone="dark"
-            size="sm"
-            className="intent-tokens-open"
-            onClick={openTokens('head')}
-            data-testid="intent-detail-tokens"
-          >
-            {t('tokenDetail.activity')}
-          </Block>
-        </header>
-
-        {(steps.length > 0 || archived) && (
-          <div className="intent-progress" data-testid="intent-progress">
-            {position && <span className="intent-progress-step">{t('intents.step', { step: position.step, total: position.total })}</span>}
-            <Dots states={steps} />
-            {/* US-0037 FR3.2, FR3.3: a parked intent shows its parked mark here, once, in place of "Pågår · <stage>"; an
-                archived one its archived mark (US-0513 FR2.1). */}
-            {archived ? (
-              <ArchivedMark />
-            ) : intent?.parked ? (
-              <ParkedMark stage={intent.parkedStage} />
-            ) : (
-              now && <span className={`intent-progress-now ${now.needsYou ? 'is-you' : ''}`}>{now.text}</span>
-            )}
           </div>
-        )}
-
-        {intent?.latestHarnessSwitch && (
-          <p className="intent-harness-switch muted" role="status" data-testid="intent-harness-switch">
-            {t('intents.resume.handoffStatus', {
-              source: selectableHarness(intent.latestHarnessSwitch.source)?.label ?? intent.latestHarnessSwitch.source,
-              destination: selectableHarness(intent.latestHarnessSwitch.destination)?.label ?? intent.latestHarnessSwitch.destination
-            })}
-          </p>
-        )}
-
-        {detail.request && <RequestText text={detail.request} />}
-        {detail.warnings.map((w) => (
-          <p key={w} className="banner banner-warn" role="status">
-            {w}
-          </p>
-        ))}
-
-        <div className="detail-tabs" role="tablist" aria-label={t('intents.tabsLabel')}>
-          {/* US-0417: the tabs are tiles, their state in a strip on top; selection is brightness. */}
-          {TABS.map((x, i) => (
-            <Block
-              key={x.id}
-              as="button"
-              role="tab"
-              aria-selected={tab === x.id}
-              selected={tab === x.id}
-              strip={tab === x.id ? 'live' : undefined}
-              tone={x.tone}
-              index={i}
-              className="lcars-tile"
-              onClick={() => setTab(x.id)}
-              data-testid={`intent-detail-tab-${x.id}`}
-            >
-              {t(`intents.tabs.${x.id}`)}
-            </Block>
-          ))}
+        )
+      }
+    >
+      {(steps.length > 0 || archived) && (
+        <div className="intent-progress" data-testid="intent-progress">
+          {position && <span className="intent-progress-step">{t('intents.step', { step: position.step, total: position.total })}</span>}
+          <Dots states={steps} />
+          {/* US-0037 FR3.2, FR3.3: a parked intent shows its parked mark here, once, in place of "Pågår · <stage>"; an
+                archived one its archived mark (US-0513 FR2.1). */}
+          {archived ? (
+            <ArchivedMark />
+          ) : intent?.parked ? (
+            <ParkedMark stage={intent.parkedStage} />
+          ) : (
+            now && <span className={`intent-progress-now ${now.needsYou ? 'is-you' : ''}`}>{now.text}</span>
+          )}
         </div>
+      )}
 
-        {/* US-0050 item 2: the tab's content slides in on a switch (TabIn, keyed by the tab). */}
-        <TabIn tab={tab} className="detail-body" role="tabpanel" data-testid="intent-detail-tab-content">
-          {/* US-0412 FR2.2: keyed by intent, so another intent's pipeline mounts fresh and powers up without a sweep. */}
-          {tab === 'pipeline' && (
-            <Pipeline
-              key={detail.dirName}
-              pipeline={pipeline}
-              files={detail.files}
-              hasGraph={!!detail.graph}
-              onOpenFile={showFile}
-              cost={intentCost}
-              goBackIntent={agentIntent}
-              events={detail.events}
-            />
-          )}
-          {tab === 'cost' && (
-            <CostTab
-              cost={cost}
-              intentCost={intentCost}
-              pipeline={pipeline}
-              models={models}
-              rework={rework.dirName === detail.dirName ? rework.value : null}
-              projectId={projectId}
-              space={space}
-              dirName={detail.dirName}
-              onView={onView}
-            />
-          )}
-          {tab === 'velocity' && <IntentVelocity events={detail.events} finished={finished} />}
-          {tab === 'timeline' && <Timeline events={detail.events} newKeys={newKeys} agentIntent={agentIntent} focusKey={focusKey} />}
-          {tab === 'units' && <BoltDag dag={detail.graph?.boltDag ?? null} statuses={detail.units} info={detail.unitInfo} live={live} onOpenFile={showFile} />}
-          {tab === 'waterfall' && (
-            <Waterfall
-              spans={detail.spans}
-              cost={intentCost}
-              finished={finished}
-              onEventClick={(key) => {
-                setFocusKey(key);
-                setTab('timeline');
-              }}
-            />
-          )}
-          {tab === 'replay' && <Replay events={detail.events} spans={detail.spans} pipeline={detail.pipeline} live={live} />}
-          {tab === 'comments' && (
-            <StoryComments projectId={projectId} space={space} dirName={detail.dirName} files={detail.files} onOpenFile={showFile} agentIntent={agentIntent} />
-          )}
-          {tab === 'files' && <ArtifactReader projectId={projectId} groups={detail.files} selected={openFile} onSelect={setOpenFile} />}
-        </TabIn>
-      </DiagonalFrame>
-    </article>
+      {intent?.latestHarnessSwitch && (
+        <p className="intent-harness-switch muted" role="status" data-testid="intent-harness-switch">
+          {t('intents.resume.handoffStatus', {
+            source: selectableHarness(intent.latestHarnessSwitch.source)?.label ?? intent.latestHarnessSwitch.source,
+            destination: selectableHarness(intent.latestHarnessSwitch.destination)?.label ?? intent.latestHarnessSwitch.destination
+          })}
+        </p>
+      )}
+
+      {detail.request && <RequestText text={detail.request} />}
+      {detail.warnings.map((w) => (
+        <p key={w} className="banner banner-warn" role="status">
+          {w}
+        </p>
+      ))}
+    </DetailShell>
   );
 }

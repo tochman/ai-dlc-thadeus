@@ -1,0 +1,21 @@
+{
+  "stage": "code-generation",
+  "unit": "u1-free-membership",
+  "version": 1,
+  "writes": [
+    { "path": "src/main/journal.js" },
+    { "path": "src/main/agentAdapters.js" },
+    { "path": "src/main/journalBackfill.js" },
+    { "path": "src/main/freeSessions.js" },
+    { "path": "src/main/agentEvents.js" },
+    { "path": "src/main/ipc.js" },
+    { "path": "src/shared/turnKind.js" },
+    { "path": "src/shared/freeQualification.js" },
+    { "path": "tests/main/journal.test.js" },
+    { "path": "tests/main/agentAdapters.test.js" },
+    { "path": "tests/main/journalBackfill.test.js" },
+    { "path": "tests/main/turnKind.test.js" },
+    { "path": "tests/main/freeQualification.test.js" },
+    { "path": "tests/main/freeSessions.test.js" }
+  ]
+}

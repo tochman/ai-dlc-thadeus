@@ -111,3 +111,12 @@ Evidence and current component relationships are recorded under `architecture.md
 ## US-1412: Spec Kit overview
 
 The current Spec Kit screen leads with an agent-progress strip, followed by a feature navigator and the selected feature's workflow, task phases and artifact links. Its feature detail is useful but occupies the main overview continuously. Compared with AI-DLC's intent list/detail and FreeFlight's matching list/detail layout, Spec Kit has no cross-feature completion summary in the overview. Source evidence supports elevating feature progress and deferring selected-feature detail; it does not prescribe a specific design.
+
+## v0.4.9 fixes: US-0098, US-0099, US-0100 (focused scan, 2026-12-19, `7bc7bd5`)
+
+Reported after v0.4.8. Free flight is meant to hold every session part that did project work (changed a project file or made a commit) outside an AI-DLC intent or a Spec Kit feature; questions and reads do not count. Today far fewer sessions show (5 of about 50 here), because membership is decided per whole session and several rules mark free turns as framework turns (see architecture.md, "v0.4.9 focused scan addendum").
+
+- **US-0098**: the membership rule becomes per session part; free turns next to framework turns, rebuilt sessions and opencode sessions must qualify on their own file writes and commits, and a session's commits must be its own.
+- **US-0099**: the Free flight list row and session detail must be the intent row and intent detail (same parts, same tabs: Waterfall, Replay, Cost as their own tabs; token arm and token detail), plus turns, files and commits tabs.
+- **US-0100**: Astrometrics must fill its view, show free sessions under "All project activity", and show readable labels (Busiest without id fragment, a filled legend).
+- All three add Playwright visual baselines that fail on a layout change; none exist today.

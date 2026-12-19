@@ -660,3 +660,41 @@ The table is kept as the record of the US-1509 work. The remaining open rows (tu
 - It must not go into the Free Share Rules: that module has no knowledge of turn kinds or of list membership.
 - If it must apply to the weekly share, it has to sit in the turn aggregation both paths use, or the Free Share Cache must call the same predicate.
 - Per-tool measures need new summary fields in the Free Sessions Reader (`RULE_FIELDS`) and an index version bump from 3; the journal already holds `tool` and `toolId`, so no journal format change is needed.
+
+## v0.4.9 focused scan addendum (read at `7bc7bd5`)
+
+### Journal Writer
+- `src/main/journal.js` (226 lines): unchanged since the US-1510 entry. `path` comes only from the adapter's `ev.path`; opencode's busy-starts-a-turn rule means its turns carry no `command`.
+
+### Agent Adapters
+- `src/main/agentAdapters.js` (489 lines): `claudeToolStart` resolves paths with Claude Code's `cwd`; the opencode `session.tool.input.started` mapping passes `d.cwd ?? null` as cwd and root, so an absolute path is "outside" and no `path` reaches the journal (US-0098 cause). `UserPromptSubmit` sets `command` from the first word only.
+
+### Free Sessions Reader
+- `src/main/freeSessions.js` (542 lines): `allTurnsFree` (`:477`) is still the whole-session gate; per-turn data kept is `RULE_FIELDS` only; commits are the whole `firstHead..lastHead` range (`cachedCommits`, `:460`); `lastTurnBucket` credits tokens by the last turn's kind.
+
+### Transcript Backfill
+- `src/main/journalBackfill.js` (442 lines, read whole): `linesOfTranscript` and `linesOfOpencodeSession` keep identifiers only (tool name, id), so rebuilt sessions never qualify.
+
+### Turn Classifier
+- `src/shared/turnKind.js` (124 lines): `byShard` is clone-wide; `bySession` back-fills the first command to earlier turns and carries it to every later undecided turn.
+
+### Free Qualification Rule
+- `src/shared/freeQualification.js` (44 lines; US-1510): `qualifiesFreeSession`, `isProjectFilePath` (`NOT_PROJECT`: `aidlc`, `.thadeus`, `node_modules`, `out`, `dist`, `coverage`). Refuses a session with any framework turn (`hasFrameworkTurn`).
+
+### FreeFlightView
+- `src/renderer/FreeFlightView.jsx` (701 lines): `FreeRow` copies `IntentRow`; `FreePanel` has no `arm` and four tabs (Timeline stacks Waterfall, AgentTree, Replay; `cost={null}`).
+
+### IntentList
+- `src/renderer/IntentList.jsx` (394 lines): `IntentRow` is module-private (`memoByValue`), with `RowCost`, `ParkedMark`, `ResumeButton`; exports `sortIntents`, `filterIntents`, `planName`, `ParkedMark`, `ArchivedMark`.
+
+### IntentDetail
+- `src/renderer/IntentDetail.jsx` (539 lines): `TABS` pipeline, timeline, units, waterfall, replay, cost, velocity, comments, files; arm = live `TokenView` or a `token-view-open` block to `TokenDetail`; all keyed on `cost.perIntent[dirName]`.
+
+### PulseView
+- `src/renderer/PulseView.jsx` (627 lines): stage height from `fit()` (`:219`, foot bar top, `STAGE_MIN` 160, short-arm switch); Busiest = `name · harness [TAG]`; Tools HUD lists every harness; legend keys are CSS boxes.
+
+### Pulse Scene
+- `src/renderer/pulse/scene.js` (2693 lines): `fitRing` uses `min(w, h)`; file labels cut to the band inside the ring with `cleanWord` (emoji and markdown stripped); `sphereName` strips `aidlc-` and `-agent`.
+
+### End-to-end Tests
+- `tests/e2e/` (10 specs and helpers, 1776 lines): `_electron` launches of `out/main/index.js`; fixtures from `tests/fixtures/project` and `plain-folder`; `freeFlight.spec.js` builds hook and rebuilt journals with git heads. Screenshots go to `tests/.tmp/` behind `THADEUS_PERF_HIDDEN=1`; no `toHaveScreenshot` baselines; no Astrometrics spec.

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { TURN_RULES, classifyTurns } from '../../src/shared/turnKind.js';
 
 /** One turn's lines: a start, an optional waiting, an end. Times default to n*100 .. n*100+50. */
-function turn(n, { command, atMs = n * 100, endMs = atMs + 50, shard, endShard, waiting } = {}) {
+function turn(n, { command, atMs = n * 100, endMs = atMs + 50, shard, endShard, waiting, paths } = {}) {
   const start = { sessionId: 's1', harness: 'claude', atMs, name: 'prompt', turn: n, git: null };
   if (command) start.command = command;
   if (shard != null) start.shard = shard;
@@ -11,24 +11,28 @@ function turn(n, { command, atMs = n * 100, endMs = atMs + 50, shard, endShard, 
   if (waiting) out.push({ sessionId: 's1', harness: 'claude', atMs: atMs + 10, name: 'waiting', reason: waiting, turn: n });
   const end = { sessionId: 's1', harness: 'claude', atMs: endMs, name: 'stop', turn: n, git: null };
   if (endShard != null) end.shard = endShard;
+  if (paths) end.paths = paths; // US-0098: the turn's written paths ride on its end line
   out.push(end);
   return out;
 }
+/** US-0098 FR1.4: a turn that wrote the framework's own record, so the run goes on through it. */
+const aidlcWork = { paths: ['aidlc/spaces/default/intents/x/aidlc-state.md'] };
+const speckitWork = { paths: ['specs/001-login/plan.md'] };
 
 const ctx = (extra = {}) => ({ sessionId: 's1', activeIntent: 'i-1', activeFeature: '001-login', auditTurns: [], shardIntent: 'i-shard', ...extra });
 
 describe('classifyTurns', () => {
-  it('lists the rules in the order they are tried (FR1.1)', () => {
-    expect(TURN_RULES).toEqual(['command', 'audit', 'shard', 'carry', 'session', 'free']);
+  it('lists the rules in the order they are tried (FR1.1); US-0098 ADR-002: the shard rule is gone', () => {
+    expect(TURN_RULES).toEqual(['command', 'audit', 'carry', 'session', 'free']);
   });
 
-  it('US-1508 FR2.1: three /aidlc turns give aidlc by command, two plain prompts after them aidlc by session', () => {
+  it('US-0098 FR1.4: three /aidlc turns give aidlc by command; plain turns after them that do framework work aidlc by session', () => {
     const lines = [
       ...turn(1, { command: '/aidlc' }),
       ...turn(2, { command: '/aidlc-code-generation' }),
       ...turn(3, { command: '/aidlc' }),
-      ...turn(4),
-      ...turn(5)
+      ...turn(4, aidlcWork),
+      ...turn(5, aidlcWork)
     ];
     expect(classifyTurns(lines, ctx())).toEqual([
       { turn: 1, kind: 'aidlc', ref: 'i-1', rule: 'command', sub: null },
@@ -59,12 +63,8 @@ describe('classifyTurns', () => {
     expect(classifyTurns(turn(1), ctx({ auditTurns }))[0].rule).toBe('free');
   });
 
-  it('FR4: a shard that grew between start and end gives aidlc with the shard intent', () => {
-    expect(classifyTurns(turn(1, { shard: 100, endShard: 180 }), ctx())).toEqual([{ turn: 1, kind: 'aidlc', ref: 'i-shard', rule: 'shard', sub: null }]);
-  });
-
-  it('FR4: an equal or missing shard size does not match', () => {
-    const lines = [...turn(1, { shard: 100, endShard: 100 }), ...turn(2, { shard: 100 }), ...turn(3, { endShard: 5 })];
+  it('US-0098 FR1.3: the audit shard growing (another tab or hook in the clone) no longer marks a turn', () => {
+    const lines = [...turn(1, { shard: 100, endShard: 180 }), ...turn(2, { shard: 100, endShard: 100 }), ...turn(3, { endShard: 5 })];
     expect(classifyTurns(lines, ctx()).map((t) => t.rule)).toEqual(['free', 'free', 'free']);
   });
 
@@ -82,60 +82,64 @@ describe('classifyTurns', () => {
     ]);
   });
 
-  it('FR5: after a plain turn, or a free turn that asked, carry does not fire (the session rule decides instead)', () => {
-    const lines = [...turn(1, { command: '/aidlc' }), ...turn(2), ...turn(3, { waiting: 'question' }), ...turn(4)];
+  it('FR5: after a free turn that asked, carry does not fire; after a plain framework turn it waits for the session rule', () => {
+    const lines = [...turn(1, { command: '/aidlc' }), ...turn(2, aidlcWork), ...turn(3, { ...aidlcWork, waiting: 'question' }), ...turn(4)];
     expect(classifyTurns(lines, ctx()).map((t) => t.rule)).toEqual(['command', 'session', 'session', 'carry']);
     expect(classifyTurns([...turn(1, { waiting: 'question' }), ...turn(2)], ctx()).map((t) => t.rule)).toEqual(['free', 'free']);
   });
 
-  it('US-1508 FR2.1: a plain reply right after /aidlc is aidlc by session', () => {
-    expect(classifyTurns([...turn(1, { command: '/aidlc' }), ...turn(2)], ctx())[1]).toEqual({
-      turn: 2,
-      kind: 'aidlc',
-      ref: 'i-1',
-      rule: 'session',
-      sub: null
-    });
+  it('US-0098 FR1.4: a plain reply right after /aidlc that does no framework work is free, and the run is over', () => {
+    const lines = [...turn(1, { command: '/aidlc' }), ...turn(2, { paths: ['src/a.js'] }), ...turn(3, aidlcWork)];
+    expect(classifyTurns(lines, ctx()).map((t) => `${t.kind}:${t.rule}`)).toEqual(['aidlc:command', 'free:free', 'free:free']);
   });
 
-  it('US-1508 FR2.2: a turn several turns after the work finished is still aidlc', () => {
-    const lines = [...turn(1, { command: '/aidlc' }), ...turn(2), ...turn(3), ...turn(4), ...turn(5), ...turn(6)];
-    expect(classifyTurns(lines, ctx()).at(-1)).toEqual({ turn: 6, kind: 'aidlc', ref: 'i-1', rule: 'session', sub: null });
-  });
-
-  it('US-1508 FR2.2: two plain turns before /aidlc take its kind', () => {
-    const lines = [...turn(1), ...turn(2), ...turn(3, { command: '/aidlc' })];
-    expect(classifyTurns(lines, ctx()).map((t) => [t.kind, t.ref, t.rule])).toEqual([
-      ['aidlc', 'i-1', 'session'],
-      ['aidlc', 'i-1', 'session'],
-      ['aidlc', 'i-1', 'command']
+  it('US-0098 FR1.4: turns before /aidlc stay free; it never reaches back', () => {
+    const lines = [...turn(1, aidlcWork), ...turn(2), ...turn(3, { command: '/aidlc' })];
+    expect(classifyTurns(lines, ctx()).map((t) => [t.kind, t.rule])).toEqual([
+      ['free', 'free'],
+      ['free', 'free'],
+      ['aidlc', 'command']
     ]);
   });
 
-  it('US-1508 FR2.1: a plain turn after /speckit-plan is speckit with the active feature', () => {
-    expect(classifyTurns([...turn(1, { command: '/speckit-plan' }), ...turn(2)], ctx())[1]).toEqual({
+  it('US-0098 FR1.4: a plain turn after /speckit-plan that writes the feature specs is speckit with the active feature', () => {
+    expect(classifyTurns([...turn(1, { command: '/speckit-plan' }), ...turn(2, speckitWork)], ctx())[1]).toEqual({
       turn: 2,
       kind: 'speckit',
       ref: '001-login',
       rule: 'session',
       sub: null
     });
+    expect(classifyTurns([...turn(1, { command: '/speckit-plan' }), ...turn(2, aidlcWork)], ctx())[1].kind).toBe('free'); // another framework's folder
   });
 
-  it('US-1508 FR2.2: with /aidlc then /speckit-plan, each plain turn takes the nearest earlier command, one before both the first', () => {
-    const lines = [...turn(1), ...turn(2, { command: '/aidlc' }), ...turn(3), ...turn(4, { command: '/speckit-plan' }), ...turn(5)];
+  it('US-0098 FR1.4: with /aidlc then /speckit-plan, each run carries its own kind and ends at a turn without its work', () => {
+    const lines = [
+      ...turn(1),
+      ...turn(2, { command: '/aidlc' }),
+      ...turn(3, aidlcWork),
+      ...turn(4, { command: '/speckit-plan' }),
+      ...turn(5, speckitWork),
+      ...turn(6)
+    ];
     expect(classifyTurns(lines, ctx()).map((t) => `${t.kind}:${t.rule}`)).toEqual([
-      'aidlc:session',
+      'free:free',
       'aidlc:command',
       'aidlc:session',
       'speckit:command',
-      'speckit:session'
+      'speckit:session',
+      'free:free'
     ]);
   });
 
   it('US-1508 FR3.1: a session with no command, audit or shard growth stays all free', () => {
     const lines = [...turn(1), ...turn(2, { command: '/clear' }), ...turn(3, { shard: 5, endShard: 5 })];
     expect(classifyTurns(lines, ctx()).map((t) => t.rule)).toEqual(['free', 'free', 'free']);
+  });
+
+  it('US-0098 FR1.4: a framework write path on a tool line (older journals) counts as the turn doing framework work', () => {
+    const lines = [...turn(1, { command: '/aidlc' }), { turn: 2, atMs: 200, name: 'prompt' }, { turn: 2, atMs: 210, name: 'toolStart', path: 'aidlc/x.md' }];
+    expect(classifyTurns(lines, ctx())[1].rule).toBe('session');
   });
 
   it('FR1.1: when the command and the audit rule both match, the command decides', () => {
@@ -199,7 +203,7 @@ describe('US-0089 sub marks', () => {
   });
 
   it('AC4: free and speckit turns keep their kind with no sub', () => {
-    const got = classifyTurns([...turn(1, { command: '/speckit-plan' }), ...turn(2, { atMs: 1000 })], ctx({ activeFeature: null }));
+    const got = classifyTurns([...turn(1, { command: '/speckit-plan' }), ...turn(2, { atMs: 1000, ...speckitWork })], ctx({ activeFeature: null }));
     expect(got.map((t) => [t.kind, t.sub])).toEqual([
       ['speckit', null],
       ['speckit', null]

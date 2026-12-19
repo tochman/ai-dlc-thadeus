@@ -1,6 +1,7 @@
 // US-0418 FR2, FR7, FR9; US-0420 FR3–FR4: Pulse activity with session context. Which agent read, wrote or deleted which project file, for 15 minutes, in
 // memory only (US-0427 FR3.7: and at most TOUCH_LIMIT touches). Paths are project-relative; a path outside the project is one `outside` mark with no path (FR5).
 import path from 'node:path';
+import { classifyTurns } from '../shared/turnKind.js';
 
 export const HISTORY_MS = 15 * 60_000; // FR9.2
 export const FADE_MS = 10 * 60_000; // FR7.1
@@ -29,8 +30,11 @@ export function createPulseStore() {
       touches = touches.filter((t) => t.at > at - HISTORY_MS);
       touches.push({ agent: id, harness: agent?.harness ?? null, intentId: agent?.intentId ?? null, ...where, kind, at });
       if (touches.length > TOUCH_LIMIT) touches = touches.slice(-TOUCH_LIMIT); // US-0427 FR3.7
+      // US-0100 FR3.5: a free-session touch from the index can be older than the live ones; touches stay in time order
+      if (touches.length > 1 && touches.at(-2).at > at) touches.sort((a, b) => a.at - b.at);
       const key = outside ? OUTSIDE : rel;
       const prev = files.get(key);
+      if (prev && prev.lastAt > at) return void prev.agents.add(id); // an older touch does not age the mark
       files.delete(key); // re-added last, so the newest touch is last
       files.set(key, { ...where, kind, lastAt: at, deleted: kind === 'delete', agents: new Set([...(prev?.agents ?? []), id]) });
       for (const [k, f] of files) if (f.lastAt <= at - FADE_MS) files.delete(k);
@@ -57,14 +61,38 @@ export function createPulseStore() {
 }
 
 export const PUSH_MS = 2000; // the same batching as agent:activity
+/** US-0100 FR3.5: the free-session index is read at most this often per project. */
+export const FREE_TTL_MS = 30_000;
+
+/**
+ * US-0100 FR3.5, ADR-005: the files each free turn changed, from the free-session index entries (readJournals' shape:
+ * `lines`, `facts`, `sessionId`, `harness`), at the turn's last line, for turns that ended after `from`. Turns are
+ * classified as Free flight does (`context`: auditTurns, activeIntent, activeFeature); AI-DLC and Spec Kit turns stay out.
+ * The agent is the session's main agent, as the hooks name it, so a session that is also live keeps one segment.
+ */
+export function freeTouches(entries, context = {}, from = -Infinity) {
+  const out = [];
+  for (const s of entries ?? []) {
+    const ends = new Map();
+    for (const l of s.lines ?? []) if (l.turn != null && Number.isFinite(l.atMs)) ends.set(l.turn, Math.max(ends.get(l.turn) ?? -Infinity, l.atMs));
+    const agent = { id: `main:${s.sessionId}`, label: null, name: null, group: s.sessionId, harness: s.harness ?? null, intentId: null };
+    for (const t of classifyTurns(s.lines ?? [], { ...context, sessionId: s.sessionId })) {
+      const paths = s.facts?.[t.turn]?.paths ?? [];
+      const at = ends.get(t.turn);
+      if (t.kind === 'free' && paths.length && at > from) out.push({ key: `${s.key}:${t.turn}`, agent, paths, at });
+    }
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
 const WRITE_GRACE_MS = 2000; // FR4.4: the file system reports a write tool's change a moment after the tool ends
 
 /**
  * US-0418 FR3, FR4, NFR6: one Pulse store per project, fed by hook touches and the file observer. `watch(root, onChange)`
  * runs only while `setActive` names a root; `push(projectId, snapshot)` gets one batched snapshot per changed project.
  */
-export function createPulseHub({ watch, push, intervalMs = PUSH_MS, now = Date.now }) {
-  const projects = new Map(); // projectId -> { store, root, watcher, shells: Map toolId->agent, writes: Map toolId->{paths, until} }
+export function createPulseHub({ watch, push, intervalMs = PUSH_MS, now = Date.now, freeOf = null }) {
+  // projectId -> { store, root, watcher, shells: Map toolId->agent, writes: Map toolId->{paths, until}, freeAt, freeSeen }
+  const projects = new Map();
   const dirty = new Set();
   let timer = null;
 
@@ -128,6 +156,44 @@ export function createPulseHub({ watch, push, intervalMs = PUSH_MS, now = Date.n
       changed(projectId);
     },
     list: (projectId) => (projects.get(projectId)?.store ?? createPulseStore()).snapshot(now()),
+    /**
+     * US-0100 FR3.5, ADR-005: `list` after adding the files free sessions changed, from `freeOf(projectId)` (the
+     * free-session index, `{entries, context}`), read at most once per FREE_TTL_MS. Each free turn is added once; a path
+     * the session's live agent already touched is not added again. An unreadable index leaves the live list as it is.
+     */
+    async listAll(projectId) {
+      const p = of(projectId);
+      const at = now();
+      if (freeOf && !(at - p.freeAt < FREE_TTL_MS)) {
+        p.freeAt = at;
+        try {
+          const { entries, context } = await freeOf(projectId);
+          hub.addFree(projectId, freeTouches(entries, context, at - HISTORY_MS));
+        } catch (err) {
+          console.warn(`[pulse] free sessions not read: ${err.message}`);
+        }
+      }
+      return hub.list(projectId);
+    },
+    /** US-0100 FR3.5: free-session touches (freeTouches), each turn once. */
+    addFree(projectId, list) {
+      const p = of(projectId);
+      const at = now();
+      p.freeSeen ??= new Map(); // turn key -> its time, pruned past the 15 minutes
+      for (const [k, t] of p.freeSeen) if (t <= at - HISTORY_MS) p.freeSeen.delete(k);
+      const live = new Set(p.store.snapshot(at).touches.map((t) => `${t.agent}\0${t.path}`));
+      let added = false;
+      for (const x of list) {
+        if (p.freeSeen.has(x.key)) continue;
+        p.freeSeen.set(x.key, x.at);
+        for (const rel of x.paths) {
+          if (live.has(`${x.agent.id}\0${rel}`)) continue;
+          p.store.add({ agent: x.agent, path: rel, kind: 'write', at: x.at });
+          added = true;
+        }
+      }
+      if (added) changed(projectId);
+    },
     /** NFR6: a closed project leaves nothing behind. */
     drop(projectId) {
       const p = projects.get(projectId);
