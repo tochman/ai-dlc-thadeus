@@ -706,3 +706,536 @@
 **Message Id**: 519fda49
 
 ---
+
+## Session End
+**Timestamp**: 2026-12-19T15:26:55Z
+**Event**: SESSION_ENDED
+**Reason**: clear
+**Session**: 25db7bb0-a88a-46dd-8521-048fb27848c2
+
+---
+
+## Session Start
+**Timestamp**: 2026-12-19T15:26:56Z
+**Event**: SESSION_STARTED
+**Source**: clear
+**Session**: 27538c5a-1fd8-4f2b-9a00-d506b754df8c
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-19T15:27:04Z
+**Event**: HUMAN_TURN
+**Session**: 27538c5a-1fd8-4f2b-9a00-d506b754df8c
+**Origin**: person
+**Source**: typed
+**Reply**: command
+**Message Id**: 57509b22
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261219-v049-fixes/inception/requirements-analysis/requirements-analysis-questions.md","entries":{"Question 1":"fb25d5532482a00a","Question 2":"860d9c1776cb193a","Question 3":"6e1ec1a632484694","Question 4":"7254c2dbed172277","Question 5":"f364b272860b5126"}}
+
+---
+
+## Workflow Unparked
+**Timestamp**: 2026-12-19T15:27:10Z
+**Event**: WORKFLOW_UNPARKED
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-19T15:28:05Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261219-v049-fixes/inception/domain-design/domain-design-questions.md
+**Context**: inception > domain-design > domain-design-questions.md
+
+---
+
+## Decision Recorded
+**Timestamp**: 2026-12-19T15:28:06Z
+**Event**: DECISION_RECORDED
+**Stage**: domain-design
+**Decision**: Q1-Q4: per-turn facts storage, shard rule, shell write detection, Astrometrics feed
+**Options**: Q1 A/B/C/X,Q2 A/B/X,Q3 A/B/C/X,Q4 A/B/X
+**Question Id**: bb776d3f
+**Question Type**: stage-question
+**Question Chat**: 27538c5a-1fd8-4f2b-9a00-d506b754df8c
+**Question Shows**: sha256:7ce269859d59a39a467a3145bcd0f652627057cff7161d5a364449d3caf52e24
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-19T15:28:29Z
+**Event**: HUMAN_TURN
+**Session**: 27538c5a-1fd8-4f2b-9a00-d506b754df8c
+**Origin**: person
+**Source**: picker
+**Picked**: ["A. Per turn in index v4 (Recommended)","A. Drop it (Recommended)","A. Known write list (Recommended)","A. Main process adds them (Recommended)"]
+**Message Id**: f161aae3
+**Open Questions**: bb776d3f
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261219-v049-fixes/inception/domain-design/domain-design-questions.md","entries":{"Q1":"1ec08a550859326a","Q2":"20f93e22db1c982a","Q3":"9cd85a4eff9923f1","Q4":"445b3f7ec58043e0"}}
+
+---
+
+## Question Replied
+**Timestamp**: 2026-12-19T15:28:30Z
+**Event**: QUESTION_REPLIED
+**Session**: 27538c5a-1fd8-4f2b-9a00-d506b754df8c
+**Question**: [Developer] Free flight must judge each session by its free turns, so it needs per turn: files changed, git head before/after, and whether a shell command wrote to the project. Today the saved index keeps these per session only. Where should they be kept?
+**Reply**: A. Per turn in index v4 (Recommended)
+**Options**: ["A. Per turn in index v4 (Recommended)","B. Re-read journals","C. Per free run"]
+**Recommended**: ["A. Per turn in index v4"]
+
+---
+
+## Question Replied
+**Timestamp**: 2026-12-19T15:28:30Z
+**Event**: QUESTION_REPLIED
+**Session**: 27538c5a-1fd8-4f2b-9a00-d506b754df8c
+**Question**: [Developer] A free turn is marked AI-DLC today when the clone's shared audit shard grows during it, which any AI-DLC tab or hook does. What should happen to that rule?
+**Reply**: A. Drop it (Recommended)
+**Options**: ["A. Drop it (Recommended)","B. Bind to session id"]
+**Recommended**: ["A. Drop it"]
+
+---
+
+## Question Replied
+**Timestamp**: 2026-12-19T15:28:30Z
+**Event**: QUESTION_REPLIED
+**Session**: 27538c5a-1fd8-4f2b-9a00-d506b754df8c
+**Question**: [Developer] A turn counts when a shell command changed the project. The journal can't keep command text (privacy), so it must be decided when the turn is written. How?
+**Reply**: A. Known write list (Recommended)
+**Options**: ["A. Known write list (Recommended)","B. Git change only","C. Both A and B"]
+**Recommended**: ["A. Known write list"]
+
+---
+
+## Question Replied
+**Timestamp**: 2026-12-19T15:28:30Z
+**Event**: QUESTION_REPLIED
+**Session**: 27538c5a-1fd8-4f2b-9a00-d506b754df8c
+**Question**: [Developer] Under 'All project activity' the Astrometrics ring must show files that free sessions touched, rebuilt ones too. Today it holds only live hook touches. How should they get there?
+**Reply**: A. Main process adds them (Recommended)
+**Options**: ["A. Main process adds them (Recommended)","B. View merges them"]
+**Recommended**: ["A. Main process adds them"]
+
+---
+
+## Question Answered
+**Timestamp**: 2026-12-19T15:28:32Z
+**Event**: QUESTION_ANSWERED
+**Stage**: domain-design
+**Details**: Q1: A; Q2: A; Q3: A; Q4: A
+**Person Reply**: A. Per turn in index v4 (Recommended)\nA. Drop it (Recommended)\nA. Known write list (Recommended)\nA. Main process adds them (Recommended)
+**Message Id**: f161aae3
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-19T15:28:36Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261219-v049-fixes/inception/domain-design/domain-design-questions.md
+**Context**: inception > domain-design > domain-design-questions.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-19T15:28:37Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261219-v049-fixes/inception/domain-design/domain-design-questions.md
+**Context**: inception > domain-design > domain-design-questions.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-19T15:28:38Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261219-v049-fixes/inception/domain-design/domain-design-questions.md
+**Context**: inception > domain-design > domain-design-questions.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-19T15:28:40Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261219-v049-fixes/inception/domain-design/domain-design-questions.md
+**Context**: inception > domain-design > domain-design-questions.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-19T15:29:25Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261219-v049-fixes/inception/domain-design/components.md
+**Context**: inception > domain-design > components.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-19T15:29:38Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261219-v049-fixes/inception/domain-design/decisions.md
+**Context**: inception > domain-design > decisions.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-19T15:29:46Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261219-v049-fixes/inception/domain-design/traceability.json
+**Context**: inception > domain-design > traceability.json
+
+---
+
+## Stage Awaiting Approval
+**Timestamp**: 2026-12-19T15:29:49Z
+**Event**: STAGE_AWAITING_APPROVAL
+**Stage**: domain-design
+**Next Stage**: units-generation
+**Brief Digest**: none
+**Sensor State**: required-sections@aidlc/spaces/default/intents/261219-v049-fixes/inception/domain-design/components.md=not-run; required-sections@aidlc/spaces/default/intents/261219-v049-fixes/inception/domain-design/decisions.md=not-run; required-sections@aidlc/spaces/default/intents/261219-v049-fixes/inception/domain-design/traceability.json=not-run; upstream-coverage@aidlc/spaces/default/intents/261219-v049-fixes/inception/domain-design/components.md=not-run; traceability@aidlc/spaces/default/intents/261219-v049-fixes/inception/domain-design/traceability.json=not-run
+**Open Decisions**: 0
+**Question Id**: d6ec4446
+**Question Type**: gate
+**Question Chat**: 27538c5a-1fd8-4f2b-9a00-d506b754df8c
+**Question Shows**: sha256:a2b98c3a283fe81b8fdf8e6800a8af8c518793155c4924eb6f8efe39d0f393e9
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-19T15:30:00Z
+**Event**: HUMAN_TURN
+**Session**: 27538c5a-1fd8-4f2b-9a00-d506b754df8c
+**Origin**: person
+**Source**: picker
+**Picked**: ["Approve"]
+**Message Id**: 2781ab9e
+**Open Questions**: bb776d3f, d6ec4446
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261219-v049-fixes/inception/domain-design/domain-design-questions.md","entries":{"Q1":"1ec08a550859326a","Q2":"20f93e22db1c982a","Q3":"9cd85a4eff9923f1","Q4":"445b3f7ec58043e0"}}
+
+---
+
+## Question Replied
+**Timestamp**: 2026-12-19T15:30:01Z
+**Event**: QUESTION_REPLIED
+**Session**: 27538c5a-1fd8-4f2b-9a00-d506b754df8c
+**Question**: Domain Design complete. How would you like to proceed?
+**Reply**: Approve
+**Options**: ["Approve","Request Changes"]
+
+---
+
+## Gate Approved
+**Timestamp**: 2026-12-19T15:30:03Z
+**Event**: GATE_APPROVED
+**Stage**: domain-design
+**User Input**: Approve
+**Person Reply**: Approve
+**Message Id**: 2781ab9e
+**Brief Digest**: none
+**Git Name**: tochman
+
+---
+
+## Stage Completion
+**Timestamp**: 2026-12-19T15:30:03Z
+**Event**: STAGE_COMPLETED
+**Stage**: domain-design
+**Validation Basis**: {"graphContract":"sha256:4e5ba0b6334a8c25f8dea5929cee93c113f34e58b422ef110b998ef5ff29e179","inputs":[{"artifact":"architecture","contentHash":"sha256:d38c8b14fe7b0b788a7143a671ca4652c917beeab9e3135855f7e13c74a6ed86","instanceCount":1,"presentCount":1,"producer":"reverse-engineering","required":false,"structureHash":"sha256:089e01524c2148a3664e8c6afbba58880c8a247b83b8cafa19bc114aff9680a4"},{"artifact":"component-inventory","contentHash":"sha256:4f1d041309663041e100601fbffb53e4849aa78cec1012bae545b2c804385e18","instanceCount":1,"presentCount":1,"producer":"reverse-engineering","required":false,"structureHash":"sha256:fd1fcfd8c55011d32c90cc84ad3cd687204390d3b2db78311072803dc2bf1718"},{"artifact":"requirements","contentHash":"sha256:7894a94681603242c793983f0abe352f2c015a7b206a704300178073f3e3ca49","instanceCount":1,"presentCount":1,"producer":"requirements-analysis","required":true,"structureHash":"sha256:3603f8e7d979cbb925a366f0a732af7d8fdb5972fe7e9e62fda45e00eee98f10"}],"outputs":[{"artifact":"components","contentHash":"sha256:505079585810d67931176d1b24226be50cc290bdc96d6fb01e826c2abfdfa661","instanceCount":1,"presentCount":1,"producer":"domain-design","required":true,"structureHash":"sha256:abb4645af529c6e0293e4879681a385ddaa1cccec687b1dcbc5883b729015597"},{"artifact":"decisions","contentHash":"sha256:3f89440f31fffc5ac6d5e746c195976ecb2e21fd53ac72c168146b9850e7994c","instanceCount":1,"presentCount":1,"producer":"domain-design","required":true,"structureHash":"sha256:3e07f2249ce0f4baec2eee7c22e8281327ffa35e1629338658f9c47c237ac306"},{"artifact":"traceability","contentHash":"sha256:63535cfccbf5a0a7a9f23d8bddf10473b56c9a6ed366dbac9a5fa602fa257c27","instanceCount":1,"presentCount":1,"producer":"domain-design","required":true,"structureHash":"sha256:d8edf7cc71c31bf394440dff7ac3a928b0766d66de1a769d3ccd89cdf0df3580"}],"projectType":"brownfield","schema":3}
+**Details**: Stage Domain Design approved by gate
+**Tokens In**: 48
+**Tokens Out**: 17128
+**Cache Read**: 3782800
+**Cache Write**: 170602
+**Cost USD**: 2.46
+**By Model**: opus-5-5=2.46
+**By Agent**: main=2.46
+**Tokens By Model**: opus-5-5=48/17.1k/3.8M/170.6k
+**Tokens By Agent**: main=48/17.1k/3.8M/170.6k
+
+---
+
+## Stage Start
+**Timestamp**: 2026-12-19T15:30:03Z
+**Event**: STAGE_STARTED
+**Stage**: units-generation
+**Agent**: aidlc-architect-agent
+**Answer Mode**: guide (reused from requirements-analysis)
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-19T15:30:26Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261219-v049-fixes/inception/units-generation/units-generation-questions.md
+**Context**: inception > units-generation > units-generation-questions.md
+
+---
+
+## Decision Recorded
+**Timestamp**: 2026-12-19T15:30:28Z
+**Event**: DECISION_RECORDED
+**Stage**: units-generation
+**Decision**: Q1: decomposition plan and where the visual-test setup lives
+**Options**: A. Approve plan; setup in U2; U3 depends on U2,B. Fourth unit u4-visual-tests,C. Each unit adds its part; no dependency
+**Question Id**: fe523faa
+**Question Type**: stage-question
+**Question Chat**: 27538c5a-1fd8-4f2b-9a00-d506b754df8c
+**Question Shows**: sha256:42af56395c24bedd1c801c53af3ec5f7e305cf7dae6dede6fac9ff5c66cb929c
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-19T15:30:39Z
+**Event**: HUMAN_TURN
+**Session**: 27538c5a-1fd8-4f2b-9a00-d506b754df8c
+**Origin**: person
+**Source**: picker
+**Picked**: ["A. Approve; setup in U2 (Recommended)"]
+**Message Id**: e9089ba7
+**Open Questions**: fe523faa
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261219-v049-fixes/inception/units-generation/units-generation-questions.md","entries":{"Q1":"82b9e13336162d28"}}
+
+---
+
+## Question Replied
+**Timestamp**: 2026-12-19T15:30:39Z
+**Event**: QUESTION_REPLIED
+**Session**: 27538c5a-1fd8-4f2b-9a00-d506b754df8c
+**Question**: [Developer] U2 and U3 both need the Playwright screenshot setup (baseline folder, compare settings, the one npm script). Where should it be built, and do you approve this plan?
+**Reply**: A. Approve; setup in U2 (Recommended)
+**Options**: ["A. Approve; setup in U2 (Recommended)","B. Fourth unit","C. Each adds its part"]
+**Recommended**: ["A. Approve; setup in U2"]
+
+---
+
+## Question Answered
+**Timestamp**: 2026-12-19T15:30:41Z
+**Event**: QUESTION_ANSWERED
+**Stage**: units-generation
+**Details**: Q1: A
+**Person Reply**: A. Approve; setup in U2 (Recommended)
+**Message Id**: e9089ba7
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-19T15:30:42Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261219-v049-fixes/inception/units-generation/units-generation-questions.md
+**Context**: inception > units-generation > units-generation-questions.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-19T15:30:51Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261219-v049-fixes/inception/units-generation/unit-of-work.md
+**Context**: inception > units-generation > unit-of-work.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-19T15:30:55Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261219-v049-fixes/inception/units-generation/unit-of-work-dependency.md
+**Context**: inception > units-generation > unit-of-work-dependency.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-19T15:31:01Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261219-v049-fixes/inception/units-generation/unit-of-work-story-map.md
+**Context**: inception > units-generation > unit-of-work-story-map.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-19T15:31:08Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261219-v049-fixes/inception/units-generation/traceability.json
+**Context**: inception > units-generation > traceability.json
+
+---
+
+## Stage Awaiting Approval
+**Timestamp**: 2026-12-19T15:31:10Z
+**Event**: STAGE_AWAITING_APPROVAL
+**Stage**: units-generation
+**Next Stage**: code-generation
+**Brief Digest**: none
+**Sensor State**: required-sections@aidlc/spaces/default/intents/261219-v049-fixes/inception/units-generation/unit-of-work.md=not-run; required-sections@aidlc/spaces/default/intents/261219-v049-fixes/inception/units-generation/unit-of-work-dependency.md=not-run; required-sections@aidlc/spaces/default/intents/261219-v049-fixes/inception/units-generation/unit-of-work-story-map.md=not-run; required-sections@aidlc/spaces/default/intents/261219-v049-fixes/inception/units-generation/traceability.json=not-run; upstream-coverage@aidlc/spaces/default/intents/261219-v049-fixes/inception/units-generation/unit-of-work.md=not-run; traceability@aidlc/spaces/default/intents/261219-v049-fixes/inception/units-generation/traceability.json=not-run
+**Open Decisions**: 0
+**Question Id**: 80bfb7d8
+**Question Type**: gate
+**Question Chat**: 27538c5a-1fd8-4f2b-9a00-d506b754df8c
+**Question Shows**: sha256:7baaddbece983f59e078cec9af4d6af26f8646bbeeaba77c72d08c37b7b2b4cf
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-19T15:31:17Z
+**Event**: HUMAN_TURN
+**Session**: 27538c5a-1fd8-4f2b-9a00-d506b754df8c
+**Origin**: person
+**Source**: picker
+**Picked**: ["Approve"]
+**Message Id**: c012fe92
+**Open Questions**: fe523faa, 80bfb7d8
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261219-v049-fixes/inception/units-generation/units-generation-questions.md","entries":{"Q1":"82b9e13336162d28"}}
+
+---
+
+## Question Replied
+**Timestamp**: 2026-12-19T15:31:17Z
+**Event**: QUESTION_REPLIED
+**Session**: 27538c5a-1fd8-4f2b-9a00-d506b754df8c
+**Question**: Units Generation complete. How would you like to proceed?
+**Reply**: Approve
+**Options**: ["Approve","Request Changes"]
+
+---
+
+## Gate Approved
+**Timestamp**: 2026-12-19T15:31:20Z
+**Event**: GATE_APPROVED
+**Stage**: units-generation
+**User Input**: Approve
+**Person Reply**: Approve
+**Message Id**: c012fe92
+**Brief Digest**: none
+**Git Name**: tochman
+
+---
+
+## Stage Completion
+**Timestamp**: 2026-12-19T15:31:20Z
+**Event**: STAGE_COMPLETED
+**Stage**: units-generation
+**Validation Basis**: {"graphContract":"sha256:163aaf74c21aa0da7f74d2174fe7471beccf9bf0f5694712d6a3a5a666066e7b","inputs":[{"artifact":"components","contentHash":"sha256:505079585810d67931176d1b24226be50cc290bdc96d6fb01e826c2abfdfa661","instanceCount":1,"presentCount":1,"producer":"domain-design","required":true,"structureHash":"sha256:abb4645af529c6e0293e4879681a385ddaa1cccec687b1dcbc5883b729015597"},{"artifact":"decisions","contentHash":"sha256:3f89440f31fffc5ac6d5e746c195976ecb2e21fd53ac72c168146b9850e7994c","instanceCount":1,"presentCount":1,"producer":"domain-design","required":false,"structureHash":"sha256:3e07f2249ce0f4baec2eee7c22e8281327ffa35e1629338658f9c47c237ac306"},{"artifact":"requirements","contentHash":"sha256:7894a94681603242c793983f0abe352f2c015a7b206a704300178073f3e3ca49","instanceCount":1,"presentCount":1,"producer":"requirements-analysis","required":true,"structureHash":"sha256:3603f8e7d979cbb925a366f0a732af7d8fdb5972fe7e9e62fda45e00eee98f10"}],"outputs":[{"artifact":"traceability","contentHash":"sha256:11a3b7f41dbfd8e2936885c73e1d66f45f0d4bfd43092a37f0f3f38ee77b5538","instanceCount":1,"presentCount":1,"producer":"units-generation","required":true,"structureHash":"sha256:72c43b9740b953ecffbb3fd3f834996a06cc9b8f00ce6ab6343d3273c2a02319"},{"artifact":"unit-of-work-dependency","contentHash":"sha256:d4404adc386b00833a9fbf73cd943b67c9101efd5d9ed3f4297df655124dd9d5","instanceCount":1,"presentCount":1,"producer":"units-generation","required":true,"structureHash":"sha256:9602fe30d5cbeec6f07464bb7a6eed71e278c0989a7a2c830bf995cbf5248966"},{"artifact":"unit-of-work-story-map","contentHash":"sha256:42b50261b60b3fcdc0afcb5aae2a5e8fe6a5e034df4eea0968e745ecb130692b","instanceCount":1,"presentCount":1,"producer":"units-generation","required":true,"structureHash":"sha256:17ea329c13001ae1eefed75f5457ddfe710e47c005567444dc8329d682e3a0ff"},{"artifact":"unit-of-work","contentHash":"sha256:5513ed672a79e749ed088188f3f702446d235cec26180de2edd9d9d5e62d2306","instanceCount":1,"presentCount":1,"producer":"units-generation","required":true,"structureHash":"sha256:e8af3a14834fe9f89b14145a9773f9e82770219a233c3528e7e2cffc37392b35"}],"projectType":"brownfield","schema":3}
+**Details**: Stage Units Generation approved by gate
+**Tokens In**: 16
+**Tokens Out**: 7315
+**Cache Read**: 1591983
+**Cache Write**: 18195
+**Cost USD**: 0.61
+**By Model**: opus-5-5=0.61
+**By Agent**: main=0.61
+**Tokens By Model**: opus-5-5=16/7.3k/1.6M/18.2k
+**Tokens By Agent**: main=16/7.3k/1.6M/18.2k
+
+---
+
+## Phase Completion
+**Timestamp**: 2026-12-19T15:31:20Z
+**Event**: PHASE_COMPLETED
+**From phase**: inception
+**To phase**: construction
+**Stages completed**: 7
+
+---
+
+## Phase Verification
+**Timestamp**: 2026-12-19T15:31:20Z
+**Event**: PHASE_VERIFIED
+**Phase boundary**: inception → construction
+
+---
+
+## Phase Start
+**Timestamp**: 2026-12-19T15:31:20Z
+**Event**: PHASE_STARTED
+**Phase**: construction
+**Scope**: express
+
+---
+
+## Stage Start
+**Timestamp**: 2026-12-19T15:31:27Z
+**Event**: STAGE_STARTED
+**Stage**: code-generation
+**Agent**: aidlc-developer-agent
+**Answer Mode**: guide (reused from requirements-analysis)
+**Source Baseline**: unbindable
+
+---
+
+## Question Asked
+**Timestamp**: 2026-12-19T15:31:35Z
+**Event**: QUESTION_ASKED
+**Question Id**: c9c3ec52
+**Question Type**: construction-staffing
+**Question Chat**: 27538c5a-1fd8-4f2b-9a00-d506b754df8c
+**Question Shows**: sha256:709e6001de1e0d2201c65b8cdfb5ce2f470abec2042d6448e9d9a09ec1fd8f49
+**Stage**: code-generation
+**Options**: ["Just me","Several teams"]
+**State Digest**: 1e4b335ca0d7795619ce91ee6a9e2b2ec2ffa47100306c19b1adefacf3b6ebce
+**Question Text SHA-256**: cb0f441e0b73246763a1e7a509500b877565006a32f63e9b6dd7cb170f088d1e
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-19T15:31:42Z
+**Event**: HUMAN_TURN
+**Session**: 27538c5a-1fd8-4f2b-9a00-d506b754df8c
+**Origin**: person
+**Source**: picker
+**Open Question**: construction-staffing
+**Picked**: ["Just me"]
+**Message Id**: 1fa64a19
+**Open Questions**: c9c3ec52
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261219-v049-fixes/inception/units-generation/units-generation-questions.md","entries":{"Q1":"82b9e13336162d28"}}
+
+---
+
+## Question Replied
+**Timestamp**: 2026-12-19T15:31:42Z
+**Event**: QUESTION_REPLIED
+**Session**: 27538c5a-1fd8-4f2b-9a00-d506b754df8c
+**Question**: Inception is done, and the plan has 3 Units. Who builds them?
+**Question Id**: c9c3ec52
+**Reply**: Just me
+**Options**: ["Just me","Several teams"]
+
+---
+
+## Unit Ownership Set
+**Timestamp**: 2026-12-19T15:31:44Z
+**Event**: UNIT_OWNERSHIP_SET
+**Mode**: solo
+
+---
+
+## Workflow Parked
+**Timestamp**: 2026-12-19T15:32:22Z
+**Event**: WORKFLOW_PARKED
+**Stage**: code-generation
+**Person Reply**: Approve
+**Message Id**: c012fe92
+
+---
+
+## Plan Approval Blocked
+**Timestamp**: 2026-12-19T15:32:25Z
+**Event**: PLAN_APPROVAL_BLOCKED
+**Guard**: plan-approval-guard
+**Reason**: plan-approval
+**Tool**: Bash
+**Session**: 27538c5a-1fd8-4f2b-9a00-d506b754df8c
+**Stage**: code-generation
+**Unit**: (missing marker)
+
+---
