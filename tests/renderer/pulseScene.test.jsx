@@ -8,6 +8,9 @@ import {
   drawFrame,
   drawMarks,
   fitRing,
+  ringBox,
+  LABEL_MIN_PX,
+  LABEL_BAND,
   folderOf,
   hitTest,
   labelTurn,
@@ -590,13 +593,25 @@ describe('the rework: fit, names, colours and marks (steps 10-12)', () => {
     [1200, 700],
     [600, 900],
     [320, 240],
-    [1140, 600]
-  ])('fits the flat ring and its scale inside %ix%i: it fills min(w, h), centred, with a 4 px margin (US-0424 FR1.2)', (w, h) => {
+    [1140, 600],
+    [1486, 700], // US-0100: full screen, above the open terminal
+    [1190, 470] // US-0100: the window
+  ])('US-0100 FR3.1: fits the ring and its scale inside %ix%i at every tilt and fills the smaller side, centred', (w, h) => {
     const g = fitRing(w, h);
-    expect(g.ro + LABEL_SPACE).toBeCloseTo(Math.min(w, h) / 2 - 4);
     expect([g.w, g.h, g.cx, g.cy]).toEqual([w, h, w / 2, h / 2]);
     expect(g.ro).toBeCloseTo(g.ri * 1.15);
     expect(g.ri).toBeGreaterThan(0);
+    for (const tilt of [DEFAULT_TILT, { yaw: 25, pitch: 25 }, { yaw: -25, pitch: -25 }, { yaw: 0, pitch: 0 }]) {
+      const [x0, y0, x1, y1] = ringBox(g, tilt);
+      expect(x0).toBeGreaterThanOrEqual(0);
+      expect(y0).toBeGreaterThanOrEqual(0);
+      expect(x1).toBeLessThanOrEqual(w);
+      expect(y1).toBeLessThanOrEqual(h);
+    }
+    // the box at the widest tilt touches the smaller side, so the ring is as large as the stage allows
+    const [x0, y0, x1, y1] = ringBox(g);
+    expect(Math.max(x1 - x0, y1 - y0)).toBeGreaterThanOrEqual(0.95 * (Math.min(w, h) - 8));
+    expect(g.ro + LABEL_SPACE).toBeGreaterThan(0.4 * Math.min(w, h));
   });
 
   it('takes no HUD box: the legend and bars live in the elbow, so nothing on the stage shrinks the ring (US-0424 FR1.2)', () => {
@@ -630,6 +645,47 @@ describe('the rework: fit, names, colours and marks (steps 10-12)', () => {
     expect(ctx.calls.filter((call) => call[0] === 'translate').length).toBeGreaterThanOrEqual(names.length);
   });
 
+  it('US-0100 FR3.2: names files on the tilted ring without emojis or markdown, never smaller than the app’s label size', () => {
+    const file = (p, i) => ({ path: p, kind: 'write', weight: 1, deleted: false, lastAt: NOW - i * 1000, agents: ['a1'] });
+    const paths = ['docs/🚀 launch.md', 'src/**scene**.js', 'notes/👍🏽 ~~old~~ [plan](x.md).md', 'flags/🇸🇪 1️⃣ list.md'];
+    const scene = buildScene({ agents: SNAP.agents, files: paths.map(file), touches: [] }, { name });
+    const geo = fitRing(1200, 700);
+    const ring = createRing(geo, scene.layout, themes.base, createRandom(7));
+    const ctx = stubCtx();
+    const seen = [];
+    let scale = 1;
+    const [fill, sc, save, restore] = [ctx.fillText, ctx.scale, ctx.save, ctx.restore];
+    const stack = [];
+    ctx.save = () => (stack.push(scale), save());
+    ctx.restore = () => ((scale = stack.pop() ?? 1), restore());
+    ctx.scale = (k, ...rest) => ((scale *= k), sc(k, ...rest));
+    ctx.fillText = (s, ...rest) => (seen.push([s, ctx.font, scale]), fill(s, ...rest));
+    drawFrame(ctx, scene, ring, geo, themes, NOW + 5000, { motion: false, tilt: DEFAULT_TILT });
+    const names = seen.filter(([s]) => /\.(md|js)$/.test(s));
+    expect(names.map(([s]) => s).sort()).toEqual(['1 list.md', 'launch.md', 'old plan.md', 'scene.js']);
+    for (const [s, font, k] of names) {
+      expect(s).not.toMatch(/\p{Extended_Pictographic}|\p{Regional_Indicator}|[\u{1F3FB}-\u{1F3FF}]|\u20E3|\uFE0F|[*_~[\]()#`]/u);
+      expect(parseFloat(font.match(/([\d.]+)px/)[1]) * k).toBeGreaterThanOrEqual(LABEL_MIN_PX);
+    }
+    expect(LABEL_MIN_PX).toBe(12); // the app's base label size (.field-label in theme.css)
+  });
+
+  it('US-0100 FR3.2: keeps a readable part of a file name on a small ring (at least LABEL_BAND px of band)', () => {
+    const f = { path: 'docs/launch-notes-today.md', kind: 'write', weight: 1, deleted: false, lastAt: NOW, agents: ['a1'] };
+    const scene = buildScene({ agents: SNAP.agents, files: [f], touches: [] }, { name });
+    const geo = fitRing(640, 460); // a ring about 330 px across, as in full screen with the terminal open
+    expect(0.7 * geo.ri - 6).toBeGreaterThan(LABEL_BAND); // room for the band; the old 0.3·ri gave about 40 px
+    const ring = createRing(geo, scene.layout, themes.base, createRandom(7));
+    const ctx = stubCtx();
+    const seen = [];
+    const fill = ctx.fillText;
+    ctx.fillText = (s, ...rest) => (seen.push(s), fill(s, ...rest));
+    drawFrame(ctx, scene, ring, geo, themes, NOW, { motion: false });
+    const shown = seen.find((s) => s.startsWith('launch'));
+    expect(shown.length * 5).toBeGreaterThanOrEqual(LABEL_BAND - 10); // the stub measures 5 px a character
+    expect(shown.length * 5).toBeLessThanOrEqual(LABEL_BAND);
+  });
+
   it('shortens a long file name with an ellipsis so it fits the band inside the ring (steps 14, 15)', () => {
     const long = { path: `src/${'x'.repeat(80)}.js`, kind: 'write', weight: 1, deleted: false, lastAt: NOW, agents: ['a1'] };
     const scene = buildScene({ agents: SNAP.agents, files: [long], touches: [] }, { name });
@@ -642,8 +698,9 @@ describe('the rework: fit, names, colours and marks (steps 10-12)', () => {
     drawFrame(ctx, scene, ring, geo, themes, NOW, { motion: false });
     const shown = seen.find((s) => s.startsWith('xxx'));
     expect(shown.endsWith('…')).toBe(true);
-    expect(shown.length * 5).toBeLessThanOrEqual(0.3 * geo.ri);
-    expect(shown.length * 5).toBeGreaterThan(0.3 * geo.ri - 20);
+    const band = Math.max(0.3 * geo.ri - 6, Math.min(0.7 * geo.ri - 6, LABEL_BAND)); // US-0100 FR3.2
+    expect(shown.length * 5).toBeLessThanOrEqual(band);
+    expect(shown.length * 5).toBeGreaterThan(band - 20);
   });
 
   it('shows Unattributed only once, even for two agents with no name (step 11, step 14)', () => {

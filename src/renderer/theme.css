@@ -2272,6 +2272,7 @@ button.tool-row-path:hover { color: var(--steel-text); }
 .pulse-key--read { border-color: var(--steel-text); }
 .pulse-key--write { border-color: var(--amber); } /* US-0426 glow pass: writes glow amber, like the tendrils */
 .pulse-key--delete { border-color: var(--coral); }
+.pulse-one-line { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } /* US-0100 FR3.3: Busiest on one line */
 .pulse-view .lcars-df-in { --df-top: 104px; min-height: 420px; }
 /* US-0063 FR10: a short window gets the narrow frame's layout (the arm as a row above the stage), so the frame never
    grows past the foot bar. Mirrors the @container (max-width: 560px) rules above. */
@@ -2280,6 +2281,10 @@ button.tool-row-path:hover { color: var(--steel-text); }
 .pulse-view--short .lcars-df-top, .pulse-view--short .lcars-df-hl-o, .pulse-view--short .lcars-df-hl-i, .pulse-view--short .lcars-df-bot { left: 0; }
 .pulse-view--short .lcars-df-arm { float: none; width: auto; display: flex; flex-wrap: wrap; margin: 0 0 16px; }
 .pulse-view--short .lcars-df-arm .lcars-dblk, .pulse-view--short .lcars-df-arm .pulse-hud { flex: 1 1 110px; min-height: 48px; }
+/* US-0100 FR3.1: in the row above the stage the tools show as one line of tags (names on hover), so the row stays low and the ring keeps its height */
+.pulse-view--short .pulse-hud--tools ul { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; gap: 3px 10px; }
+.pulse-view--short .pulse-hud--tools .pulse-hud-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pulse-view--short .pulse-harness i { min-width: 0; }
 .pulse-view--short .lcars-df-arm-close { display: none; }
 @media (max-width: 1400px) { .pulse-view .lcars-df-top .lcars-seg-lab, .pulse-view .lcars-df-top .lcars-seg-lab + .lcars-sseg { display: none; } }
 .pulse-stage { height: 62vh; min-height: 160px; } /* PulseView sets the height to fit the view */

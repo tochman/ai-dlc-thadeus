@@ -15,7 +15,7 @@ vi.mock('../../src/renderer/pulse/scene.js', async (orig) => {
 });
 const { createRing } = await import('../../src/renderer/pulse/vendor/components/ring.js');
 const { default: PulseView } = await import('../../src/renderer/PulseView.jsx');
-const { buildScene, DEFAULT_TILT, fitRing, IDLE_MS, projectTilt, releaseSprites } = await import('../../src/renderer/pulse/scene.js');
+const { buildScene, DEFAULT_TILT, fitRing, IDLE_MS, projectTilt, releaseSprites, ringBox } = await import('../../src/renderer/pulse/scene.js');
 
 const MIN = 60000;
 const NOW = Date.UTC(2026, 10, 27, 12);
@@ -128,9 +128,39 @@ describe('PulseView', () => {
     expect(screen.getByTestId('lcars-diagonal-frame')).toBeTruthy();
     expect(screen.getByTestId('pulse-readout-rate').textContent).toBe('1');
     expect(screen.getByTestId('pulse-readout-files').textContent).toBe('3');
-    expect(screen.getByTestId('pulse-readout-busiest').textContent).toBe('main · Claude Code [CLD]');
+    expect(screen.getByTestId('pulse-readout-busiest').textContent).toBe('main · Claude Code');
     expect(screen.queryAllByTestId('pulse-latest-row')).toHaveLength(0);
     expect(screen.getByTestId('pulse-bars').querySelectorAll('rect').length).toBeGreaterThan(0);
+  });
+
+  it('US-0100 FR3.3: shows a busiest subagent by its name and tool on one line, with no id fragment or tool code', async () => {
+    const dev = {
+      id: 'agent:s1:a545f00d',
+      label: 'aidlc-developer-agent',
+      name: 'aidlc-developer-agent · a545',
+      group: 's1',
+      harness: 'claude',
+      intentId: null,
+      active: true,
+      count: 9
+    };
+    mount({ ...SNAP, agents: [dev, ...SNAP.agents] });
+    await settle();
+    const tile = screen.getByTestId('pulse-readout-busiest');
+    expect(tile.textContent).toBe('developer · Claude Code');
+    expect(tile.className).toContain('pulse-one-line'); // theme.css: no wrap, an ellipsis when too long
+    expect(tile.title).toBe('aidlc-developer-agent · Claude Code'); // the whole name on hover
+  });
+
+  it('US-0100 FR3.4: fills each READ / WRITE / DELETE legend box with the colour the chart draws it in', async () => {
+    mount();
+    await settle();
+    const tokens = { read: '--steel-text', write: '--amber', delete: '--coral' }; // the bars' and the bolts' colours
+    for (const [kind, token] of Object.entries(tokens)) {
+      const box = document.querySelector(`.pulse-key--${kind}`);
+      expect(box.style.background).toBe(`var(${token})`);
+      expect(box.style.borderColor).toBe(`var(${token})`);
+    }
   });
 
   it('fits the canvas to its frame and rebuilds the ring only when the size changes (step 10)', async () => {
@@ -152,9 +182,34 @@ describe('PulseView', () => {
     await act(async () => fire(600, 0));
     const canvas = screen.getByTestId('pulse-canvas');
     expect([canvas.width, canvas.height]).toEqual([600, 400]);
+    // US-0100 FR3.1, FR4.1: the ring's drawn box at the widest tilt rides on the canvas for the screenshot test
+    expect(canvas.dataset.ringBox).toBe(ringBox(fitRing(600, 400)).map(Math.round).join(','));
     expect(createRing).toHaveBeenCalledTimes(2);
     await act(async () => fire(600, 0));
     expect(createRing).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
+  });
+
+  it('US-0100 FR3.1: survives a refit under reduced motion (the wake effect returns no cleanup)', async () => {
+    let fire;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb) {
+          this.cb = cb;
+        }
+        observe(target) {
+          if (target.classList.contains('pulse-stage')) fire = (w, h) => this.cb([{ target, contentRect: { width: w, height: h } }]);
+        }
+        disconnect() {}
+      }
+    );
+    document.documentElement.dataset.motion = 'reduced';
+    mount();
+    await settle();
+    await act(async () => fire(900, 500));
+    await act(async () => fire(700, 400));
+    cleanup(); // unmounting runs every effect's cleanup
     vi.unstubAllGlobals();
   });
 
@@ -195,7 +250,7 @@ describe('PulseView', () => {
     vi.unstubAllGlobals();
   });
 
-  it('keeps the stage the same size with the terminal open or closed, down to the foot bar (step 16)', async () => {
+  it('US-0100 FR3.1: ends the stage above the open terminal, and down to the foot bar when it is closed', async () => {
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -206,6 +261,11 @@ describe('PulseView', () => {
     const rects = { 'terminal-footbar': { top: 900, height: 28 } };
     const orig = HTMLElement.prototype.getBoundingClientRect;
     HTMLElement.prototype.getBoundingClientRect = function () {
+      // the open terminal's top is 240 px above the foot bar's; a closed one is the foot bar alone
+      if (this.classList.contains('terminal-panel'))
+        return this.classList.contains('is-collapsed')
+          ? { top: rects['terminal-footbar'].top, bottom: 0, height: 28 }
+          : { top: rects['terminal-footbar'].top - 240, bottom: 0, height: 268 };
       const key = Object.keys(rects).find((k) => this.classList.contains(k));
       return { top: 100, bottom: 100, height: 0, ...rects[key] };
     };
@@ -226,7 +286,8 @@ describe('PulseView', () => {
       // the foot bar's top, 900, less a gap of 14, less the stage's top, 100 (step 18: Pulse has no message row),
       // less the legend and the footer strip, 0 px each in jsdom with no stylesheet margins (US-0419, US-0063)
       expect(await stageHeight(true)).toBe('786px');
-      expect(await stageHeight(false)).toBe('786px');
+      expect(await stageHeight(false)).toBe('546px'); // the open terminal's top, 660, less 14 and the stage's top
+      await stageHeight(true);
       // US-0427: a window made shorter moves the foot bar up without resizing anything observed; the stage (and so the
       // canvas, the only place the ring is drawn) still ends above it, never under the terminal or past the window
       rects['terminal-footbar'] = { top: 700, height: 28 };
@@ -259,7 +320,8 @@ describe('PulseView', () => {
       'terminal-footbar': () => ({ top: footTop, height: 28 }),
       // US-0095: the arm is as tall as its blocks; the activity block (60 px) adds to it whenever it is in the arm, hidden or not
       'lcars-df-arm': (el) => ({ height: 240 + (el.querySelector('[data-testid="pulse-hud-activity"]') ? 60 : 0) }),
-      'pulse-stage': () => ({ top: 200 }),
+      // US-0100: the short layout puts the arm as a row above the stage, so the stage starts lower
+      'pulse-stage': (el) => ({ top: el.closest('.pulse-view--short') ? 250 : 200 }),
       'pulse-hud-tools': () => ({ height: 40 }),
       'pulse-hud-activity': () => ({ height: 60 })
     };
@@ -321,7 +383,8 @@ describe('PulseView', () => {
 
   it('switches to the short layout when the side arm would push the frame past the foot bar (US-0063 FR10)', async () => {
     // frame top 100, arm 286 down and 300 tall, bottom bar 70: it needs 656 px; 486 px is there above a foot bar at 500
-    await fittedHeight(SNAP, undefined, 500);
+    // US-0100 FR3.1: refitted once the switch moved the stage down: 500 - 14 - 250, so it still ends above the foot bar
+    expect(await fittedHeight(SNAP, undefined, 500)).toBe('236px');
     expect(lastShort).toBe(true);
     cleanup();
     await fittedHeight(SNAP);

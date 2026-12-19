@@ -735,6 +735,12 @@ function agentWiring() {
     push: (projectId, snapshot) => {
       const p = projects.get(projectId);
       if (p && !p.sender.isDestroyed()) p.sender.send('pulse:changed', { projectId, snapshot });
+    },
+    // US-0100 FR3.5, ADR-005: the free-session index Free flight reads, for the files free sessions changed
+    freeOf: async (projectId) => {
+      const p = projects.get(projectId);
+      if (!p) return { entries: [], context: {} };
+      return { entries: await readJournals(p.root, { indexDir: path.join(userData, 'free-flight') }), context: await turnContext(p) };
     }
   });
   wirePulse({ events: store, hub: pulseHub, rootOf: (projectId) => projects.get(projectId)?.root ?? null });
@@ -1794,7 +1800,7 @@ const handlers = {
   // US-0418 FR9.2: the project's Pulse snapshot now (agents, file marks, 15 minutes of touches); read-only.
   'pulse:list': async (_event, projectId) => {
     project(projectId); // an unknown project is refused
-    return pulseHub?.list(projectId) ?? null;
+    return (await pulseHub?.listAll(projectId)) ?? null; // US-0100 FR3.5: with the free sessions' files
   },
   // Changing AI-DLC settings (EPIC-09 US-0902). The renderer sends only {kind, key, value, where}; aidlcWrite
   // checks it against the fixed tables before anything runs, and refuses any other field (NFR4).

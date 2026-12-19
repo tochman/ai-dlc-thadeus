@@ -134,10 +134,19 @@ function strHash(s) {
  * US-0425 FR5: text safe to draw in the scene: no emoji (pictographs, variation selectors, joiners) and no markdown
  * fragment (`*`, `^`, `\`, `|`, `#`, backticks), trimmed. An empty result means the word is not drawn.
  */
+// US-0100 FR3.2: also flags, skin tones and keycaps, a markdown link (its text is kept) and `~~`; runs of spaces left
+// behind become one.
 export const cleanWord = (s) =>
   String(s ?? '')
-    .replace(/\p{Extended_Pictographic}|\uFE0F|\u200D|[*^\\|#`]/gu, '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\p{Extended_Pictographic}|\p{Regional_Indicator}|[\u{1F3FB}-\u{1F3FF}]|\uFE0F|\u200D|\u20E3|~~|[*^\\|#`]/gu, '')
+    .replace(/\s{2,}/g, ' ')
     .trim();
+
+/** US-0100 FR3.2: no ring label is drawn smaller than the app's base label size (`.field-label`, 12 px) at 100% zoom. */
+export const LABEL_MIN_PX = 12;
+/** US-0100 FR3.2: the least room (px) a file name gets along the radius, about 13 characters at LABEL_MIN_PX. */
+export const LABEL_BAND = 96;
 
 /** FR2, FR3.4, FR7: the whole scene for one snapshot. `name(agent)` gives an agent's shown name. */
 export function buildScene(snapshot, { name }) {
@@ -429,14 +438,47 @@ export function placeCloud(words, ri, measure, bounds, prev = []) {
   return placed;
 }
 
+/** US-0100 FR3.1: the tilts that reach furthest out; the drag keeps the ring between them. */
+const WIDEST_TILTS = [
+  { yaw: MAX_VIEW_TILT, pitch: MAX_VIEW_TILT },
+  { yaw: -MAX_VIEW_TILT, pitch: -MAX_VIEW_TILT }
+];
+
+/**
+ * US-0100 FR3.1, FR4.1: the box [x0, y0, x1, y1] on the canvas that the ring and its scale (out to ro + LABEL_SPACE) take
+ * under `tilt`, at 100% zoom; without a tilt, the box that holds it under every tilt the drag allows.
+ */
+export function ringBox(geo, tilt) {
+  const r = geo.ro + LABEL_SPACE;
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const t of tilt ? [tilt] : WIDEST_TILTS)
+    for (const [x, y] of circlePts(r)) {
+      const [u, v] = projectTilt(x, y, t, 3 * geo.ri);
+      [x0, y0, x1, y1] = [Math.min(x0, u), Math.min(y0, v), Math.max(x1, u), Math.max(y1, v)];
+    }
+  return [geo.cx + x0, geo.cy + y0, geo.cx + x1, geo.cy + y1];
+}
+
 /**
  * Steps 10, 15, US-0063 FR4, US-0424 FR1.2: a centred ring that fits a w x h canvas with its scale and a 4 px margin.
- * Flat (pitch 0) it fills min(w, h); the legend and bars live in the LCARS elbow, so nothing on the stage shrinks it.
+ * The legend and bars live in the LCARS elbow, so nothing on the stage shrinks it.
+ * US-0100 FR3.1: it fills the smaller side as far as it can while the near edge, which the perspective enlarges, stays
+ * inside at every tilt (ringBox), so a tilted ring is never cut off by the frame below it.
  */
 export function fitRing(w, h) {
-  const outer = Math.min(w / 2 - MARGIN, h / 2 - MARGIN);
-  const ri = Math.max(1, (outer - LABEL_SPACE) / 1.15);
-  return { w, h, cx: w / 2, cy: h / 2, ri, ro: ri * 1.15, facing: null };
+  const geoOf = (ri) => ({ w, h, cx: w / 2, cy: h / 2, ri, ro: ri * 1.15, facing: null });
+  const fits = (ri) => {
+    const [x0, y0, x1, y1] = ringBox(geoOf(ri));
+    return x0 >= MARGIN && y0 >= MARGIN && x1 <= w - MARGIN && y1 <= h - MARGIN;
+  };
+  // the flat fit is the upper bound; halve the gap to the largest radius that fits (run on a resize only)
+  let [lo, hi] = [1, Math.max(1, (Math.min(w / 2 - MARGIN, h / 2 - MARGIN) - LABEL_SPACE) / 1.15)];
+  for (let i = 0; i < 24 && hi - lo > 0.05; i++) {
+    const mid = (lo + hi) / 2;
+    if (fits(mid)) lo = mid;
+    else hi = mid;
+  }
+  return geoOf(lo);
 }
 
 /** Step 11: the turn that sets a name along the ring at angle `a` so it never reads upside down or mirrored. */
@@ -526,7 +568,7 @@ function toRgb(value) {
 }
 
 /** US-0421 FR3.1: the legend colour token of each kind of link. */
-const LEGEND_TOKENS = { read: '--steel-text', write: '--amber', delete: '--coral' }; // US-0426 glow pass: writes are amber
+export const LEGEND_TOKENS = { read: '--steel-text', write: '--amber', delete: '--coral' }; // US-0426 glow pass: writes are amber
 /** US-0426 FR2.1: the harness legend's colour tokens (theme.css `.pulse-harness--*`); a harness with none gets the neutral slate. */
 const HARNESS_TOKENS = { claude: '--slate-5', copilot: '--slate-5', opencode: '--steel', codex: '--coral', cursor: '--coral-soft', unknown: '--slate-4' };
 /** US-0426 FR2 glow pass: the LCARS colours a child agent's sphere takes by its slot, so overlapping spheres stay apart. */
@@ -805,10 +847,12 @@ function cutLabel(ctx, f, band) {
 function drawFileNames(ctx, files, now, geo, themes, P) {
   const recent = files.filter((f) => !f.outside && now - f.lastAt < FADE).sort((a, b) => b.lastAt - a.lastAt);
   const z = shrink(geo); // glow pass: below 100% zoom the names shrink, so they no longer pile up
-  ctx.font = `${12 * z}px ${FONT}`; // US-0419: one step larger than the first pass
+  ctx.font = `${LABEL_MIN_PX * z}px ${FONT}`; // US-0419: one step larger than the first pass; US-0100 FR3.2
   ctx.textBaseline = 'middle';
   const edge = geo.ri - 6 * z;
-  const band = edge - 0.7 * geo.ri; // the word cloud keeps within 0.7·ri
+  // the word cloud keeps within 0.7·ri; US-0100 FR3.2: on a small ring a name still gets LABEL_BAND px, into the cloud's
+  // edge if need be (the spheres sit near the centre), but never past 0.3·ri
+  const band = Math.max(edge - 0.7 * geo.ri, Math.min(edge - 0.3 * geo.ri, LABEL_BAND));
   for (const f of recent.slice(0, NAMES)) {
     // US-0424 FR2.2: placed and turned along the projected radius, sized by its depth.
     const [x, y, s] = P(Math.cos(f.angle) * edge, Math.sin(f.angle) * edge);
@@ -818,7 +862,8 @@ function drawFileNames(ctx, files, now, geo, themes, P) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(screenAngle + (right ? 0 : Math.PI));
-    ctx.scale(s, s);
+    // US-0100 FR3.2: a near name grows with its depth; a far one is not shrunk below the label size
+    ctx.scale(Math.max(1, s), Math.max(1, s));
     ctx.textAlign = right ? 'right' : 'left';
     ctx.fillStyle = rgba(colourOf(f, themes), 0.32 + 0.62 * (1 - (now - f.lastAt) / FADE));
     ctx.fillText(fileLabel(ctx, f, band), 0, 0);

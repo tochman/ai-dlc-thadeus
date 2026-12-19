@@ -1,0 +1,13 @@
+{
+  "stage": "code-generation",
+  "unit": "u3-astrometrics",
+  "upstream_ids": ["FR3.1", "FR3.2", "FR3.3", "FR3.4", "FR3.5", "FR4.1"],
+  "coverage": [
+    { "id": "FR3.1", "status": "OK", "target": "src/renderer/pulse/scene.js" },
+    { "id": "FR3.2", "status": "OK", "target": "src/renderer/pulse/scene.js" },
+    { "id": "FR3.3", "status": "OK", "target": "src/renderer/PulseView.jsx" },
+    { "id": "FR3.4", "status": "OK", "target": "src/renderer/PulseView.jsx" },
+    { "id": "FR3.5", "status": "OK", "target": "src/main/pulse.js" },
+    { "id": "FR4.1", "status": "OK", "target": "tests/visual/astrometrics.visual.spec.js" }
+  ]
+}

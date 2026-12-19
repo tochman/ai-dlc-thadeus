@@ -1,0 +1,18 @@
+{
+  "stage": "code-generation",
+  "unit": "u3-astrometrics",
+  "version": 1,
+  "writes": [
+    { "path": "src/main/pulse.js" },
+    { "path": "src/main/ipc.js" },
+    { "path": "src/renderer/PulseView.jsx" },
+    { "path": "src/renderer/pulse/scene.js" },
+    { "path": "src/renderer/theme.css" },
+    { "path": "tests/main/pulse.test.js" },
+    { "path": "tests/renderer/PulseView.test.jsx" },
+    { "path": "tests/renderer/pulseScene.test.jsx" },
+    { "path": "tests/visual/astrometrics.visual.spec.js" },
+    { "path": "tests/visual/__screenshots__/astrometrics-full.png" },
+    { "path": "tests/visual/__screenshots__/astrometrics-window.png" }
+  ]
+}
