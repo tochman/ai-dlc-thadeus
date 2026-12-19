@@ -10,7 +10,6 @@ import {
   fitRing,
   ringBox,
   LABEL_MIN_PX,
-  LABEL_BAND,
   folderOf,
   hitTest,
   labelTurn,
@@ -282,6 +281,16 @@ describe('pulse scene adapter', () => {
     expect(r.bars[14]).toEqual({ read: 2, write: 1, delete: 1 });
     expect(r.bars[9]).toEqual({ read: 1, write: 0, delete: 0 });
     expect(readouts({ agents: [], files: [], touches: [] }, NOW, name).busiest).toBeNull();
+  });
+
+  it('US-0100 change 2 (FR3.3): Busiest is the busiest agent, never the changes no agent can be tied to', () => {
+    const agents = [
+      { id: 'unattributed', count: 270 },
+      { id: 'sub:a545', label: 'aidlc-developer-agent', count: 13 },
+      { id: 'main:s1', count: 2 }
+    ];
+    expect(readouts({ agents, files: [], touches: [] }, NOW, (a) => a.id).busiest).toBe('sub:a545');
+    expect(readouts({ agents: [agents[0]], files: [], touches: [] }, NOW, (a) => a.id).busiest).toBeNull();
   });
 
   it('counts the files in a folder mark, not the marks, once past 200 files they merge by folder (US-0100, FR7.2)', () => {
@@ -680,23 +689,28 @@ describe('the rework: fit, names, colours and marks (steps 10-12)', () => {
     expect(LABEL_MIN_PX).toBe(12); // the app's base label size (.field-label in theme.css)
   });
 
-  it('US-0100 FR3.2: keeps a readable part of a file name on a small ring (at least LABEL_BAND px of band)', () => {
-    const f = { path: 'docs/launch-notes-today.md', kind: 'write', weight: 1, deleted: false, lastAt: NOW, agents: ['a1'] };
-    const scene = buildScene({ agents: SNAP.agents, files: [f], touches: [] }, { name });
+  it('US-0100 change 3 (FR3.2): on a small ring a name is shown whole or not at all, never shortened', () => {
+    const files = ['docs/launch.md', 'docs/launch-notes-for-the-whole-team-today.md'].map((path, i) => ({
+      path,
+      kind: 'write',
+      weight: 1,
+      deleted: false,
+      lastAt: NOW - i * 1000,
+      agents: ['a1']
+    }));
+    const scene = buildScene({ agents: SNAP.agents, files, touches: [] }, { name });
     const geo = fitRing(640, 460); // a ring about 330 px across, as in full screen with the terminal open
-    expect(0.7 * geo.ri - 6).toBeGreaterThan(LABEL_BAND); // room for the band; the old 0.3·ri gave about 40 px
     const ring = createRing(geo, scene.layout, themes.base, createRandom(7));
     const ctx = stubCtx();
     const seen = [];
     const fill = ctx.fillText;
     ctx.fillText = (s, ...rest) => (seen.push(s), fill(s, ...rest));
-    drawFrame(ctx, scene, ring, geo, themes, NOW, { motion: false });
-    const shown = seen.find((s) => s.startsWith('launch'));
-    expect(shown.length * 5).toBeGreaterThanOrEqual(LABEL_BAND - 10); // the stub measures 5 px a character
-    expect(shown.length * 5).toBeLessThanOrEqual(LABEL_BAND);
+    const { labels } = drawFrame(ctx, scene, ring, geo, themes, NOW, { motion: false });
+    expect(labels.map((l) => l.text)).toEqual(['launch.md']); // the long one is left out, its mark stays on the ring
+    expect(seen.some((s) => s.includes('…'))).toBe(false);
   });
 
-  it('shortens a long file name in the middle so it fits the band and keeps its readable end (steps 14, 15, US-0100 FR3.2)', () => {
+  it('leaves out a file name too long for the ring, never shows it cut (steps 14, 15, US-0100 change 3)', () => {
     const long = { path: `src/${'x'.repeat(80)}-run-3.js`, kind: 'write', weight: 1, deleted: false, lastAt: NOW, agents: ['a1'] };
     const scene = buildScene({ agents: SNAP.agents, files: [long], touches: [] }, { name });
     const geo = fitRing(1200, 700);
@@ -705,13 +719,33 @@ describe('the rework: fit, names, colours and marks (steps 10-12)', () => {
     const seen = [];
     const fill = ctx.fillText;
     ctx.fillText = (s, ...rest) => (seen.push(s), fill(s, ...rest));
-    drawFrame(ctx, scene, ring, geo, themes, NOW, { motion: false });
-    const shown = seen.find((s) => s.startsWith('xxx'));
-    expect(shown).toContain('…');
-    expect(shown.endsWith('-run-3.js')).toBe(true); // the end that tells one file from the next
-    const band = Math.max(0.3 * geo.ri - 6, Math.min(0.7 * geo.ri - 6, LABEL_BAND)); // US-0100 FR3.2
-    expect(shown.length * 5).toBeLessThanOrEqual(band);
-    expect(shown.length * 5).toBeGreaterThan(band - 20);
+    const { labels } = drawFrame(ctx, scene, ring, geo, themes, NOW, { motion: false });
+    expect(labels).toEqual([]);
+    expect(seen.some((s) => s.startsWith('xxx'))).toBe(false);
+  });
+
+  it('US-0100 change 3: no file name runs into an agent sphere, on a small ring and tilted', () => {
+    const files = Array.from({ length: 16 }, (_, i) => ({
+      path: `src/f${i}/name-${i}.js`,
+      kind: 'write',
+      weight: 1,
+      deleted: false,
+      lastAt: NOW - i * 500,
+      agents: ['a1']
+    }));
+    const scene = buildScene({ agents: SNAP.agents, files, touches: SNAP.touches.map((t) => ({ ...t, at: NOW - 500 })) }, { name });
+    const geo = fitRing(560, 400);
+    const ring = createRing(geo, scene.layout, themes.base, createRandom(7));
+    const placed = drawFrame(stubCtx(), scene, ring, geo, themes, NOW, { motion: false, tilt: DEFAULT_TILT });
+    const box = (s) => [
+      [s.x - s.r, s.y - s.r],
+      [s.x + s.r, s.y - s.r],
+      [s.x + s.r, s.y + s.r],
+      [s.x - s.r, s.y + s.r]
+    ];
+    expect(placed.length).toBeGreaterThan(0);
+    expect(placed.labels.length).toBeGreaterThan(0);
+    for (const l of placed.labels) for (const s of placed) expect(quadsOverlap(l.quad, box(s)), l.text).toBe(false);
   });
 
   it('US-0100 FR3.2: tells overlapping label boxes from separate ones', () => {
@@ -778,6 +812,34 @@ describe('the rework: fit, names, colours and marks (steps 10-12)', () => {
     const ring = createRing(geo, scene.layout, themes.base, createRandom(7));
     const placed = drawFrame(stubCtx(), scene, ring, geo, themes, NOW + 5000, { motion: false });
     expect(placed.labels.map((l) => l.text).sort()).toEqual(['run/', 'stage-one/']);
+  });
+
+  const marksAt = (paths, extra = {}) =>
+    paths.map((p, i) => ({ path: p, kind: 'write', weight: 1, deleted: false, lastAt: NOW - i * 1000, agents: ['a1'], ...extra }));
+  const labelsOf = (files, w = 1200, h = 700) => {
+    const scene = buildScene({ agents: SNAP.agents, files, touches: [] }, { name });
+    const geo = fitRing(w, h);
+    const ring = createRing(geo, scene.layout, themes.base, createRandom(7));
+    return { geo, labels: drawFrame(stubCtx(), scene, ring, geo, themes, NOW + 5000, { motion: false }).labels };
+  };
+
+  it('US-0100 change 2: two folder marks with the same last folder are told apart by their parent', () => {
+    const { labels } = labelsOf(marksAt(['src/renderer', 'tests/renderer', 'src/renderer/pulse'], { folder: true, count: 4 }));
+    expect(labels.map((l) => l.text).sort()).toEqual(['pulse/', 'src/renderer/', 'tests/renderer/']);
+  });
+
+  it('US-0100 change 3: a clashing folder name that does not fit whole with its parent is left out, never shortened', () => {
+    const { labels } = labelsOf(marksAt(['a-very-long-parent-folder-name/renderer', 'tests/renderer'], { folder: true, count: 4 }), 640, 460);
+    expect(labels.map((l) => l.text)).toEqual(['tests/renderer/']);
+  });
+
+  it.each([
+    ['small ring', 420, 300],
+    ['large ring', 1200, 700]
+  ])('US-0100 change 2: file names stop at 0.4·ri, clear of the spheres at the centre (%s)', (_, w, h) => {
+    const { geo, labels } = labelsOf(marksAt(Array.from({ length: 12 }, (_, i) => `docs/n${i}.md`)), w, h);
+    expect(labels.length).toBeGreaterThan(0);
+    for (const l of labels) for (const [x, y] of l.quad) expect(Math.hypot(x, y)).toBeGreaterThanOrEqual(0.4 * geo.ri - 1);
   });
 
   it('shows Unattributed only once, even for two agents with no name (step 11, step 14)', () => {

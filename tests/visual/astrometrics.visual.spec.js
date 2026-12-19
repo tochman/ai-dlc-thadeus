@@ -4,7 +4,7 @@
 // screen, terminal open, 1440 x 900, 1280 x 720, live and idle. Only the ring's size follows the room. Each state checks:
 // The fixture writes a burst of 270 files (210 in one folder, long paths) as the person's real day did, past the 200
 // that merge marks by folder. Each state checks:
-// - the five tiles stacked in the arm, left of the stage, at 75 % or more; Tools shows tag and name;
+// - the five tiles stacked in the arm, left of the stage, scaled until they fit above the lower elbow; Tools shows tag and name;
 // - the ring as drawn (`data-ring-drawn`) and the room it keeps for every tilt (`data-ring-box`) lie inside the stage,
 //   clear of the arm, the frame's bottom bar and the foot bar: a cut-off ring fails;
 // - the ring fills the stage: its box spans at least RING_SHARE of the stage's smaller side, and grows with it;
@@ -26,6 +26,7 @@ import { quadsOverlap } from '../../src/renderer/pulse/scene.js';
 const PERSON = { width: 1766, height: 1015 };
 const WINDOW = { width: 1440, height: 900 };
 const SMALL = { width: 1280, height: 720 };
+const NARROW = { width: 1180, height: 800 }; // step 28: the frame under 1000 px, where the shared frame hides its tag
 const FULL = { width: 1920, height: 1080 }; // ponytail: a fixed full-screen size, so the baseline does not follow the display
 const RING_SHARE = 0.9; // the ring's box (every tilt) spans at least this share of the stage's smaller side
 const DRAWN_SHARE = 0.85; // the ring as drawn at its opening tilt; the perspective takes the rest
@@ -154,9 +155,19 @@ const measure = (page) =>
     const arm = rect(armEl);
     const tiles = [...armEl.children].filter((el) => !el.classList.contains('lcars-df-arm-close')).map((el) => rect(el));
     // Tools: each row shows its tag and its name (no tags-only compact view)
+    // Step 28: every name whole (not cut) and clear of its tag by a space, in every state
     const tools = [...doc.querySelectorAll('[data-testid="pulse-hud-tools"] li')].map((li) => {
+      const tag = li.querySelector('i');
       const name = li.querySelector('.pulse-hud-name');
-      return Boolean(li.querySelector('i')?.textContent) && Boolean(name?.textContent) && name.getBoundingClientRect().width > 4;
+      // the tag's text width, from a range (its box may be wider, min-width), in screen px like the name's left edge
+      const range = doc.createRange();
+      range.selectNodeContents(tag ?? li);
+      const gap = rect(name).left - range.getBoundingClientRect().right;
+      const whole = name.scrollWidth <= name.clientWidth + 0.5;
+      // and inside the block's padding, never on its edge
+      const hud = li.closest('.pulse-hud');
+      const inside = rect(name).right <= rect(hud).right - parseFloat(style(hud).paddingRight) * (rect(hud).width / hud.offsetWidth) + 0.5;
+      return { text: name?.textContent, tag: Boolean(tag?.textContent), whole, inside, gap: Math.round(gap * 10) / 10 };
     });
     const busiest = doc.querySelector('[data-testid="pulse-readout-busiest"]');
     const line = parseFloat(style(busiest).lineHeight) || parseFloat(style(busiest).fontSize) * 1.3;
@@ -167,7 +178,28 @@ const measure = (page) =>
       rect(doc.querySelector('.terminal-panel:not(.is-collapsed)'))?.top, // the open terminal is drawn over the view
       globalThis.innerHeight
     ].filter((y) => y > stage.top);
+    // Change 2: the frame's pieces, to check they meet (the header row, the arm, its strip, the lower elbow)
+    const bar = rect(doc.querySelector('.pulse-view .lcars-df-top'));
+    const header = [...doc.querySelectorAll('.pulse-view .lcars-df-top > *, .pulse-view .pulse-back, .pulse-view .lcars-tagbox')]
+      .filter((el) => rect(el).width > 0)
+      .map((el) => ({ name: el.className.split(' ')[0] || el.tagName, top: rect(el).top - bar.top, height: rect(el).height - bar.height }));
+    const inner = rect(doc.querySelector('.pulse-view .lcars-df-in'));
+    const frame = {
+      header: header.filter((h) => Math.abs(h.top) > 0.5 || Math.abs(h.height) > 0.5),
+      gap: parseFloat(style(doc.documentElement).getPropertyValue('--gap')),
+      bandBottom: inner.top + 280, // the upper elbow's band ends 280 px down (DF_BAND in Lcars.jsx)
+      low: rect(doc.querySelector('.pulse-view .lcars-df-low')),
+      strip: rect(armEl.querySelector('.lcars-df-arm-close')),
+      bot: rect(doc.querySelector('.pulse-view .lcars-df-bot')),
+      // the leg is what the cut-out (::after) leaves under it
+      leg: parseFloat(globalThis.getComputedStyle(doc.querySelector('.pulse-view .lcars-df-low'), '::after').bottom),
+      hairIn: rect(doc.querySelector('.pulse-view .lcars-df-hl-in')),
+      hairDot: globalThis.getComputedStyle(doc.querySelector('.pulse-view .lcars-df-hl-in'), '::after').content,
+      // painted over the lower elbow's black cut-out, which it runs through (the elbow comes later in the frame)
+      hairOver: Number(globalThis.getComputedStyle(doc.querySelector('.pulse-view .lcars-df-hl-in')).zIndex) || 0
+    };
     return {
+      frame,
       drawn: box('ringDrawn'),
       room: box('ringBox'),
       stage: { left: stage.left, top: stage.top, right: stage.right, bottom: Math.min(stage.bottom, ...covers), width: stage.width },
@@ -183,6 +215,19 @@ const measure = (page) =>
       tools,
       short,
       busiestLines: busiest.getBoundingClientRect().height / line,
+      // change 2: a long Busiest shortens inside its tile, never runs out of it
+      // Step 28: Busiest cut ("…") only when its whole text is wider than the tile's room
+      busiestCut: (() => {
+        const tile = busiest.closest('.lcars-dblk');
+        const pad = parseFloat(style(tile).paddingLeft) + parseFloat(style(tile).paddingRight);
+        return { cut: busiest.scrollWidth > busiest.clientWidth + 0.5, needed: busiest.scrollWidth, room: tile.clientWidth - pad };
+      })(),
+      tagShown: (rect(doc.querySelector('.pulse-view .lcars-tagbox'))?.width ?? 0) > 0,
+      titleCut: (() => {
+        const title = doc.querySelector('.pulse-view .lcars-df-top .lcars-title');
+        return title.scrollWidth > title.clientWidth + 0.5;
+      })(),
+      busiestOut: [busiest.getBoundingClientRect(), rect(busiest.closest('.lcars-dblk'))].reduce((b, t) => Math.max(t.left - b.left, b.right - t.right)),
       keys,
       labels: JSON.parse(canvas.dataset.labels ?? '[]')
     };
@@ -207,11 +252,41 @@ async function expectLayout(page, { idle = false } = {}) {
     'tiles as wide as the arm, never wider'
   ).toEqual([]);
   check(m.arm.right, 'the arm left of the stage').toBeLessThanOrEqual(m.stage.left + 0.5);
-  // a short room: Tools in two columns and the arm scaled, never under 75 % (the person's choice); only at that floor may
-  // its foot run on past the lower curve
-  check(m.arm.scale, 'the arm at 75 % or more').toBeGreaterThanOrEqual(0.75);
-  if (m.arm.scale > 0.75) check(m.arm.bottom, 'the arm above the frame’s lower curve').toBeLessThanOrEqual(m.frameBottom - 136 + 0.5);
-  check(m.tools, 'Tools: every tag with its name').toEqual(m.tools.map(() => true));
+  // a short room: Tools in two columns and the arm scaled until it fits above the lower curve, but step 28 (the person's
+  // choice): never under 60 %, so the text stays readable; only at that floor may the column cover part of the elbow
+  check(m.arm.scale, 'the arm at 60 % or more').toBeGreaterThanOrEqual(0.6 - 0.001);
+  const floored = m.arm.scale < 0.6 + 0.001;
+  if (!floored) check(m.arm.bottom, 'the arm above the frame’s lower curve').toBeLessThanOrEqual(m.frameBottom - 136 + 0.5);
+  if (!floored) check(m.arm.tiles.at(-1).bottom, 'the last tile above the lower elbow').toBeLessThanOrEqual(m.frame.low.top + 0.5);
+  check(m.tools.length, 'Tools listed').toBeGreaterThan(0);
+  check(
+    m.tools.filter((t) => !t.tag || !t.text || !t.whole || t.gap < 3 * m.arm.scale || !t.inside),
+    'Tools: every tag, a space, then its whole name'
+  ).toEqual([]);
+  // Change 2 (the person: "not all elements of the lcars frame are well aligned and the back button needs the same
+  // height as the rest of the frame"): every piece of the header row (BACK included) has the bar's top and height, and
+  // the arm runs flush from the upper elbow's band down to the lower elbow, its strip filling what the tiles leave.
+  const f = m.frame;
+  check(f.header, 'header pieces off the bar’s top or height').toEqual([]);
+  check(m.tagShown, 'the live/idle box in the header at every width').toBe(true);
+  check(m.titleCut, 'the title whole beside it').toBe(false);
+  check(f.strip.height, 'one strip (the 10 px cap) under the last tile').toBeCloseTo(10 * m.arm.scale, 0);
+  check(m.busiestCut.cut, `Busiest cut only when it does not fit (${m.busiestCut.needed} px in ${m.busiestCut.room} px)`).toBe(
+    m.busiestCut.needed > m.busiestCut.room + 0.5
+  );
+  check(m.arm.tiles[0].top - f.bandBottom, 'first tile one gap under the upper band').toBeCloseTo(f.gap, 0);
+  check(m.arm.left, 'the arm on the lower elbow’s left edge').toBeCloseTo(f.low.left, 0);
+  check(m.arm.right, 'the arm as wide as the lower elbow’s column').toBeCloseTo(f.low.left + 150, 0);
+  check(f.strip.top - m.arm.tiles.at(-1).bottom, 'the strip one gap under the last tile').toBeCloseTo(f.gap * m.arm.scale, 0);
+  if (!floored) check(f.low.top - f.strip.bottom, 'the strip one gap above the lower elbow').toBeCloseTo(f.gap, 0);
+  // change 3, the shared frame (every view): the lower elbow's leg is as tall as the bottom bar, and the inner hairline
+  // runs on round the lower elbow at 12 px, as the upper one runs along the top bar, with no end dot
+  check(f.leg, 'the lower elbow’s leg as tall as the bottom bar').toBeCloseTo(f.bot.height, 0);
+  check(f.low.bottom - f.leg, 'the leg’s top level with the bottom bar’s').toBeCloseTo(f.bot.top, 0);
+  check(f.bot.top - f.hairIn.bottom, 'the inner hairline 12 px above the bottom bar').toBeCloseTo(12, 0);
+  check(f.hairIn.right, 'the inner hairline runs to the frame’s right end').toBeCloseTo(f.bot.right, 0);
+  check(f.hairDot, 'no dot at the inner hairline’s end').toBe('none');
+  check(f.hairOver, 'the inner hairline drawn over the lower elbow’s cut-out').toBeGreaterThan(0);
   if (idle) return 0;
   for (const [name, b] of Object.entries({ drawn: m.drawn, room: m.room })) {
     check(b.x0, `${name} left`).toBeGreaterThanOrEqual(Math.max(m.stage.left, m.armRight) - 0.5);
@@ -233,6 +308,7 @@ async function expectLayout(page, { idle = false } = {}) {
   );
   check(overlaps, 'file names that overlap another').toEqual([]);
   check(m.busiestLines, 'Busiest on one line').toBeLessThan(1.5);
+  check(m.busiestOut, 'Busiest inside its tile').toBeLessThanOrEqual(0.5);
   check(m.keys).toHaveLength(3);
   for (const bg of m.keys) check(bg, 'legend box filled').not.toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
   return span(m.room);
@@ -260,6 +336,8 @@ test('US-0100 FR4.1, FR3.1–FR3.4: one layout, live, in the person’s window, 
   await resize(page, SMALL);
   expect.soft(await expectLayout(page), 'the ring shrinks with the stage').toBeLessThan(window);
   await expect(page.getByTestId('pulse-view')).toHaveScreenshot('astrometrics-arm-small.png');
+  await resize(page, NARROW); // checked, not shot
+  await expectLayout(page);
 });
 
 test('US-0100 FR4.1, US-0095: the same layout idle, with no agent at work', async () => {

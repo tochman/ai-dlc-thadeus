@@ -48,7 +48,7 @@ import { HARNESSES } from '../shared/harnesses.js';
 const START = { w: 1080, h: 720 };
 const TIP_LINES = 3;
 const STAGE_MIN = 160;
-const ARM_MIN_SCALE = 0.75; // US-0100 loop-back 1: the arm's tiles are never drawn smaller than this (the person's choice)
+const ARM_MIN_SCALE = 0.6; // US-0100 step 28: the arm's tiles are never drawn smaller than this (the person's choice)
 const BAR_H = 40;
 const DRAG_THRESHOLD = 4;
 const DEGREES_PER_DRAG_PIXEL = 0.25;
@@ -232,21 +232,30 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
       // curve: when the room is short (the terminal open, a low window) Tools goes to two columns and the arm scales down
       // as a whole, so its look does not change (US-0063 FR10's row-across-the-top layout is gone). US-0095: the idle
       // activity block keeps its space, so live and idle fit alike.
-      // ponytail: never under 75 % (the person's choice), so the text stays readable; below that the arm's foot runs on
-      // under the terminal or the lower curve. A shorter arm (fewer tiles) if that ever shows in a real window.
+      // Step 28 (the person's choice): the arm scales until it fits above the lower elbow, but never under ARM_MIN_SCALE,
+      // so the text stays readable; at that floor its foot may cover part of the elbow (1280 x 720).
+      // ponytail: a shorter arm (fewer tiles) if the floor ever covers too much.
       const arm = frame.querySelector('.lcars-df-arm');
       if (arm && inner) {
         arm.style.transform = '';
         arm.style.width = '';
+        arm.style.bottom = '';
+        arm.style.height = '';
         arm.classList.remove('pulse-arm--tight');
-        const top = arm.getBoundingClientRect().top;
-        const room = inner.getBoundingClientRect().bottom - 140 - top; // 140: the lower curve, as in theme.css
-        const need = () => (arm.lastElementChild?.getBoundingClientRect().bottom ?? top) - top;
-        if (need() > room) arm.classList.add('pulse-arm--tight');
-        const tall = need();
-        const z = tall > room && room > 0 ? Math.max(ARM_MIN_SCALE, room / tall) : 1;
+        // change 2: the arm runs from the upper band to one gap above the lower elbow (theme.css) and its strip fills what
+        // the tiles leave, so its room is its own height and what it needs is its content's (the strip at its least)
+        const room = arm.clientHeight;
+        if (arm.scrollHeight > room) arm.classList.add('pulse-arm--tight');
+        const tall = arm.scrollHeight;
+        // step 28: Tools' two columns keep every name whole, so the arm also scales until they fit its width
+        const cols = arm.classList.contains('pulse-arm--tight') ? arm.querySelector('.pulse-hud--tools ul') : null;
+        const wide = cols ? cols.scrollWidth / (cols.clientWidth || 1) : 1;
+        const fitZ = Math.min(tall > room && room > 0 ? room / tall : 1, wide > 1 ? 1 / wide : 1);
+        const z = fitZ < 1 ? Math.max(ARM_MIN_SCALE, fitZ) : 1;
         arm.style.transform = z < 1 ? `scale(${z})` : '';
         arm.style.width = z < 1 ? `calc(var(--bar-thick) / ${z})` : '';
+        // scaled, it is made taller by as much, so its strip still ends one gap above the elbow
+        if (z < 1) Object.assign(arm.style, { bottom: 'auto', height: `${room / z}px` });
       }
     };
     let panel = null;

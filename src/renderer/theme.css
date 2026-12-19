@@ -633,10 +633,12 @@ button.lcars-nb:hover:not(:disabled), a.lcars-nb:hover { filter: brightness(1.15
 .lcars-df-hl-o { left: 360px; right: 0; top: 28px; height: 1px; background: var(--slate-3); }
 .lcars-df-hl-i { left: 360px; right: 0; top: 94px; height: 1px; background: var(--slate-3); }
 .lcars-df-hl-left { left: 12px; right: 0; top: 280px; bottom: 3px; border-left: 1px solid var(--slate-3); border-bottom: 1px solid var(--slate-3); border-bottom-left-radius: 117px; }
-.lcars-df-hl-in { left: 186px; top: 280px; bottom: 156px; width: 1px; background: var(--slate-3); }
-.lcars-df-hl-in::after { content: ''; position: absolute; left: -2px; bottom: 0; width: 5px; height: 5px; background: var(--slate-3); } /* a square cap */
+/* US-0100 change 3: the inner hairline runs on round the lower elbow's inner bend at 12 px (22 - 12 = 10 px radius) and
+   along the bottom bar, 12 px above it, as the upper one runs along the top bar; no end dot */
+.lcars-df-hl-in { left: 186px; right: 0; top: 280px; bottom: 48px; border-left: 1px solid var(--slate-3); border-bottom: 1px solid var(--slate-3); border-bottom-left-radius: 10px; pointer-events: none; z-index: 1; } /* over the lower elbow's cut-out, which it runs through */
 .lcars-df-low { left: 24px; bottom: 16px; width: 180px; height: 120px; background: var(--slate-4); border-bottom-left-radius: 105px; }
-.lcars-df-low::after { content: ''; position: absolute; left: 150px; top: 0; right: 0; bottom: 16px; background: var(--bg); border-bottom-left-radius: 22px; }
+/* the leg under the cut-out is the bottom bar's 20 px, so the two meet level */
+.lcars-df-low::after { content: ''; position: absolute; left: 150px; top: 0; right: 0; bottom: 20px; background: var(--bg); border-bottom-left-radius: 22px; }
 .lcars-df-bot { left: 210px; right: 0; bottom: 16px; height: 20px; display: flex; gap: var(--gap); align-items: stretch; }
 .lcars-df-bot .lcars-seg-lab { font-size: 11px; padding: 0 10px; }
 /* US-0044 AC4: floated into the left padding (24px from the edge, 286px from the top) rather than absolute; its bottom
@@ -2229,7 +2231,8 @@ button.tool-row-path:hover { color: var(--steel-text); }
 .app:has(.pulse-view) .terminal-panel { position: relative; z-index: 2; background: var(--bg); }
 /* US-0419: Back is in the frame's title bar, clear of the elbow and hairline. */
 .lcars-df-trailing { display: flex; align-items: center; justify-content: flex-end; flex: 0 0 auto; }
-.pulse-back { flex: none; min-width: 96px; height: 32px; padding: 0 18px 3px; border: 0; border-radius: 16px 0 0 16px; background: var(--steel-deep); color: var(--text); font-family: var(--font-head); font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase; }
+/* US-0100 change 2: as tall as the bar it rides, like every other piece of the header row */
+.pulse-back { flex: none; min-width: 96px; height: var(--bar-large); padding: 0 18px 3px; border: 0; border-radius: calc(var(--bar-large) / 2) 0 0 calc(var(--bar-large) / 2); background: var(--steel-deep); color: var(--text); font-family: var(--font-head); font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase; }
 .pulse-back:hover { background: var(--steel); color: var(--bg); }
 .pulse-chips { align-items: center; }
 /* US-0073: the focus select lies over the stage's top-right corner, so the canvas reaches up to the frame line.
@@ -2273,18 +2276,32 @@ button.tool-row-path:hover { color: var(--steel-text); }
 .pulse-one-line { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } /* US-0100 FR3.3: Busiest on one line */
 .pulse-view .lcars-df-in { --df-top: 104px; min-height: 420px; }
 /* US-0100 loop-back 1: one layout at every size. The arm lies over the frame, from the elbow (286 px down) to the lower
-   curve (its 70 px margin and the frame's 70 px padding), so it never sets the frame's height; PulseView's fit() scales it
-   down as a whole when it is taller than that room. US-0063 FR10's row-across-the-top layout is gone. */
-.pulse-view .lcars-df-arm { position: absolute; left: 24px; top: 286px; bottom: 140px; margin: 0; align-content: start; transform-origin: top left; }
-/* the tiles keep the band's width (as in the person's screenshot): a long one-line Busiest shortens, never widens the arm */
-.pulse-view .lcars-df-arm { grid-template-columns: minmax(0, 1fr); }
+   curve, so it never sets the frame's height; PulseView's fit() scales it down as a whole when it is taller than that
+   room. US-0063 FR10's row-across-the-top layout is gone. Change 2: the arm ends one gap above the lower elbow (120 px
+   high, 16 px up) and its strip fills what the tiles leave, so the column meets the elbow as it meets the upper band. */
+.pulse-view .lcars-df-arm { position: absolute; left: 24px; top: 286px; bottom: calc(136px + var(--gap)); margin: 0; display: flex; flex-direction: column; transform-origin: top left; }
+.pulse-view .lcars-df-arm > * { flex: none; min-width: 0; }
+/* its 10 px cap as in every frame, then the elbow's own colour down to the lower elbow, so the column reads as one */
+/* step 28: one strip, the 10 px cap as in every frame; the last tile grows to fill what the tiles leave, so the cap sits
+   one gap above the lower elbow */
+.pulse-view .lcars-df-arm > :nth-last-child(2) { flex-grow: 1; }
 /* a short room (PulseView fit()): Tools lists tag and name in two columns, so the arm is shorter before it scales */
-.pulse-arm--tight .pulse-hud--tools ul { display: grid; grid-template-columns: repeat(2, minmax(0, auto)); justify-content: end; gap: 3px 8px; }
-.pulse-arm--tight .pulse-harness { gap: 4px; }
-.pulse-arm--tight .pulse-harness i { min-width: 0; }
-.pulse-arm--tight .pulse-hud-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* step 28: names whole and a space after every tag; too wide, the columns overflow to the right, so fit() sees it in the
+   block's scrollWidth and scales the arm until they fit */
+.pulse-arm--tight .pulse-hud--tools { align-items: stretch; }
+.pulse-arm--tight .pulse-hud--tools ul { display: grid; grid-template-columns: repeat(2, auto); justify-content: safe end; gap: 3px 8px; }
+.pulse-arm--tight .pulse-harness { gap: 4px; white-space: nowrap; }
+.pulse-arm--tight .pulse-harness i { min-width: 22px; }
 .pulse-view .lcars-dblk-v .pulse-one-line { font-size: 17px; line-height: 1.2; }
-@media (max-width: 1400px) { .pulse-view .lcars-df-top .lcars-seg-lab, .pulse-view .lcars-df-top .lcars-seg-lab + .lcars-sseg { display: none; } }
+.pulse-view .lcars-dblk-v { max-width: 100%; } /* change 2: so a long Busiest shortens inside its tile */
+/* change 2: a narrow frame drops only the subtitle box; the long bar stays, so the header row never loses its bar */
+@container (max-width: 1160px) { .pulse-view .lcars-df-top .lcars-seg-lab { display: none; } }
+/* step 28: the live/idle box shows at every width (the shared frame hides it under 1000 px); the long bar and the dot
+   cluster go instead, so the title stays whole */
+@container (max-width: 1000px) {
+  .pulse-view .lcars-df-tag { display: flex; }
+  .pulse-view .lcars-df-top > .lcars-sseg:not(.lcars-seg-lab):not(.lcars-sseg--cap), .pulse-view .lcars-df-tag .lcars-dotc { display: none; }
+}
 .pulse-stage { height: 62vh; min-height: 160px; } /* PulseView sets the height to fit the view */
 .pulse-canvas { display: block; width: 100%; height: 100%; cursor: crosshair; } /* US-0426: no background, so the LCARS elbow it overlaps stays whole */
 .pulse-canvas.is-pannable { cursor: grab; } /* US-0421 FR1.3 */

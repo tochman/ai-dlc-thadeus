@@ -36,6 +36,22 @@ Target: `construction/build-and-test/reference/astrometrics-person-2026-12-19.pn
 - [x] Step 19: Baselines and looking. Rewrite the Astrometrics baselines with `--update-snapshots=all`, LOOK at every PNG next to the person's screenshot, and report what each shows; then `npm run test:visual` green.
 - [x] Step 20: Unit command, `noNativeTitle`, `i18nKeys`, ESLint and Prettier on touched files; all green. Update the Step 5 files.
 
+### Change 2 (after Build and Test, 2026-12-19): LCARS frame alignment
+
+The person: "not all elements of the lcars frame are well aligned and the back button needs the same height as the rest of the frame."
+
+- [x] Step 21: Measure first, in the real app (`tests/.tmp/real/`): the bounding box of every Astrometrics frame element (the elbows, the header bar pieces, the title, the subtitle box, LIVE, BACK and its end cap, the tile column, the strip under the tiles, the bottom bar and its cap). Compare them with the same elements in a view whose frame is right (the intents view). List every edge or height that is off.
+- [x] Step 22: Red. In `astrometrics.visual.spec.js`, check that every header-row element has the same top and height as the header bar (BACK included), and that the tile column, the strip and the elbows meet flush, in every state already covered. It must fail on today's code.
+- [x] Step 23: Fix the alignment (prefer the shared LCARS frame's own sizes over new numbers), rewrite the baselines with `--update-snapshots=all`, look at the real-app shots in every state, then the unit command, ESLint and Prettier. Update the Step 5 files.
+
+### Change 3 (2026-12-19): the person's choices after Change 2
+
+- [x] Step 24: Short rooms, Red then Green. Let the arm scale below 75% until the column fits above the lower elbow (1280×720 and terminal open); no light bar shows through a tile gap. Replace the 75% floor test.
+- [x] Step 25: Shared frame, Red then Green. In the shared LCARS frame, the inner hairline runs down to the lower elbow (no stray end dot) and the lower elbow's leg is as tall as the bottom bar (20 px). Every view uses it: screenshot the intents view, Free flight and Astrometrics and look at each.
+- [x] Step 26: Labels, Red then Green. Ring labels show whole folder names only (parent added only when two names clash); a label that doesn't fit whole is left out, its files stay on the ring. No middle shortening.
+- [x] Step 27: Spheres unchanged (person's choice). Rewrite baselines with `--update-snapshots=all`, look at every real-app shot element by element, then the unit command, ESLint and Prettier. Update the Step 5 files.
+- [x] Step 28: Red then Green, from the coordinator's look at the Change 3 shots and the person's 60% choice: LIVE/IDLE box shown at every width; one strip under the tiles; Tools names whole with a space after each tag; Busiest whole wherever it fits; arm scale floor 60%.
+
 ## Story traceability
 
 | Requirement | Steps |

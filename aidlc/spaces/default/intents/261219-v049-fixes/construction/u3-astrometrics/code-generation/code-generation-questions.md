@@ -16,7 +16,7 @@ Built without asking: plan approval is off for this piece of work (from scope ex
 Full plan: aidlc/spaces/default/intents/261219-v049-fixes/construction/u3-astrometrics/code-generation/code-generation-plan.md
 Test instructions: aidlc/spaces/default/intents/261219-v049-fixes/construction/u3-astrometrics/code-generation/unit-test-instructions.md
 
-[Approval Fingerprint]: sha256:v3:c52e0bdda158d67c1ad525caa4776d54fc26c7ab88f68596e275b848d1318e84
+[Approval Fingerprint]: sha256:v3:e960e50d3294e377df2492d5f82e1833b30a4af83c20144c05315fc872641b37
 [Planned Source]: unbindable
 
 

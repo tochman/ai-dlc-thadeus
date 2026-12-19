@@ -145,8 +145,6 @@ export const cleanWord = (s) =>
 
 /** US-0100 FR3.2: no ring label is drawn smaller than the app's base label size (`.field-label`, 12 px) at 100% zoom. */
 export const LABEL_MIN_PX = 12;
-/** US-0100 FR3.2: the least room (px) a file name gets along the radius, about 13 characters at LABEL_MIN_PX. */
-export const LABEL_BAND = 96;
 
 /** FR2, FR3.4, FR7: the whole scene for one snapshot. `name(agent)` gives an agent's shown name. */
 export function buildScene(snapshot, { name }) {
@@ -555,7 +553,8 @@ export function readouts(snapshot, now, name) {
     const i = 14 - Math.floor(ago / MIN);
     if (i >= 0 && i < 15 && bars[i][t.kind] != null) bars[i][t.kind]++;
   }
-  const top = snapshot.agents.reduce((b, a) => (a.count > (b?.count ?? 0) ? a : b), null);
+  // US-0100 change 2 (FR3.3): the changes no agent can be tied to (the file watcher's) are never the busiest agent
+  const top = snapshot.agents.reduce((b, a) => (a.id !== 'unattributed' && a.count > (b?.count ?? 0) ? a : b), null);
   // US-0100: a folder mark (FR7.2, past 200 files) counts the files in it, so Files says how many files, not marks
   const files = snapshot.files.reduce((n, f) => n + (f.folder ? (f.count ?? 1) : 1), 0);
   return { perMinute, files, busiest: top ? name(top) : null, bars };
@@ -831,28 +830,26 @@ const colourOf = (x, themes) => (x.deleted || x.kind === 'delete' ? themes.base.
 
 /**
  * A file's shown name `{ text, w }`: its base name, or its last folder and `/` for a folder mark (US-0100 FR3.2: not a
- * cut prefix of the whole path), cut in the middle with '…' when wider than `band`, so the end that tells one file from
- * the next stays.
+ * cut prefix of the whole path); empty when it is wider than `band` (change 3: whole names only).
  * US-0428 (the 06:43 trace: `measureText` per name per frame): kept by path, band and font in LABELS, a bounded LRU of
  * LABEL_CAP entries emptied by releaseSprites.
  */
 const LABELS = new Map();
 const LABEL_CAP = 512;
-const fileLabel = (ctx, f, band) => remember(LABELS, `${f.folder ? 1 : 0}|${f.path}|${Math.round(band)}|${ctx.font}`, LABEL_CAP, () => cutLabel(ctx, f, band));
-function cutLabel(ctx, f, band) {
+const fileLabel = (ctx, f, band, parents = 0) =>
+  remember(LABELS, `${f.folder ? 1 : 0}|${parents}|${f.path}|${Math.round(band)}|${ctx.font}`, LABEL_CAP, () => cutLabel(ctx, f, band, parents));
+/** `parents`: how many folders above the name to show too (change 2: 1 tells two same-named folders apart). */
+function cutLabel(ctx, f, band, parents = 0) {
   const path = f.folder ? f.path.replace(/\/+$/, '') : f.path;
-  const base = path.slice(path.lastIndexOf('/') + 1);
+  const base = path
+    .split('/')
+    .slice(-1 - parents)
+    .join('/');
   const label = cleanWord(f.folder ? `${base}/` : base); // US-0425 FR5
+  // change 3 (the person: "whole names, fewer"): a name that does not fit whole is left out, never shortened; its mark
+  // stays on the ring and the hover tip names it
   const w = ctx.measureText(label).width;
-  if (w <= band) return { text: label, w };
-  // ponytail: a long name is cut to the band inside the ring, three fifths kept from its end; the hover tip shows it whole.
-  let cut = label;
-  for (let n = label.length - 1; n > 1; n--) {
-    const tail = Math.ceil((n - 1) * 0.6);
-    cut = `${label.slice(0, n - 1 - tail)}…${label.slice(label.length - tail)}`;
-    if (ctx.measureText(cut).width <= band) break;
-  }
-  return { text: cut, w: ctx.measureText(cut).width };
+  return w <= band ? { text: label, w } : { text: '', w: 0 };
 }
 
 /** US-0100 FR3.2: whether two convex quads (four [x, y] corners each, in order) overlap; touching is not overlapping. */
@@ -875,26 +872,42 @@ export function quadsOverlap(a, b) {
  * tilt, the zoom or the number of recent files change, not per frame.
  */
 let NAME_LAYOUT = new WeakMap(); // emptied by releaseSprites with LABELS, so a release measures the names again
-function placeFileNames(ctx, files, recent, geo, P, z, tiltKey) {
-  const key = `${geo.ri}|${geo.zoom ?? 1}|${tiltKey}|${recent.length}|${ctx.font}`;
+function placeFileNames(ctx, files, recent, geo, P, z, tiltKey, spheres = []) {
+  // change 3: the spheres' resting boxes, so a name never runs into one (rounded: their float and growth move little)
+  const keep = spheres.map((p) => [p.rx ?? p.x, p.ry ?? p.y, p.r + 4 * z]);
+  const key = `${geo.ri}|${geo.zoom ?? 1}|${tiltKey}|${recent.length}|${ctx.font}|${keep.map((v) => v.map(Math.round).join(',')).join(';')}`;
   const memo = NAME_LAYOUT.get(files);
   if (memo?.key === key) return memo.labels;
   const edge = geo.ri - 6 * z;
-  // the word cloud keeps within 0.7·ri; US-0100 FR3.2: on a small ring a name still gets LABEL_BAND px, into the cloud's
-  // edge if need be (the spheres sit near the centre), but never past 0.3·ri
-  const band = Math.max(edge - 0.7 * geo.ri, Math.min(edge - 0.3 * geo.ri, LABEL_BAND));
+  // change 2, 3: a name runs from the ring inwards, never past 0.4·ri, where the spheres sit (about 0.35·ri)
+  const band = edge - 0.4 * geo.ri;
   const line = LABEL_MIN_PX * z * 1.25; // a name's height with its leading
   const labels = [];
+  // change 2: two folders shown with the same name (src/renderer/, tests/renderer/) get their parent folder too; the
+  // clash is found by the whole names, before any is left out for its length
+  const shown = new Map();
+  for (const f of recent.slice(0, NAMES * 4)) {
+    const text = fileLabel(ctx, f, Infinity).text;
+    shown.set(text, (shown.get(text) ?? new Set()).add(f.path));
+  }
+  const boxes = keep.map(([cx, cy, r]) => [
+    [cx - r, cy - r],
+    [cx + r, cy - r],
+    [cx + r, cy + r],
+    [cx - r, cy + r]
+  ]);
   for (const f of recent) {
     if (labels.length >= NAMES) break;
-    const { text, w } = fileLabel(ctx, f, band);
-    if (!text) continue;
     // US-0424 FR2.2: placed and turned along the projected radius, sized by its depth.
     const [x, y, s] = P(Math.cos(f.angle) * edge, Math.sin(f.angle) * edge);
     const [ix, iy] = P(Math.cos(f.angle) * (edge - 10), Math.sin(f.angle) * (edge - 10));
     const screenAngle = Math.atan2(y - iy, x - ix);
     const right = Math.cos(screenAngle) >= 0;
     const k = Math.max(1, s); // US-0100 FR3.2: a near name grows with its depth; a far one is not shrunk below the label size
+    // change 3: whole at its own size, so a near name, grown by its depth, still stops at 0.4·ri
+    const parents = shown.get(fileLabel(ctx, f, Infinity).text)?.size > 1 ? 1 : 0;
+    const { text, w } = fileLabel(ctx, f, band / k, parents);
+    if (!text) continue;
     const [ux, uy] = [Math.cos(screenAngle), Math.sin(screenAngle)];
     const [bx, by] = [x - ux * w * k, y - uy * w * k]; // the name runs from the anchor inwards
     const [nx, ny] = [(-uy * line * k) / 2, (ux * line * k) / 2];
@@ -904,7 +917,7 @@ function placeFileNames(ctx, files, recent, geo, P, z, tiltKey) {
       [bx - nx, by - ny],
       [bx + nx, by + ny]
     ];
-    if (labels.some((l) => quadsOverlap(l.quad, quad))) continue;
+    if (labels.some((l) => quadsOverlap(l.quad, quad)) || boxes.some((b) => quadsOverlap(b, quad))) continue;
     labels.push({ f, text, quad, x, y, k, rot: screenAngle + (right ? 0 : Math.PI), align: right ? 'right' : 'left' });
   }
   NAME_LAYOUT.set(files, { key, labels });
@@ -912,12 +925,12 @@ function placeFileNames(ctx, files, recent, geo, P, z, tiltKey) {
 }
 
 /** Steps 14, 15: the latest file names at 12 px, along the radius just inside the ring (outside the word cloud), newest first, never upside down and never on top of each other. */
-function drawFileNames(ctx, files, now, geo, themes, P, tiltKey) {
+function drawFileNames(ctx, files, now, geo, themes, P, tiltKey, spheres) {
   const recent = files.filter((f) => !f.outside && now - f.lastAt < FADE).sort((a, b) => b.lastAt - a.lastAt);
   const z = shrink(geo); // glow pass: below 100% zoom the names shrink, so they no longer pile up
   ctx.font = `${LABEL_MIN_PX * z}px ${FONT}`; // US-0419: one step larger than the first pass; US-0100 FR3.2
   ctx.textBaseline = 'middle';
-  const labels = placeFileNames(ctx, files, recent, geo, P, z, tiltKey);
+  const labels = placeFileNames(ctx, files, recent, geo, P, z, tiltKey, spheres);
   for (const l of labels) {
     ctx.save();
     ctx.translate(l.x, l.y);
@@ -2769,7 +2782,7 @@ export function drawFrame(
   const layered = sprites && markLayer(ctx, scene.files, now, geo, themes, P, motion, strikeOf, { ox, oy, yaw: tilt.yaw ?? 0, pitch: tilt.pitch ?? 0 });
   drawMarks(ctx, scene.files, now, geo, themes, P, motion, strikeOf, sprites, layered ? 'new' : 'all');
   if (motion && links.length) drawPulse(ctx, geo, themes, t, Math.min(1, links.length / FLASH_CAP), P);
-  const labels = drawFileNames(ctx, scene.files, now, geo, themes, P, tiltKey);
+  const labels = drawFileNames(ctx, scene.files, now, geo, themes, P, tiltKey, placed);
   // US-0428 option 3: with `lowFx` the bolts, build-ups, asteroids and flashes are drawn at device scale 1 into one effects
   // layer, stamped twice (under the spheres, then over them) so the stacking order stays; under reduced motion, as before
   const fx = lowFx && motion ? effectsLayer(geo, ox, oy) : null;

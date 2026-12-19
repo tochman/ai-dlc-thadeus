@@ -19,7 +19,8 @@
     { "path": "tests/visual/__screenshots__/astrometrics-arm-full.png" },
     { "path": "tests/visual/__screenshots__/astrometrics-arm-1440.png" },
     { "path": "tests/visual/__screenshots__/astrometrics-arm-small.png" },
-    { "path": "tests/visual/__screenshots__/astrometrics-arm-idle.png" }
+    { "path": "tests/visual/__screenshots__/astrometrics-arm-idle.png" },
+    { "path": "tests/visual/__screenshots__/free-flight-detail.png" }
   ],
   "deletes": [{ "path": "tests/visual/__screenshots__/astrometrics-full.png" }, { "path": "tests/visual/__screenshots__/astrometrics-window.png" }]
 }

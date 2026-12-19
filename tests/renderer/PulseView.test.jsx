@@ -405,11 +405,14 @@ describe('PulseView', () => {
 
   // US-0100 loop-back 1, the person's choice: in a short room (the terminal open, a low window) the Tools list goes to two
   // columns and the arm scales down, never below 75 %; what is still too tall runs on under the terminal.
+  // change 2: the arm runs down to one gap above the lower elbow (its room, clientHeight) and its strip fills what the
+  // tiles leave; what it needs is its content at the strip's least (scrollHeight): 420 px, 365 with Tools in two columns
   it.each([
-    ['tall room: full size', 386 + 420 + 140, false, ''],
-    ['short room: two columns, scaled to fit', 386 + 330 + 140, true, 'scale(0.904)'],
-    ['very short room: two columns, never under 75 %', 386 + 200 + 140, true, 'scale(0.75)']
-  ])('fits the arm in a %s (US-0100)', async (_, innerBottom, tight, scale) => {
+    ['tall room: full size', 420, false, '', ''],
+    ['short room: two columns, scaled to fit', 330, true, 'scale(0.904)', '365px'],
+    // step 28 (the person's choice): scaled until it fits above the lower elbow, but never under 60 %
+    ['very short room: two columns, never under 60 %', 200, true, 'scale(0.6)', '333.333px']
+  ])('fits the arm in a %s (US-0100)', async (_, room, tight, scale, height) => {
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -417,23 +420,26 @@ describe('PulseView', () => {
         disconnect() {}
       }
     );
-    const orig = HTMLElement.prototype.getBoundingClientRect;
-    HTMLElement.prototype.getBoundingClientRect = function () {
-      const arm = this.closest('.lcars-df-arm');
-      if (this.classList.contains('lcars-df-in')) return { top: 100, bottom: innerBottom, height: innerBottom - 100 };
-      if (this.classList.contains('lcars-df-arm')) return { top: 386, bottom: 386, height: 0 };
-      // the arm's last block, its close bar: 420 px down, 365 with Tools in two columns
-      if (arm && this === arm.lastElementChild) return { top: 0, bottom: 386 + (arm.classList.contains('pulse-arm--tight') ? 365 : 420), height: 10 };
-      return { top: 100, bottom: 100, height: 0 };
-    };
+    const isArm = (el) => el.classList.contains('lcars-df-arm');
+    const need = (el) => (el.classList.contains('pulse-arm--tight') ? 365 : 420);
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => room });
+    Object.defineProperty(HTMLElement.prototype, 'scrollHeight', {
+      configurable: true,
+      get() {
+        return isArm(this) ? Math.max(room, need(this)) : room;
+      }
+    });
     try {
       mount();
       await settle();
       const arm = document.querySelector('.pulse-view .lcars-df-arm');
       expect(arm.classList.contains('pulse-arm--tight')).toBe(tight);
       expect(arm.style.transform.replace(/(\.\d{3})\d+/, '$1')).toBe(scale);
+      // scaled, it is made taller by as much, so its strip still ends one gap above the lower elbow
+      expect(arm.style.height.replace(/(\.\d{3})\d+/, '$1')).toBe(height);
     } finally {
-      HTMLElement.prototype.getBoundingClientRect = orig;
+      delete HTMLElement.prototype.clientHeight;
+      delete HTMLElement.prototype.scrollHeight;
       vi.unstubAllGlobals();
     }
   });
