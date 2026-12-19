@@ -409,3 +409,300 @@
 **Message Id**: c7e0d83b
 
 ---
+
+## Human Turn
+**Timestamp**: 2026-12-19T15:19:35Z
+**Event**: HUMAN_TURN
+**Session**: 25db7bb0-a88a-46dd-8521-048fb27848c2
+**Origin**: person
+**Source**: typed
+**Reply**: command
+**Message Id**: 5e9c8402
+
+---
+
+## Workflow Unparked
+**Timestamp**: 2026-12-19T15:19:42Z
+**Event**: WORKFLOW_UNPARKED
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-19T15:20:02Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261219-v049-fixes/inception/requirements-analysis/requirements-analysis-questions.md
+**Context**: inception > requirements-analysis > requirements-analysis-questions.md
+
+---
+
+## Decision Recorded
+**Timestamp**: 2026-12-19T15:20:03Z
+**Event**: DECISION_RECORDED
+**Stage**: requirements-analysis
+**Decision**: How would you like to answer the questions?
+**Options**: Guide me,I'll edit the file,Chat
+**Question Kind**: answer-mode
+**Question Id**: 9d967a70
+**Question Type**: answer-mode
+**Question Chat**: 25db7bb0-a88a-46dd-8521-048fb27848c2
+**Question Shows**: sha256:fd95e15a16b17a77c2b57ae05e5a2ff76fdf529b4c8ac919a1d70c4669418e4b
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-19T15:20:09Z
+**Event**: HUMAN_TURN
+**Session**: 25db7bb0-a88a-46dd-8521-048fb27848c2
+**Origin**: person
+**Source**: picker
+**Picked**: ["Guide me"]
+**Message Id**: 5a54ab29
+**Open Questions**: 9d967a70
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261219-v049-fixes/inception/requirements-analysis/requirements-analysis-questions.md","entries":{"Question 1":"fb25d5532482a00a","Question 2":"860d9c1776cb193a","Question 3":"6e1ec1a632484694","Question 4":"7254c2dbed172277","Question 5":"f364b272860b5126"}}
+
+---
+
+## Question Replied
+**Timestamp**: 2026-12-19T15:20:10Z
+**Event**: QUESTION_REPLIED
+**Session**: 25db7bb0-a88a-46dd-8521-048fb27848c2
+**Question**: I've created 5 questions at aidlc/spaces/default/intents/261219-v049-fixes/inception/requirements-analysis/requirements-analysis-questions.md. How would you like to answer them?
+**Reply**: Guide me
+**Options**: ["Guide me","I'll edit the file","Chat"]
+
+---
+
+## Question Answered
+**Timestamp**: 2026-12-19T15:20:13Z
+**Event**: QUESTION_ANSWERED
+**Stage**: requirements-analysis
+**Details**: Guide me
+**Person Reply**: Guide me
+**Message Id**: 5a54ab29
+
+---
+
+## Decision Recorded
+**Timestamp**: 2026-12-19T15:20:13Z
+**Event**: DECISION_RECORDED
+**Stage**: requirements-analysis
+**Decision**: Requirements Analysis questions 1-5 (project work threshold, mixed sessions, tools, free session tabs, visual test baselines)
+**Options**: A,B,C,X
+**Question Id**: 8c8a430a
+**Question Type**: stage-question
+**Question Chat**: 25db7bb0-a88a-46dd-8521-048fb27848c2
+**Question Shows**: sha256:92cdc69e3eb297193c9369a4b296692eef2df72eb6944816a81a4944fe339c32
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-19T15:23:28Z
+**Event**: HUMAN_TURN
+**Session**: 25db7bb0-a88a-46dd-8521-048fb27848c2
+**Origin**: person
+**Source**: picker
+**Picked**: ["C. File, commit or shell","C. Mostly free only","A. Claude + opencode","A. Fitting intent tabs"]
+**Message Id**: f6fc5782
+**Open Questions**: 9d967a70, 8c8a430a
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261219-v049-fixes/inception/requirements-analysis/requirements-analysis-questions.md","entries":{"Question 1":"fb25d5532482a00a","Question 2":"860d9c1776cb193a","Question 3":"6e1ec1a632484694","Question 4":"7254c2dbed172277","Question 5":"f364b272860b5126"}}
+
+---
+
+## Question Replied
+**Timestamp**: 2026-12-19T15:23:28Z
+**Event**: QUESTION_REPLIED
+**Session**: 25db7bb0-a88a-46dd-8521-048fb27848c2
+**Question**: Q1 (US-0098): what is the least work that makes a session part "project work", so small questions don't show in Free flight?
+**Reply**: C. File, commit or shell
+**Options**: ["A. File or commit","B. Commit or 2+ files","C. File, commit or shell"]
+
+---
+
+## Question Replied
+**Timestamp**: 2026-12-19T15:23:28Z
+**Event**: QUESTION_REPLIED
+**Session**: 25db7bb0-a88a-46dd-8521-048fb27848c2
+**Question**: Q2 (US-0098): one session mixes AI-DLC/Spec Kit work and free work with no /clear between. How should Free flight show it?
+**Reply**: C. Mostly free only
+**Options**: ["A. Split it","B. Whole session","C. Mostly free only"]
+
+---
+
+## Question Replied
+**Timestamp**: 2026-12-19T15:23:28Z
+**Event**: QUESTION_REPLIED
+**Session**: 25db7bb0-a88a-46dd-8521-048fb27848c2
+**Question**: Q3 (US-0098): which coding tools must have their free sessions show, with files and commits, in v0.4.9?
+**Reply**: A. Claude + opencode
+**Options**: ["A. Claude + opencode","B. A plus Codex","C. Claude in app only"]
+
+---
+
+## Question Replied
+**Timestamp**: 2026-12-19T15:23:28Z
+**Event**: QUESTION_REPLIED
+**Session**: 25db7bb0-a88a-46dd-8521-048fb27848c2
+**Question**: Q4 (US-0099): which tabs should a free session's detail have?
+**Reply**: A. Fitting intent tabs
+**Options**: ["A. Fitting intent tabs","B. All intent tabs","C. Today's four, restyled"]
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-19T15:24:08Z
+**Event**: HUMAN_TURN
+**Session**: 25db7bb0-a88a-46dd-8521-048fb27848c2
+**Origin**: person
+**Source**: picker
+**Picked**: ["B. Locally only","Changes","Whole session"]
+**Message Id**: 41caf571
+**Open Questions**: 9d967a70, 8c8a430a
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261219-v049-fixes/inception/requirements-analysis/requirements-analysis-questions.md","entries":{"Question 1":"fb25d5532482a00a","Question 2":"860d9c1776cb193a","Question 3":"6e1ec1a632484694","Question 4":"7254c2dbed172277","Question 5":"f364b272860b5126"}}
+
+---
+
+## Question Replied
+**Timestamp**: 2026-12-19T15:24:08Z
+**Event**: QUESTION_REPLIED
+**Session**: 25db7bb0-a88a-46dd-8521-048fb27848c2
+**Question**: Q5 (visual tests): where should the Playwright screenshot baselines run and be compared?
+**Reply**: B. Locally only
+**Options**: ["A. CI, blocking","B. Locally only","C. CI, not blocking"]
+
+---
+
+## Question Replied
+**Timestamp**: 2026-12-19T15:24:08Z
+**Event**: QUESTION_REPLIED
+**Session**: 25db7bb0-a88a-46dd-8521-048fb27848c2
+**Question**: Follow-up to Q2 ("show it only if most of its work was free"): what should "most" be measured by?
+**Reply**: Changes
+**Options**: ["Turns","Changes","Time"]
+
+---
+
+## Question Replied
+**Timestamp**: 2026-12-19T15:24:08Z
+**Event**: QUESTION_REPLIED
+**Session**: 25db7bb0-a88a-46dd-8521-048fb27848c2
+**Question**: Follow-up to Q2: when a mostly-free session shows, what does its Free flight entry hold?
+**Reply**: Whole session
+**Options**: ["Whole session","Free turns only"]
+
+---
+
+## Question Answered
+**Timestamp**: 2026-12-19T15:24:14Z
+**Event**: QUESTION_ANSWERED
+**Stage**: requirements-analysis
+**Details**: Q1 C, Q2 C (most by changes, whole session shown), Q3 A, Q4 A, Q5 B
+**Person Reply**: C. File, commit or shell\nC. Mostly free only\nA. Claude + opencode\nA. Fitting intent tabs\nB. Locally only\nChanges\nWhole session
+**Message Id**: 41caf571
+**Message Ids**: f6fc5782,41caf571
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-19T15:24:35Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261219-v049-fixes/inception/requirements-analysis/requirements.md
+**Context**: inception > requirements-analysis > requirements.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-19T15:24:41Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261219-v049-fixes/inception/requirements-analysis/traceability.json
+**Context**: inception > requirements-analysis > traceability.json
+
+---
+
+## Stage Awaiting Approval
+**Timestamp**: 2026-12-19T15:24:42Z
+**Event**: STAGE_AWAITING_APPROVAL
+**Stage**: requirements-analysis
+**Next Stage**: domain-design
+**Brief Digest**: none
+**Sensor State**: required-sections@aidlc/spaces/default/intents/261219-v049-fixes/inception/requirements-analysis/requirements.md=not-run; required-sections@aidlc/spaces/default/intents/261219-v049-fixes/inception/requirements-analysis/requirements-analysis-questions.md=not-run; required-sections@aidlc/spaces/default/intents/261219-v049-fixes/inception/requirements-analysis/traceability.json=not-run; upstream-coverage@aidlc/spaces/default/intents/261219-v049-fixes/inception/requirements-analysis/requirements.md=not-run
+**Open Decisions**: 0
+**Question Id**: 0a16936a
+**Question Type**: gate
+**Question Chat**: 25db7bb0-a88a-46dd-8521-048fb27848c2
+**Question Shows**: sha256:7cbe834c7e9a1da5760ee44c91cbd5f725f68f50849db1d3491840e9604bd97e
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-19T15:24:54Z
+**Event**: HUMAN_TURN
+**Session**: 25db7bb0-a88a-46dd-8521-048fb27848c2
+**Origin**: person
+**Source**: picker
+**Picked**: ["Approve"]
+**Message Id**: 519fda49
+**Open Questions**: 9d967a70, 8c8a430a, 0a16936a
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261219-v049-fixes/inception/requirements-analysis/requirements-analysis-questions.md","entries":{"Question 1":"fb25d5532482a00a","Question 2":"860d9c1776cb193a","Question 3":"6e1ec1a632484694","Question 4":"7254c2dbed172277","Question 5":"f364b272860b5126"}}
+
+---
+
+## Question Replied
+**Timestamp**: 2026-12-19T15:24:55Z
+**Event**: QUESTION_REPLIED
+**Session**: 25db7bb0-a88a-46dd-8521-048fb27848c2
+**Question**: Requirements Analysis complete. How would you like to proceed?
+**Reply**: Approve
+**Options**: ["Approve","Request Changes","Approve, and add User Stories next"]
+
+---
+
+## Gate Approved
+**Timestamp**: 2026-12-19T15:24:58Z
+**Event**: GATE_APPROVED
+**Stage**: requirements-analysis
+**User Input**: Approve
+**Person Reply**: Approve
+**Message Id**: 519fda49
+**Brief Digest**: none
+**Git Name**: tochman
+
+---
+
+## Stage Completion
+**Timestamp**: 2026-12-19T15:24:58Z
+**Event**: STAGE_COMPLETED
+**Stage**: requirements-analysis
+**Validation Basis**: {"graphContract":"sha256:c4154af90e3deb2f1925e8045adcb8169a200644fd7a00c088cf7736290a667f","inputs":[{"artifact":"architecture","contentHash":"sha256:d38c8b14fe7b0b788a7143a671ca4652c917beeab9e3135855f7e13c74a6ed86","instanceCount":1,"presentCount":1,"producer":"reverse-engineering","required":false,"structureHash":"sha256:089e01524c2148a3664e8c6afbba58880c8a247b83b8cafa19bc114aff9680a4"},{"artifact":"business-overview","contentHash":"sha256:ce8324e1b3a5ee3e5926cd2b7bb3eeaf561243fa1ac258e4139d3bf4a29ef064","instanceCount":1,"presentCount":1,"producer":"reverse-engineering","required":false,"structureHash":"sha256:817a0330b457e2e53a60573eedeb104970b24639f5e0a49fa2b0edbae9cfd491"},{"artifact":"code-structure","contentHash":"sha256:34cafdae6b881c277589e60f461d9fc22d9c9541bb1cb20d98e9fb484763e873","instanceCount":1,"presentCount":1,"producer":"reverse-engineering","required":false,"structureHash":"sha256:3433d7b2c122259e0f3505330c4423e7bd3abb078daab441e5c8e90af2fbfb29"}],"outputs":[{"artifact":"requirements-analysis-questions","contentHash":"sha256:e2270404a1a02ac7bb2fb74056107bde7f1cd60608f115bf50f0634ca03f8388","instanceCount":1,"presentCount":1,"producer":"requirements-analysis","required":true,"structureHash":"sha256:52225fe48d7e67d8f056a7b02bec9b842923da9e41c0416aec8231cac75fbe78"},{"artifact":"requirements","contentHash":"sha256:7894a94681603242c793983f0abe352f2c015a7b206a704300178073f3e3ca49","instanceCount":1,"presentCount":1,"producer":"requirements-analysis","required":true,"structureHash":"sha256:3603f8e7d979cbb925a366f0a732af7d8fdb5972fe7e9e62fda45e00eee98f10"},{"artifact":"traceability","contentHash":"sha256:2aebc29a5f444a8f1bd7ca0869016c2c3bccb1ce36ecc3565d740a49e0b95e9d","instanceCount":1,"presentCount":1,"producer":"requirements-analysis","required":false,"structureHash":"sha256:5e2773c29e1e262570664c07f8cbae5460a819e305c400f3fb7743bd56c7e078"}],"projectType":"brownfield","schema":3}
+**Details**: Stage Requirements Analysis approved by gate
+**Tokens In**: 56
+**Tokens Out**: 14402
+**Cache Read**: 4940969
+**Cache Write**: 40900
+**Cost USD**: 1.60
+**By Model**: opus-5-5=1.60
+**By Agent**: main=1.60
+**Tokens By Model**: opus-5-5=56/14.4k/4.9M/40.9k
+**Tokens By Agent**: main=56/14.4k/4.9M/40.9k
+
+---
+
+## Stage Start
+**Timestamp**: 2026-12-19T15:24:58Z
+**Event**: STAGE_STARTED
+**Stage**: domain-design
+**Agent**: aidlc-architect-agent
+**Answer Mode**: guide (reused from requirements-analysis)
+
+---
+
+## Workflow Parked
+**Timestamp**: 2026-12-19T15:25:04Z
+**Event**: WORKFLOW_PARKED
+**Stage**: domain-design
+**Person Reply**: Approve
+**Message Id**: 519fda49
+
+---
