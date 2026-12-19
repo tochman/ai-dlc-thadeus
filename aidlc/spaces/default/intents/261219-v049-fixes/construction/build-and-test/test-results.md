@@ -2,6 +2,19 @@
 
 Branch `fix/v049-fixes`, with `origin/main` merged in first (main had only `.thadeus` syncs).
 
+## Run 3 (2026-12-19, after the LCARS frame changes)
+
+The person asked for frame alignment after run 2 was approved; Code Generation was reopened (U3 Changes 2 and 3, Step 28: header row heights, one strip, shared frame hairline and 20 px elbow leg in every view, whole-name labels, Busiest fixed, arm floor 60%).
+
+| Command | Exit | Result |
+|---|---|---|
+| `npx vitest run tests/ --coverage` | 0 | 267 files; 4522 passed, 1 skipped; lines 95.83% (18796/19612) |
+| `npx eslint .` | 0 | clean |
+| `npx prettier --check .` | 0 | clean |
+| `npm run test:visual` (fresh build) | 0 | 4 passed |
+
+`npm run perf:check` was not rerun: the change is CSS layout and label placement only, and the person accepted the perf breaches as noise in run 2.
+
 ## Run 2 (2026-12-19, after loop-back 1)
 
 | Command | Exit | Result |

@@ -1,6 +1,6 @@
 # Build and Test Summary — 261219-v049-fixes
 
-**Status: PASSED (run 2, after loop-back 1), with the perf check accepted as noise by the person.** Test strategy Minimal: no extra test instruction files.
+**Status: PASSED (run 3, after the LCARS frame changes; run 2 before it), with the perf check accepted as noise by the person.** Test strategy Minimal: no extra test instruction files.
 
 Test types: unit and component tests (Vitest; `renderer` in jsdom), screenshot tests on the built app (Playwright + Electron, a real Chromium engine), the perf budget check (Playwright + Electron).
 
@@ -8,7 +8,7 @@ Test types: unit and component tests (Vitest; `renderer` in jsdom), screenshot t
 
 | Target ID | Source | Expected | Actual | Evidence | Owning Stage | Verdict |
 |---|---|---|---|---|---|---|
-| T-SUITE | team.md Testing Posture | full suite green | 4516 passed, 1 skipped | test-results.md run 2 | build-and-test | Met |
+| T-SUITE | team.md Testing Posture | full suite green | 4522 passed, 1 skipped | test-results.md run 3 | build-and-test | Met |
 | T-COV | team.md, NFR5 | ≥ 80% lines, full suite | 95.83% lines | full suite with coverage | build-and-test | Met |
 | T-LINT | team.md Code Style | ESLint clean | clean | `npx eslint .` exit 0 | build-and-test | Met |
 | T-FMT | team.md Code Style | Prettier clean | clean | `npx prettier --check .` exit 0 | build-and-test | Met |
@@ -16,7 +16,7 @@ Test types: unit and component tests (Vitest; `renderer` in jsdom), screenshot t
 | FR1.1–FR1.7 | requirements.md | free-session rule | unit tests pass | full suite (Node) | build-and-test | Met |
 | FR2.1–FR2.3 | requirements.md | intent-style list and detail | tests and screenshots pass | full suite (jsdom) + test:visual (Chromium) | build-and-test | Met |
 | FR3.1 | requirements.md | ring takes the free space, never cut off | whole ring in every state; one layout | test:visual (Chromium), real-app shots | build-and-test | Met |
-| FR3.2 | requirements.md | labels readable at 100% | no overlap; long names shortened in the middle | test:visual, real-app shots | build-and-test | Met |
+| FR3.2 | requirements.md | labels readable at 100% | whole names only, none overlapping or on a sphere | test:visual, real-app shots | build-and-test | Met |
 | FR3.3 | requirements.md | Busiest on one line | one line | test:visual, real-app shots | build-and-test | Met |
 | FR3.4 | requirements.md | legend boxes in chart colours | filled | test:visual, real-app shots | build-and-test | Met |
 | FR3.5 | requirements.md | free sessions in the ring | ring shows free-session files | unit tests, real-app shots | build-and-test | Met |
