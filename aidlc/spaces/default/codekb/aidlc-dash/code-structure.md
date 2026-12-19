@@ -217,3 +217,27 @@ The `freeflight:*` handler block of `src/main/ipc.js` (`:884-951`, plus `turnCon
 ### Structure of the current data path
 
 `ipc.js freeflight:list` → `readJournals` (incremental) → `classifyTurns` (pure) → all-free filter → `cachedCommits` (per range, capped at 2,000) → `turnListOf` + `costOf` → `{sessions, sources}` → `FreeFlightView` (sort, filter, total, detail). The journal is written on the other side of the same file format by `journal.js` (hook events) and `journalBackfill.js` (transcripts), both gated by the same 5 MB cap and the same `KEY` rule.
+
+## v0.4.9 focused scan addendum (read at `7bc7bd5`)
+
+### Focused Area (US-0098, US-0099, US-0100)
+
+| File | Lines | Kind | Role |
+|---|---|---|---|
+| `src/main/journal.js` | 226 | Service | Journal writer; `path` only when project-relative (`safePath`) |
+| `src/main/agentAdapters.js` | 489 | Adapter | Hook payload to activity; `path` = first written path (`writtenPath`) |
+| `src/main/freeSessions.js` | 542 | Service | Summaries, membership, commits, turn list |
+| `src/main/journalBackfill.js` | 442 | Service | Transcript and opencode rebuild; no paths, no git |
+| `src/shared/turnKind.js` | 124 | Rules | Per-turn kind |
+| `src/shared/freeQualification.js` | 44 | Rules | Project-work predicate (US-1510) |
+| `src/renderer/FreeFlightView.jsx` | 701 | View | `FreeRow`, `FreePanel`, `FreeTimeline`, `PromoteMenu`, `FreeShare` |
+| `src/renderer/IntentList.jsx` | 394 | View | `IntentRow` (private), `SelectBar`, filters |
+| `src/renderer/IntentDetail.jsx` | 539 | View | `TABS`, token arm, `RenameControl` (exported) |
+| `src/renderer/PulseView.jsx` | 627 | View | Stage fit, HUD arm, readouts, focus select |
+| `src/renderer/pulse/scene.js` | 2693 | Rendering | `fitRing`, `buildScene`, `readouts`, labels, draw |
+| `tests/e2e/*.spec.js` | 1776 total | Test | Built-app tests through `_electron` |
+
+### Patterns relevant to the change
+- The Free flight view copies intent markup by class names rather than reusing components; only `RenameControl` is shared.
+- Membership rules are pure modules (`turnKind.js`, `freeQualification.js`) fed by the reader's summary; data they need must be kept in `RULE_FIELDS` / `newSummary` and the index version bumped.
+- e2e screenshots are written with `page.screenshot` to `tests/.tmp/` for a person to look at; there is no comparing assertion.

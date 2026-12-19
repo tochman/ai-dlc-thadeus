@@ -2,30 +2,54 @@
 
 ## Run Record
 
-- Date: 2026-12-14
-- Commit: 2895d6ba7c007b46df948fe9dd7e20007385219e
-- Intent: free-flight-filter (`261214-free-flight-filter`, US-1510)
+- Date: 2026-12-19
+- Commit: 7bc7bd56ff59049ebec7f9bd01e056ee8e5277d2
+- Intent: v049-fixes (`261219-v049-fixes`, US-0098, US-0099, US-0100)
 
-Focused scan of the Free flight session-filtering area: the journal writer, the session reader and its single membership rule, the turn classifier, the audit-turn reader, the transcript backfill, the two caches, the weekly share, the timeline span builder and the view. Existing store status was STALE; the previous deep coverage (US-1412 renderer, US-1509 Free flight, US-0428 Astrometrics, US-0807, EPIC-14, US-0608 and the earlier runs) is demoted to shallow. No tests, builds, screenshots or application programs were run. Existing prose outside this focused area is retained in the durable CodeKB.
+Focused scan of the Free flight membership path (journal writer, adapters, reader, backfill, turn classifier, qualification rule), the Free flight and intent list/detail views, the Astrometrics view and scene, and the built-app e2e tests. Existing store status was STALE; the previous deep coverage (US-1510 and earlier) is demoted to shallow. No tests, builds, screenshots or application programs were run. Prior prose is kept; this run's findings are in each artifact's "v0.4.9 focused scan addendum".
 
 ## Scope of Analysis
 
 ```yaml
 scope_version: 1
 kind: partial
-intent: free-flight-filter
-fingerprint: f27cf4c410e893b3798462abda75fb88d89948e8
+intent: v049-fixes
+fingerprint: ce2fc84a1105d5bc506e10b03ef35181d1093c38
 analyzed:
   paths:
     - src/main/freeSessions.js
-    - src/main/freeShareCache.js
-    - src/main/journal.js
     - src/main/journalBackfill.js
+    - src/main/journal.js
+    - src/main/agentAdapters.js
+    - src/shared/turnKind.js
+    - src/shared/freeQualification.js
+    - src/renderer/FreeFlightView.jsx
+    - src/renderer/IntentDetail.jsx
+    - src/renderer/IntentList.jsx
+    - src/renderer/PulseView.jsx
+    - src/renderer/pulse/scene.js
+    - tests/e2e/freeFlight.spec.js
+    - tests/e2e/intentLayout.spec.js
+    - tests/e2e/bridgeLook.spec.js
+  components:
+    - Journal Writer
+    - Agent Adapters
+    - Free Sessions Reader
+    - Transcript Backfill
+    - Turn Classifier
+    - Free Qualification Rule
+    - FreeFlightView
+    - IntentList
+    - IntentDetail
+    - PulseView
+    - Pulse Scene
+    - End-to-end Tests
+shallow:
+  paths:
+    - src/main/freeShareCache.js
     - src/main/auditTurns.js
     - src/main/parsers/journalSpans.js
     - src/shared/freeShare.js
-    - src/shared/turnKind.js
-    - src/renderer/FreeFlightView.jsx
     - tests/main/freeSessions.test.js
     - tests/main/freeShare.test.js
     - tests/main/freeShareCache.test.js
@@ -33,23 +57,8 @@ analyzed:
     - tests/main/journal.test.js
     - tests/main/auditTurns.test.js
     - tests/renderer/FreeFlightView.test.jsx
-    - tests/e2e/freeFlight.spec.js
-  components:
-    - Journal Writer
-    - Free Sessions Reader
-    - Turn Classifier
-    - Audit Turns Reader
-    - Transcript Backfill
-    - Free Share Cache
-    - Free Share Rules
-    - Journal Span Builder
-    - FreeFlightView
-    - Free Flight Tests
-shallow:
-  paths:
     - src/main/ipc.js
     - src/main/pulse.js
-    - src/renderer/pulse/scene.js
     - src/main/opencodeActivity.js
     - src/main/teamActivity.js
     - scripts/perf.mjs
@@ -78,7 +87,6 @@ shallow:
     - src/main/agentEvents.js
     - src/shared/agentOrder.js
     - src/main/agentHooks.js
-    - src/main/agentAdapters.js
     - src/main/parsers/runtimeGraph.js
     - src/main/parsers/ledger.js
     - src/main/parsers/auditCost.js
@@ -124,8 +132,6 @@ shallow:
     - src/renderer/SpeckitShell.jsx
     - src/renderer/SpeckitProgress.jsx
     - src/renderer/ProjectView.jsx
-    - src/renderer/IntentList.jsx
-    - src/renderer/IntentDetail.jsx
     - src/renderer/Lcars.jsx
     - src/renderer/App.jsx
     - src/renderer/theme.css
@@ -136,11 +142,10 @@ shallow:
     - src/main/promotions.js
     - src/shared/agentText.js
     - src/main/platforms/
+    - playwright.config.mjs
 ```
 
 ## Notes on the scope
 
-- The 15 paths the previous run analyzed (`src/renderer/Speckit*.jsx`, `ProjectView.jsx`, `FreeFlightView.jsx`, `IntentList.jsx`, `IntentDetail.jsx`, `Lcars.jsx`, `App.jsx`, `theme.css` and four renderer tests at `tests/renderer/`) are demoted to `shallow.paths`, except those this run analyzed again: `src/renderer/FreeFlightView.jsx` and `tests/renderer/FreeFlightView.test.jsx`.
-- `src/main/ipc.js`, `src/main/projectService.js`, `src/main/git.js` and the other main-process modules stay shallow: only the `freeflight:*` and journal/backfill block of `ipc.js` (`:740-979`) was read, and the rest by import and signature.
-- `tests/main/` and `tests/e2e/` remain shallow as directories even though eight specific files inside them are analyzed; the specific files are the analyzed entries.
-- The four newly shallow paths are the modules this scan touched only at their boundary: `parsers/spans.js` (the turn-span reader the timeline path also uses), `promotions.js` (the store behind `promotedTo`), `shared/agentText.js` (the row-title sanitiser) and `platforms/` (the pull-request readers behind `matchPull`).
+- The US-1510 run's analyzed paths that were not read again (`freeShareCache.js`, `auditTurns.js`, `parsers/journalSpans.js`, `shared/freeShare.js`, the seven unit test files) are demoted to `shallow.paths`.
+- `src/renderer/pulse/vendor/`, the other e2e specs, `src/main/pulse.js` (agent naming only), `src/renderer/theme.css` (legend rules only) and `playwright.config.mjs` were skimmed at their boundary and stay shallow.

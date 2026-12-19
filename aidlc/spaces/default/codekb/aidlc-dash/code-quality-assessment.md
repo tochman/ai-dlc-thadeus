@@ -190,3 +190,27 @@ Read from the code only; nothing was measured. These are the likely costs, ranke
 - Hiding a session changes the total at `FreeFlightView.jsx` (`total` sums `visible`), which US-1507 FR8 defines as "over the listed sessions". A filter that hides sessions silently changes a number the story treats as authoritative.
 - The exclusion rule is pinned by tests at `tests/main/freeSessions.test.js:111-139`; a new criterion added to the same expression will need those cases extended, and the e2e spec's list expectations may shift.
 - AC1 (hide incidental activity) is already satisfied by the all-free rule. AC2–AC5 (a definition of incidental, a threshold, substantial investigation without file changes, and journals kept for Activity/cost/history) are open design work, not missing code.
+
+## v0.4.9 focused scan addendum (read at `7bc7bd5`)
+
+### Focused scan limits
+- Read only; no test, build or app run. The ring-size cause and the 45/8 dropped sessions are taken from the story's analysis, not reproduced.
+
+### Ratings (focused area)
+| Area | Naming | Function size | Error handling | Tests | Duplication |
+|---|---|---|---|---|---|
+| Free flight data path | good | fair (`listFreeSessions` ~60 lines) | good (logged, never thrown) | good unit, no visual | fair |
+| Free flight view | good | fair | good | good unit, no visual | poor (`FreeRow` copies `IntentRow`) |
+| Astrometrics view | good | poor (`PulseView` effects, `scene.js` 2693 lines) | good | unit only, no e2e | fair |
+
+### Technical debt for v0.4.9
+- Whole-session membership and clone-wide shard rule drop real free work (US-0098).
+- Rebuilt and opencode journals carry no paths, so they can never qualify.
+- Look-alike row and detail instead of shared components (US-0099).
+- Stage height measured from the foot bar with a 160 px floor (US-0100); border-only legend keys; static Tools list.
+- No visual regression tests: screenshots are written for people, never compared.
+
+### Risks
+- Changing turn rules changes token bucketing (`lastTurnBucket`) and the weekly share; keep both on the same per-turn rule.
+- An index version bump rereads every journal once on first start (NFR cost noted in US-0081).
+- Pixel baselines on macOS vs Linux CI differ; baselines need a per-platform folder or a CI-only run.

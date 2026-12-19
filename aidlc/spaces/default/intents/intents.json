@@ -1166,5 +1166,13 @@
     "scope": "quick-fix",
     "status": "complete",
     "request": "f4758360"
+  },
+  {
+    "uuid": "01a28eda-5189-724f-8815-361b190def9f",
+    "slug": "v049-fixes",
+    "dirName": "261219-v049-fixes",
+    "scope": "express",
+    "status": "in-flight",
+    "request": "031e42a4"
   }
 ]
