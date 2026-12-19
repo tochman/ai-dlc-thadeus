@@ -607,8 +607,9 @@ const freeFlight = async (app, page, cdp, ghRan) => {
   const first = [];
   const ghCalls = async () => (await fs.readFile(ghRan, 'utf8').catch(() => '')).split('\n').filter((l) => l.startsWith('api')).length;
   // The view's first load ran at startup, before the timing; shown again it loads again, which is timed here.
-  await page
-    .getByTestId('free-flight-session')
+  // US-0100 Step 18: U2 (US-0099 FR2.1) made each session an intent-list row of the Free flight view
+  const rows = () => page.getByTestId('free-flight-view').getByTestId('intent-list-row');
+  await rows()
     .nth(FREE_SESSIONS - 1)
     .waitFor({ state: 'attached', timeout: 120 * 1000 });
   await page.getByTestId('project-view-switch-config').click();
@@ -631,7 +632,7 @@ const freeFlight = async (app, page, cdp, ghRan) => {
   );
   const ghPerReload = ((await ghCalls()) - before) / RELOADS;
   const t = Date.now();
-  await page.getByTestId('free-flight-open').nth(1).click();
+  await rows().nth(1).click();
   await page
     .getByTestId('free-flight-turn')
     .nth(2)

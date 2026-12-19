@@ -1,7 +1,16 @@
-// US-0100 FR4.1, FR3.1: screenshots of Astrometrics in full screen and in the window, with live stand-in agents, compared
-// with the committed baselines in tests/visual/__screenshots__. Besides the picture, each test checks the ring's drawn
-// box (the canvas's `data-ring-box`, the ring and its scale at the widest tilt) against the stage, the frame bar and the
-// terminal: a ring cut off by any of them, or shrunk below RING_SHARE of the stage's smaller side, fails.
+// US-0100 FR4.1, FR3.1–FR3.4: screenshots of Astrometrics, compared with the committed baselines in
+// tests/visual/__screenshots__. Loop-back 1 (the person: "the astrometrics need to look consistent all the time"): one
+// layout, the tiles stacked in the left LCARS arm as in their screenshot, in every state: their window (PERSON), full
+// screen, terminal open, 1440 x 900, 1280 x 720, live and idle. Only the ring's size follows the room. Each state checks:
+// The fixture writes a burst of 270 files (210 in one folder, long paths) as the person's real day did, past the 200
+// that merge marks by folder. Each state checks:
+// - the five tiles stacked in the arm, left of the stage, at 75 % or more; Tools shows tag and name;
+// - the ring as drawn (`data-ring-drawn`) and the room it keeps for every tilt (`data-ring-box`) lie inside the stage,
+//   clear of the arm, the frame's bottom bar and the foot bar: a cut-off ring fails;
+// - the ring fills the stage: its box spans at least RING_SHARE of the stage's smaller side, and grows with it;
+// - no two file names on the ring overlap (`data-labels`, their boxes);
+// - Busiest is one line and the READ / WRITE / DELETE legend boxes are filled.
+// The open terminal is drawn over the ring, which keeps its size (as in v0.4.5 and v0.4.8; tests/renderer/PulseView.test.jsx).
 // Local only: `npm run test:visual` (playwright.visual.config.mjs), with U2's fixture approach.
 import { _electron as electron, expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
@@ -10,21 +19,35 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { standInTools } from '../e2e/standInTools.js';
+import { quadsOverlap } from '../../src/renderer/pulse/scene.js';
 
+// the person's window behind their screenshot of 2026-12-19 (a crop of the view, 1526 x 944, beside the app's navigation
+// and below its title bar)
+const PERSON = { width: 1766, height: 1015 };
 const WINDOW = { width: 1440, height: 900 };
+const SMALL = { width: 1280, height: 720 };
 const FULL = { width: 1920, height: 1080 }; // ponytail: a fixed full-screen size, so the baseline does not follow the display
-const RING_SHARE = 0.8; // the ring's box spans at least this share of the stage's smaller side
+const RING_SHARE = 0.9; // the ring's box (every tilt) spans at least this share of the stage's smaller side
+const DRAWN_SHARE = 0.85; // the ring as drawn at its opening tilt; the perspective takes the rest
 const HOOK = path.resolve('.thadeus/hooks/dialog.sh');
 const gitEnv = { ...process.env, GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@example.com' };
 const git = (cwd, ...args) =>
   execFileSync('git', ['-c', 'init.defaultBranch=main', '-c', 'commit.gpgsign=false', ...args], { cwd, env: gitEnv, encoding: 'utf8' }).trim();
 
 // The agent tab's stand-in CLI: through the real hook script, a prompt, the main chat reads and edits, a subagent starts
-// and reads three files, and both stay at work (no tool end), so the ring shows live agents. Then it waits.
+// and reads three files and then a crowd of files in one folder (as in the person's screenshot, many `tests/.lea…`),
+// and both stay at work (no tool end), so the ring shows live agents. Then it waits.
 const hook = (kind, payload) => `printf '%s' '${JSON.stringify(payload)}' | sh '${HOOK}' ${kind}`;
 const tool = (id, name, file, agent = {}) =>
   hook('pretool', { hook_event_name: 'PreToolUse', session_id: 'astro1', tool_name: name, tool_use_id: id, tool_input: { file_path: file }, ...agent });
 const SUB = { agent_id: 'a545f00d', agent_type: 'aidlc-developer-agent' };
+const CROWD = Array.from({ length: 10 }, (_, i) => `tests/.learnings/session-2026-12-19-run-${i + 1}.md`);
+// then a build and test runs write many files with long paths, more than 200 in one folder (the person's real day; the
+// file watcher sees them, no agent tells it), so the ring merges marks by folder as in their screenshot
+const BURST = [
+  'mkdir -p dist-tmp/stage-one/assets; for n in $(seq 1 210); do echo x > "dist-tmp/stage-one/assets/chunk-$n-4f9a2c1e.js"; done',
+  'for d in a1b2c3 d4e5f6 0a9b8c; do mkdir -p "tests/.learnings-$d"; for n in $(seq 1 20); do echo x > "tests/.learnings-$d/session-2026-12-19-run-$n.md"; done; done'
+];
 const AGENT = [
   '#!/bin/sh',
   '[ "$1" = --version ] && echo 1.0.0 && exit',
@@ -43,9 +66,13 @@ const AGENT = [
   tool('t4', 'Read', 'src/**scene**.js', SUB),
   'sleep 1.1',
   tool('t5', 'Read', 'tests/ring.test.js', SUB),
+  ...CROWD.flatMap((file, i) => ['sleep 0.3', tool(`c${i}`, 'Read', file, SUB)]),
+  ...BURST,
   'exec cat',
   ''
 ].join('\n');
+const IDLE = ['#!/bin/sh', '[ "$1" = --version ] && echo 1.0.0 && exit', '[ $# -gt 0 ] && exit 1', 'sleep 2', ...BURST, 'exec cat', ''].join('\n'); // no agent at work
+const BURST_FILES = 210 + 3 * 20; // past GROUP_LIMIT (200), so the marks merge by folder as in the person's 304 files
 
 let tmp;
 let app;
@@ -57,7 +84,7 @@ test.afterEach(async () => {
 });
 
 /** The fixture project with the hooks the app keeps current, the built app opened on it at `size`, agents at work. */
-async function open(size) {
+async function open(size, agent = AGENT) {
   tmp = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'thadeus-visual-astro-')));
   const project = path.join(tmp, 'project');
   await fs.cp(path.resolve('tests/fixtures/project'), project, { recursive: true });
@@ -71,7 +98,7 @@ async function open(size) {
   git(project, 'commit', '-q', '-m', 'start');
 
   const tools = standInTools(tmp);
-  await fs.writeFile(tools.claude, AGENT, { mode: 0o755 }); // the agent tab's CLI; its --version still answers
+  await fs.writeFile(tools.claude, agent, { mode: 0o755 }); // the agent tab's CLI; its --version still answers
   const userData = path.join(tmp, 'userData');
   await fs.mkdir(userData, { recursive: true });
   const settings = {
@@ -85,43 +112,159 @@ async function open(size) {
   await fs.writeFile(path.join(userData, 'settings.json'), JSON.stringify(settings));
   app = await electron.launch({ args: [path.resolve('out/main/index.js')], env: { ...process.env, THADEUS_E2E_USER_DATA: userData } });
   const page = await app.firstWindow();
-  await app.evaluate(({ BrowserWindow }, s) => BrowserWindow.getAllWindows()[0].setContentSize(s.width, s.height), size);
+  await resize(page, size);
   await page.getByTestId('arm-pulse').click();
   await expect(page.getByTestId('pulse-canvas')).toBeVisible();
-  // all five touches in, the subagent busiest
-  await expect(page.getByTestId('pulse-readout-files')).toHaveText('5', { timeout: 30_000 });
+  // every touch in, the subagent busiest (idle: the quiet ring settles)
+  const files = async () => Number(await page.getByTestId('pulse-readout-files').textContent());
+  await expect.poll(files, { timeout: 60_000 }).toBeGreaterThanOrEqual(BURST_FILES);
+  if (agent === AGENT) await expect.poll(files, { timeout: 60_000 }).toBeGreaterThanOrEqual(BURST_FILES + 15); // and every agent touch
+  await page.waitForTimeout(3000); // the last push settles
   await page.mouse.move(0, 0);
-  await page.waitForTimeout(1500); // the entrance and the fit settle
   return page;
 }
 
-/** FR3.1: the ring's drawn box inside the stage, above the frame bar and the terminal, and not shrunk. */
-async function expectRingFits(page) {
-  const m = await page.evaluate(() => {
-    const rect = (el) => el?.getBoundingClientRect();
-    const canvas = globalThis.document.querySelector('[data-testid="pulse-canvas"]');
-    const stage = rect(canvas.parentElement);
-    const c = rect(canvas);
-    const [x0, y0, x1, y1] = canvas.dataset.ringBox.split(',').map(Number);
-    const terminal = rect(globalThis.document.querySelector('.terminal-panel:not(.is-collapsed)'));
-    return { box: { x0: c.left + x0, y0: c.top + y0, x1: c.left + x1, y1: c.top + y1 }, stage, terminalTop: terminal?.top ?? Infinity };
-  });
-  const { box, stage } = m;
-  expect(box.x0).toBeGreaterThanOrEqual(stage.left - 0.5);
-  expect(box.y0).toBeGreaterThanOrEqual(stage.top - 0.5);
-  expect(box.x1).toBeLessThanOrEqual(stage.right + 0.5);
-  expect(box.y1).toBeLessThanOrEqual(Math.min(stage.bottom, m.terminalTop) + 0.5);
-  expect(Math.min(box.x1 - box.x0, box.y1 - box.y0)).toBeGreaterThanOrEqual(RING_SHARE * Math.min(stage.width, stage.height));
+async function resize(page, size) {
+  await app.evaluate(({ BrowserWindow }, s) => BrowserWindow.getAllWindows()[0].setContentSize(s.width, s.height), size);
+  await page.waitForTimeout(1500); // the entrance and the fit settle
 }
 
-test('US-0100 FR4.1: Astrometrics in full screen, live agents', async () => {
-  const page = await open(FULL);
-  await expectRingFits(page);
-  await expect(page.getByTestId('pulse-view')).toHaveScreenshot('astrometrics-full.png');
+/** Opens or closes the terminal panel, so the layout is the one asked for. */
+async function terminal(page, open) {
+  const toggle = page.getByTestId('terminal-panel-toggle');
+  if ((await toggle.getAttribute('aria-expanded')) !== String(open)) await toggle.click();
+  await page.waitForTimeout(1500);
+}
+
+/** The ring, the stage and what may cover the stage, in page pixels. */
+const measure = (page) =>
+  page.evaluate(() => {
+    const doc = globalThis.document;
+    const rect = (el) => el?.getBoundingClientRect();
+    const canvas = doc.querySelector('[data-testid="pulse-canvas"]');
+    const stage = rect(canvas.parentElement);
+    const c = rect(canvas);
+    const box = (attr) => {
+      const [x0, y0, x1, y1] = (canvas.dataset[attr] ?? '').split(',').map(Number);
+      return { x0: c.left + x0, y0: c.top + y0, x1: c.left + x1, y1: c.top + y1 };
+    };
+    const style = (el) => globalThis.getComputedStyle(el);
+    const short = doc.querySelector('[data-testid="pulse-view"]').classList.contains('pulse-view--short');
+    const armEl = doc.querySelector('.pulse-view .lcars-df-arm');
+    const arm = rect(armEl);
+    const tiles = [...armEl.children].filter((el) => !el.classList.contains('lcars-df-arm-close')).map((el) => rect(el));
+    // Tools: each row shows its tag and its name (no tags-only compact view)
+    const tools = [...doc.querySelectorAll('[data-testid="pulse-hud-tools"] li')].map((li) => {
+      const name = li.querySelector('.pulse-hud-name');
+      return Boolean(li.querySelector('i')?.textContent) && Boolean(name?.textContent) && name.getBoundingClientRect().width > 4;
+    });
+    const busiest = doc.querySelector('[data-testid="pulse-readout-busiest"]');
+    const line = parseFloat(style(busiest).lineHeight) || parseFloat(style(busiest).fontSize) * 1.3;
+    const keys = [...doc.querySelectorAll('.pulse-key')].map((k) => style(k).backgroundColor);
+    const covers = [
+      rect(doc.querySelector('.pulse-view .lcars-df-bot'))?.top,
+      rect(doc.querySelector('.terminal-footbar'))?.top,
+      rect(doc.querySelector('.terminal-panel:not(.is-collapsed)'))?.top, // the open terminal is drawn over the view
+      globalThis.innerHeight
+    ].filter((y) => y > stage.top);
+    return {
+      drawn: box('ringDrawn'),
+      room: box('ringBox'),
+      stage: { left: stage.left, top: stage.top, right: stage.right, bottom: Math.min(stage.bottom, ...covers), width: stage.width },
+      armRight: short ? -Infinity : arm.right,
+      arm: {
+        left: arm.left,
+        right: arm.right,
+        bottom: rect(armEl.lastElementChild).bottom,
+        tiles,
+        scale: Number(/scale\(([\d.]+)\)/.exec(armEl.style.transform)?.[1] ?? 1)
+      },
+      frameBottom: rect(doc.querySelector('.pulse-view .lcars-df-in')).bottom,
+      tools,
+      short,
+      busiestLines: busiest.getBoundingClientRect().height / line,
+      keys,
+      labels: JSON.parse(canvas.dataset.labels ?? '[]')
+    };
+  });
+
+/**
+ * The one layout (the tiles stacked in the left arm, beside the stage, inside the frame) and FR3.1–FR3.4 in it: the ring
+ * inside the stage and filling it; live, also names apart, Busiest one line and the legend filled.
+ */
+async function expectLayout(page, { idle = false } = {}) {
+  const check = expect.soft; // every finding of a layout is reported, and its screenshot still taken
+  const m = await measure(page);
+  check(m.short, 'no tiles-across-the-top layout').toBe(false);
+  // Last minute, Files, Busiest, Tools, Last 15 minutes, stacked one under the other at the arm's left edge
+  check(m.arm.tiles.length, 'the five tiles in the arm').toBe(5);
+  check(
+    m.arm.tiles.filter((b, i) => Math.abs(b.left - m.arm.left) > 1 || (i > 0 && b.top < m.arm.tiles[i - 1].bottom - 0.5)),
+    'tiles stacked'
+  ).toEqual([]);
+  check(
+    m.arm.tiles.filter((b) => b.right > m.arm.right + 1),
+    'tiles as wide as the arm, never wider'
+  ).toEqual([]);
+  check(m.arm.right, 'the arm left of the stage').toBeLessThanOrEqual(m.stage.left + 0.5);
+  // a short room: Tools in two columns and the arm scaled, never under 75 % (the person's choice); only at that floor may
+  // its foot run on past the lower curve
+  check(m.arm.scale, 'the arm at 75 % or more').toBeGreaterThanOrEqual(0.75);
+  if (m.arm.scale > 0.75) check(m.arm.bottom, 'the arm above the frame’s lower curve').toBeLessThanOrEqual(m.frameBottom - 136 + 0.5);
+  check(m.tools, 'Tools: every tag with its name').toEqual(m.tools.map(() => true));
+  if (idle) return 0;
+  for (const [name, b] of Object.entries({ drawn: m.drawn, room: m.room })) {
+    check(b.x0, `${name} left`).toBeGreaterThanOrEqual(Math.max(m.stage.left, m.armRight) - 0.5);
+    check(b.y0, `${name} top`).toBeGreaterThanOrEqual(m.stage.top - 0.5);
+    check(b.x1, `${name} right`).toBeLessThanOrEqual(m.stage.right + 0.5);
+    check(b.y1, `${name} bottom (frame bar, foot bar)`).toBeLessThanOrEqual(m.stage.bottom + 0.5);
+  }
+  const side = Math.min(m.stage.right - Math.max(m.stage.left, m.armRight), m.stage.bottom - m.stage.top);
+  const span = (b) => Math.max(b.x1 - b.x0, b.y1 - b.y0);
+  // less 1 px: the boxes ride on the canvas rounded to whole pixels
+  check(span(m.room), 'ring room vs the stage’s smaller side').toBeGreaterThanOrEqual(RING_SHARE * side - 1);
+  check(span(m.drawn), 'drawn ring vs the stage’s smaller side').toBeGreaterThanOrEqual(DRAWN_SHARE * side - 1);
+  check(m.labels.length, 'file names shown').toBeGreaterThan(3);
+  const overlaps = m.labels.flatMap((a, i) =>
+    m.labels
+      .slice(i + 1)
+      .filter((b) => quadsOverlap(a, b))
+      .map(() => i)
+  );
+  check(overlaps, 'file names that overlap another').toEqual([]);
+  check(m.busiestLines, 'Busiest on one line').toBeLessThan(1.5);
+  check(m.keys).toHaveLength(3);
+  for (const bg of m.keys) check(bg, 'legend box filled').not.toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
+  return span(m.room);
+}
+
+test('US-0100 FR4.1, FR3.1–FR3.4: one layout, live, in the person’s window, full screen, terminal open, 1440 x 900 and 1280 x 720', async () => {
+  const page = await open(PERSON);
+  await terminal(page, false);
+  const person = await expectLayout(page);
+  await expect(page.getByTestId('pulse-view')).toHaveScreenshot('astrometrics-arm-window.png');
+  await resize(page, FULL);
+  // ponytail: macOS keeps a window within the screen, so on a laptop "full screen" is 1920 wide but no taller than the
+  // person's window; the ring is bound by the height in both, so it keeps its size
+  expect.soft(await expectLayout(page), 'the ring keeps the size the height gives it').toBeGreaterThanOrEqual(person - 1);
+  await expect(page.getByTestId('pulse-view')).toHaveScreenshot('astrometrics-arm-full.png');
+  // the open terminal is drawn over the view: the stage ends above it, so the ring shrinks and is never under it, and the
+  // layout stays; checked, not shot (the terminal's text varies)
+  await terminal(page, true);
+  expect.soft(await expectLayout(page), 'the ring above the open terminal').toBeLessThan(person);
+  await terminal(page, false);
+  await resize(page, WINDOW);
+  const window = await expectLayout(page);
+  expect.soft(window, 'the ring shrinks with the stage').toBeLessThan(person);
+  await expect(page.getByTestId('pulse-view')).toHaveScreenshot('astrometrics-arm-1440.png');
+  await resize(page, SMALL);
+  expect.soft(await expectLayout(page), 'the ring shrinks with the stage').toBeLessThan(window);
+  await expect(page.getByTestId('pulse-view')).toHaveScreenshot('astrometrics-arm-small.png');
 });
 
-test('US-0100 FR4.1: Astrometrics in the window, live agents', async () => {
-  const page = await open(WINDOW);
-  await expectRingFits(page);
-  await expect(page.getByTestId('pulse-view')).toHaveScreenshot('astrometrics-window.png');
+test('US-0100 FR4.1, US-0095: the same layout idle, with no agent at work', async () => {
+  const page = await open(PERSON, IDLE);
+  await terminal(page, false);
+  await expectLayout(page, { idle: true });
+  await expect(page.getByTestId('pulse-view')).toHaveScreenshot('astrometrics-arm-idle.png');
 });

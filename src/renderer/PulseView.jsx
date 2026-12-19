@@ -9,7 +9,7 @@
 // drag tilts the ring from flat (pitch 0) to ±25°, and a double-click returns it to the default tilt.
 // US-0426 FR1, FR5: the view keeps the eased layout and the fading ring picture, and its loop stops once the picture has
 // settled; a new snapshot, a hover or a drag starts it again.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DiagonalFrame, Pill, useEntrance } from './Lcars.jsx';
 import Tooltip from './Tooltip.jsx';
@@ -48,7 +48,7 @@ import { HARNESSES } from '../shared/harnesses.js';
 const START = { w: 1080, h: 720 };
 const TIP_LINES = 3;
 const STAGE_MIN = 160;
-const HUD_COMPACT = 640; // US-0423 FR7: below this stage width the HUD shows tags only and a short key
+const ARM_MIN_SCALE = 0.75; // US-0100 loop-back 1: the arm's tiles are never drawn smaller than this (the person's choice)
 const BAR_H = 40;
 const DRAG_THRESHOLD = 4;
 const DEGREES_PER_DRAG_PIXEL = 0.25;
@@ -104,6 +104,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
   const ringRef = useRef(null);
   const stageRef = useRef(null);
   const cloudRef = useRef([]); // the last frame's placed spheres (US-0426 FR1.5, FR2.4)
+  const labelsRef = useRef(null); // US-0100 FR3.2: the file-name boxes last written to the canvas
   const displayRef = useRef(null); // US-0426 FR1.1: the eased layout
   const fadeRef = useRef(null); // US-0426 FR1.2: the old ring picture while it fades out
   const pointerRef = useRef(null); // US-0427 FR3.4: hover, tilt and view, read by the running loop
@@ -125,8 +126,6 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
   // US-0421 FR1.4: a resize keeps the pan inside the new stage.
   useEffect(() => setView((v) => ({ ...v, pan: clampPan(v.pan, geo) })), [geo]);
   const entering = useEntrance(`pulse:${projectId}`);
-  const [short, setShort] = useState(false); // US-0063 FR10
-  const fitRef = useRef(null); // US-0100 FR3.1: the stage fit, for a refit after the layout switch
   // US-0418 step 15: the main session has no agent type; name it, so "other" stays for changes no one can be tied to.
   const harnessName = useCallback((id) => HARNESSES.find((h) => h.id === id)?.label ?? t('pulse.unknownHarness'), [t]);
   const harnessTag = useCallback((id) => ({ claude: 'CLD', opencode: 'OPN', codex: 'CDX', kiro: 'KRO', cursor: 'CUR', copilot: 'CPL' })[id] ?? 'UNK', []);
@@ -215,31 +214,41 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     let view = box.parentElement;
     while (view && !view.classList.contains('project-mode') && !/(auto|scroll)/.test(getComputedStyle(view).overflowY)) view = view.parentElement;
     view = view ?? document.documentElement;
-    // Step 16, US-0100 FR3.1: the stage runs down to the terminal's foot bar when it is closed and to the open terminal's
-    // top when it is open (the terminal is drawn over the view), so the ring is never under it. Step 18: no message row.
+    // Step 16: the stage runs down to the terminal's foot bar, or to the open terminal's top. Step 18: no message row.
     const frame = box.closest('.pulse-view') ?? box;
-    let armTall = 0;
-    let padTall = 0;
     const fit = () => {
       const foot = document.querySelector('.terminal-footbar');
-      // US-0100 FR3.1: the open terminal is drawn over the view, so the stage ends above it (its panel's top), not at the foot bar
+      // US-0100 loop-back 1: the open terminal is drawn over the view, so the stage ends above it and the ring is never under it
       const term = document.querySelector('.terminal-panel:not(.is-collapsed)')?.getBoundingClientRect();
       const bottom = foot
         ? Math.min(foot.getBoundingClientRect().top, term?.height > 0 ? term.top : Infinity) - 14
         : view.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(view).paddingBottom) || 0);
-      // US-0063 FR10: the floated side arm (286 px down, then its blocks, its 70 px margin and the frame's bottom padding) sets the frame's
-      // least height. When the window is too short for it, the arm becomes a row above the stage, so nothing below moves down.
-      // The arm and the padding are measured only in their tall form, so the switch cannot flip back and forth.
-      // US-0095: the arm always holds the activity block (hidden when idle), so its height, and the layout, do not follow live activity.
       // US-0063 FR3: the frame's bottom padding (it holds the LCARS bottom bar) comes off too, so the frame ends above the foot bar.
       const inner = frame.querySelector('.lcars-df-in');
       const pad = inner ? parseFloat(getComputedStyle(inner).paddingBottom) || 0 : 0;
-      const arm = frame.querySelector('.lcars-df-arm');
-      if (arm && !frame.classList.contains('pulse-view--short')) [armTall, padTall] = [arm.getBoundingClientRect().height, pad];
-      setShort(Boolean(arm) && bottom - frame.getBoundingClientRect().top < 286 + armTall + 70 + padTall); // state, so a re-render keeps it
       box.style.height = `${Math.max(STAGE_MIN, Math.floor(bottom - box.getBoundingClientRect().top - pad))}px`;
+      // US-0100 loop-back 1 (the person: "consistent all the time"): one layout, the tiles in the left arm, at every size.
+      // The arm lies over the frame (theme.css), so it never sets the frame's height; between the elbow and the lower
+      // curve: when the room is short (the terminal open, a low window) Tools goes to two columns and the arm scales down
+      // as a whole, so its look does not change (US-0063 FR10's row-across-the-top layout is gone). US-0095: the idle
+      // activity block keeps its space, so live and idle fit alike.
+      // ponytail: never under 75 % (the person's choice), so the text stays readable; below that the arm's foot runs on
+      // under the terminal or the lower curve. A shorter arm (fewer tiles) if that ever shows in a real window.
+      const arm = frame.querySelector('.lcars-df-arm');
+      if (arm && inner) {
+        arm.style.transform = '';
+        arm.style.width = '';
+        arm.classList.remove('pulse-arm--tight');
+        const top = arm.getBoundingClientRect().top;
+        const room = inner.getBoundingClientRect().bottom - 140 - top; // 140: the lower curve, as in theme.css
+        const need = () => (arm.lastElementChild?.getBoundingClientRect().bottom ?? top) - top;
+        if (need() > room) arm.classList.add('pulse-arm--tight');
+        const tall = need();
+        const z = tall > room && room > 0 ? Math.max(ARM_MIN_SCALE, room / tall) : 1;
+        arm.style.transform = z < 1 ? `scale(${z})` : '';
+        arm.style.width = z < 1 ? `calc(var(--bar-thick) / ${z})` : '';
+      }
     };
-    fitRef.current = fit;
     let panel = null;
     const ro = new ResizeObserver((entries) => {
       if (entries.some((e) => e.target !== box)) fit();
@@ -282,15 +291,12 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     // tall), which left the canvas running under the terminal and past the window's bottom
     window.addEventListener('resize', fit);
     return () => {
-      fitRef.current = null;
       window.removeEventListener('resize', fit);
       cancelAnimationFrame(raf);
       ro.disconnect();
       mo.disconnect();
     };
   }, [hasCanvas]);
-  // US-0100 FR3.1: the switch to or from the short layout moves the stage's top, which nothing observed sees; refit then
-  useLayoutEffect(() => fitRef.current?.(), [short]);
 
   useEffect(() => {
     const ctx = scene && canvasRef.current?.getContext('2d');
@@ -319,6 +325,12 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
       // visible-window trace before turning it on.
       const opts = { motion, hover: tip, tilt, view, display: displayRef.current, fade: fadeRef.current, prev: cloudRef.current, sprites: true, lowFx: false };
       cloudRef.current = drawFrame(ctx, scene, ring, geo, themes, t, opts);
+      // US-0100 FR3.2: the file names' boxes for the screenshot test, written only when the placement changed (it is kept)
+      const labels = cloudRef.current.labels;
+      if (labels !== labelsRef.current && canvasRef.current) {
+        labelsRef.current = labels;
+        canvasRef.current.dataset.labels = JSON.stringify(labels.map((l) => l.quad.map((p) => p.map(Math.round))));
+      }
       return isSettled(scene, displayRef.current, t, { spheres: cloudRef.current, fade: fadeRef.current, motion });
     };
     const settled = frame();
@@ -471,9 +483,11 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
         {
           k: t('pulse.readout.busiest'),
           v: (
-            <span className="pulse-one-line" title={r.busiest?.full} data-testid="pulse-readout-busiest">
-              {r.busiest?.short ?? t('pulse.none')}
-            </span>
+            <Tooltip text={r.busiest?.full}>
+              <span className="pulse-one-line" data-testid="pulse-readout-busiest">
+                {r.busiest?.short ?? t('pulse.none')}
+              </span>
+            </Tooltip>
           ),
           tone: 'deep'
         }
@@ -481,8 +495,8 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     : [];
   const empty = focusedSnap && focusedSnap.files.length === 0 && focusedSnap.touches.length === 0;
   const hasTouches = Boolean(focusedSnap?.touches.length);
-  const compact = size.w < HUD_COMPACT; // US-0423 FR7, US-0424 FR3.2
-  const hudClass = (kind) => `pulse-hud pulse-hud--${kind}${compact ? ' pulse-hud--compact' : ''}`;
+  // US-0100 loop-back 1: one look at every size; the arm keeps its width, so the HUD has no compact view (US-0423 FR7 gone)
+  const hudClass = (kind) => `pulse-hud pulse-hud--${kind}`;
   // US-0424 FR3.1: the legend, the bars and the key ride the LCARS elbow as arm blocks, clear of the ring.
   const hudArm = snap && (
     <>
@@ -520,7 +534,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
             {Object.entries(LEGEND_TOKENS).map(([k, token]) => (
               <span key={k}>
                 <i className={`pulse-key pulse-key--${k}`} style={{ background: `var(${token})`, borderColor: `var(${token})` }} />
-                {t(compact ? `pulse.kindShort.${k}` : `pulse.kind.${k}`)}
+                {t(`pulse.kind.${k}`)}
               </span>
             ))}
           </span>
@@ -530,11 +544,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
   );
 
   return (
-    <section
-      className={`pulse-view${entering ? ' is-entering' : ''}${short ? ' pulse-view--short' : ''}`}
-      data-testid="pulse-view"
-      onKeyDown={(e) => e.key === 'Escape' && onBack?.()}
-    >
+    <section className={`pulse-view${entering ? ' is-entering' : ''}`} data-testid="pulse-view" onKeyDown={(e) => e.key === 'Escape' && onBack?.()}>
       {/* US-0419: Back rides the title bar's right end, clear of the elbow and the thin line; the state rides its tag. */}
       <DiagonalFrame
         title={t('pulse.title')}
@@ -611,6 +621,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
                 aria-label={t('pulse.canvas', { agents: focusedSnap.agents.length, files: focusedSnap.files.length })}
                 data-testid="pulse-canvas"
                 data-ring-box={ringBox(geo).map(Math.round).join(',')}
+                data-ring-drawn={ringBox(geo, tilt).map(Math.round).join(',')}
                 data-pitch={tilt.pitch}
                 data-yaw={tilt.yaw}
                 onPointerDown={onPointerDown}

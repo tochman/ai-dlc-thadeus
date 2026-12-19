@@ -149,7 +149,11 @@ describe('PulseView', () => {
     const tile = screen.getByTestId('pulse-readout-busiest');
     expect(tile.textContent).toBe('developer · Claude Code');
     expect(tile.className).toContain('pulse-one-line'); // theme.css: no wrap, an ellipsis when too long
-    expect(tile.title).toBe('aidlc-developer-agent · Claude Code'); // the whole name on hover
+    // the whole name in the app's LCARS tooltip (US-0414), not a native title
+    expect(tile.getAttribute('title')).toBeNull();
+    fireEvent.focus(tile);
+    expect(screen.getByRole('tooltip').className).toBe('lcars-tip');
+    expect(screen.getByRole('tooltip').textContent).toBe('aidlc-developer-agent · Claude Code');
   });
 
   it('US-0100 FR3.4: fills each READ / WRITE / DELETE legend box with the colour the chart draws it in', async () => {
@@ -182,8 +186,11 @@ describe('PulseView', () => {
     await act(async () => fire(600, 0));
     const canvas = screen.getByTestId('pulse-canvas');
     expect([canvas.width, canvas.height]).toEqual([600, 400]);
-    // US-0100 FR3.1, FR4.1: the ring's drawn box at the widest tilt rides on the canvas for the screenshot test
+    // US-0100 FR3.1, FR4.1: the ring's box at the widest tilt and as drawn now ride on the canvas for the screenshot test
     expect(canvas.dataset.ringBox).toBe(ringBox(fitRing(600, 400)).map(Math.round).join(','));
+    expect(canvas.dataset.ringDrawn).toBe(ringBox(fitRing(600, 400), DEFAULT_TILT).map(Math.round).join(','));
+    // US-0100 FR3.2: and so do the file names' boxes, so the screenshot test can check that none overlap
+    expect(JSON.parse(canvas.dataset.labels)).toEqual(expect.any(Array));
     expect(createRing).toHaveBeenCalledTimes(2);
     await act(async () => fire(600, 0));
     expect(createRing).toHaveBeenCalledTimes(2);
@@ -250,7 +257,7 @@ describe('PulseView', () => {
     vi.unstubAllGlobals();
   });
 
-  it('US-0100 FR3.1: ends the stage above the open terminal, and down to the foot bar when it is closed', async () => {
+  it('runs the stage down to the foot bar, and above the terminal when it is open (step 16, US-0100 loop-back 1)', async () => {
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -286,7 +293,9 @@ describe('PulseView', () => {
       // the foot bar's top, 900, less a gap of 14, less the stage's top, 100 (step 18: Pulse has no message row),
       // less the legend and the footer strip, 0 px each in jsdom with no stylesheet margins (US-0419, US-0063)
       expect(await stageHeight(true)).toBe('786px');
-      expect(await stageHeight(false)).toBe('546px'); // the open terminal's top, 660, less 14 and the stage's top
+      // the open terminal is drawn over the view, so the stage ends above it (660 - 14 - 100) and the ring is never under
+      // it; with one layout (no tiles-on-top switch) only the ring's size follows (US-0100 loop-back 1, the real app)
+      expect(await stageHeight(false)).toBe('546px');
       await stageHeight(true);
       // US-0427: a window made shorter moves the foot bar up without resizing anything observed; the stage (and so the
       // canvas, the only place the ring is drawn) still ends above it, never under the terminal or past the window
@@ -381,30 +390,63 @@ describe('PulseView', () => {
     expect(await fittedHeight(SNAP, '70px')).toBe('616px');
   });
 
-  it('switches to the short layout when the side arm would push the frame past the foot bar (US-0063 FR10)', async () => {
-    // frame top 100, arm 286 down and 300 tall, bottom bar 70: it needs 656 px; 486 px is there above a foot bar at 500
-    // US-0100 FR3.1: refitted once the switch moved the stage down: 500 - 14 - 250, so it still ends above the foot bar
-    expect(await fittedHeight(SNAP, undefined, 500)).toBe('236px');
-    expect(lastShort).toBe(true);
-    cleanup();
-    await fittedHeight(SNAP);
+  // US-0100 loop-back 1 (the person: "the astrometrics need to look consistent all the time"): one layout, the tiles in
+  // the left LCARS arm, at every window height, live or idle; only the ring's size follows the room. US-0063 FR10's short
+  // layout (the tiles as a row across the top) is gone.
+  it.each([
+    ['tall', 900],
+    ['short', 500],
+    ['very short', 400]
+  ])('keeps the tiles in the left arm in a %s window, the stage still ending above the foot bar (US-0100)', async (_, foot) => {
+    // the stage starts at 200, so it ends 14 px above the foot bar (at least STAGE_MIN)
+    expect(await fittedHeight(SNAP, undefined, foot)).toBe(`${Math.max(160, foot - 14 - 200)}px`);
     expect(lastShort).toBe(false);
   });
 
-  it('counts the frame bottom padding under the side arm when it picks the short layout (US-0063 FR10)', async () => {
-    // 700 px above the foot bar; the arm needs 286 + 300 + 70, and the frame's 70 px bottom padding comes under that
-    await fittedHeight(SNAP, '70px', 814);
-    expect(lastShort).toBe(true);
+  // US-0100 loop-back 1, the person's choice: in a short room (the terminal open, a low window) the Tools list goes to two
+  // columns and the arm scales down, never below 75 %; what is still too tall runs on under the terminal.
+  it.each([
+    ['tall room: full size', 386 + 420 + 140, false, ''],
+    ['short room: two columns, scaled to fit', 386 + 330 + 140, true, 'scale(0.904)'],
+    ['very short room: two columns, never under 75 %', 386 + 200 + 140, true, 'scale(0.75)']
+  ])('fits the arm in a %s (US-0100)', async (_, innerBottom, tight, scale) => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      }
+    );
+    const orig = HTMLElement.prototype.getBoundingClientRect;
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      const arm = this.closest('.lcars-df-arm');
+      if (this.classList.contains('lcars-df-in')) return { top: 100, bottom: innerBottom, height: innerBottom - 100 };
+      if (this.classList.contains('lcars-df-arm')) return { top: 386, bottom: 386, height: 0 };
+      // the arm's last block, its close bar: 420 px down, 365 with Tools in two columns
+      if (arm && this === arm.lastElementChild) return { top: 0, bottom: 386 + (arm.classList.contains('pulse-arm--tight') ? 365 : 420), height: 10 };
+      return { top: 100, bottom: 100, height: 0 };
+    };
+    try {
+      mount();
+      await settle();
+      const arm = document.querySelector('.pulse-view .lcars-df-arm');
+      expect(arm.classList.contains('pulse-arm--tight')).toBe(tight);
+      expect(arm.style.transform.replace(/(\.\d{3})\d+/, '$1')).toBe(scale);
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = orig;
+      vi.unstubAllGlobals();
+    }
   });
 
-  // US-0095: room 740 - 14 - 100 = 626 px. A 300 px arm needs 286 + 300 + 70 = 656, a 240 px arm only 596, so an arm that grew
-  // with the activity block would give a live project the short layout and an idle one the tall layout.
-  it('gives a live and an idle project the same layout at the same window size (US-0095 AC1)', async () => {
-    await fittedHeight(SNAP, undefined, 740);
-    const live = lastShort;
-    cleanup();
-    await fittedHeight({ ...SNAP, touches: [] }, undefined, 740);
-    expect(lastShort).toBe(live);
+  it('gives a live and an idle project the same layout at every window size (US-0095 AC1, US-0100)', async () => {
+    for (const foot of [900, 740, 500]) {
+      await fittedHeight(SNAP, undefined, foot);
+      expect(lastShort).toBe(false);
+      cleanup();
+      await fittedHeight({ ...SNAP, touches: [] }, undefined, foot);
+      expect(lastShort).toBe(false);
+      cleanup();
+    }
   });
 
   it('keeps the activity block in the arm when idle, hidden with its space kept (US-0095 AC1, US-0423 FR2)', async () => {
@@ -593,7 +635,7 @@ describe('PulseView', () => {
     expect(tip).toContain('src/a.js');
   });
 
-  it('shows tags only and a short key in a narrow stage, names kept in the tooltip and the accessible text (US-0423 FR7)', async () => {
+  it('keeps one look in a narrow stage: tags with names and the whole key, names also in the tooltip (US-0423 FR7, US-0100)', async () => {
     let fire;
     vi.stubGlobal(
       'ResizeObserver',
@@ -614,7 +656,8 @@ describe('PulseView', () => {
     expect(panel().closest('.lcars-df-arm')).not.toBeNull();
     expect(panel().classList.contains('pulse-hud--compact')).toBe(false);
     await act(async () => fire(600, 400));
-    expect(panel().classList.contains('pulse-hud--compact')).toBe(true); // US-0424 FR3.2: the elbow's compact view
+    // US-0100: the arm keeps its width whatever the stage's, so it keeps its look too (no compact view)
+    expect(panel().classList.contains('pulse-hud--compact')).toBe(false);
     const claude = [...screen.getByTestId('pulse-hud-tools').querySelectorAll('li')].find((li) => li.textContent.includes('CLD'));
     // US-0414 FR2.1: no native title; the shared Tooltip shows the name.
     expect(claude.hasAttribute('title')).toBe(false);
@@ -623,7 +666,7 @@ describe('PulseView', () => {
     fireEvent.blur(claude);
     expect(claude.textContent).toContain('Claude Code');
     const key = screen.getByTestId('pulse-hud-activity').querySelector('.pulse-hud-key');
-    expect(key.textContent).toBe(['read', 'write', 'delete'].map((k) => t(`pulse.kindShort.${k}`)).join(''));
+    expect(key.textContent).toBe(['read', 'write', 'delete'].map((k) => t(`pulse.kind.${k}`)).join(''));
     vi.unstubAllGlobals();
   });
 

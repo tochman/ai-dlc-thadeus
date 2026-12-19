@@ -67,7 +67,8 @@ import {
   boltLayerCount,
   releaseSprites,
   towardWhite,
-  sceneCacheSizes
+  sceneCacheSizes,
+  quadsOverlap
 } from '../../src/renderer/pulse/scene.js';
 import { createRing } from '../../src/renderer/pulse/vendor/components/ring.js';
 import { drawCallouts } from '../../src/renderer/pulse/vendor/components/callouts.js';
@@ -281,6 +282,15 @@ describe('pulse scene adapter', () => {
     expect(r.bars[14]).toEqual({ read: 2, write: 1, delete: 1 });
     expect(r.bars[9]).toEqual({ read: 1, write: 0, delete: 0 });
     expect(readouts({ agents: [], files: [], touches: [] }, NOW, name).busiest).toBeNull();
+  });
+
+  it('counts the files in a folder mark, not the marks, once past 200 files they merge by folder (US-0100, FR7.2)', () => {
+    const files = [
+      { path: 'tests/.learnings-a1b2', folder: true, count: 120 },
+      { path: 'dist-tmp/stage-one/assets', folder: true, count: 90 },
+      { path: 'README.md' }
+    ];
+    expect(readouts({ agents: [], files, touches: [] }, NOW, name).files).toBe(211);
   });
 
   it('reads the LCARS colours from the CSS tokens as r,g,b (NFR5)', () => {
@@ -686,8 +696,8 @@ describe('the rework: fit, names, colours and marks (steps 10-12)', () => {
     expect(shown.length * 5).toBeLessThanOrEqual(LABEL_BAND);
   });
 
-  it('shortens a long file name with an ellipsis so it fits the band inside the ring (steps 14, 15)', () => {
-    const long = { path: `src/${'x'.repeat(80)}.js`, kind: 'write', weight: 1, deleted: false, lastAt: NOW, agents: ['a1'] };
+  it('shortens a long file name in the middle so it fits the band and keeps its readable end (steps 14, 15, US-0100 FR3.2)', () => {
+    const long = { path: `src/${'x'.repeat(80)}-run-3.js`, kind: 'write', weight: 1, deleted: false, lastAt: NOW, agents: ['a1'] };
     const scene = buildScene({ agents: SNAP.agents, files: [long], touches: [] }, { name });
     const geo = fitRing(1200, 700);
     const ring = createRing(geo, scene.layout, themes.base, createRandom(7));
@@ -697,10 +707,77 @@ describe('the rework: fit, names, colours and marks (steps 10-12)', () => {
     ctx.fillText = (s, ...rest) => (seen.push(s), fill(s, ...rest));
     drawFrame(ctx, scene, ring, geo, themes, NOW, { motion: false });
     const shown = seen.find((s) => s.startsWith('xxx'));
-    expect(shown.endsWith('…')).toBe(true);
+    expect(shown).toContain('…');
+    expect(shown.endsWith('-run-3.js')).toBe(true); // the end that tells one file from the next
     const band = Math.max(0.3 * geo.ri - 6, Math.min(0.7 * geo.ri - 6, LABEL_BAND)); // US-0100 FR3.2
     expect(shown.length * 5).toBeLessThanOrEqual(band);
     expect(shown.length * 5).toBeGreaterThan(band - 20);
+  });
+
+  it('US-0100 FR3.2: tells overlapping label boxes from separate ones', () => {
+    const box = (x, y, w, h) => [
+      [x, y],
+      [x + w, y],
+      [x + w, y + h],
+      [x, y + h]
+    ];
+    expect(quadsOverlap(box(0, 0, 10, 10), box(5, 5, 10, 10))).toBe(true);
+    expect(quadsOverlap(box(0, 0, 10, 10), box(11, 0, 10, 10))).toBe(false);
+    const diamond = [
+      [15, 5],
+      [20, 10],
+      [15, 15],
+      [10, 10]
+    ];
+    expect(quadsOverlap(box(0, 0, 10.5, 9), diamond)).toBe(false); // apart only along the diamond's own edge normal
+    expect(quadsOverlap(box(0, 0, 12, 12), diamond)).toBe(true);
+  });
+
+  it.each([
+    ['flat', {}],
+    ['tilted', { tilt: DEFAULT_TILT }]
+  ])('US-0100 FR3.2: a crowd of files in one folder gets names that never overlap, newest kept (%s)', (_, opts) => {
+    // as in the person's screenshot: many `tests/.lea…` names piled on top of each other
+    const crowd = Array.from({ length: 30 }, (_, i) => ({
+      path: `tests/.learnings/session-2026-12-19-run-${i + 1}.md`,
+      kind: 'read',
+      weight: 1,
+      deleted: false,
+      lastAt: NOW - i * 1000,
+      agents: ['a1']
+    }));
+    const scene = buildScene({ agents: SNAP.agents, files: [...crowd, ...SNAP.files], touches: [] }, { name });
+    const geo = fitRing(1200, 700);
+    const ring = createRing(geo, scene.layout, themes.base, createRandom(7));
+    const ctx = stubCtx();
+    const seen = [];
+    const fill = ctx.fillText;
+    ctx.fillText = (s, ...rest) => (seen.push(s), fill(s, ...rest));
+    const placed = drawFrame(ctx, scene, ring, geo, themes, NOW + 5000, { motion: false, ...opts });
+    const labels = placed.labels;
+    expect(labels.length).toBeGreaterThan(2);
+    expect(labels.length).toBeLessThan(crowd.length); // crowded names are thinned out
+    for (let i = 0; i < labels.length; i++) for (let j = i + 1; j < labels.length; j++) expect(quadsOverlap(labels[i].quad, labels[j].quad)).toBe(false);
+    expect(labels[0].text.endsWith('-run-1.md')).toBe(true); // the newest is always named, by its readable end
+    expect(seen.filter((s) => s.includes('run-'))).toHaveLength(labels.filter((l) => l.text.includes('run-')).length);
+  });
+
+  it('US-0100 FR3.2: names a folder mark by its last folder, not a cut prefix of its path', () => {
+    const marks = ['tests/.learnings-a1b2/run', 'dist-tmp/stage-one'].map((p, i) => ({
+      path: p,
+      folder: true,
+      count: 4,
+      kind: 'write',
+      weight: 1,
+      deleted: false,
+      lastAt: NOW - i * 1000,
+      agents: ['a1']
+    }));
+    const scene = buildScene({ agents: SNAP.agents, files: marks, touches: [] }, { name });
+    const geo = fitRing(1200, 700);
+    const ring = createRing(geo, scene.layout, themes.base, createRandom(7));
+    const placed = drawFrame(stubCtx(), scene, ring, geo, themes, NOW + 5000, { motion: false });
+    expect(placed.labels.map((l) => l.text).sort()).toEqual(['run/', 'stage-one/']);
   });
 
   it('shows Unattributed only once, even for two agents with no name (step 11, step 14)', () => {

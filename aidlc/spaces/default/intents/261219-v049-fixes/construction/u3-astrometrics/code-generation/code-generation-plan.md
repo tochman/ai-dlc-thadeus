@@ -22,6 +22,20 @@ Brownfield, TDD (Testing Contract: team, minimal strategy). Design: `inception/d
 - [x] Step 10: Run the full unit command, ESLint and Prettier on the touched files, and `tests/main/i18nKeys.test.js`; all green.
 - [x] Step 11: Code summary, traceability and source manifest (Step 5 files).
 
+### Loop-back 1 (Build and Test, 2026-12-19): fix against the person's screenshot
+
+Target: `construction/build-and-test/reference/astrometrics-person-2026-12-19.png` (tiles in the left arm, the layout the person runs). See `construction/build-and-test/test-results.md` § Loop-Back Log.
+
+- [x] Step 12: Find out first. Open the person's layout (tiles in the left arm) in the built app and in the screenshot fixture; record which layouts exist (left arm, tiles on top, short) and what decides between them, and take a screenshot of each before any change.
+- [x] Step 13: Screenshot test, Red. Add the left-arm layout to `tests/visual/astrometrics.visual.spec.js` (window and full screen). Assert in every layout: the ring's drawn box lies inside the stage (never cut off by the frame, bottom bar or terminal); its diameter is at least 90% of the stage's smaller free side; going from window to full screen the ring grows when the smaller free side grows; ring labels' boxes do not overlap each other. Must fail on today's code. (FR3.1, FR3.2, FR4.1)
+- [x] Step 14: Ring fit, Green. Size the ring from the stage the ring really gets in every layout (left arm, tiles on top, short), so it fills it and is never cut off. (FR3.1)
+- [x] Step 15: Labels, Red then Green. A unit test with many files in one directory (as in the screenshot: many `tests/.lea…`) shows overlapping labels; lay labels out so none overlap (thin out or group crowded ones, e.g. one label for a group) and long paths show their readable end (file name) instead of a cut prefix. (FR3.2)
+- [x] Step 16: Busiest and legend in every layout, Red then Green. Tests in the left-arm layout: Busiest on one line (shorten, full text in the app's tooltip), legend boxes filled with the chart colours. (FR3.3, FR3.4)
+- [x] Step 17: Native tooltip. Replace `title=` at `PulseView.jsx` (Busiest) with the app's tooltip component; `tests/renderer/noNativeTitle.test.jsx` passes.
+- [x] Step 18: Perf check selectors. `scripts/perf.mjs` still waits for `free-flight-session` and clicks `free-flight-open`, which U2 removed; use the selectors `tests/e2e/freeFlight.spec.js` uses now (`intent-list-row` inside `free-flight-view`).
+- [x] Step 19: Baselines and looking. Rewrite the Astrometrics baselines with `--update-snapshots=all`, LOOK at every PNG next to the person's screenshot, and report what each shows; then `npm run test:visual` green.
+- [x] Step 20: Unit command, `noNativeTitle`, `i18nKeys`, ESLint and Prettier on touched files; all green. Update the Step 5 files.
+
 ## Story traceability
 
 | Requirement | Steps |
