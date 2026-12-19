@@ -306,6 +306,18 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
     expect(s).toMatchObject({ sub: 'stories', cost: 3 });
   });
 
+  it('US-0099 FR2.3: a session carries the tokens of its free and stories buckets beside its cost; none without a reading', async () => {
+    const reading = (n, usd) => [{ at: 1, input: n, output: 2 * n, cacheWrite5m: 3, cacheWrite1h: 4, cacheRead: 10 * n, usd }];
+    await writeReadings(root, 'free-claude-s1', reading(100, 1));
+    await writeReadings(root, 'stories-claude-s1', reading(10, 0.5));
+    await journal('claude-s1.jsonl', turn(1, edit));
+    await journal('claude-s2.jsonl', turn(1, edit));
+    const byKey = Object.fromEntries((await listFreeSessions(root, { costs: (await tokenTotals(root)).byKey, exec: fakeExec().exec })).map((s) => [s.key, s]));
+    expect(byKey['claude-s1'].tokens).toEqual({ input: 110, output: 220, cacheWrite: 14, cacheRead: 1100 });
+    expect(byKey['claude-s1'].cost).toBe(1.5);
+    expect(byKey['claude-s2'].tokens).toBeNull();
+  });
+
   it('US-1507 NFR2: without a saved title the title is null (the view builds its own); a saved title wins', async () => {
     await journal('claude-s1.jsonl', turn(5, edit));
     await journal('claude-s2.jsonl', [

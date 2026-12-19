@@ -2554,6 +2554,12 @@
     "sourceUnavailable": "{harness}: sessioner som körts utanför appen kan inte återskapas. {reason, select, noReader {Appen kan inte läsa verktygets lokala historik.} other {{reason}}}",
     "loading": "Läser sessionerna…",
     "turnCount": "{n, plural, one {# tur} other {# turer}}",
+    "rowFiles": "{n, plural, one {# fil} other {# filer}}",
+    "rowCommits": "{n, plural, one {# commit} other {# commits}}",
+    "frameworkLink": {
+      "aidlc": "AI-DLC: {name}",
+      "speckit": "Spec Kit: {name}"
+    },
     "notRecorded": "Återskapad ur kodverktygets historik: dess filer, gren och commits registrerades inte.",
     "searchLabel": "Sök bland sessionerna",
     "searchPlaceholder": "Sök titel, gren eller fil",
@@ -2563,7 +2569,7 @@
     "source": { "all": "Alla källor", "rebuilt": "Återskapade", "recorded": "Registrerade" },
     "readout": { "started": "Start", "duration": "Längd", "turns": "Turer", "cost": "Kostnad", "branch": "Gren", "none": "Ej registrerad" },
     "tabs": { "turns": "Turer", "files": "Filer", "commits": "Commits", "timeline": "Tidslinje" },
-    "col": { "time": "Tid", "prompt": "Prompt", "cost": "Kostnad", "commit": "Commit", "subject": "Ämne", "pull": "Pull request" },
+    "col": { "time": "Tid", "prompt": "Prompt", "cost": "Kostnad", "commit": "Commit", "subject": "Ämne", "pull": "Pull request", "framework": "Ramverk" },
     "renameHint": "Högst 200 tecken. Tomt visar sessionens standardnamn igen.",
     "costNone": "Inga tokenavläsningar för den här sessionen",
     "noFiles": "Sessionen ändrade ingen fil.",

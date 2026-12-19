@@ -1,0 +1,12 @@
+{
+  "stage": "code-generation",
+  "unit": "u2-free-flight-view",
+  "upstream_ids": ["FR2.1", "FR2.2", "FR2.3", "FR4.1", "FR4.2"],
+  "coverage": [
+    { "id": "FR2.1", "status": "OK", "target": "src/renderer/IntentList.jsx" },
+    { "id": "FR2.2", "status": "OK", "target": "src/renderer/FreeFlightView.jsx" },
+    { "id": "FR2.3", "status": "OK", "target": "src/renderer/FreeFlightView.jsx" },
+    { "id": "FR4.1", "status": "OK", "target": "tests/visual/freeFlight.visual.spec.js" },
+    { "id": "FR4.2", "status": "OK", "target": "playwright.visual.config.mjs" }
+  ]
+}

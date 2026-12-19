@@ -6,6 +6,7 @@ import { t } from '../../src/shared/i18n.js';
 import FreeFlightView from '../../src/renderer/FreeFlightView.jsx';
 import { HOVER_DELAY_MS } from '../../src/renderer/Tooltip.jsx';
 import { harnessLabel } from '../../src/renderer/AgentHooksPreview.jsx';
+import { formatTokens } from '../../src/renderer/format.js';
 import { EditorCtx } from '../../src/renderer/editor/EditorContext.jsx';
 
 // US-1506: the agent tab the promote action types into; null (no agent tab) unless a test sets one.
@@ -92,7 +93,7 @@ function hoverTip(el) {
   }
 }
 
-const rows = () => screen.getAllByTestId('free-flight-open');
+const rows = () => screen.getAllByTestId('intent-list-row');
 const titleOf = (row) => row.querySelector('.intent-slug').textContent;
 
 afterEach(() => {
@@ -224,7 +225,7 @@ describe('weekly free share (US-1506 FR4)', () => {
 describe('FreeFlightView reloads and errors (US-1503)', () => {
   it("reloads on this project's activity push, not on another project's (FR6)", async () => {
     setup();
-    await screen.findAllByTestId('free-flight-session');
+    await screen.findAllByTestId('intent-list-row');
     vi.useFakeTimers();
     act(() => push({ projectId: 'p2', rows: [] }));
     act(() => push({ projectId: 'p1', rows: [] }));
@@ -249,7 +250,7 @@ describe('rebuilt sessions (US-1504 FR6.2, FR5.2, FR7.2, FR2.2)', () => {
         { ...LATER, rebuilt: false }
       ]
     });
-    await screen.findAllByTestId('free-flight-open');
+    await screen.findAllByTestId('intent-list-row');
     fireEvent.click(rows()[1]); // SESSION is the older one, second in the list
     const badges = screen.getAllByTestId('free-flight-rebuilt-badge');
     expect(badges).toHaveLength(2);
@@ -265,7 +266,7 @@ describe('rebuilt sessions (US-1504 FR6.2, FR5.2, FR7.2, FR2.2)', () => {
         { ...LATER, cost: 0.25 }
       ]
     });
-    await screen.findAllByTestId('free-flight-open');
+    await screen.findAllByTestId('intent-list-row');
     expect(within(rows()[1]).getByTestId('free-flight-kind').textContent).toBe(t('freeFlight.kind.stories'));
     expect(within(rows()[0]).queryByTestId('free-flight-kind')).toBeNull();
     expect(screen.getByTestId('free-flight-total').textContent).toContain('$0.25');
@@ -332,9 +333,21 @@ describe('Free flight overhaul (US-1509)', () => {
   const slugs = () => rows().map(titleOf);
   const tab = (id) => screen.getByTestId(`free-flight-tab-${id}`);
 
+  it('US-0099 FR2.1: each row is the intent row, with title, tool, branch, files, commits and cost', async () => {
+    v2({ sessions: [A] });
+    const [row] = await screen.findAllByTestId('intent-list-row');
+    expect(row.matches('button.intent-row[role="option"]')).toBe(true);
+    expect(row.closest('li').matches('.lcars-e-rise')).toBe(true);
+    expect(titleOf(row)).toBe('src/login.js');
+    const meta = row.querySelector('.intent-row-meta').textContent;
+    for (const part of ['Claude Code', 'feat/login', t('freeFlight.rowFiles', { n: 1 }), t('freeFlight.rowCommits', { n: 2 })]) expect(meta).toContain(part);
+    expect(row.querySelector('.intent-row-top .intent-cost').textContent).toBe('$1.50');
+    expect(screen.queryByTestId('free-flight-open')).toBeNull();
+  });
+
   it('FR2.3: there is no switch: the overhauled view is the one that renders', async () => {
     setup({ sessions: [A] });
-    await screen.findAllByTestId('free-flight-session');
+    await screen.findAllByTestId('intent-list-row');
     expect(screen.getByTestId('free-flight-view').matches('div.project-mode')).toBe(true);
   });
 
@@ -350,7 +363,7 @@ describe('Free flight overhaul (US-1509)', () => {
 
   it('FR1.2, FR1.4, FR4.1, FR5.1, FR5.2: intent rows newest first, a live or done strip, the turn count with dots on the right, Rebuilt as a row badge', async () => {
     v2({ sessions: [R, A, B], activity: [{ harness: 'opencode', sessionId: 'b2', state: 'working' }] });
-    await screen.findAllByTestId('free-flight-session');
+    await screen.findAllByTestId('intent-list-row');
     await waitFor(() => expect(rows()[0].classList.contains('status-live')).toBe(true));
     expect(rows().map((r) => r.classList.contains('status-done'))).toEqual([false, true, true]);
     const steps = rows().map((r) => r.querySelector('.intent-row-meta .intent-steps'));
@@ -371,14 +384,14 @@ describe('Free flight overhaul (US-1509)', () => {
   it('FR4.2, FR4.4, FR4.5: the row names the saved title, else the first changed file, else the first prompt; same-minute sessions differ', async () => {
     const none = make('claude-n4', { startMs: START - 7_200_000, changedFiles: [], firstPrompt: null, title: null });
     v2({ sessions: [A, B, R, { ...make('claude-t5', { startMs: START - 60_000 }), title: 'Login fix' }, none] });
-    await screen.findAllByTestId('free-flight-session');
+    await screen.findAllByTestId('intent-list-row');
     expect(slugs()).toEqual(['src/other.js', 'src/login.js', 'Login fix', 'Refactor the login form', '08:15:07']);
     expect(rows()[0].textContent).not.toBe(rows()[1].textContent);
   });
 
   it('FR5.3: live/finished and rebuilt/recorded filters and a search narrow the list', async () => {
     v2({ sessions: [R, A, B], activity: [{ harness: 'claude', sessionId: 'a1', state: 'tool' }] });
-    await screen.findAllByTestId('free-flight-session');
+    await screen.findAllByTestId('intent-list-row');
     await waitFor(() => expect(rows()[1].classList.contains('status-live')).toBe(true));
     fireEvent.change(screen.getByTestId('free-flight-status-filter'), { target: { value: 'live' } });
     expect(slugs()).toEqual(['src/login.js']);
@@ -420,7 +433,8 @@ describe('Free flight overhaul (US-1509)', () => {
     const main = detail.querySelector('.intent-head > .intent-head-main');
     const chips = main.querySelector(':scope > .lcars-chips');
     expect([...chips.querySelectorAll('.lcars-chip')].map((c) => c.textContent)).toEqual(['Claude Code', 'feat/x', t('freeFlight.rebuilt')]);
-    const actions = main.querySelector(':scope > .intent-head-actions');
+    // US-0099 FR2.2: the actions sit where the intents detail has them, beside the chips' column in the head
+    const actions = detail.querySelector('.intent-head > .intent-head-actions');
     expect(within(actions).getByTestId('intent-rename')).toBeTruthy();
     expect(chips.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -448,7 +462,7 @@ describe('Free flight overhaul (US-1509)', () => {
 
   it('FR6.4: a row without a cost reading says so in Free flight words, not the intents ledger text', async () => {
     v2({ sessions: [R] });
-    await screen.findAllByTestId('free-flight-session');
+    await screen.findAllByTestId('intent-list-row');
     const cost = rows()[0].querySelector('.intent-cost');
     expect(hoverTip(cost)).toBe(t('freeFlight.costNone'));
     expect(t('freeFlight.costNone')).not.toBe(t('cost.noEntry'));
@@ -456,7 +470,7 @@ describe('Free flight overhaul (US-1509)', () => {
 
   it('FR7.2: the total sits in the bar under the filters where the intents list has Select, not on a line of its own', async () => {
     v2({ sessions: [A] });
-    await screen.findAllByTestId('free-flight-session');
+    await screen.findAllByTestId('intent-list-row');
     const total = screen.getByTestId('free-flight-total');
     expect(total.parentElement.classList.contains('intent-select')).toBe(true);
     expect(total.parentElement.previousElementSibling.classList.contains('filters')).toBe(true);
@@ -521,7 +535,7 @@ describe('Free flight overhaul (US-1509)', () => {
 
   it('FR7.2: the total shown equals the sum of the listed sessions', async () => {
     v2({ sessions: [A, B, R] });
-    await screen.findAllByTestId('free-flight-session');
+    await screen.findAllByTestId('intent-list-row');
     expect(screen.getByTestId('free-flight-total').textContent).toContain('$1.75');
     fireEvent.change(screen.getByTestId('free-flight-source-filter'), { target: { value: 'rebuilt' } });
     expect(screen.getByTestId('free-flight-total').textContent).toContain('$0.00');
@@ -554,16 +568,16 @@ describe('FreeFlightView Timeline tab (US-1505 FR4)', () => {
     fireEvent.click(await screen.findByTestId('free-flight-tab-timeline'));
   };
 
-  it('FR4: a recorded session has a Timeline tab with the waterfall, the graph and Replay, read for this session', async () => {
+  it('FR4, US-0099 FR2.2: the waterfall, Replay and the subagent graph (Timeline) each have their own tab, read for this session', async () => {
     setup();
-    await openTimeline();
-    expect(await screen.findByTestId('free-timeline')).toBeTruthy();
+    fireEvent.click(await screen.findByTestId('free-flight-tab-waterfall'));
+    expect(within(await screen.findByTestId('free-timeline')).getAllByTestId('waterfall').length).toBeGreaterThan(0);
     expect(window.bridge.freeFlight.timeline).toHaveBeenCalledWith('p1', 'claude-s1');
-    const body = screen.getByTestId('free-timeline');
-    const order = ['waterfall', 'agent-tree', 'replay'].map((id) => within(body).getAllByTestId(id)[0]);
-    expect(order[0].compareDocumentPosition(order[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(order[1].compareDocumentPosition(order[2]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(document.querySelector('.replay-marker--commit')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('free-flight-tab-replay'));
+    await waitFor(() => expect(document.querySelector('.replay-marker--commit')).toBeTruthy());
+    await openTimeline();
+    await waitFor(() => expect(within(screen.getByTestId('free-timeline')).getAllByTestId('agent-tree').length).toBeGreaterThan(0));
+    expect(within(screen.getByTestId('free-timeline')).queryAllByTestId('waterfall')).toHaveLength(0);
     expect(screen.getByTestId('free-flight-tab-timeline').textContent).toBe(t('freeFlight.tabs.timeline'));
   });
 
@@ -576,7 +590,7 @@ describe('FreeFlightView Timeline tab (US-1505 FR4)', () => {
 
   it('FR4.5: an empty journal says no activity was recorded', async () => {
     setup({ timeline: vi.fn(async () => ({ status: 'empty', spans: [], commits: [], rebuilt: false })) });
-    await openTimeline();
+    fireEvent.click(await screen.findByTestId('free-flight-tab-waterfall'));
     expect((await screen.findByTestId('free-timeline-empty')).textContent).toBe(t('freeFlight.timeline.empty'));
     expect(screen.queryByTestId('waterfall')).toBeNull();
   });
@@ -602,5 +616,128 @@ describe('FreeFlightView Timeline tab (US-1505 FR4)', () => {
     await act(async () => vi.advanceTimersByTime(1000));
     vi.useRealTimers();
     await waitFor(() => expect(window.bridge.freeFlight.timeline).toHaveBeenCalledTimes(2));
+  });
+});
+
+// US-0099 FR2.3: the token arm and the token detail read a free session as they read an intent.
+describe('free session tokens (US-0099 FR2.3)', () => {
+  const TOKENS = { input: 1200, output: 800, cacheWrite: 300, cacheRead: 40000 };
+  const TOK = { ...SESSION, tokens: TOKENS, cost: 1.5 };
+  const tokenBridge = () => {
+    window.bridge.getTokenReadings = vi.fn(async () => ({ source: 'recorded', readings: [], wallMs: null, gap: null }));
+    window.bridge.getAgentProgress = vi.fn(async () => []);
+  };
+
+  it('a live session shows its meters in the arm; they open the token detail with its tokens and cost, and Back returns', async () => {
+    setup({ sessions: [TOK], activity: [{ harness: 'claude', sessionId: 's1', state: 'working' }] });
+    tokenBridge();
+    const meters = await screen.findByTestId('token-view');
+    expect(meters.closest('.lcars-df-arm')).toBeTruthy();
+    expect(within(meters).getByTestId('token-value-input').textContent).toBe(formatTokens(1200));
+    expect(within(meters).getByTestId('token-value-cacheRead').textContent).toBe(formatTokens(40000));
+    fireEvent.click(meters);
+    const detail = await screen.findByTestId('token-detail');
+    expect(within(detail).getByTestId('token-detail-tokens').textContent).toBe(formatTokens(42300));
+    expect(within(detail).getByTestId('token-detail-cost').textContent).toBe('$1.50');
+    await waitFor(() => expect(window.bridge.getTokenReadings).toHaveBeenCalledWith('p1', 'free-claude-s1', 'default'));
+    fireEvent.click(within(detail).getByTestId('token-detail-back'));
+    expect(await screen.findByTestId('free-flight-tab-turns')).toBeTruthy();
+  });
+
+  it('a finished session opens the token detail from the arm and from the head, as an intent does', async () => {
+    setup({ sessions: [TOK] });
+    tokenBridge();
+    fireEvent.click(await screen.findByTestId('token-view-open'));
+    expect(within(await screen.findByTestId('token-detail')).getByTestId('token-detail-cost').textContent).toBe('$1.50');
+    fireEvent.click(screen.getByTestId('token-detail-back'));
+    fireEvent.click(await screen.findByTestId('intent-detail-tokens'));
+    expect(await screen.findByTestId('token-detail')).toBeTruthy();
+  });
+
+  it('the Cost tab shows the total and the tokens; a session without a reading says so', async () => {
+    setup({ sessions: [TOK] });
+    fireEvent.click(await screen.findByTestId('free-flight-tab-cost'));
+    expect(screen.getByTestId('cost-tab-total').textContent).toBe('$1.50');
+    expect(screen.getByTestId('cost-tab').textContent).toContain(formatTokens(40000));
+    cleanup();
+    setup({ sessions: [{ ...SESSION, cost: null }] });
+    fireEvent.click(await screen.findByTestId('free-flight-tab-cost'));
+    expect(screen.getByTestId('free-cost-none').textContent).toBe(t('freeFlight.costNone'));
+    expect(screen.queryByTestId('token-view-open')).toBeNull();
+  });
+});
+
+// US-0099 FR2.2: a free session's detail is the intent detail's shell (header, arm, tab bar) with the free tabs only.
+describe('free session detail on the intent detail shell (US-0099 FR2.2)', () => {
+  const at = SESSION.startMs;
+  /** One free turn, then an AI-DLC turn and a Spec Kit turn, each linked to its intent or feature (U1's entry). */
+  const MIXED = {
+    ...SESSION,
+    changedFiles: ['src/login.js'],
+    turns: [
+      { turn: 1, kind: 'free', ref: null, rule: 'free' },
+      { turn: 2, kind: 'aidlc', ref: '261219-v049-fixes', rule: 'command' },
+      { turn: 3, kind: 'speckit', ref: '002-login', rule: 'command' }
+    ],
+    turnList: [
+      { at, prompt: 'Fix the login' },
+      { at: at + 60_000, prompt: '/aidlc go on' },
+      { at: at + 120_000, prompt: '/speckit-plan' }
+    ],
+    frameworkLinks: [
+      { kind: 'aidlc', ref: '261219-v049-fixes', turns: [2] },
+      { kind: 'speckit', ref: '002-login', turns: [3] }
+    ]
+  };
+
+  it('has the intent header, arm and tab bar with exactly Waterfall, Replay, Cost, Timeline, Turns, Files and Commits', async () => {
+    setup({ sessions: [MIXED] });
+    const detail = await screen.findByTestId('free-flight-detail');
+    expect(detail.matches('article.intent-detail')).toBe(true);
+    const frame = within(detail).getByTestId('lcars-diagonal-frame');
+    expect(frame.matches('.intent-df')).toBe(true);
+    expect(frame.querySelector('.lcars-df-arm')).toBeTruthy();
+    const head = detail.querySelector('.intent-head');
+    expect(head.querySelector(':scope > .intent-head-main > .lcars-chips')).toBeTruthy();
+    expect(head.querySelector(':scope > .intent-head-actions')).toBeTruthy();
+    expect(within(head).getByTestId('intent-detail-tokens').textContent).toBe(t('tokenDetail.activity'));
+    const tabs = within(detail.querySelector('.detail-tabs')).getAllByRole('tab');
+    const ids = ['waterfall', 'replay', 'cost', 'timeline', 'turns', 'files', 'commits'];
+    expect(tabs.map((x) => x.dataset.testid)).toEqual(ids.map((id) => `free-flight-tab-${id}`));
+    expect(tabs.map((x) => x.textContent)).toEqual([
+      t('intents.tabs.waterfall'),
+      t('intents.tabs.replay'),
+      t('intents.tabs.cost'),
+      t('freeFlight.tabs.timeline'),
+      t('freeFlight.tabs.turns'),
+      t('freeFlight.tabs.files'),
+      t('freeFlight.tabs.commits')
+    ]);
+    expect(tabs.every((x) => x.matches('.lcars-tile'))).toBe(true);
+  });
+
+  it('has no pipeline, units or velocity tab and no resume, park or archive action', async () => {
+    setup({ sessions: [MIXED] });
+    const detail = await screen.findByTestId('free-flight-detail');
+    for (const id of ['pipeline', 'units', 'velocity']) {
+      expect(within(detail).queryByTestId(`free-flight-tab-${id}`)).toBeNull();
+      expect(within(detail).queryByTestId(`intent-detail-tab-${id}`)).toBeNull();
+    }
+    for (const id of ['intent-resume', 'intent-park', 'intent-archive', 'intent-unarchive']) expect(within(detail).queryByTestId(id)).toBeNull();
+  });
+
+  it('shows the intent or feature link of each framework turn in the turn list', async () => {
+    const onOpenIntent = vi.fn();
+    const { open } = setup({ sessions: [MIXED], props: { onOpenIntent } });
+    const links = await screen.findAllByTestId('free-flight-framework-link');
+    expect(links.map((l) => l.textContent)).toEqual([
+      t('freeFlight.frameworkLink.aidlc', { name: '261219-v049-fixes' }),
+      t('freeFlight.frameworkLink.speckit', { name: '002-login' })
+    ]);
+    expect(within(screen.getAllByTestId('free-flight-turn')[0]).queryByTestId('free-flight-framework-link')).toBeNull();
+    fireEvent.click(links[0]);
+    expect(onOpenIntent).toHaveBeenCalledWith('261219-v049-fixes');
+    fireEvent.click(links[1]);
+    expect(open).toHaveBeenCalledWith('specs/002-login/spec.md');
   });
 });

@@ -25,6 +25,17 @@ function costOf(costs, key) {
   return usd.length ? usd.reduce((a, b) => a + b, 0) : null;
 }
 
+/**
+ * US-0099 FR2.3: the session's tokens from the same buckets as its cost, in the shape the token arm reads
+ * (`{input, output, cacheWrite, cacheRead}`, the two cache-write kinds added up); null without a reading.
+ */
+function tokensOf(costs, key) {
+  const found = ['free', 'stories'].map((b) => costs[`${b}-${key}`]).filter(Boolean);
+  if (!found.length) return null;
+  const sum = (k) => found.reduce((a, r) => a + (Number(r[k]) || 0), 0);
+  return { input: sum('input'), output: sum('output'), cacheWrite: sum('cacheWrite5m') + sum('cacheWrite1h'), cacheRead: sum('cacheRead') };
+}
+
 // US-0081 FR1, FR4.1, NFR2: per project root, per journal file `{ino, mtimeMs, size, summary}`, where `size` is the byte
 // offset after the last complete line read and `summary` the session summary (see addLine). It lives until the app quits.
 // ponytail: the cache never shrinks while the app runs; its ceiling is one summary per journal file of every project
@@ -602,6 +613,7 @@ export async function listFreeSessions(
       firstPrompt: turnList.find((x) => x.prompt)?.prompt ?? null,
       commits,
       cost: costOf(costs, key), // US-0089 AC3: a stories session's turns before its epic write stayed in free-
+      tokens: tokensOf(costs, key), // US-0099 FR2.3: for the token arm and the token detail
       rebuilt,
       error: errors[key] ?? null,
       // US-1506 FR3.1, FR3.2: always null here, since a promoted session left the list above (US-1510 FR1.3)

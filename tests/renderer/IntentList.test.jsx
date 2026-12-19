@@ -473,6 +473,42 @@ describe('IntentList entrance (US-0050)', () => {
   });
 });
 
+// US-0099 FR2.1: the row is exported, so Free flight builds its rows from the same component.
+describe('IntentRow, exported for Free flight (US-0099 FR2.1)', () => {
+  it('renders the parts it is given in the intent row shape and selects by its id', async () => {
+    const { IntentRow } = await import('../../src/renderer/IntentList.jsx');
+    const onSelect = vi.fn();
+    render(
+      <ul>
+        <IntentRow
+          id="claude-a1"
+          n={0}
+          title="Login fix"
+          status="done"
+          isSelected
+          onSelect={onSelect}
+          tip="2026-12-19"
+          badges={<span className="intent-badge">Rebuilt</span>}
+          cost={<span className="intent-cost">$1.50</span>}
+          meta="Claude Code · feat/login"
+          steps={<span>2 turns</span>}
+          below={<span data-testid="row-below">Promote</span>}
+        />
+      </ul>
+    );
+    const row = screen.getByTestId('intent-list-row');
+    expect(row.matches('button.intent-row.status-done.is-selected[role="option"]')).toBe(true);
+    expect(row.querySelector('.intent-row-top .intent-slug').textContent).toBe('Login fix');
+    expect(row.querySelector('.intent-row-top .intent-badge').textContent).toBe('Rebuilt');
+    expect(row.querySelector('.intent-row-top .intent-cost').textContent).toBe('$1.50');
+    expect(row.querySelector('.intent-row-meta').textContent).toContain('Claude Code · feat/login');
+    expect(row.querySelector('.intent-row-meta .intent-steps').textContent).toBe('2 turns');
+    expect(row.closest('li').querySelector('[data-testid="row-below"]')).toBeTruthy();
+    fireEvent.click(row);
+    expect(onSelect).toHaveBeenCalledWith('claude-a1');
+  });
+});
+
 // US-0050 item 8: a changed status glows once on its own row; an update with the same values glows nowhere.
 describe('IntentList live change (US-0050)', () => {
   afterEach(() => delete document.documentElement.dataset.motion);

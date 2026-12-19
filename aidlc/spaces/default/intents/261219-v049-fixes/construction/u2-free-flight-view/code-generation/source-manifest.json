@@ -1,0 +1,20 @@
+{
+  "stage": "code-generation",
+  "unit": "u2-free-flight-view",
+  "version": 1,
+  "writes": [
+    { "path": "src/renderer/IntentList.jsx" },
+    { "path": "src/renderer/IntentDetail.jsx" },
+    { "path": "src/renderer/FreeFlightView.jsx" },
+    { "path": "src/main/freeSessions.js" },
+    { "path": "src/shared/locales/sv.json" },
+    { "path": "src/shared/locales/en.json" },
+    { "path": "package.json" },
+    { "path": "playwright.visual.config.mjs" },
+    { "path": "tests/visual/" },
+    { "path": "tests/renderer/FreeFlightView.test.jsx" },
+    { "path": "tests/renderer/IntentList.test.jsx" },
+    { "path": "tests/main/freeSessions.test.js" },
+    { "path": "tests/e2e/freeFlight.spec.js" }
+  ]
+}

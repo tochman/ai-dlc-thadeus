@@ -183,10 +183,45 @@ function SelectBar({ selection, offered, visible, rowsRef }) {
 }
 
 /**
+ * US-0099 FR2.1: the list row itself, shared with Free flight: the status strip, the name with its badges and cost on
+ * top, the meta line with the steps on the right, the flags, and what sits below the row (Resume, Promote). `onSelect`
+ * gets `id`; the parts are passed in, so each list fills them with its own data and words.
+ */
+export function IntentRow({ id, n, title, status, isSelected, onSelect, disabled, tip, focusTip, check, badges, cost, meta, steps, flags, below }) {
+  return (
+    <li className={`lcars-e-rise${check ? ' has-check' : ''}`} style={stagger(n)}>
+      {check}
+      <Tooltip text={tip} focusText={focusTip}>
+        <button
+          role="option"
+          aria-selected={isSelected}
+          className={`intent-row status-${status ?? 'unknown'} ${isSelected ? 'is-selected' : ''}`}
+          onClick={() => onSelect(id)}
+          disabled={disabled}
+          data-testid="intent-list-row"
+        >
+          <span className="intent-row-top">
+            <span className="intent-slug">{title}</span>
+            {badges}
+            {cost}
+          </span>
+          <span className="intent-row-meta">
+            <span>{meta}</span>
+            <span className="intent-steps">{steps}</span>
+          </span>
+          {flags}
+        </button>
+      </Tooltip>
+      {below}
+    </li>
+  );
+}
+
+/**
  * One intent row (US-0428, the 2026-12-08 trace: every watcher refresh re-rendered the whole list with its dots, costs
  * and tooltips): memoised, so a refresh re-renders only the rows whose intent, cost or selection changed.
  */
-const IntentRow = memoByValue(function IntentRow({
+const IntentListRow = memoByValue(function IntentListRow({
   i,
   n,
   isSelected,
@@ -202,74 +237,81 @@ const IntentRow = memoByValue(function IntentRow({
 }) {
   const { t } = useTranslation();
   return (
-    <li className={`lcars-e-rise${checkable ? ' has-check' : ''}`} style={stagger(n)}>
-      {checkable && (
-        <input
-          type="checkbox"
-          checked={checked}
-          aria-label={t('intents.archive.selectOne', { name: i.slug })}
-          onChange={(e) => onCheck(i, e.target.checked)}
-          data-testid="intent-list-check"
-        />
-      )}
-      <Tooltip text={i.date} focusText={rowTips(t, i, hasCosts, c)}>
-        <button
-          role="option"
-          aria-selected={isSelected}
-          className={`intent-row status-${i.status ?? 'unknown'} ${isSelected ? 'is-selected' : ''}`}
-          onClick={() => onSelect(i.dirName)}
-          disabled={i.missingOnDisk}
-          data-testid="intent-list-row"
-        >
-          <span className="intent-row-top">
-            <span className="intent-slug">{i.slug}</span>
-            {/* active-intent is only the selection cursor; a finished intent stays selected but is not active */}
-            {i.active && i.status !== 'complete' && <span className="intent-badge">{t('intents.active')}</span>}
-            {i.parked && <ParkedMark stage={i.parkedStage} />}
-            {hasCosts && <RowCost c={c} />}
-          </span>
-          <span className="intent-row-meta">
+    <IntentRow
+      id={i.dirName}
+      n={n}
+      title={i.slug}
+      status={i.status}
+      isSelected={isSelected}
+      onSelect={onSelect}
+      disabled={i.missingOnDisk}
+      tip={i.date}
+      focusTip={rowTips(t, i, hasCosts, c)}
+      check={
+        checkable && (
+          <input
+            type="checkbox"
+            checked={checked}
+            aria-label={t('intents.archive.selectOne', { name: i.slug })}
+            onChange={(e) => onCheck(i, e.target.checked)}
+            data-testid="intent-list-check"
+          />
+        )
+      }
+      badges={
+        <>
+          {/* active-intent is only the selection cursor; a finished intent stays selected but is not active */}
+          {i.active && i.status !== 'complete' && <span className="intent-badge">{t('intents.active')}</span>}
+          {i.parked && <ParkedMark stage={i.parkedStage} />}
+        </>
+      }
+      cost={hasCosts && <RowCost c={c} />}
+      meta={
+        <>
+          <Tooltip text={i.plan && t('intents.basedOn', { scope: i.scope ?? '–' })}>
+            <span>{planName(i) ?? '–'}</span>
+          </Tooltip>{' '}
+          · {/* US-0050 item 8: a new status glows once on its own row. */}
+          <Changed value={i.status} className="status-text" data-testid="intent-list-row-status">
+            {i.status ?? t('intents.unknownStatus')}
+          </Changed>
+        </>
+      }
+      steps={
+        <>
+          <Dots states={progressStates(i.done ?? 0, i.executed ?? 0, isInFlight(i.status))} small />
+          <Tooltip text={t('intents.doneOfExecuted')}>
             <span>
-              <Tooltip text={i.plan && t('intents.basedOn', { scope: i.scope ?? '–' })}>
-                <span>{planName(i) ?? '–'}</span>
-              </Tooltip>{' '}
-              · {/* US-0050 item 8: a new status glows once on its own row. */}
-              <Changed value={i.status} className="status-text" data-testid="intent-list-row-status">
-                {i.status ?? t('intents.unknownStatus')}
-              </Changed>
+              {i.done ?? 0}/{i.executed ?? 0}
             </span>
-            <span className="intent-steps">
-              <Dots states={progressStates(i.done ?? 0, i.executed ?? 0, isInFlight(i.status))} small />
-              <Tooltip text={t('intents.doneOfExecuted')}>
-                <span>
-                  {i.done ?? 0}/{i.executed ?? 0}
-                </span>
+          </Tooltip>
+        </>
+      }
+      flags={
+        (i.missingInIndex || i.missingOnDisk || i.error) && (
+          <span className="intent-row-flags">
+            {i.missingInIndex && <span className="tag tag-warn">{t('intents.missingInIndex')}</span>}
+            {i.missingOnDisk && <span className="tag tag-warn">{t('intents.missingOnDisk')}</span>}
+            {i.error && (
+              <Tooltip text={i.error}>
+                <span className="tag tag-error">{t('intents.readError')}</span>
               </Tooltip>
-            </span>
+            )}
           </span>
-          {(i.missingInIndex || i.missingOnDisk || i.error) && (
-            <span className="intent-row-flags">
-              {i.missingInIndex && <span className="tag tag-warn">{t('intents.missingInIndex')}</span>}
-              {i.missingOnDisk && <span className="tag tag-warn">{t('intents.missingOnDisk')}</span>}
-              {i.error && (
-                <Tooltip text={i.error}>
-                  <span className="tag tag-error">{t('intents.readError')}</span>
-                </Tooltip>
-              )}
-            </span>
-          )}
-        </button>
-      </Tooltip>
-      {isSelected && (
-        <ResumeButton
-          projectId={projectId}
-          intent={i}
-          activeDirName={activeDirName}
-          activeIntent={activeIntent}
-          position={stagePosition(i.currentStage, i.done, i.executed)}
-        />
-      )}
-    </li>
+        )
+      }
+      below={
+        isSelected && (
+          <ResumeButton
+            projectId={projectId}
+            intent={i}
+            activeDirName={activeDirName}
+            activeIntent={activeIntent}
+            position={stagePosition(i.currentStage, i.done, i.executed)}
+          />
+        )
+      }
+    />
   );
 });
 
@@ -366,7 +408,7 @@ export default function IntentList({ intents, selected, onSelect, cost, projectI
         <ul ref={rowsRef} className="intent-rows" role="listbox" aria-label={t('intents.title')} tabIndex={-1} data-testid="intent-list-rows">
           {/* US-0050 item 1: the rows rise with the view's entrance, staggered; a row that arrives later just appears. */}
           {visible.map((i, n) => (
-            <IntentRow
+            <IntentListRow
               key={i.dirName}
               i={i}
               n={n}
