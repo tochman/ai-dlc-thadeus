@@ -6,9 +6,9 @@
 
 > Many projects describe their product in a feature document: an overview (`docs/FEATURES.md`) listing epics, and one file per epic (`docs/features/epic-XX-*.md`) with user stories, acceptance criteria and status. The format is not part of AI-DLC, but it works well together with it: the feature docs say *what* and *why*, and AI-DLC's records say *how* and *when*. The console should offer this format when a project is set up, and let people read and follow it next to the AI-DLC work.
 
-**Stories:** US-0601, US-0602, US-0603, US-0604, US-0605, US-0606, US-0607, US-0608, US-0609, US-0610
+**Stories:** US-0601, US-0602, US-0603, US-0604, US-0605, US-0606, US-0607, US-0608, US-0609, US-0610, US-0611
 
-**Status (2026-12-09):** ✅ US-0601–US-0603 released (v0.2.0–v0.2.5). ✅ US-0604 and US-0605 released in v0.2.7. ✅ US-0606 and US-0607 released in v0.2.9. ✅ US-0608 released in v0.2.10. ✅ US-0609 released in v0.2.13. ✅ US-0610 released in v0.4.5. Each story names its release.
+**Status (2026-12-15):** ✅ US-0601–US-0603 released (v0.2.0–v0.2.5). ✅ US-0604 and US-0605 released in v0.2.7. ✅ US-0606 and US-0607 released in v0.2.9. ✅ US-0608 released in v0.2.10. ✅ US-0609 released in v0.2.13. ✅ US-0610 released in v0.4.5. 📋 US-0611 planned. Each story names its release.
 
 **Decisions:**
 - **Q1 (where the view lives):** a switch "Intents | Features" at the top of the project view. Features replaces the sidebar and content area; the terminal stays.
@@ -215,3 +215,24 @@
   - [x] Every text goes through `t()` in Swedish and English, in the LCARS look; no new dependency.
 - **Notes:** Out of scope: a teammate's changes that are not pushed yet; git carries only what is pushed, and showing them would need a shared store outside git.
 - **Dependencies:** US-0036, US-0059, US-0606, US-0607, US-0608
+
+**US-0611: The app's own files never block a branch switch, pull or merge** 📋 Planned
+- As a **developer using THADEUS on a project with git**, in order to **switch branch, pull and merge whenever I want, without stashing files I never touched**, I would like **the app's own data under `.thadeus/` to never show as uncommitted changes in my checkout, while it is still committed and pushed to `main` as today**.
+- **Epic:** EPIC-06
+- **Priority:** High
+- **Complexity:** Medium
+- **Background:** Reported 2026-12-15. After merging a pull request, `git switch main` failed time after time with "Your local changes to the following files would be overwritten by checkout", naming `.thadeus/usage/<host>-<clone-id>.json` and `.thadeus/tokens/<key>.json`. The cause is in how US-0609 works: the app writes these files in the checkout, but commits them in a temporary worktree straight onto `origin/main`. The checkout's own copy therefore stays modified (or untracked) while `main` gets another version of the same file, and git refuses to overwrite it. Stashing does not solve it: both times it was tried, the app wrote the usage file again before `git stash pop`, the pop failed, and the two versions had to be compared by hand to lose no readings. US-0097 gives agents a rule for this, but a rule only handles the symptom, and it does not help a person who uses git by hand.
+- **Acceptance Criteria:**
+  - [ ] **Given** the app is open on a project and has recorded token readings or cost since the last sync, **when** `git status` runs in the checkout, **then** it lists no file under `.thadeus/` that the app wrote as its own data (token logs, usage snapshots, session titles, intent names, promotions, story links, dismissed hints and the AI share cache).
+  - [ ] **Given** a story branch is checked out and `origin/main` holds newer `.thadeus/` files, **when** the person or an agent runs `git switch main`, `git pull --ff-only` or `git merge origin/main`, **then** no file under `.thadeus/` stops it, and no stash is needed.
+  - [ ] **Given** the app writes a reading while git is switching branch, **then** the switch succeeds and the reading is kept.
+  - [ ] **Given** a switch to any branch, also one with older `.thadeus/` files or none, **then** the cost and token views show the same numbers before and after it.
+  - [ ] **Given** data that is not pushed yet, **when** the app restarts, is offline, or the working tree is discarded, **then** nothing is lost, and it reaches `main` (or the docs branch when `main` is protected) as US-0609 gives today, still in batches and with two machines' readings merged.
+  - [ ] **Given** a project whose checkout already has modified or untracked `.thadeus/` files from an earlier version, **when** this version opens it for the first time, **then** their readings are taken over first and the checkout is clean afterwards. A file that cannot be read or taken over in full is left as it is and named.
+  - [ ] **Given** a file under `.thadeus/` that the person chose to write (`.thadeus/project.json`, the hook files), **then** it is still written in the checkout, because the coding tool and other clones need it there, and it is synced as US-0609 gives.
+  - [ ] **Given** a project without git or without a remote, **then** the app's data is kept and shown as today.
+  - [ ] The THADEUS rule pack's line from US-0097 no longer asks for a stash; a project that has the old line is offered the new one through the existing preview and save.
+  - [ ] Tests run real git in a temporary repository and prove: switch, pull and merge with unpushed readings, a write during a switch, the first start after an upgrade, a restart, and two machines' readings merged. At least one fails without the change.
+  - [ ] Every text goes through `t()` in Swedish and English, in the LCARS look; no new dependency.
+- **Notes:** Suggested direction, to be settled in design: keep the app's live data outside the checkout, in the app's user data next to the planning record (US-0608), and let the sync build its commit from there. The views then read the live data together with the committed files, as US-0610 does for planning. Alternatives that fall short: pausing the writes during a switch (the file is already modified by then), `git update-index --skip-worktree` (git still refuses to overwrite a changed file), and ignoring `.thadeus/` (other clones lose the data, against US-0609). Likely touches `src/main/tokenReadings.js`, `src/main/usageSnapshot.js`, `src/main/thadeusSync.js`, `src/main/planningRecord.js` and the other writers under `.thadeus/`. The hook journal (`.thadeus/journal/`) is not synced today and is out of scope.
+- **Dependencies:** US-0097, US-0208, US-0209, US-0608, US-0609
