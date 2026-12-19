@@ -1,40 +1,34 @@
-# Test Results — 261219-v049-fixes (run 1, 2026-12-19)
+# Test Results — 261219-v049-fixes
 
 Branch `fix/v049-fixes`, with `origin/main` merged in first (main had only `.thadeus` syncs).
 
-## Commands
+## Run 2 (2026-12-19, after loop-back 1)
 
 | Command | Exit | Result |
 |---|---|---|
-| `npx vitest run tests/ --coverage` | 1 | 267 files; 4504 passed, 3 failed, 1 skipped; no coverage report (Vitest skips it on failure) |
+| `npx vitest run tests/ --coverage` | 0 | 267 files; 4516 passed, 1 skipped; lines 95.83% (18790/19607), statements 93.97%, branches 87.37%, functions 91.83% |
 | `npx eslint .` | 0 | clean |
 | `npx prettier --check .` | 0 | clean |
-| `npm run test:visual` (Electron/Chromium, real browser engine) | 0 | 4 passed |
-| `npm run perf:check` | running | result added when it ends |
+| `npm run test:visual` (fresh build; Electron, a real Chromium engine) | 0 | 4 passed: Astrometrics one layout live (window, full screen, terminal open, 1440×900, 1280×720), idle; Free flight list and detail |
+| `npm run perf:check` (branch, run A) | 1 | OVER startupMs 3480/330, viewSwitchMs 22/19, viewSwitchP95Ms 201.9/88, freeFlightShowMs 91.61/64, freeFlightReloadMs 75.57/61 |
+| `npm run perf:check` (branch, run B) | 1 | OVER startupMs 364/330, pulseFrameP95Ms 22.7/21.3, freeFlightMainHeapMb 13.24/12; the rest ok |
+| `npm run perf:check` (unchanged `origin/main`, for comparison) | 1 | OVER freeFlightMainHeapMb 12.08/12; startupMs 302, pulseFrameP95Ms 21.2, the rest ok |
 
-Per-unit test commands are subsets of the full-suite run and were not run again.
+**Perf decision (the person, 2026-12-19):** accepted as noise. Unchanged `main` also breaches (`freeFlightMainHeapMb`), and the breached figures differ between the two branch runs; no figure breached in both. Not proven: that the branch adds nothing to `freeFlightMainHeapMb` (13.24 against 12.08 on main) or `pulseFrameP95Ms` (22.7 against 21.2). Recheck these two if the release `.dmg` feels slower.
 
-## Failures
+A first full-suite run in this round failed one test, `pulseSprites.test.jsx` (release and rebuild of cached labels). Cause: U3's loop-back added the `NAME_LAYOUT` memo and `releaseSprites()` did not reset it. Fixed in this stage in `src/renderer/pulse/scene.js` (one line, the failing test first); all 261 `tests/renderer/pulse*` tests pass.
 
-1. `tests/main/featureDocsStatus.test.js`: US-0098, US-0099 and US-0100 still said 📋 Planned after Code Generation. **Fixed in this stage:** marked 🚧 In progress for v0.4.9 in the epic file and `FEATURES.md`; the test passes (10/10).
-2. `tests/main/dialogScriptReply.test.js` case 6: slowest reply 212 ms against 100 ms, under the full coverage run. The file passes alone (18/18) and this branch never touched it: machine load, not a defect.
-3. `tests/renderer/noNativeTitle.test.jsx`: `PulseView.jsx:474 <span>` uses a native `title=` (the Busiest hover from U3). Not fixed: U3 code.
+Real-app screens after loop-back 1: `tests/.tmp/real/shots/` (gitignored), checked against the person's reference image.
 
-## Astrometrics against the person's screenshot (2026-12-19 18:39)
+## Run 1 (2026-12-19)
 
-The person's app shows Astrometrics with the tiles in the left arm. Against the requirements:
-
-- FR3.1: the ring is cut off at the bottom by the frame. In the U3 baselines (tiles on top) the ring uses about a third of the stage's width and hardly grows in full screen.
-- FR3.2: labels overlap in a pile ("tests/.lea…" repeated) and long paths are cut ("docs/featu…", "dist-tmp/s…").
-- FR3.3: Busiest wraps over two lines ("Other · / Unknown [UNK]").
-- FR3.4: the READ / WRITE / DELETE legend boxes are empty outlines.
-- FR4.1: the screenshot tests cover only the tiles-on-top layout, and their size check (80% of the smaller side) passes a small ring.
+The full suite had 3 failures: feature docs still said 📋 Planned (fixed: 🚧 In progress for v0.4.9); `dialogScriptReply` case 6 at 212 ms under load (passes alone, 18/18); `noNativeTitle` on `PulseView.jsx` (fixed in loop-back 1). The person's screenshot showed Astrometrics missing FR3.1–FR3.4 in their layout, and the screenshot test missed it (FR4.1). This led to loop-back 1.
 
 ## Loop-Back Log
 
 ### Loop-back 1 — 2026-12-19T18:45:00+01:00
 
-- **Diagnosis:** U3 fitted and checked the ring only in the tiles-on-top layout; in the person's layout (tiles in the left arm) the ring is cut off, labels overlap and are cut, Busiest wraps, legend boxes are empty. The screenshot size rule (80% of the smaller side) passes a small ring. `PulseView.jsx` uses a native `title=`.
+- **Diagnosis:** U3 fitted and checked the ring only in the tiles-on-top layout. In the person's layout (tiles in the left arm), the ring is cut off, labels overlap and are cut, Busiest wraps, and the legend boxes are empty. The screenshot size rule (80% of the smaller side) passes a small ring. `PulseView.jsx` uses a native `title=`.
 - **Root-cause stage:** code-generation, unit u3-astrometrics.
-- **Planned fix:** with the person's screenshot (`reference/astrometrics-person-2026-12-19.png` in this folder) as the target: the ring fills the stage and is never cut off in every layout; labels laid out without overlap and readable; Busiest on one line; legend filled in every layout; the app's tooltip instead of `title=`; screenshot tests add the left-arm layout and fail on a small or cut-off ring and on overlapping labels; the rendered screens are looked at before the unit is reported.
-- **Estimated impact:** effort about one U3 build (~30 min); cost tokens only; risk medium (visual). Chosen by the person: Retry with fix.
+- **Planned fix:** take the person's screenshot (`reference/astrometrics-person-2026-12-19.png`) as the target. The ring fills the stage and is never cut off. Labels never overlap. Busiest stays on one line and the legend is filled. The app's tooltip replaces `title=`. The screenshot tests cover the arm layout. Look at the rendered screens.
+- **Estimated impact:** effort about one U3 build; cost tokens only; risk medium (visual). The person chose "Retry with fix", then decided: one layout always (tiles in the left arm); in short rooms Tools goes into two columns and the arm shrinks to no less than 75%.

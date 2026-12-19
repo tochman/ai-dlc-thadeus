@@ -788,6 +788,7 @@ export function releaseSprites() {
   MARK_LAYER = null;
   lastMarkSig = null;
   PLACED = new WeakMap();
+  NAME_LAYOUT = new WeakMap(); // US-0100 FR3.2: the placed names hold LABELS' widths, so they go with them
 }
 
 /**
@@ -873,7 +874,7 @@ export function quadsOverlap(a, b) {
  * crowded folder shows a few readable names instead of a pile. Worked out again only when the files, the ring, the
  * tilt, the zoom or the number of recent files change, not per frame.
  */
-const NAME_LAYOUT = new WeakMap();
+let NAME_LAYOUT = new WeakMap(); // emptied by releaseSprites with LABELS, so a release measures the names again
 function placeFileNames(ctx, files, recent, geo, P, z, tiltKey) {
   const key = `${geo.ri}|${geo.zoom ?? 1}|${tiltKey}|${recent.length}|${ctx.font}`;
   const memo = NAME_LAYOUT.get(files);
