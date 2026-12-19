@@ -102,11 +102,14 @@ function fakeExec(responses = {}) {
 
 const at = (h, m) => new Date(2026, 11, 4, h, m).getTime();
 const git = (head, branch = 'feat/x') => ({ head, branch, dirty: false });
-/** One turn as journal lines: a prompt (with an optional command) and a stop, plus extra lines in between. */
-const turn = (n, { command, head = 'h1', extra = [] } = {}) => [
+/**
+ * One turn as journal lines: a prompt (with an optional command) and a stop, plus extra lines in between. US-0098:
+ * `endHead` is the head at the turn's end (a commit inside the turn), `end` more fields on the stop line.
+ */
+const turn = (n, { command, head = 'h1', endHead = head, extra = [], end = {} } = {}) => [
   { name: 'prompt', turn: n, atMs: at(9, n), command, git: git(head) },
   ...extra.map((e) => ({ turn: n, atMs: at(9, n), ...e })),
-  { name: 'stop', turn: n, atMs: at(9, n), git: git(head) }
+  { name: 'stop', turn: n, atMs: at(9, n), git: git(endHead), ...end }
 ];
 /** US-1510 FR2.1: one project-file edit, so a session qualifies for the list. */
 const edit = { extra: [{ name: 'toolStart', tool: 'Edit', path: 'src/a.js' }] };
@@ -176,7 +179,7 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
   });
 
   it('FR3.1: a commit made in the session matches its pull request; without pull data it has no link', async () => {
-    await journal('claude-s1.jsonl', [...turn(1, { head: 'aaa' }), ...turn(2, { head: 'bbb' })]);
+    await journal('claude-s1.jsonl', [...turn(1, { head: 'aaa' }), ...turn(2, { head: 'aaa', endHead: 'bbb' })]);
     const { exec } = fakeExec({ 'log --format=%H%x09%ct%x09%s aaa..bbb': 'c1\t1700000000\tfeat(US-1503): view\nc2\t1700000060\tchore: tidy\n' });
     const pulls = [{ number: 7, title: 'US-1503 Free flight', branch: 'feat/US-1503', url: 'https://example/7' }];
     const [s] = await listFreeSessions(root, { pulls, exec });
@@ -189,7 +192,7 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
   });
 
   it('US-0093 AC1: lists the files the session commits changed, also without any written path', async () => {
-    await journal('claude-s1.jsonl', [...turn(1, { head: 'aaa' }), ...turn(2, { head: 'bbb' })]);
+    await journal('claude-s1.jsonl', [...turn(1, { head: 'aaa' }), ...turn(2, { head: 'aaa', endHead: 'bbb' })]);
     const { exec } = fakeExec({ 'log --format=%H%x09%ct%x09%s aaa..bbb': 'c1\t1\tdocs: readme\n', 'diff --name-only aaa...bbb': 'README.md\n' });
     const [s] = await listFreeSessions(root, { exec });
     expect(s.changedFiles).toEqual(['README.md']);
@@ -199,7 +202,7 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
   it('US-0093 AC1: a file both edited and committed is listed once', async () => {
     await journal('claude-s1.jsonl', [
       ...turn(1, { head: 'aaa', extra: [{ name: 'toolStart', tool: 'Edit', path: 'src/a.js' }] }),
-      ...turn(2, { head: 'bbb' })
+      ...turn(2, { head: 'aaa', endHead: 'bbb' })
     ]);
     const { exec } = fakeExec({ 'log --format=%H%x09%ct%x09%s aaa..bbb': 'c1\t1\tfeat: a\n', 'diff --name-only aaa...bbb': 'src/a.js\nREADME.md\n' });
     const [s] = await listFreeSessions(root, { exec });
@@ -211,7 +214,7 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
     await journal('claude-s1.jsonl', turn(1, { head: 'aaa', extra: [{ name: 'toolStart', tool: 'Write', path: 'src/w.js' }] }));
     await journal('claude-s2.jsonl', [
       ...turn(1, { head: 'aaa', extra: [{ name: 'toolStart', tool: 'Edit', path: 'src/e.js' }] }),
-      ...turn(2, { head: 'bbb' })
+      ...turn(2, { head: 'aaa', endHead: 'bbb' })
     ]);
     vi.spyOn(console, 'info').mockImplementation(() => {});
     const { exec, calls } = fakeExec({ 'log --format=%H%x09%ct%x09%s aaa..bbb': 'c1\t1\tfeat: e\n' }); // no diff answer: git fails
@@ -223,8 +226,8 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
   });
 
   it('US-0430 FR5.2: runs git log for a commit range once; a reload asks git only for a session whose range changed', async () => {
-    await journal('claude-s1.jsonl', [...turn(1, { head: 'a1b2c3d' }), ...turn(2, { head: 'e4f5a6b' })]);
-    await journal('claude-s2.jsonl', [...turn(1, { head: 'e4f5a6b' }), ...turn(2, { head: 'c7d8e9f' })]);
+    await journal('claude-s1.jsonl', turn(1, { head: 'a1b2c3d', endHead: 'e4f5a6b' }));
+    await journal('claude-s2.jsonl', turn(1, { head: 'e4f5a6b', endHead: 'c7d8e9f' }));
     const { exec, calls } = fakeExec({
       'log --format=%H%x09%ct%x09%s a1b2c3d..e4f5a6b': 'c1\t1\tfeat: one\n',
       'log --format=%H%x09%ct%x09%s e4f5a6b..c7d8e9f': 'c2\t2\tfeat: two\n',
@@ -239,7 +242,7 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
     expect(calls).toHaveLength(4); // nothing changed: no git
     expect(again.map((s) => s.commits)).toEqual(first.map((s) => s.commits));
     expect(again.map((s) => s.changedFiles)).toEqual([['a.js'], ['b.js']]);
-    await journal('claude-s2.jsonl', [...turn(1, { head: 'e4f5a6b' }), ...turn(2, { head: 'f0f1f2f' })]); // s2 went on
+    await journal('claude-s2.jsonl', turn(1, { head: 'e4f5a6b', endHead: 'f0f1f2f' })); // s2 went on
     const later = await listFreeSessions(root, { exec });
     expect(calls).toHaveLength(6);
     expect(later.find((s) => s.key === 'claude-s2').commits.map((c) => c.hash)).toEqual(['c3']);
@@ -247,8 +250,7 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
 
   it('US-0430 FR5.3: asks git for several sessions at once on a first load, at most eight at a time, in session order', async () => {
     const hex = (i) => `abc${String(i).padStart(4, '0')}`;
-    for (let i = 0; i < 20; i++)
-      await journal(`claude-p${String(i).padStart(2, '0')}.jsonl`, [...turn(1, { head: hex(i) }), ...turn(2, { head: hex(i + 100) })]);
+    for (let i = 0; i < 20; i++) await journal(`claude-p${String(i).padStart(2, '0')}.jsonl`, turn(1, { head: hex(i), endHead: hex(i + 100) }));
     let running = 0;
     let most = 0;
     const exec = async (file, args) => {
@@ -357,6 +359,114 @@ describe('free sessions (US-1503 FR1, FR2.2, FR3.1, FR4, FR5)', () => {
     expect(performance.now() - t0).toBeLessThan(500);
     expect(all).toHaveLength(200);
     expect(text.length * 200).toBeGreaterThan(5_000_000);
+  });
+});
+
+describe('membership, commits and cost per turn (US-0098 FR1.2, FR1.5, FR1.7)', () => {
+  const aidlcWork = { end: { paths: ['aidlc/spaces/default/intents/i/aidlc-state.md'] } };
+
+  it("FR1.7: a session's commits are those inside its own turns, not every commit between its first and last head", async () => {
+    // between turn 1 and turn 2 the head moved from aaa to bbb (someone else's commit); turn 2 made its own, bbb..ccc
+    await journal('claude-s1.jsonl', [...turn(1, { head: 'aaa' }), ...turn(2, { head: 'bbb', endHead: 'ccc' })]);
+    const { exec, calls } = fakeExec({
+      'log --format=%H%x09%ct%x09%s bbb..ccc': 'c2\t2\tfeat: mine\n',
+      'log --format=%H%x09%ct%x09%s aaa..ccc': 'c1\t1\tfeat: theirs\nc2\t2\tfeat: mine\n',
+      'diff --name-only bbb...ccc': 'src/m.js\n'
+    });
+    const [s] = await listFreeSessions(root, { exec });
+    expect(s.commits.map((c) => c.hash)).toEqual(['c2']);
+    expect(calls.filter((c) => c.startsWith('log'))).toEqual(['log --format=%H%x09%ct%x09%s bbb..ccc']);
+  });
+
+  it('FR1.2: a mixed session that is mostly free work shows whole, its framework turns marked and linked to their intent', async () => {
+    await journal('claude-s1.jsonl', [
+      ...turn(1, {
+        extra: [
+          { name: 'toolStart', tool: 'Edit', path: 'src/a.js' },
+          { name: 'toolStart', tool: 'Edit', path: 'src/b.js' }
+        ]
+      }),
+      ...turn(2, { command: '/aidlc go', extra: [{ name: 'toolStart', tool: 'Edit', path: 'src/c.js' }] }),
+      ...turn(3, aidlcWork)
+    ]);
+    await journal('claude-s2.jsonl', [
+      ...turn(1, edit),
+      ...turn(2, {
+        command: '/aidlc go',
+        extra: [
+          { name: 'toolStart', tool: 'Edit', path: 'src/c.js' },
+          { name: 'toolStart', tool: 'Edit', path: 'src/d.js' }
+        ]
+      })
+    ]);
+    const sessions = await listFreeSessions(root, { activeIntent: '261219-x', exec: fakeExec().exec });
+    expect(sessions.map((s) => s.key)).toEqual(['claude-s1']);
+    expect(sessions[0].turns.map((t) => [t.turn, t.kind, t.ref])).toEqual([
+      [1, 'free', null],
+      [2, 'aidlc', '261219-x'],
+      [3, 'aidlc', '261219-x']
+    ]);
+    expect(sessions[0].frameworkLinks).toEqual([{ kind: 'aidlc', ref: '261219-x', turns: [2, 3] }]);
+  });
+
+  it('FR1.1: a free turn whose shell call wrote to the project (writesProject) makes the session project work', async () => {
+    await journal('claude-s1.jsonl', turn(1, { end: { paths: [], writesProject: true } }));
+    await journal('claude-s2.jsonl', turn(1, { end: { paths: [], writesProject: false } }));
+    expect((await listFreeSessions(root, { exec: fakeExec().exec })).map((s) => s.key)).toEqual(['claude-s1']);
+  });
+
+  it('FR1.5: a session rebuilt from a transcript qualifies by the paths on its turn ends', async () => {
+    const rebuilt = (lines) => lines.map((l) => ({ ...l, rebuilt: true }));
+    await journal('claude-r1.jsonl', rebuilt(turn(1, { end: { paths: ['src/a.js'], writesProject: false } })));
+    const [s] = await listFreeSessions(root, { exec: fakeExec().exec });
+    expect(s).toMatchObject({ key: 'claude-r1', rebuilt: true, changedFiles: ['src/a.js'] });
+  });
+
+  it('FR1.2: the cost is the free bucket only; the framework turns of a shown session are not in it', async () => {
+    await journal('claude-s1.jsonl', [...turn(1, edit), ...turn(2, { command: '/aidlc go' })]);
+    const costs = { 'free-claude-s1': { usd: 1.5 }, '261219-x': { usd: 7 } };
+    const [s] = await listFreeSessions(root, { costs, exec: fakeExec().exec });
+    expect(s.cost).toBe(1.5);
+  });
+});
+
+describe('saved index version 4 (US-0098 NFR2, ADR-001)', () => {
+  let base;
+  let indexDir;
+  beforeEach(async () => {
+    base = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'free-index4-')));
+    indexDir = path.join(base, 'free-flight');
+  });
+  afterEach(async () => {
+    await fs.rm(base, { recursive: true, force: true });
+  });
+
+  it('keeps per turn the changed paths, the heads at its edges and writesProject; a version 3 index is rebuilt once', async () => {
+    await journal(
+      'claude-s1.jsonl',
+      turn(1, { head: 'aaa', endHead: 'bbb', extra: [{ name: 'toolStart', tool: 'Edit', path: 'src/a.js' }], end: { writesProject: true } })
+    );
+    await readJournals(root, { indexDir });
+    const [name] = await fs.readdir(indexDir);
+    const file = path.join(indexDir, name);
+    const saved = JSON.parse(await fs.readFile(file, 'utf8'));
+    expect(saved.version).toBe(4);
+    expect(saved.files['claude-s1.jsonl'].parts[0].summary.facts).toEqual({
+      1: { paths: ['src/a.js'], headBefore: 'aaa', headAfter: 'bbb', writesProject: true }
+    });
+    const older = { ...saved.files['claude-s1.jsonl'].parts[0].summary };
+    delete older.facts;
+    await fs.writeFile(
+      file,
+      JSON.stringify({ version: 3, files: { 'claude-s1.jsonl': { ...saved.files['claude-s1.jsonl'], parts: [{ hsid: null, summary: older }] } } })
+    );
+    vi.resetModules();
+    const m = await import('../../src/main/freeSessions.js');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const [s] = await m.readJournals(root, { indexDir });
+    expect(s.facts[1]).toMatchObject({ headBefore: 'aaa', headAfter: 'bbb' });
+    expect(warn).not.toHaveBeenCalled();
+    expect(JSON.parse(await fs.readFile(file, 'utf8')).version).toBe(4);
   });
 });
 
@@ -518,7 +628,7 @@ describe('saved index (US-0081 FR3.1–FR3.4)', () => {
       const n = countReads();
       expect((await m.readJournals(root, { indexDir }))[0].lines).toHaveLength(2);
       expect(n.bytes).toBe(whole);
-      expect(JSON.parse(await fs.readFile(file, 'utf8'))).toMatchObject({ version: 3, files: { 'claude-s1.jsonl': { size: whole } } });
+      expect(JSON.parse(await fs.readFile(file, 'utf8'))).toMatchObject({ version: 4, files: { 'claude-s1.jsonl': { size: whole } } });
       vi.mocked(fs.open).mockRestore();
       vi.mocked(fs.readFile).mockRestore();
     }
@@ -603,9 +713,12 @@ describe('last turn (US-1503 FR4.1, US-0081 FR5)', () => {
     expect(await lastTurnFree(root, 'claude', 's1', { auditTurns: [{ ...auditTurns[0], session: 's2' }] })).toBe(true);
   });
 
-  it('US-1508 FR2.2, FR4.1: a plain last turn in a session that ran /aidlc earlier is not free', async () => {
-    await journal('claude-s1.jsonl', [...turn(1, { command: '/aidlc go' }), ...turn(2), ...turn(3)]);
-    expect(await lastTurnFree(root, 'claude', 's1', { activeIntent: 'i' })).toBe(false);
+  it('US-0098 FR1.4: a last turn still in the /aidlc run is not free; one after the run ended is, and credits the free bucket', async () => {
+    const work = { end: { paths: ['aidlc/spaces/default/intents/i/aidlc-state.md'] } };
+    await journal('claude-s1.jsonl', [...turn(1, { command: '/aidlc go' }), ...turn(2, work), ...turn(3, work)]);
+    await journal('claude-s2.jsonl', [...turn(1, { command: '/aidlc go' }), ...turn(2, work), ...turn(3), ...turn(4, work)]);
+    expect(await lastTurnBucket(root, 'claude', 's1', { activeIntent: 'i' })).toBeNull();
+    expect(await lastTurnBucket(root, 'claude', 's2', { activeIntent: 'i' })).toBe('free-claude-s2');
   });
 
   it('shares the cache with the list, so a load after it reads nothing new', async () => {

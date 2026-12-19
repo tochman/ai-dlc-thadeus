@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createJournal, JOURNAL_DIR } from '../../src/main/journal.js';
+import { createJournal, JOURNAL_DIR, shellWritesProject } from '../../src/main/journal.js';
 
 let root;
 let journal;
@@ -126,6 +126,82 @@ describe('turns and commands (FR2, FR3.2)', () => {
     await journal.flushAll();
     expect((await lines('opencode-s1.jsonl')).map((l) => l.turn)).toEqual([1, 1, 2]);
   });
+});
+
+describe('per-turn facts (US-0098 FR1.1, FR1.6, NFR3)', () => {
+  /** git that answers `rev-parse HEAD` with the given heads in turn, a branch and a clean status. */
+  const heads =
+    (...list) =>
+    async (f, args) => {
+      if (f !== 'git') return '__AIDLC_DASH_PATH__/usr/bin';
+      if (args.join(' ') === 'rev-parse HEAD') return `${list.shift()}\n`;
+      return args[0] === 'status' ? '' : 'main\n';
+    };
+
+  it('the turn end line carries the written paths, the heads at both edges and writesProject; no command text', async () => {
+    make({ exec: heads('aaa', 'bbb') });
+    journal.record(ev('prompt'));
+    journal.record(
+      ev('toolStart', {
+        tool: 'Edit',
+        path: 'src/a.js',
+        paths: [
+          { path: 'src/a.js', kind: 'write' },
+          { outside: true, kind: 'write' }
+        ]
+      })
+    );
+    journal.record(ev('toolStart', { tool: 'Read', paths: [{ path: 'src/r.js', kind: 'read' }] }));
+    journal.record(ev('toolStart', { tool: 'Bash', writesProject: true, command: 'npm install SECRET' }));
+    journal.record(ev('stop'));
+    await journal.flushAll();
+    const got = await lines();
+    expect(got.at(-1)).toMatchObject({ name: 'stop', turn: 1, paths: ['src/a.js'], headBefore: 'aaa', headAfter: 'bbb', writesProject: true });
+    expect(JSON.stringify(got)).not.toContain('SECRET');
+    expect(got.some((l) => l.name === 'toolStart' && 'writesProject' in l)).toBe(false);
+  });
+
+  it('a turn of reads only ends with no paths and writesProject false; the next turn starts fresh', async () => {
+    make({ exec: heads('a', 'a', 'a', 'a') });
+    journal.record(ev('prompt'));
+    journal.record(ev('toolStart', { tool: 'Bash', writesProject: true, paths: [{ path: 'src/x', kind: 'write' }] }));
+    journal.record(ev('stop'));
+    journal.record(ev('prompt'));
+    journal.record(ev('toolStart', { tool: 'Bash' }));
+    journal.record(ev('stop'));
+    await journal.flushAll();
+    const ends = (await lines()).filter((l) => l.name === 'stop');
+    expect(ends.map((l) => [l.paths, l.writesProject])).toEqual([
+      [['src/x'], true],
+      [[], false]
+    ]);
+  });
+});
+
+describe('the known write list (US-0098 FR1.1, ADR-003)', () => {
+  it.each([
+    'npm install',
+    'npm i lodash',
+    'yarn add x',
+    'pnpm install',
+    'pip install -r req.txt',
+    'npx prisma migrate dev',
+    'python manage.py migrate',
+    'git commit -m x',
+    'git merge main',
+    'echo hi > src/x',
+    'cat a >> notes.md',
+    'ls && npm ci'
+  ])('%s writes to the project', (command) => {
+    expect(shellWritesProject(command)).toBe(true);
+  });
+
+  it.each(['ls', 'git status', 'git log --oneline', 'npm test', 'cat a > /dev/null', 'node x.js 2>&1', 'echo > ~/x', 'grep -r foo src', '', null])(
+    '%s does not',
+    (command) => {
+      expect(shellWritesProject(command)).toBe(false);
+    }
+  );
 });
 
 describe('audit shard size on turn edges (US-1502 FR4.1)', () => {

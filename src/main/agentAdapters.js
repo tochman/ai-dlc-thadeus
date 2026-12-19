@@ -17,6 +17,7 @@ import { cleanLine, cutGraphemes, stripUnsafe, visibleText } from '../shared/age
 import { t } from '../shared/i18n.js';
 import { opencodeContext } from './contextSize.js';
 import { pulsePaths } from './pulse.js';
+import { shellWritesProject } from './journal.js';
 
 export const MAX_TEXT_BYTES = 65_536;
 /** SD12: the fixed reason Claude Code gets with a deny; never agent text. */
@@ -305,13 +306,23 @@ function agentLine(value, cwd) {
 
 /** US-1503 FR2: the first project-relative file a tool writes, for the journal; pulsePaths already hides outside paths. */
 const writtenPath = (paths) => paths?.find((e) => e.kind === 'write' && e.path)?.path;
+/** US-0098 FR1.1, NFR3: true when a shell call's command is on the known write list, else null; the command never passes. */
+const writes = (input) => (isObject(input) && shellWritesProject(input.command)) || null;
 
 /** US-0030 FR2.1, FR4.1: a tool start with its description; the Agent tool's is also the task of the agent it starts. */
 function claudeToolStart(p) {
   const input = isObject(p.tool_input) ? p.tool_input : {};
   const detail = agentLine(input.description, p.cwd);
   const paths = pulsePaths(p.tool_name, input, p.cwd, p.cwd); // US-0418 FR3.1: Claude Code's cwd is the project
-  const fields = { name: 'toolStart', tool: ident(p.tool_name), toolId: ident(p.tool_use_id), detail, paths, path: writtenPath(paths) };
+  const fields = {
+    name: 'toolStart',
+    tool: ident(p.tool_name),
+    toolId: ident(p.tool_use_id),
+    detail,
+    paths,
+    path: writtenPath(paths),
+    writesProject: writes(input)
+  };
   return AGENT_TOOLS.has(p.tool_name) ? { ...fields, task: detail, taskType: ident(input.subagent_type) } : fields;
 }
 
@@ -352,9 +363,19 @@ function claudeActivity(body) {
 
 /** opencode V2 activity events, by type; `final` for the text and reasoning streams comes from the type's last part. */
 const OPENCODE_ACTIVITY = {
-  'session.tool.input.started': (d) => {
-    const paths = pulsePaths(d.tool ?? d.name, d.input ?? d.args, d.cwd ?? null, d.cwd ?? null); // US-0418 FR6.1
-    return { name: 'toolStart', tool: ident(d.tool ?? d.name), toolId: ident(d.callID ?? d.toolCallID ?? d.id), paths, path: writtenPath(paths) };
+  // US-0418 FR6.1, US-0098 FR1.6: opencode sends absolute paths and no cwd, so they are made relative to the project root
+  'session.tool.input.started': (d, root) => {
+    const input = d.input ?? d.args;
+    const base = d.cwd ?? root ?? null;
+    const paths = pulsePaths(d.tool ?? d.name, input, base, base);
+    return {
+      name: 'toolStart',
+      tool: ident(d.tool ?? d.name),
+      toolId: ident(d.callID ?? d.toolCallID ?? d.id),
+      paths,
+      path: writtenPath(paths),
+      writesProject: writes(input)
+    };
   },
   'session.tool.success': (d) => ({ name: 'toolEnd', toolId: ident(d.callID ?? d.toolCallID ?? d.id) }),
   'session.tool.failed': (d) => ({ name: 'toolEnd', toolId: ident(d.callID ?? d.toolCallID ?? d.id) }),
@@ -372,7 +393,7 @@ const STREAM = /^session\.(text|reasoning)\.(\w+)$/;
  * ponytail: the field names (callID, tool, info.agent) are from opencode 2.1.4's docs, not a recorded run; the manual
  * opencode check confirms them or replaces them.
  */
-function opencodeActivity(body) {
+function opencodeActivity(body, root) {
   const p = parseJson(body);
   if (!isObject(p)) return { ok: false, reason: 'not JSON' };
   const d = isObject(p.data) ? p.data : isObject(p.properties) ? p.properties : {};
@@ -386,7 +407,7 @@ function opencodeActivity(body) {
   const known = typeof p.type === 'string' && Object.hasOwn(OPENCODE_ACTIVITY, p.type) ? OPENCODE_ACTIVITY[p.type] : null;
   const read = stream ? () => ({ name: stream[1], final: stream[2] === 'ended' }) : known;
   if (!read) return refuseActivity;
-  const fields = read(d);
+  const fields = read(d, root);
   if (fields.name === 'toolStart' && !fields.tool) return { ok: false, reason: 'no tool name' };
   return activity({ name: fields.name, ref: ident(d.sessionID), ...fields });
 }
@@ -448,15 +469,18 @@ const claude = {
 };
 
 const opencode = {
-  /** The opencode plugin's form events: form.created (kind question), form.replied or form.cancelled (kind answered). */
-  parse(kind, body) {
+  /**
+   * The opencode plugin's form events: form.created (kind question), form.replied or form.cancelled (kind answered).
+   * US-0098 FR1.6: `root`, the session's project root, makes a tool start's absolute paths project-relative.
+   */
+  parse(kind, body, { root } = {}) {
     if (kind === 'answered') {
       const p = parseJson(body)?.properties;
       return { ok: true, kind, toolCallId: p?.requestID ?? p?.formID ?? null }; // permission.replied, or a form event
     }
     if (kind === 'permission') return parseOpencodePermission(body);
     if (kind === 'reply') return opencodeReply(body);
-    if (kind === 'activity') return opencodeActivity(body); // US-0214
+    if (kind === 'activity') return opencodeActivity(body, root); // US-0214
     if (OPENCODE_SIGNALS.has(kind)) return opencodeSignal(kind, body);
     if (kind !== 'question') return null;
     const payload = parseJson(body);

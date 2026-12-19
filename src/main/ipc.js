@@ -657,6 +657,7 @@ function agentWiring() {
     pty: { write: writeSession, tapOutput },
     timing,
     contextOf: (projectId) => auditContext(questionsOf(projectId)),
+    rootOf: (projectId) => projects.get(projectId)?.root ?? null, // US-0098 FR1.6: opencode paths made project-relative
     auditEventsOf: (projectId) => questionsOf(projectId).map((q) => auditEvent({ ...q, early: startedWith.has(q.id) })),
     settings: settingsNow // US-0506 u5 D2: a reply's state at arrival
   });

@@ -4,6 +4,8 @@
 // write is logged and never thrown, so the activity feed and the agent tab go on. US-1502 FR4.1: each turn edge also
 // carries `shard`, the byte size of this clone's audit shard, when `shardSize()` gives a number. US-1503 FR2: a tool
 // start may carry `path`, the project-relative file it writes, so free flight can list the files a session changed.
+// US-0098 FR1.1, FR1.7, NFR3: a turn's end line carries its facts: `paths` it wrote, `headBefore`/`headAfter` and
+// `writesProject` (a shell call on the known write list, shellWritesProject); no command text is kept.
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { runFixed } from './exec.js';
@@ -41,6 +43,29 @@ const TURN_END = new Set(['stop', 'idle', 'error']);
 
 /** US-1503 FR2.1: a written file's path, only relative to the project: not absolute, not from home, no `..` segment. */
 const safePath = (p) => typeof p === 'string' && p.length > 0 && !p.startsWith('/') && !p.startsWith('~') && !p.split('/').includes('..');
+
+// US-0098 FR1.1, ADR-003: the known shell writes: package installs, migrations, git commands that write, and output
+// redirected into a project path. ponytail: the list is the ceiling; a write command not on it is not counted until added.
+const WRITE_COMMANDS = [
+  /^(?:npm|pnpm|yarn|bun)\s+(?:install|i|ci|add|remove|rm|uninstall|update|up)\b/,
+  /^yarn\s*$/,
+  /^(?:pip3?|uv\s+pip|poetry|pipenv|bundle|composer|cargo|go)\s+(?:install|add|get|sync|update)\b/,
+  /\bmigrat(?:e|ion)\b|\bdb:migrate\b|^alembic\s+upgrade\b/,
+  /^git\s+(?:commit|merge|rebase|cherry-pick|revert|reset|pull|am|apply|mv|rm|restore|checkout|switch|stash)\b/
+];
+const REDIRECT = /(?:^|[^\d&>])>>?\s*([^\s&|;<>]+)/g;
+const intoProject = (target) => !/^[/~&$]/.test(target);
+
+/** US-0098 FR1.1, ADR-003: whether a shell command changes the project, by the known write list. The text is never kept. */
+export function shellWritesProject(command) {
+  if (typeof command !== 'string') return false;
+  return command
+    .split(/&&|\|\||[;|\n]/)
+    .map((part) => part.trim())
+    .some((part) => WRITE_COMMANDS.some((re) => re.test(part)) || [...part.matchAll(REDIRECT)].some((m) => intoProject(m[1])));
+}
+
+const MAX_TURN_PATHS = 200; // ponytail: a turn that writes more files keeps the first 200
 
 function pick(ev) {
   const line = {};
@@ -170,11 +195,20 @@ export function createJournal({
     if (ev.name === 'prompt' || (ev.name === 'busy' && !s.inTurn)) {
       s.turn += 1;
       s.inTurn = true;
+      s.paths = new Set();
+      s.writes = false;
       edge = 'start';
       if (ev.name === 'prompt' && typeof ev.command === 'string' && COMMAND.test(ev.command)) line.command = ev.command;
     } else if (s.inTurn && TURN_END.has(ev.name)) {
       s.inTurn = false;
       edge = 'end';
+      // US-0098 FR1.1: the turn's facts ride on its end line: the project-relative paths it wrote and writesProject
+      line.paths = [...s.paths];
+      line.writesProject = s.writes;
+    } else if (s.inTurn) {
+      for (const p of [ev.path, ...(Array.isArray(ev.paths) ? ev.paths.filter((e) => e?.kind === 'write').map((e) => e.path) : [])])
+        if (safePath(p) && s.paths.size < MAX_TURN_PATHS) s.paths.add(p);
+      if (ev.writesProject === true) s.writes = true;
     }
     if (s.turn > 0) line.turn = s.turn;
     if (!edge) {
@@ -185,6 +219,13 @@ export function createJournal({
       line.git = await gitTurnState(root, { exec });
       const shard = await shardSize().catch(() => null);
       if (Number.isFinite(shard)) line.shard = shard;
+      // US-0098 FR1.7: the heads at the turn's edges; the chain runs in order, so the start's head is set before its end
+      const head = line.git?.head ?? null;
+      if (edge === 'start') s.headBefore = head;
+      else {
+        if (s.headBefore) line.headBefore = s.headBefore;
+        if (head) line.headAfter = head;
+      }
       s.buffer.push(line);
     });
     if (edge === 'end') flush(s);

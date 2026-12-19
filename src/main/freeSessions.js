@@ -34,8 +34,10 @@ const caches = new Map();
 
 // US-0081 FR3.1: the saved index, one file per project under the app's own folder, never under the project root.
 // Version 2 stores summaries (loop-back 1); an older index is read whole once. Version 3 (US-1509) adds the written
-// paths and the turns' prompts.
-const INDEX_VERSION = 3;
+// paths and the turns' prompts. Version 4 (US-0098 ADR-001, NFR2) adds per-turn facts (`facts`): changed paths, the
+// heads at the turn's edges and writesProject. Kinds are not saved: they follow the audit context, so the list works
+// them out from the saved rule lines each time, with no journal read (NFR1).
+const INDEX_VERSION = 4;
 const READ_POOL = 4;
 const indexFile = (indexDir, root) => path.join(indexDir, `${createHash('sha1').update(root).digest('hex')}.json`);
 
@@ -55,7 +57,8 @@ async function cacheOf(root, indexDir) {
           const ok = isObject(e) && Number.isFinite(e.ino) && Number.isFinite(e.mtimeMs) && Number.isInteger(e.size);
           // US-0096: an entry saved before the split has no `parts`, so that journal is read whole once.
           const parts = ok && Array.isArray(e.parts) && e.parts.length && Number.isInteger(e.cur) && e.parts[e.cur] ? e.parts : null;
-          if (parts?.every(({ summary: s }) => isObject(s) && Array.isArray(s.turns) && Array.isArray(s.files) && Array.isArray(s.changed))) cache.set(name, e);
+          const whole = (s) => isObject(s) && Array.isArray(s.turns) && Array.isArray(s.files) && Array.isArray(s.changed) && isObject(s.facts);
+          if (parts?.every(({ summary }) => whole(summary))) cache.set(name, e);
         }
       }
     } catch (err) {
@@ -160,7 +163,8 @@ const newSummary = () => ({
   lastHead: null,
   branch: null,
   startMs: null,
-  rebuilt: false
+  rebuilt: false,
+  facts: {} // US-0098 ADR-001: turn -> {paths, headBefore, headAfter, writesProject}
 });
 
 function ruleLine(line) {
@@ -173,16 +177,24 @@ function ruleLine(line) {
 function addLine(s, line) {
   s.lineCount++;
   if (line.rebuilt === true) s.rebuilt = true; // US-1504 FR6.2: a line the backfill wrote
+  const written = [];
   if (typeof line.path === 'string') {
     if (!s.files.includes(line.path)) s.files.push(line.path);
     const read = typeof line.tool === 'string' && READ_TOOLS.has(line.tool.toLowerCase());
-    if (!read && !s.changed.includes(line.path)) s.changed.push(line.path); // US-1509 FR4.3
+    if (!read) written.push(line.path); // US-1509 FR4.3
   }
+  // US-0098 FR1.1, FR1.5: a turn end's `paths` (live and rebuilt) are written paths too
+  for (const p of Array.isArray(line.paths) ? line.paths.filter((x) => typeof x === 'string') : []) {
+    if (!s.files.includes(p)) s.files.push(p);
+    written.push(p);
+  }
+  for (const p of written) if (!s.changed.includes(p)) s.changed.push(p);
   const head = isObject(line.git) ? line.git.head : null;
   if (head) {
     s.firstHead ??= head;
     s.lastHead = head;
   }
+  if (line.turn != null) addFacts(s, line, written, head);
   if (s.branch === null && isObject(line.git) && line.git.branch) s.branch = line.git.branch;
   if (s.startMs === null && Number.isFinite(line.atMs)) s.startMs = line.atMs;
   if (line.turn == null) return;
@@ -199,8 +211,31 @@ function addLine(s, line) {
   else t[t.length - 1] = l;
 }
 
-/** US-0081 loop-back 1: a summary's kept lines, turn by turn, for classifyTurns. */
-const summaryLines = (s) => s.turns.flat();
+/**
+ * US-0098 ADR-001: one line's part of its turn's facts: the paths it wrote, the first head seen in the turn (its start
+ * edge, or `headBefore`) and the last (its end edge, or `headAfter`), and writesProject.
+ */
+function addFacts(s, line, written, head) {
+  s.facts ??= {}; // a summary kept in memory from before this version
+  const f = (s.facts[line.turn] ??= { paths: [], headBefore: null, headAfter: null, writesProject: false });
+  for (const p of written) if (!f.paths.includes(p)) f.paths.push(p);
+  const before = typeof line.headBefore === 'string' ? line.headBefore : head;
+  if (before) f.headBefore ??= before;
+  const after = typeof line.headAfter === 'string' ? line.headAfter : head;
+  if (after) f.headAfter = after;
+  if (line.writesProject === true) f.writesProject = true;
+}
+
+/**
+ * US-0081 loop-back 1: a summary's kept lines, turn by turn, for classifyTurns. US-0098 FR1.4: a turn's written paths
+ * ride on a copy of its last kept line, so the session rule sees the framework work a dropped tool line did.
+ */
+const summaryLines = (s) =>
+  s.turns.flatMap((t) => {
+    const ls = Array.isArray(t) ? t : [t];
+    const paths = s.facts?.[ls[0].turn]?.paths;
+    return paths?.length ? [...ls.slice(0, -1), { ...ls.at(-1), paths }] : ls;
+  });
 
 /**
  * US-1503 FR1.3, US-0081 FR1: every `<harness>-<sessionId>.jsonl` in the journal as
@@ -250,7 +285,7 @@ export async function readJournals(root, { indexDir } = {}) {
     const cut = fileKey.indexOf('-');
     // US-0096: one entry per harness session in the file; `sessionId` stays the app tab's, `file` names the journal.
     for (const [i, { summary }] of entry.parts.entries()) {
-      const { lineCount, files: touched, changed: written, firstHead, lastHead, branch, startMs, rebuilt } = summary;
+      const { lineCount, files: touched, changed: written, firstHead, lastHead, branch, startMs, rebuilt, facts } = summary;
       out.push({
         key: partKey(fileKey, entry.parts, i),
         harness: fileKey.slice(0, cut),
@@ -264,7 +299,8 @@ export async function readJournals(root, { indexDir } = {}) {
         lastHead,
         branch,
         startMs,
-        rebuilt: rebuilt === true // US-1504 FR6.2; an index saved before US-1504 has no such field
+        rebuilt: rebuilt === true, // US-1504 FR6.2; an index saved before US-1504 has no such field
+        facts: facts ?? {} // US-0098 ADR-001
       });
     }
   }
@@ -432,6 +468,9 @@ function turnListOf(lines, readings) {
  * `promoted` (promotions.js's record), else null.
  * US-1510 FR1.3, FR2.1–FR2.5: a session that was promoted, or that changed no project file and made no commit, is left
  * out of the list altogether (freeQualification.js decides; see the two rules below the free list).
+ * US-0098 FR1.2, FR1.7: this replaces "all turns free" and "commits between the first and last HEAD": a session shows
+ * when its free turns did most of its work (qualifiesFreeSession over per-turn facts), its commits are those inside its
+ * own turns (turnRanges), and `frameworkLinks` lists its framework turns by intent or feature.
  */
 /**
  * US-0430 FR5.2 (Step 1: one `git log` per session on every reload, 76% of main's time in Free flight): the commits
@@ -473,11 +512,32 @@ async function cachedCommits(root, from, to, exec) {
   return COMMITS.get(key);
 }
 
-/** US-1507 FR8: the one membership rule, kept as it is (US-1510 FR1.1, FR1.2): every turn must be free, and there must be one. */
-const allTurnsFree = (turns) => turns.length > 0 && turns.every((t) => t.kind === 'free');
-
 /** US-1510 FR1.3: a promoted session belongs to the intent or feature it was promoted to, not to Free flight. */
 const isPromoted = (promotedTo) => promotedTo !== null;
+
+/**
+ * US-0098 FR1.7: the commits and committed files of each of a session's turns, from the heads at the turn's edges; a
+ * turn whose head did not move asks git nothing. Commits made between turns are not the session's.
+ */
+async function turnRanges(root, s, exec) {
+  const out = [];
+  for (const t of s.turns) {
+    const f = s.facts[t.turn];
+    out.push(f?.headBefore && f.headAfter && f.headBefore !== f.headAfter ? await cachedCommits(root, f.headBefore, f.headAfter, exec) : null);
+  }
+  return out;
+}
+
+/** US-0098 FR1.2: the framework turns of a session, one link per intent or feature, with the turns it holds. */
+function frameworkLinksOf(turns) {
+  const links = [];
+  for (const t of turns.filter((x) => x.kind !== 'free')) {
+    const link = links.find((l) => l.kind === t.kind && l.ref === t.ref);
+    if (link) link.turns.push(t.turn);
+    else links.push({ kind: t.kind, ref: t.ref, turns: [t.turn] });
+  }
+  return links;
+}
 
 export async function listFreeSessions(
   root,
@@ -486,7 +546,7 @@ export async function listFreeSessions(
   const free = [];
   for (const s of await readJournals(root, { indexDir })) {
     const turns = classifyTurns(s.lines, { sessionId: s.sessionId, auditTurns, activeIntent, activeFeature });
-    if (allTurnsFree(turns)) free.push({ ...s, turns });
+    if (turns.some((t) => t.kind === 'free')) free.push({ ...s, turns }); // US-0098 FR1.2: framework turns no longer refuse it
   }
   // US-0430 FR5.3: a first load asks git for up to GIT_POOL sessions at once instead of one after the other
   const ranges = new Array(free.length);
@@ -494,17 +554,27 @@ export async function listFreeSessions(
   const worker = async () => {
     while (next < free.length) {
       const i = next++;
-      ranges[i] = await cachedCommits(root, free[i].firstHead, free[i].lastHead, exec);
+      ranges[i] = await turnRanges(root, free[i], exec);
     }
   };
   await Promise.all(Array.from({ length: Math.min(GIT_POOL, free.length) }, worker));
   const out = [];
-  for (const [i, { key, harness, sessionId, lines, files, changedFiles, branch, startMs, rebuilt, turns }] of free.entries()) {
+  for (const [i, { key, harness, sessionId, lines, files, changedFiles, branch, startMs, rebuilt, turns, facts }] of free.entries()) {
     // US-1506 FR3.1, FR3.2: the intent or feature it was promoted to (promotions.json's `promoted`), else null.
     const promotedTo = promoted[key]?.name ? { framework: promoted[key].framework, name: promoted[key].name } : null;
-    // US-1510 FR1.3, FR2.1–FR2.5: a promoted session belongs elsewhere; an incidental one changed no project file and made no commit.
-    if (isPromoted(promotedTo) || !qualifiesFreeSession({ turns, changedFiles, commits: ranges[i].commits })) continue;
-    const commits = ranges[i].commits.map((c) => ({
+    // US-0098 FR1.1, FR1.2: each turn with its own facts; the session shows when its free turns did most of the work
+    const perTurn = turns.map((t, j) => ({
+      ...t,
+      paths: facts[t.turn]?.paths ?? [],
+      commits: ranges[i][j]?.commits ?? [],
+      writesProject: facts[t.turn]?.writesProject === true
+    }));
+    if (isPromoted(promotedTo) || !qualifiesFreeSession({ turns: perTurn })) continue;
+    const range = {
+      commits: [...new Map(perTurn.flatMap((t) => t.commits).map((c) => [c.hash, c])).values()],
+      files: ranges[i].flatMap((r) => r?.files ?? [])
+    };
+    const commits = range.commits.map((c) => ({
       ...c,
       pull: matchPull(pulls, c.subject.match(/US-\d+/gi) ?? [])
     }));
@@ -526,8 +596,8 @@ export async function listFreeSessions(
       branch,
       turns,
       sub,
-      files: [...new Set([...files, ...ranges[i].files])], // US-0093 AC1: written paths first, then committed ones
-      changedFiles: [...new Set([...changedFiles, ...ranges[i].files])],
+      files: [...new Set([...files, ...range.files])], // US-0093 AC1: written paths first, then committed ones
+      changedFiles: [...new Set([...changedFiles, ...range.files])],
       turnList,
       firstPrompt: turnList.find((x) => x.prompt)?.prompt ?? null,
       commits,
@@ -535,7 +605,8 @@ export async function listFreeSessions(
       rebuilt,
       error: errors[key] ?? null,
       // US-1506 FR3.1, FR3.2: always null here, since a promoted session left the list above (US-1510 FR1.3)
-      promotedTo
+      promotedTo,
+      frameworkLinks: frameworkLinksOf(turns) // US-0098 FR1.2: its framework turns, marked and linked
     });
   }
   return out;

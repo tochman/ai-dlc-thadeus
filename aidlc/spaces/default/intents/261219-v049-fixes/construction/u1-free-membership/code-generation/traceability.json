@@ -1,0 +1,14 @@
+{
+  "stage": "code-generation",
+  "unit": "u1-free-membership",
+  "upstream_ids": ["FR1.1", "FR1.2", "FR1.3", "FR1.4", "FR1.5", "FR1.6", "FR1.7"],
+  "coverage": [
+    { "id": "FR1.1", "status": "OK", "target": "src/shared/freeQualification.js" },
+    { "id": "FR1.2", "status": "OK", "target": "src/shared/freeQualification.js" },
+    { "id": "FR1.3", "status": "OK", "target": "src/shared/turnKind.js" },
+    { "id": "FR1.4", "status": "OK", "target": "src/shared/turnKind.js" },
+    { "id": "FR1.5", "status": "OK", "target": "src/main/journalBackfill.js" },
+    { "id": "FR1.6", "status": "OK", "target": "src/main/agentAdapters.js" },
+    { "id": "FR1.7", "status": "OK", "target": "src/main/freeSessions.js" }
+  ]
+}

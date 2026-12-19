@@ -121,6 +121,7 @@ export function createAgentEventStore({
   pty,
   timing,
   contextOf = () => null,
+  rootOf = () => null,
   auditEventsOf = () => [],
   log = (line) => console.warn(line),
   settings = () => ({})
@@ -355,7 +356,7 @@ export function createAgentEventStore({
 
   function onRaw(raw) {
     const session = sessions.get(raw.sessionId);
-    const parsed = session && adapters[session.harness]?.parse(raw.kind, raw.body);
+    const parsed = session && adapters[session.harness]?.parse(raw.kind, raw.body, { root: rootOf(session.projectId) }); // US-0098 FR1.6
     if (!parsed) return; // an unknown session or kind is ignored (C1 ownership rules)
     if (parsed.ok) feedActivity(raw, session, parsed);
     if (parsed.ok && parsed.kind === 'activity') return; // US-0214: never a page, never moves a reply on
