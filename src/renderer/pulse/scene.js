@@ -436,47 +436,18 @@ export function placeCloud(words, ri, measure, bounds, prev = []) {
   return placed;
 }
 
-/** US-0100 FR3.1: the tilts that reach furthest out; the drag keeps the ring between them. */
-const WIDEST_TILTS = [
-  { yaw: MAX_VIEW_TILT, pitch: MAX_VIEW_TILT },
-  { yaw: -MAX_VIEW_TILT, pitch: -MAX_VIEW_TILT }
-];
-
-/**
- * US-0100 FR3.1, FR4.1: the box [x0, y0, x1, y1] on the canvas that the ring and its scale (out to ro + LABEL_SPACE) take
- * under `tilt`, at 100% zoom; without a tilt, the box that holds it under every tilt the drag allows.
- */
-export function ringBox(geo, tilt) {
-  const r = geo.ro + LABEL_SPACE;
-  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const t of tilt ? [tilt] : WIDEST_TILTS)
-    for (const [x, y] of circlePts(r)) {
-      const [u, v] = projectTilt(x, y, t, 3 * geo.ri);
-      [x0, y0, x1, y1] = [Math.min(x0, u), Math.min(y0, v), Math.max(x1, u), Math.max(y1, v)];
-    }
-  return [geo.cx + x0, geo.cy + y0, geo.cx + x1, geo.cy + y1];
-}
-
 /**
  * Steps 10, 15, US-0063 FR4, US-0424 FR1.2: a centred ring that fits a w x h canvas with its scale and a 4 px margin.
- * The legend and bars live in the LCARS elbow, so nothing on the stage shrinks it.
- * US-0100 FR3.1: it fills the smaller side as far as it can while the near edge, which the perspective enlarges, stays
- * inside at every tilt (ringBox), so a tilted ring is never cut off by the frame below it.
+ * Flat (pitch 0) it fills min(w, h); the legend and bars live in the LCARS elbow, so nothing on the stage shrinks it.
  */
+// US-9902: the least radius anything is drawn with; v0.4.9 drew a sphere at -0.65 px on a collapsed stage and the view crashed
+const MIN_R = 2;
+const rad = (r) => (r >= MIN_R ? r : MIN_R); // NaN too
+
 export function fitRing(w, h) {
-  const geoOf = (ri) => ({ w, h, cx: w / 2, cy: h / 2, ri, ro: ri * 1.15, facing: null });
-  const fits = (ri) => {
-    const [x0, y0, x1, y1] = ringBox(geoOf(ri));
-    return x0 >= MARGIN && y0 >= MARGIN && x1 <= w - MARGIN && y1 <= h - MARGIN;
-  };
-  // the flat fit is the upper bound; halve the gap to the largest radius that fits (run on a resize only)
-  let [lo, hi] = [1, Math.max(1, (Math.min(w / 2 - MARGIN, h / 2 - MARGIN) - LABEL_SPACE) / 1.15)];
-  for (let i = 0; i < 24 && hi - lo > 0.05; i++) {
-    const mid = (lo + hi) / 2;
-    if (fits(mid)) lo = mid;
-    else hi = mid;
-  }
-  return geoOf(lo);
+  const outer = Math.min(w / 2 - MARGIN, h / 2 - MARGIN);
+  const ri = rad((outer - LABEL_SPACE) / 1.15);
+  return { w, h, cx: w / 2, cy: h / 2, ri, ro: ri * 1.15, facing: null };
 }
 
 /** Step 11: the turn that sets a name along the ring at angle `a` so it never reads upside down or mirrored. */
@@ -569,7 +540,7 @@ function toRgb(value) {
 }
 
 /** US-0421 FR3.1: the legend colour token of each kind of link. */
-export const LEGEND_TOKENS = { read: '--steel-text', write: '--amber', delete: '--coral' }; // US-0426 glow pass: writes are amber
+const LEGEND_TOKENS = { read: '--steel-text', write: '--amber', delete: '--coral' }; // US-0426 glow pass: writes are amber
 /** US-0426 FR2.1: the harness legend's colour tokens (theme.css `.pulse-harness--*`); a harness with none gets the neutral slate. */
 const HARNESS_TOKENS = { claude: '--slate-5', copilot: '--slate-5', opencode: '--steel', codex: '--coral', cursor: '--coral-soft', unknown: '--slate-4' };
 /** US-0426 FR2 glow pass: the LCARS colours a child agent's sphere takes by its slot, so overlapping spheres stay apart. */
@@ -1010,14 +981,14 @@ function markLayer(ctx, files, now, geo, themes, P, motion, strikeOf, view) {
 /** A filled band between two circles at (x, y): a rim ring that is filled, never stroked (a stroke is a bolt). */
 function annulus(ctx, x, y, r0, r1) {
   ctx.beginPath();
-  ctx.arc(x, y, r1, 0, TAU);
-  ctx.arc(x, y, r0, 0, TAU, true);
+  ctx.arc(x, y, rad(r1), 0, TAU);
+  ctx.arc(x, y, rad(r0), 0, TAU, true);
   ctx.fill();
 }
 
 /** A radial gradient from (x, y, r0) to (x1, y1, r1) through `stops` ([offset, colour] pairs). */
 function radial(ctx, x, y, r0, x1, y1, r1, stops) {
-  const g = ctx.createRadialGradient(x, y, r0, x1, y1, r1);
+  const g = ctx.createRadialGradient(x, y, Math.max(0, r0) || 0, x1, y1, Math.max(0, r1) || 0);
   for (const [o, c] of stops) g.addColorStop(o, c);
   return g;
 }
@@ -1366,7 +1337,7 @@ function drawSphere(ctx, s, themes, now, motion, P, zoom = 1, tilt = {}, sprites
       const [nx, ny] = at(p);
       const nr = Math.max(0.5, 0.9 * k);
       ctx.moveTo(nx + nr, ny);
-      ctx.arc(nx, ny, nr, 0, TAU);
+      ctx.arc(nx, ny, rad(nr), 0, TAU);
     }
     ctx.fill();
     // the free dots: smaller and dimmer, front half only, in one path
@@ -1377,7 +1348,7 @@ function drawSphere(ctx, s, themes, now, motion, P, zoom = 1, tilt = {}, sprites
       const [dx, dy] = at(p);
       const dr = Math.max(0.4, 0.6 * k);
       ctx.moveTo(dx + dr, dy);
-      ctx.arc(dx, dy, dr, 0, TAU);
+      ctx.arc(dx, dy, rad(dr), 0, TAU);
     }
     ctx.fill();
   }
@@ -1408,7 +1379,7 @@ function drawSphere(ctx, s, themes, now, motion, P, zoom = 1, tilt = {}, sprites
       for (const i of idx) {
         const [a0, a1] = [(TAU * i) / EDGE_PIECES, (TAU * (i + 1)) / EDGE_PIECES];
         ctx.moveTo(x + rr * Math.cos(a0), y + rr * Math.sin(a0));
-        ctx.arc(x, y, rr, a0, a1);
+        ctx.arc(x, y, rad(rr), a0, a1);
       }
       ctx.stroke();
     };
@@ -1991,7 +1962,7 @@ function hotRun(ctx, pts, colour, alpha, width, glow, rgb) {
 /** A filled dot of radius r at p. */
 const dot = (ctx, p, r) => {
   ctx.beginPath();
-  ctx.arc(p[0], p[1], r, 0, TAU);
+  ctx.arc(p[0], p[1], rad(r), 0, TAU);
   ctx.fill();
 };
 
@@ -2458,7 +2429,7 @@ function drawLinks(ctx, links, placed, geo, themes, now, motion, P, start, sprit
     ctx.rect(-1e5, -1e5, 2e5, 2e5);
     for (const [, d] of hidden) {
       ctx.moveTo(d.x + d.r, d.y);
-      ctx.arc(d.x, d.y, d.r, 0, TAU);
+      ctx.arc(d.x, d.y, rad(d.r), 0, TAU);
     }
     ctx.clip('evenodd');
     draw();
@@ -2545,7 +2516,7 @@ function drawCharge(ctx, p, disc, rgb, k, seed, now, z = 1) {
       for (const side of j ? [-1, 1] : [1]) {
         const [a0, a1] = j ? [a + side * (u / 2 + (j - 1) * u), a + side * (u / 2 + j * u)] : [a - u / 2, a + u / 2];
         ctx.beginPath();
-        ctx.arc(disc.x, disc.y, disc.r, Math.min(a0, a1), Math.max(a0, a1));
+        ctx.arc(disc.x, disc.y, rad(disc.r), Math.min(a0, a1), Math.max(a0, a1));
         ctx.stroke();
       }
     }

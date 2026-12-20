@@ -32,9 +32,7 @@ import {
   isSettled,
   lcarsTheme,
   readouts,
-  LEGEND_TOKENS,
   releaseSprites,
-  ringBox,
   ringKey,
   sceneAngles,
   sphereName,
@@ -48,7 +46,8 @@ import { HARNESSES } from '../shared/harnesses.js';
 const START = { w: 1080, h: 720 };
 const TIP_LINES = 3;
 const STAGE_MIN = 160;
-const ARM_MIN_SCALE = 0.6; // US-0100 step 28: the arm's tiles are never drawn smaller than this (the person's choice)
+const ARM_MIN_SCALE = 0.6; // US-9902, the person's choice (2026-12-19): the arm's tiles are never drawn smaller than this
+const HUD_COMPACT = 640; // US-0423 FR7: below this stage width the HUD shows tags only and a short key
 const BAR_H = 40;
 const DRAG_THRESHOLD = 4;
 const DEGREES_PER_DRAG_PIXEL = 0.25;
@@ -104,7 +103,6 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
   const ringRef = useRef(null);
   const stageRef = useRef(null);
   const cloudRef = useRef([]); // the last frame's placed spheres (US-0426 FR1.5, FR2.4)
-  const labelsRef = useRef(null); // US-0100 FR3.2: the file-name boxes last written to the canvas
   const displayRef = useRef(null); // US-0426 FR1.1: the eased layout
   const fadeRef = useRef(null); // US-0426 FR1.2: the old ring picture while it fades out
   const pointerRef = useRef(null); // US-0427 FR3.4: hover, tilt and view, read by the running loop
@@ -214,12 +212,15 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     let view = box.parentElement;
     while (view && !view.classList.contains('project-mode') && !/(auto|scroll)/.test(getComputedStyle(view).overflowY)) view = view.parentElement;
     view = view ?? document.documentElement;
-    // Step 16: the stage runs down to the terminal's foot bar, or to the open terminal's top. Step 18: no message row.
+    // Step 16, US-9902: the stage runs down to the terminal's foot bar, or to the open terminal's top, so the ring, the
+    // lower elbow and the bottom bar are never under the terminal. Step 18: Pulse has no latest-message row.
     const frame = box.closest('.pulse-view') ?? box;
+    // US-9902: every open project stays mounted in its own hidden pane (App.jsx), so the terminal is looked up in this
+    // view's pane; a global query found the first project's hidden foot bar (0 px) and shrank the stage to STAGE_MIN
+    const pane = box.closest('.project-pane') ?? document;
     const fit = () => {
-      const foot = document.querySelector('.terminal-footbar');
-      // US-0100 loop-back 1: the open terminal is drawn over the view, so the stage ends above it and the ring is never under it
-      const term = document.querySelector('.terminal-panel:not(.is-collapsed)')?.getBoundingClientRect();
+      const foot = pane.querySelector('.terminal-footbar');
+      const term = pane.querySelector('.terminal-panel:not(.is-collapsed)')?.getBoundingClientRect();
       const bottom = foot
         ? Math.min(foot.getBoundingClientRect().top, term?.height > 0 ? term.top : Infinity) - 14
         : view.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(view).paddingBottom) || 0);
@@ -227,36 +228,24 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
       const inner = frame.querySelector('.lcars-df-in');
       const pad = inner ? parseFloat(getComputedStyle(inner).paddingBottom) || 0 : 0;
       box.style.height = `${Math.max(STAGE_MIN, Math.floor(bottom - box.getBoundingClientRect().top - pad))}px`;
-      // US-0100 loop-back 1 (the person: "consistent all the time"): one layout, the tiles in the left arm, at every size.
-      // The arm lies over the frame (theme.css), so it never sets the frame's height; between the elbow and the lower
-      // curve: when the room is short (the terminal open, a low window) Tools goes to two columns and the arm scales down
-      // as a whole, so its look does not change (US-0063 FR10's row-across-the-top layout is gone). US-0095: the idle
-      // activity block keeps its space, so live and idle fit alike.
-      // Step 28 (the person's choice): the arm scales until it fits above the lower elbow, but never under ARM_MIN_SCALE,
-      // so the text stays readable; at that floor its foot may cover part of the elbow (1280 x 720).
-      // ponytail: a shorter arm (fewer tiles) if the floor ever covers too much.
+      // US-9902 (the person: one layout always, the tiles in the left arm): the arm lies over the frame from the upper
+      // elbow to the lower one (theme.css), so it never sets the frame's height. In a short room (a notice row, a low
+      // window, the terminal open) Tools goes to two columns and the arm scales down as a whole, never under
+      // ARM_MIN_SCALE (the person's choice, 2026-12-19); the v0.4.5 row-across-the-top layout is gone.
+      // ponytail: at the floor the arm's foot may cover part of the lower elbow; a shorter arm if that ever matters
       const arm = frame.querySelector('.lcars-df-arm');
-      if (arm && inner) {
-        arm.style.transform = '';
-        arm.style.width = '';
-        arm.style.bottom = '';
-        arm.style.height = '';
-        arm.classList.remove('pulse-arm--tight');
-        // change 2: the arm runs from the upper band to one gap above the lower elbow (theme.css) and its strip fills what
-        // the tiles leave, so its room is its own height and what it needs is its content's (the strip at its least)
-        const room = arm.clientHeight;
-        if (arm.scrollHeight > room) arm.classList.add('pulse-arm--tight');
-        const tall = arm.scrollHeight;
-        // step 28: Tools' two columns keep every name whole, so the arm also scales until they fit its width
-        const cols = arm.classList.contains('pulse-arm--tight') ? arm.querySelector('.pulse-hud--tools ul') : null;
-        const wide = cols ? cols.scrollWidth / (cols.clientWidth || 1) : 1;
-        const fitZ = Math.min(tall > room && room > 0 ? room / tall : 1, wide > 1 ? 1 / wide : 1);
-        const z = fitZ < 1 ? Math.max(ARM_MIN_SCALE, fitZ) : 1;
-        arm.style.transform = z < 1 ? `scale(${z})` : '';
-        arm.style.width = z < 1 ? `calc(var(--bar-thick) / ${z})` : '';
-        // scaled, it is made taller by as much, so its strip still ends one gap above the elbow
-        if (z < 1) Object.assign(arm.style, { bottom: 'auto', height: `${room / z}px` });
-      }
+      if (!arm) return;
+      Object.assign(arm.style, { transform: '', width: '', bottom: '', height: '' });
+      arm.classList.remove('pulse-arm--tight');
+      const room = arm.clientHeight;
+      if (arm.scrollHeight > room) arm.classList.add('pulse-arm--tight');
+      const tall = arm.scrollHeight;
+      // Tools' two columns keep every name whole, so the arm also scales until they fit its width
+      const cols = arm.classList.contains('pulse-arm--tight') ? arm.querySelector('.pulse-hud--tools ul') : null;
+      const wide = cols ? cols.scrollWidth / (cols.clientWidth || 1) : 1;
+      const fitZ = Math.min(tall > room && room > 0 ? room / tall : 1, wide > 1 ? 1 / wide : 1);
+      const z = fitZ < 1 ? Math.max(ARM_MIN_SCALE, fitZ) : 1;
+      if (z < 1) Object.assign(arm.style, { transform: `scale(${z})`, width: `calc(var(--bar-thick) / ${z})`, bottom: 'auto', height: `${room / z}px` });
     };
     let panel = null;
     const ro = new ResizeObserver((entries) => {
@@ -273,7 +262,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     ro.observe(box);
     ro.observe(view);
     const observeTerminal = () => {
-      const current = document.querySelector('.terminal-panel');
+      const current = pane.querySelector('.terminal-panel');
       if (current && current !== panel) {
         panel = current;
         ro.observe(panel); // catches terminal open/close after this view has mounted
@@ -334,12 +323,6 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
       // visible-window trace before turning it on.
       const opts = { motion, hover: tip, tilt, view, display: displayRef.current, fade: fadeRef.current, prev: cloudRef.current, sprites: true, lowFx: false };
       cloudRef.current = drawFrame(ctx, scene, ring, geo, themes, t, opts);
-      // US-0100 FR3.2: the file names' boxes for the screenshot test, written only when the placement changed (it is kept)
-      const labels = cloudRef.current.labels;
-      if (labels !== labelsRef.current && canvasRef.current) {
-        labelsRef.current = labels;
-        canvasRef.current.dataset.labels = JSON.stringify(labels.map((l) => l.quad.map((p) => p.map(Math.round))));
-      }
       return isSettled(scene, displayRef.current, t, { spheres: cloudRef.current, fade: fadeRef.current, motion });
     };
     const settled = frame();
@@ -479,7 +462,8 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     zoomBy(factor);
   };
 
-  // US-0100 FR3.3: Busiest is the agent's name (its type, shortened as on its sphere, never the id fragment) and its tool;
+  // US-0100 FR3.3: Busiest is the agent's name (its type, shortened as on its sphere, never the id fragment) and its tool,
+  // on one line, so the arm is as tall whoever is busiest (US-9902: a wrapped name grew the arm and flipped the layout);
   // the hover title keeps the type whole
   const who = (a) => a.label ?? (a.name ? a.name.split(' · ')[0] : name(a));
   const busy = (a) => ({ short: `${sphereName(who(a))} · ${harnessName(a.harness)}`, full: `${who(a)} · ${harnessName(a.harness)}` });
@@ -503,9 +487,8 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
       ]
     : [];
   const empty = focusedSnap && focusedSnap.files.length === 0 && focusedSnap.touches.length === 0;
-  const hasTouches = Boolean(focusedSnap?.touches.length);
-  // US-0100 loop-back 1: one look at every size; the arm keeps its width, so the HUD has no compact view (US-0423 FR7 gone)
-  const hudClass = (kind) => `pulse-hud pulse-hud--${kind}`;
+  const compact = size.w < HUD_COMPACT; // US-0423 FR7, US-0424 FR3.2
+  const hudClass = (kind) => `pulse-hud pulse-hud--${kind}${compact ? ' pulse-hud--compact' : ''}`;
   // US-0424 FR3.1: the legend, the bars and the key ride the LCARS elbow as arm blocks, clear of the ring.
   const hudArm = snap && (
     <>
@@ -528,24 +511,25 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
           </Tooltip>
         </ul>
       </div>
-      {/* US-0423 FR2: an idle ring shows no activity block. US-0095: it stays in the arm, hidden with its space kept, so the arm
-          is as tall live as idle and fit() picks one layout for both. */}
+      {/* US-9902 (the person: Last 15 minutes missing when idle): the block is in the arm in every state, its bars empty
+          when idle, so the arm is as tall live as idle and the layout never depends on activity (was US-0423 FR2). */}
       {r && (
-        <div
-          className={`${hudClass('activity')}${hasTouches ? '' : ' pulse-hud--idle'}`}
-          data-testid="pulse-hud-activity"
-          aria-hidden={hasTouches ? undefined : 'true'}
-        >
+        <div className={hudClass('activity')} data-testid="pulse-hud-activity">
           <span className="pulse-hud-title">{t('pulse.window')}</span>
           <Bars bars={r.bars} />
           <span className="pulse-hud-key" aria-hidden="true">
-            {/* US-0100 FR3.4: each box filled with the colour token the bars and the bolts are drawn in */}
-            {Object.entries(LEGEND_TOKENS).map(([k, token]) => (
-              <span key={k}>
-                <i className={`pulse-key pulse-key--${k}`} style={{ background: `var(${token})`, borderColor: `var(${token})` }} />
-                {t(`pulse.kind.${k}`)}
-              </span>
-            ))}
+            <span>
+              <i className="pulse-key pulse-key--read" />
+              {t(compact ? 'pulse.kindShort.read' : 'pulse.kind.read')}
+            </span>
+            <span>
+              <i className="pulse-key pulse-key--write" />
+              {t(compact ? 'pulse.kindShort.write' : 'pulse.kind.write')}
+            </span>
+            <span>
+              <i className="pulse-key pulse-key--delete" />
+              {t(compact ? 'pulse.kindShort.delete' : 'pulse.kind.delete')}
+            </span>
           </span>
         </div>
       )}
@@ -629,8 +613,6 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
                 role="img"
                 aria-label={t('pulse.canvas', { agents: focusedSnap.agents.length, files: focusedSnap.files.length })}
                 data-testid="pulse-canvas"
-                data-ring-box={ringBox(geo).map(Math.round).join(',')}
-                data-ring-drawn={ringBox(geo, tilt).map(Math.round).join(',')}
                 data-pitch={tilt.pitch}
                 data-yaw={tilt.yaw}
                 onPointerDown={onPointerDown}
