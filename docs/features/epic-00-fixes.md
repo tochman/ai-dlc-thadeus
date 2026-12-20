@@ -1449,7 +1449,7 @@
 - **Notes:** Made as a plain pull request, outside an AI-DLC workflow. Touches `src/shared/costRules.js` and `tests/main/costRules.test.js`.
 - **Dependencies:** US-0212, US-0032
 
-**US-0098: Free flight shows every session that did project work outside an intent or a spec** ✅ Done for v0.4.9
+**US-0098: Free flight shows every session that did project work outside an intent or a spec** ✅ Released in v0.4.9
 - As a **developer who asks agents for work outside AI-DLC and Spec Kit**, in order to **see all of that work in Free flight**, I would like **every session part that changed project files or made commits, and that is not inside an intent or a Spec Kit feature, to show as free flight, while small questions do not**.
 - **Epic:** EPIC-00
 - **Priority:** High
@@ -1466,7 +1466,7 @@
   - [x] **Given** the real journals of this project and visinv, **then** the sessions named in the analysis (for example claude-34bca503, claude-4f2dd089, claude-3a5d9cb1) show; a failing test shows each cause before the fix.
 - **Dependencies:** US-1502, US-1503, US-1504, US-0092, US-0093, US-0096
 
-**US-0099: Free flight's list and detail look and work like the AI-DLC intent view** ✅ Done for v0.4.9
+**US-0099: Free flight's list and detail look and work like the AI-DLC intent view** ✅ Released in v0.4.9
 - As a **developer who follows both intents and free work**, in order to **read a free session the same way as an intent**, I would like **the Free flight list rows and the session detail built from the same parts as the intent list and intent detail**.
 - **Epic:** EPIC-00
 - **Priority:** High
@@ -1480,7 +1480,7 @@
   - [x] All text goes through `t()` in Swedish and English, in the LCARS look.
 - **Dependencies:** US-1503, US-1509, US-0098
 
-**US-0100: Astrometrics fills its view, shows free sessions and readable labels** ✅ Done for v0.4.9
+**US-0100: Astrometrics fills its view, shows free sessions and readable labels** ✅ Released in v0.4.9
 - As a **developer watching my agents in Astrometrics**, in order to **read what they touch**, I would like **the ring to fill the view without being cut off, free sessions to show under "All project activity", and labels to read as names, not raw ids**.
 - **Epic:** EPIC-00
 - **Priority:** High
