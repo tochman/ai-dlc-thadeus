@@ -1174,5 +1174,13 @@
     "scope": "express",
     "status": "complete",
     "request": "031e42a4"
+  },
+  {
+    "uuid": "01a29274-727c-7369-98fc-d2c862907a35",
+    "slug": "intent-list-frames",
+    "dirName": "261220-intent-list-frames",
+    "scope": "quick-fix",
+    "status": "archived",
+    "request": "fc890988"
   }
 ]

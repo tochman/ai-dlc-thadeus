@@ -1,0 +1,1 @@
+"US-9901: the intent list and Timeline draw slower since US-0099 (v0.4.9). Built-app frame test US-0050 (b) in tests/e2e/motion.spec.js fails on the CI Mac with p95 21.4 and 25.2 ms against 20 ms; v0.4.8 measured 18.3 ms. Find and fix the slowdown, test first, keeping the US-0099 and US-0100 look and screenshots. Blocks the v0.4.9 tag (release PR #282)."
