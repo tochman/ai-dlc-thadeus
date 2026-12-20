@@ -2247,8 +2247,6 @@ button.tool-row-path:hover { color: var(--steel-text); }
 .pulse-hud::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; }
 .pulse-hud--tools::before { background: var(--coral-soft); }
 .pulse-hud--activity::before { background: var(--steel-text); }
-/* US-0095: an idle ring's activity block keeps its space in the arm, unseen, so the layout does not depend on live activity */
-.pulse-hud--idle { visibility: hidden; }
 .pulse-hud-title { align-self: flex-start; font-size: 12px; letter-spacing: 0.06em; }
 .pulse-hud--tools .pulse-hud-title { color: var(--coral-soft); }
 .pulse-hud--activity .pulse-hud-title { color: var(--steel-text); }
@@ -2261,6 +2259,8 @@ button.tool-row-path:hover { color: var(--steel-text); }
 .pulse-harness--cursor i { color: var(--coral-soft); }
 .pulse-hud--activity .pulse-bars { width: 100%; height: 28px; margin: 0; }
 .pulse-hud-key { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 10px; color: var(--muted); }
+/* US-0423 FR7, US-0424 FR3.2: a narrow stage shows tags only; the names stay for screen readers and in the title. */
+.pulse-hud--compact .pulse-hud-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* US-0419: the quiet ring gets an LCARS standby panel. US-0063 FR5: it sits in the stage's top-left corner, clear of the ring. */
 .pulse-stage { position: relative; }
 .pulse-empty { position: absolute; left: 12px; top: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: min(300px, calc(100% - 24px)); padding: 12px 16px 14px; background: color-mix(in srgb, var(--slate-2) 94%, transparent); border-left: 4px solid var(--steel-deep); box-shadow: 0 12px 36px var(--bg); }
@@ -2274,34 +2274,27 @@ button.tool-row-path:hover { color: var(--steel-text); }
 .pulse-key--write { border-color: var(--amber); } /* US-0426 glow pass: writes glow amber, like the tendrils */
 .pulse-key--delete { border-color: var(--coral); }
 .pulse-one-line { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } /* US-0100 FR3.3: Busiest on one line */
+.pulse-view .lcars-dblk-v .pulse-one-line { font-size: 17px; line-height: 1.2; }
+.pulse-view .lcars-dblk-v { max-width: 100%; } /* so a long Busiest shortens inside its tile */
 .pulse-view .lcars-df-in { --df-top: 104px; min-height: 420px; }
-/* US-0100 loop-back 1: one layout at every size. The arm lies over the frame, from the elbow (286 px down) to the lower
-   curve, so it never sets the frame's height; PulseView's fit() scales it down as a whole when it is taller than that
-   room. US-0063 FR10's row-across-the-top layout is gone. Change 2: the arm ends one gap above the lower elbow (120 px
-   high, 16 px up) and its strip fills what the tiles leave, so the column meets the elbow as it meets the upper band. */
+/* US-9902 (the person: one layout always): the arm lies over the frame, from the upper elbow (286 px down) to one gap above
+   the lower elbow (120 px high, 16 px up), so it never sets the frame's height; PulseView's fit() scales it down as a whole
+   when it is taller than that room. The last tile grows to fill what the tiles leave, so the column meets the lower elbow
+   as it meets the upper band (no loose strip, no empty arm). v0.4.5's row-across-the-top layout is gone. */
 .pulse-view .lcars-df-arm { position: absolute; left: 24px; top: 286px; bottom: calc(136px + var(--gap)); margin: 0; display: flex; flex-direction: column; transform-origin: top left; }
-.pulse-view .lcars-df-arm > * { flex: none; min-width: 0; }
-/* its 10 px cap as in every frame, then the elbow's own colour down to the lower elbow, so the column reads as one */
-/* step 28: one strip, the 10 px cap as in every frame; the last tile grows to fill what the tiles leave, so the cap sits
-   one gap above the lower elbow */
+.pulse-view .lcars-df-arm > * { flex: none; min-width: 0; } /* a one-line Busiest never widens the arm's tiles */
 .pulse-view .lcars-df-arm > :nth-last-child(2) { flex-grow: 1; }
-/* a short room (PulseView fit()): Tools lists tag and name in two columns, so the arm is shorter before it scales */
-/* step 28: names whole and a space after every tag; too wide, the columns overflow to the right, so fit() sees it in the
-   block's scrollWidth and scales the arm until they fit */
+/* a short room (fit()): Tools lists tag and name in two columns, so the arm is shorter before it scales */
 .pulse-arm--tight .pulse-hud--tools { align-items: stretch; }
 .pulse-arm--tight .pulse-hud--tools ul { display: grid; grid-template-columns: repeat(2, auto); justify-content: safe end; gap: 3px 8px; }
 .pulse-arm--tight .pulse-harness { gap: 4px; white-space: nowrap; }
 .pulse-arm--tight .pulse-harness i { min-width: 22px; }
-.pulse-view .lcars-dblk-v .pulse-one-line { font-size: 17px; line-height: 1.2; }
-.pulse-view .lcars-dblk-v { max-width: 100%; } /* change 2: so a long Busiest shortens inside its tile */
-/* change 2: a narrow frame drops only the subtitle box; the long bar stays, so the header row never loses its bar */
-@container (max-width: 1160px) { .pulse-view .lcars-df-top .lcars-seg-lab { display: none; } }
-/* step 28: the live/idle box shows at every width (the shared frame hides it under 1000 px); the long bar and the dot
-   cluster go instead, so the title stays whole */
-@container (max-width: 1000px) {
-  .pulse-view .lcars-df-tag { display: flex; }
-  .pulse-view .lcars-df-top > .lcars-sseg:not(.lcars-seg-lab):not(.lcars-sseg--cap), .pulse-view .lcars-df-tag .lcars-dotc { display: none; }
-}
+/* US-9902: the quiet note sits right of the upper elbow's inner curve (the elbow reaches 154 px into the stage), never over it */
+.pulse-view .pulse-empty { left: 170px; }
+/* US-9902: READ / WRITE / DELETE on one line in the arm's Last 15 minutes */
+.pulse-view .lcars-df-arm .pulse-hud-key { flex-wrap: nowrap; gap: 6px; white-space: nowrap; }
+.pulse-view .lcars-df-arm .pulse-hud-key .pulse-key { margin-right: 3px; }
+@media (max-width: 1400px) { .pulse-view .lcars-df-top .lcars-seg-lab, .pulse-view .lcars-df-top .lcars-seg-lab + .lcars-sseg { display: none; } }
 .pulse-stage { height: 62vh; min-height: 160px; } /* PulseView sets the height to fit the view */
 .pulse-canvas { display: block; width: 100%; height: 100%; cursor: crosshair; } /* US-0426: no background, so the LCARS elbow it overlaps stays whole */
 .pulse-canvas.is-pannable { cursor: grab; } /* US-0421 FR1.3 */

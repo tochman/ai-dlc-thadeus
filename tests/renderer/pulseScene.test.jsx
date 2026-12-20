@@ -8,7 +8,6 @@ import {
   drawFrame,
   drawMarks,
   fitRing,
-  ringBox,
   LABEL_MIN_PX,
   folderOf,
   hitTest,
@@ -612,25 +611,52 @@ describe('the rework: fit, names, colours and marks (steps 10-12)', () => {
     [1200, 700],
     [600, 900],
     [320, 240],
-    [1140, 600],
-    [1486, 700], // US-0100: full screen, above the open terminal
-    [1190, 470] // US-0100: the window
-  ])('US-0100 FR3.1: fits the ring and its scale inside %ix%i at every tilt and fills the smaller side, centred', (w, h) => {
+    [1140, 600]
+  ])('fits the flat ring and its scale inside %ix%i: it fills min(w, h), centred, with a 4 px margin (US-0424 FR1.2)', (w, h) => {
     const g = fitRing(w, h);
+    expect(g.ro + LABEL_SPACE).toBeCloseTo(Math.min(w, h) / 2 - 4);
     expect([g.w, g.h, g.cx, g.cy]).toEqual([w, h, w / 2, h / 2]);
     expect(g.ro).toBeCloseTo(g.ri * 1.15);
     expect(g.ri).toBeGreaterThan(0);
-    for (const tilt of [DEFAULT_TILT, { yaw: 25, pitch: 25 }, { yaw: -25, pitch: -25 }, { yaw: 0, pitch: 0 }]) {
-      const [x0, y0, x1, y1] = ringBox(g, tilt);
-      expect(x0).toBeGreaterThanOrEqual(0);
-      expect(y0).toBeGreaterThanOrEqual(0);
-      expect(x1).toBeLessThanOrEqual(w);
-      expect(y1).toBeLessThanOrEqual(h);
-    }
-    // the box at the widest tilt touches the smaller side, so the ring is as large as the stage allows
-    const [x0, y0, x1, y1] = ringBox(g);
-    expect(Math.max(x1 - x0, y1 - y0)).toBeGreaterThanOrEqual(0.95 * (Math.min(w, h) - 8));
-    expect(g.ro + LABEL_SPACE).toBeGreaterThan(0.4 * Math.min(w, h));
+  });
+
+  // US-9902: v0.4.9 fitted the ring to its widest tilt by halving down from a floor of 1 px; on a wide, short stage
+  // (full screen with the terminal open, 1486 x 160) nothing fitted and the ring fell to that floor: needle lines idle
+  // and, with an agent at work, a negative sphere radius that threw in drawFrame ("The view could not be loaded").
+  it.each([
+    [1486, 160],
+    [1766, 300],
+    [2400, 200]
+  ])('keeps a whole ring on a wide, short %ix%i stage (US-9902)', (w, h) => {
+    expect(fitRing(w, h).ro + LABEL_SPACE).toBeCloseTo(h / 2 - 4);
+  });
+
+  it('draws a frame with agents at work on the smallest stage without throwing or a negative radius (US-9902)', () => {
+    const geo = fitRing(1486, 160);
+    const scene = buildScene(SNAP, { name });
+    const ring = createRing(geo, scene.layout, themes.base, createRandom(7));
+    const ctx = stubCtx();
+    expect(() => drawFrame(ctx, scene, ring, geo, themes, NOW, { motion: true })).not.toThrow();
+    expect(ctx.calls.filter((c) => c[0] === 'arc').every((c) => c[3] >= 0)).toBe(true);
+  });
+
+  // US-9902: v0.4.9 drew a sphere with radius -0.65 on a collapsed stage and the view crashed; every radius has a floor
+  it.each([
+    [60, 60],
+    [20, 20],
+    [0, 0]
+  ])('clamps every radius (ring, spheres, glows) to at least 2 px on a %ix%i stage (US-9902)', (w, h) => {
+    const geo = fitRing(w, h);
+    expect(geo.ri).toBeGreaterThanOrEqual(2);
+    const scene = buildScene(SNAP, { name });
+    const ring = createRing(geo, scene.layout, themes.base, createRandom(7));
+    const ctx = stubCtx();
+    expect(() => drawFrame(ctx, scene, ring, geo, themes, NOW, { motion: true })).not.toThrow();
+    const arcs = ctx.calls.filter((c) => c[0] === 'arc').map((c) => c[3]);
+    expect(arcs.length).toBeGreaterThan(0);
+    expect(arcs.filter((r) => !(r >= 2))).toEqual([]);
+    const grads = ctx.calls.filter((c) => c[0] === 'createRadialGradient').flatMap((c) => [c[3], c[6]]);
+    expect(grads.filter((r) => !(r >= 0))).toEqual([]);
   });
 
   it('takes no HUD box: the legend and bars live in the elbow, so nothing on the stage shrinks the ring (US-0424 FR1.2)', () => {

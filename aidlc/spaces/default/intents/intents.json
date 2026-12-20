@@ -1182,5 +1182,13 @@
     "scope": "quick-fix",
     "status": "archived",
     "request": "fc890988"
+  },
+  {
+    "uuid": "01a29413-271d-7cf4-8857-d99bd1e906d7",
+    "slug": "astrometrics-idle-layout",
+    "dirName": "261220-astrometrics-idle-layout",
+    "scope": "quick-fix",
+    "status": "in-flight",
+    "request": "1347193c"
   }
 ]
