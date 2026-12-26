@@ -146,3 +146,24 @@ export async function listTree(root, { exec = defaultExec } = {}) {
   files = files.filter((f) => !f.split('/').some((part) => TREE_SKIP.has(part))).sort();
   return { files: files.slice(0, MAX_TREE_FILES), truncated: files.length > MAX_TREE_FILES };
 }
+
+// ponytail: the 1000 shallowest folders, more than the ring has cells for; a deeper one is left out of a larger project
+const MAX_FOLDERS = 1000;
+
+/**
+ * US-9903 AC6: the project's folders, root-relative, the shallow ones first, for the text on the Astrometrics ring; those
+ * git ignores are left out (listTree). A project that cannot be read gives none, with the reason logged.
+ */
+export async function projectFolders(root, options) {
+  try {
+    const folders = new Map(); // folder -> its depth
+    for (const file of (await listTree(root, options)).files) {
+      const parts = file.split('/');
+      for (let n = 1; n < parts.length; n++) folders.set(parts.slice(0, n).join('/'), n);
+    }
+    return [...folders.keys()].sort((a, b) => folders.get(a) - folders.get(b) || (a < b ? -1 : 1)).slice(0, MAX_FOLDERS);
+  } catch (err) {
+    console.warn('[pulse] could not list the project folders:', err.message);
+    return [];
+  }
+}

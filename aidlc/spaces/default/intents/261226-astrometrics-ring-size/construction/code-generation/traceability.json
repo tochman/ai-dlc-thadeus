@@ -1,0 +1,12 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": ["US-9903.AC1", "US-9903.AC2", "US-9903.AC3", "US-9903.AC4", "US-9903.AC5", "US-9903.AC6"],
+  "coverage": [
+    { "id": "US-9903.AC1", "status": "OK", "target": "src/renderer/PulseView.jsx" },
+    { "id": "US-9903.AC2", "status": "OK", "target": "src/renderer/PulseView.jsx" },
+    { "id": "US-9903.AC3", "status": "OK", "target": "src/renderer/pulse/scene.js" },
+    { "id": "US-9903.AC4", "status": "OK", "target": "src/renderer/pulse/vendor/components/ring.js" },
+    { "id": "US-9903.AC5", "status": "OK", "target": "tests/visual/astrometrics.visual.spec.js" },
+    { "id": "US-9903.AC6", "status": "OK", "target": "src/main/fileWrite.js" }
+  ]
+}

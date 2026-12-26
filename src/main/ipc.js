@@ -116,7 +116,7 @@ import { createPulseHub, wirePulse } from './pulse.js'; // US-0418
 import { createJournal } from './journal.js'; // US-1501
 import { backfillSources, createBackfill, opencodeSource } from './journalBackfill.js'; // US-1504
 import { prepareJournal, previewJournalShare, readJournalSetting, readProjectFile, writeJournalSetting } from './projectFile.js'; // US-1501
-import { listTree, readForEdit, writeFileSafe } from './fileWrite.js';
+import { listTree, projectFolders, readForEdit, writeFileSafe } from './fileWrite.js';
 import { featureWatchPaths, loadFeatures, loadPlanningFeatures, loadStoryLinks } from './features.js';
 import { loadDelivered, setHandLink } from './storyLinks.js'; // US-1303
 import { loadAiShare, parseMergedPrs } from './aiShare.js'; // US-1306
@@ -1798,9 +1798,12 @@ const handlers = {
     return agentStore?.activity(projectId) ?? [];
   },
   // US-0418 FR9.2: the project's Pulse snapshot now (agents, file marks, 15 minutes of touches); read-only.
+  // US-9903 AC6: with the project's folders, read here once when the view opens; the later pushes carry none.
   'pulse:list': async (_event, projectId) => {
-    project(projectId); // an unknown project is refused
-    return (await pulseHub?.listAll(projectId)) ?? null; // US-0100 FR3.5: with the free sessions' files
+    const { root } = project(projectId); // an unknown project is refused
+    // US-0100 FR3.5: with the free sessions' files
+    const [snapshot, folders] = await Promise.all([pulseHub?.listAll(projectId), projectFolders(root)]);
+    return snapshot ? { ...snapshot, folders } : null;
   },
   // Changing AI-DLC settings (EPIC-09 US-0902). The renderer sends only {kind, key, value, where}; aidlcWrite
   // checks it against the fixed tables before anything runs, and refuses any other field (NFR4).

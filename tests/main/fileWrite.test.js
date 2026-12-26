@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { promises as fs, readFileSync, readdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openRoot } from '../../src/main/projectAccess.js';
-import { isEngineOwned, listTree, readForEdit, writeAtomic, writeFileSafe } from '../../src/main/fileWrite.js';
+import { isEngineOwned, listTree, projectFolders, readForEdit, writeAtomic, writeFileSafe } from '../../src/main/fileWrite.js';
 import { t } from '../../src/shared/i18n.js';
 
 let tmp;
@@ -96,6 +97,39 @@ describe('safe writes (EPIC-10 US-1001, NFR6)', () => {
     const { files } = await listTree(root, { exec: noGit });
     expect(files).toContain('src/a.js');
     expect(files.some((f) => /^(node_modules|out|dist|\.git)\//.test(f))).toBe(false);
+  });
+});
+
+// US-9903 AC6: the open project's folders, for the text on the Astrometrics ring
+describe('projectFolders', () => {
+  const git = (files) => async () => files.join('\0');
+
+  it('gives every folder on the way to a file, the shallow ones first, and none that git ignores', async () => {
+    await write('.gitignore', 'secret/\n');
+    await write('secret/deep/x.txt', 'x');
+    await write('src/main/a.js', 'x');
+    execFileSync('git', ['init', '-q'], { cwd: tmp });
+    const folders = await projectFolders(root);
+    expect(folders.slice(0, 4)).toEqual(['.claude', 'aidlc', 'docs', 'src']);
+    expect(folders).toContain('src/main');
+    expect(folders).toContain('aidlc/spaces/default/intents');
+    expect(folders.some((f) => f.startsWith('secret'))).toBe(false);
+  });
+
+  it('holds at most 1000, the deepest left out', async () => {
+    const files = Array.from({ length: 1500 }, (_, i) => `a/b${i}/x.js`);
+    const folders = await projectFolders(root, { exec: git(files) });
+    expect(folders).toHaveLength(1000);
+    expect(folders[0]).toBe('a');
+  });
+
+  it('gives an empty list, and logs why, when the project cannot be read', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    expect(await projectFolders(null, { exec: async () => Promise.reject(new Error('no git')) })).toEqual([]);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+    info.mockRestore();
   });
 });
 

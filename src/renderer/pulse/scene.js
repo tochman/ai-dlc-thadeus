@@ -145,9 +145,31 @@ export const cleanWord = (s) =>
 
 /** US-0100 FR3.2: no ring label is drawn smaller than the app's base label size (`.field-label`, 12 px) at 100% zoom. */
 export const LABEL_MIN_PX = 12;
+/** US-9903 AC4: no text on the ring is drawn smaller than this on screen, at any zoom; what has no room is left out. */
+const TEXT_MIN_PX = 10;
+/** US-9903 AC4: a file name's size at `z` (see shrink): it follows the zoom below 100% down to TEXT_MIN_PX. */
+const fileNamePx = (z) => Math.max(TEXT_MIN_PX, LABEL_MIN_PX * z);
 
-/** FR2, FR3.4, FR7: the whole scene for one snapshot. `name(agent)` gives an agent's shown name. */
-export function buildScene(snapshot, { name }) {
+/**
+ * US-9903 AC6: the stretches of the ring's cells, each with the project folders its cells show, cleaned as the labels are:
+ * a sector those of its own top folder (root files: all of them; a folder git ignores: its own name; outside: none), a
+ * ring with no sectors all of them the whole way round.
+ */
+function folderCells(sectors, folders) {
+  const shown = (list) => [...new Set(list.map((f) => f.split('/').map(cleanWord).filter(Boolean).join('/')).filter(Boolean))];
+  if (!sectors.length) return [{ a0: 0, a1: TAU, folders: shown(folders) }];
+  return sectors.map(({ name, a0, a1 }) => {
+    if (name === 'outside') return { a0, a1, folders: [] };
+    const own = name === '.' ? folders : folders.filter((f) => f === name || f.startsWith(`${name}/`));
+    return { a0, a1, folders: shown(own.length || name === '.' ? own : [name]) };
+  });
+}
+
+/**
+ * FR2, FR3.4, FR7: the whole scene for one snapshot. `name(agent)` gives an agent's shown name; `folders` are the
+ * project's own, root-relative (US-9903 AC6).
+ */
+export function buildScene(snapshot, { name, folders: projectFolders = [] }) {
   const word = new Map();
   const used = new Set();
   const agents = new Map();
@@ -165,7 +187,8 @@ export function buildScene(snapshot, { name }) {
     agents.set(n, a);
   }
   const folders = [...new Set(snapshot.files.map(folderOf))].sort();
-  const layout = layoutSectors([], folders);
+  const sectored = layoutSectors([], folders);
+  const layout = { ...sectored, cells: folderCells(sectored.sectors, projectFolders) };
   const fileLayout = { ...layout, producers: layout.consumers };
 
   const files = snapshot.files.map((f) => {
@@ -264,7 +287,6 @@ export const SPHERE_R_MS = 600; // a sphere's size eases across the whole range 
 /** US-0426 FR2.2, glow pass: bold type in base units, following the zoom (was 6.5; the person: "even smaller font"). */
 export const SPHERE_FONT = 5;
 const SPHERE_LINE = SPHERE_FONT * 1.25; // the line height of a wrapped name
-const LABEL_GAP = SPHERE_FONT + 6; // a name under a sphere sits this far below its rim
 
 /**
  * US-0426 FR2.4, FR2.5, FR5.1: one sphere per agent that is active, or touched a file in the last 4 s. Its alpha moves
@@ -345,28 +367,41 @@ export function cloudSpheres(scene, now, prev = [], motion = true) {
 const FITTED = new WeakMap();
 const FIT_CAP = 256;
 
-export function fitSphere(s, measure) {
+/** US-9903 AC4: `min` is the least `fs` that is readable on screen; a name with no room at it stands beside the sphere (`inside` false), its type without the id. */
+export function fitSphere(s, measure, min = 0) {
   let cache = FITTED.get(measure);
   if (!cache) FITTED.set(measure, (cache = new Map()));
-  const key = `${s.name}|${s.r}`;
+  const key = `${s.name}|${s.r}|${min}`;
   let fit = cache.get(key);
   if (!fit) {
     if (cache.size >= FIT_CAP) cache.clear(); // ponytail: dropped whole when full (radii ease); an LRU if it ever thrashes
-    cache.set(key, (fit = fitName(s, measure)));
+    cache.set(key, (fit = fitName(s, measure, min)));
   }
   return { ...s, ...fit };
 }
 
-function fitName(s, measure) {
+function fitName(s, measure, min) {
   const room = 1.6 * s.r;
   const shown = sphereName(s.name); // US-0427: the short display name; the callout keeps s.name
-  const widest = Math.max(...shown.split(/(?<=[\s/_-])/).map((p) => measure(p.trimEnd())));
-  let fs = 1;
-  let lines = wrapName(shown, room, measure);
+  const widestOf = (text) => Math.max(...text.split(/(?<=[\s/_-])/).map((p) => measure(p.trimEnd())));
+  const widest = widestOf(shown);
+  const least = Math.max(0.6, min);
+  let fs = Math.max(1, least);
+  let lines = wrapName(shown, room / fs, measure);
   // smaller type before a word is broken by characters, and until the lines fit the sphere's height and number at most 2
-  while (fs > 0.6 && (widest * fs > room || lines.length * SPHERE_LINE * fs > room || lines.length > 2)) {
-    fs = Math.round((fs - 0.1) * 10) / 10;
+  while (fs > least && (widest * fs > room || lines.length * SPHERE_LINE * fs > room || lines.length > 2)) {
+    fs = Math.max(least, Math.round((fs - 0.1) * 10) / 10);
     lines = wrapName(shown, room / fs, measure);
+  }
+  // US-9903 AC4: at its least readable size a name takes the line that stays readable over the front (NAME_FRONT); the
+  // name, else its type without the id, whole or not at all
+  if (min && fs === least) {
+    const line = (2 * NAME_FRONT * 0.97 * s.r) / (LABEL_SCALE * fs);
+    lines = [shown, shown.split(' · ')[0]]
+      .filter((text) => widestOf(text) <= line)
+      .map((text) => wrapName(text, line, measure))
+      .find((l) => l.length <= 2 && l.length * SPHERE_LINE * LABEL_SCALE * fs <= room);
+    if (!lines) return { lines: [shown.split(' · ')[0]], inside: false, fs, w: 2 * s.r, h: 2 * s.r };
   }
   // US-0427: at most two curved lines; whatever is left joins the second (sphereLabel packs it tighter)
   if (lines.length > 2) lines = [lines[0], lines.slice(1).join(' ')];
@@ -450,11 +485,32 @@ export function fitRing(w, h) {
   return { w, h, cx: w / 2, cy: h / 2, ri, ro: ri * 1.15, facing: null };
 }
 
+/**
+ * How far the ring's centre moves from the stage's middle (px, up is negative) so the tilted ring stands in the middle:
+ * its near side reaches further than its far side, and was cut at the stage's bottom edge (US-9903).
+ */
+export function ringLift(geo, tilt = {}) {
+  if (!tilt.pitch && !tilt.yaw) return 0;
+  const edge = geo.ro + LABEL_SPACE;
+  let [top, bottom] = [0, 0];
+  for (let i = 0; i < 72; i++) {
+    const y = projectTilt(Math.cos((i * TAU) / 72) * edge, Math.sin((i * TAU) / 72) * edge, tilt, 3 * geo.ri)[1];
+    [top, bottom] = [Math.min(top, y), Math.max(bottom, y)];
+  }
+  return -(top + bottom) / 2;
+}
+
+/** US-9903 AC1 (the person): the ring is never drawn smaller than this share of its size with the terminal closed at 100%. */
+export const RING_FLOOR = 0.75;
+
+/** US-9903 AC1: the least stage height, in whole pixels, whose ring is RING_FLOOR of the ring on a w x h stage. */
+export const floorHeight = (w, h) => Math.ceil(2 * (RING_FLOOR * fitRing(w, h).ro + LABEL_SPACE + MARGIN));
+
 /** Step 11: the turn that sets a name along the ring at angle `a` so it never reads upside down or mirrored. */
 export const labelTurn = (a) => (Math.sin(a) > 0 ? -Math.PI / 2 : Math.PI / 2);
 
-/** The ring texture only changes when its sectors change. */
-export const ringKey = (scene) => scene.layout.sectors.map((s) => `${s.kind}:${s.name}`).join('|');
+/** The ring texture only changes when its sectors or the folders in its cells (US-9903 AC6) change. */
+export const ringKey = (scene) => [...scene.layout.sectors.map((s) => `${s.kind}:${s.name}`), ...scene.layout.cells.map((c) => c.folders.join('/|'))].join('|');
 
 /** US-0426 FR2.6: a point on a placed sphere, or on the name line under it. A word with no radius is its box. */
 const onSphere = (s, x, y) =>
@@ -481,14 +537,19 @@ export function hitTest(scene, x, y, ri, words = [], tilt = {}, view = NO_VIEW) 
   return best ? { file: best } : null;
 }
 
-/** US-0421 FR1.4, US-0425 FR9: the zoom limits (out to 50%) and the unzoomed, centred view. */
-export const MIN_ZOOM = 0.5;
+/** US-0421 FR1.4, US-0425 FR9: the highest zoom (the lowest is minZoom's, US-9903) and the unzoomed, centred view. */
 export const MAX_ZOOM = 4;
 export const NO_VIEW = Object.freeze({ zoom: 1, pan: Object.freeze({ x: 0, y: 0 }) });
 
-/** US-0421 FR1.4, US-0425 FR9: zoom kept within 0.5 to 4; a bad value falls back to 100%. */
-export function clampZoom(zoom) {
-  return Number.isFinite(zoom) ? Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom)) : 1;
+/**
+ * US-9903 AC3: the lowest zoom, one floor for space and zoom together: the zoom that draws `geo`'s ring at RING_FLOOR of
+ * the ring on a stage `fullH` px tall (the terminal closed); 100% once the space alone has brought it there.
+ */
+export const minZoom = (geo, fullH) => Math.min(1, fitRing(geo.w, floorHeight(geo.w, fullH)).ro / geo.ro);
+
+/** US-0421 FR1.4, US-0425 FR9, US-9903 AC3: zoom kept within `min` (see minZoom) to 4; a bad value falls back to 100%. */
+export function clampZoom(zoom, min = RING_FLOOR) {
+  return Number.isFinite(zoom) ? Math.max(min, Math.min(MAX_ZOOM, zoom)) : 1;
 }
 
 /** US-0421 FR1.4, US-0073: the ring centre stays inside the stage, at every zoom (1:1 included). */
@@ -825,6 +886,11 @@ function cutLabel(ctx, f, band, parents = 0) {
 
 /** US-0100 FR3.2: whether two convex quads (four [x, y] corners each, in order) overlap; touching is not overlapping. */
 export function quadsOverlap(a, b) {
+  // US-9903 AC5: most pairs are far apart; their upright boxes say so without the lists below
+  for (const i of [0, 1]) {
+    if (Math.max(a[0][i], a[1][i], a[2][i], a[3][i]) <= Math.min(b[0][i], b[1][i], b[2][i], b[3][i])) return false;
+    if (Math.max(b[0][i], b[1][i], b[2][i], b[3][i]) <= Math.min(a[0][i], a[1][i], a[2][i], a[3][i])) return false;
+  }
   for (const poly of [a, b])
     for (let i = 0; i < poly.length; i++) {
       const [[x1, y1], [x2, y2]] = [poly[i], poly[(i + 1) % poly.length]];
@@ -852,7 +918,7 @@ function placeFileNames(ctx, files, recent, geo, P, z, tiltKey, spheres = []) {
   const edge = geo.ri - 6 * z;
   // change 2, 3: a name runs from the ring inwards, never past 0.4·ri, where the spheres sit (about 0.35·ri)
   const band = edge - 0.4 * geo.ri;
-  const line = LABEL_MIN_PX * z * 1.25; // a name's height with its leading
+  const line = fileNamePx(z) * 1.25; // a name's height with its leading
   const labels = [];
   // change 2: two folders shown with the same name (src/renderer/, tests/renderer/) get their parent folder too; the
   // clash is found by the whole names, before any is left out for its length
@@ -899,7 +965,7 @@ function placeFileNames(ctx, files, recent, geo, P, z, tiltKey, spheres = []) {
 function drawFileNames(ctx, files, now, geo, themes, P, tiltKey, spheres) {
   const recent = files.filter((f) => !f.outside && now - f.lastAt < FADE).sort((a, b) => b.lastAt - a.lastAt);
   const z = shrink(geo); // glow pass: below 100% zoom the names shrink, so they no longer pile up
-  ctx.font = `${LABEL_MIN_PX * z}px ${FONT}`; // US-0419: one step larger than the first pass; US-0100 FR3.2
+  ctx.font = `${fileNamePx(z)}px ${FONT}`; // US-0419: one step larger than the first pass; US-0100 FR3.2
   ctx.textBaseline = 'middle';
   const labels = placeFileNames(ctx, files, recent, geo, P, z, tiltKey, spheres);
   for (const l of labels) {
@@ -1006,6 +1072,7 @@ const NET_DOTS = 24; // US-0427 FR2.1: the free dots, a second layer that turns 
 const DOT_SPIN_HZ = 0.035; // they turn the other way, a little slower, about another axis
 /** US-0427 FR2.3: the farthest a wireframe node wanders from its place on the sphere (rad). */
 export const NET_WANDER = 0.12;
+const NET_MIN_R = 8; // US-9903 AC4: px; on a smaller sphere the net and the rays would only be a blot
 const NET_BANDS = 4; // US-0427 FR3.3: depth bands the wireframe is stroked in
 const EDGE_BANDS = 3; // US-0427 FR3.3: noise bands the plasma edge is stroked in
 const WANDER_RATE = 0.15; // noise units a second: a slow wander
@@ -1133,6 +1200,8 @@ const tipper = (tilt = {}) => {
 export const SPHERE_LABEL_MIN = 4;
 const LABEL_R = 0.92; // a line is at most this share of the sphere's diameter wide, just inside its surface
 const LABEL_SCALE = 0.8; // the person: "a bit smaller font size"
+/** US-9903 AC4: the least font scale a sphere's name is drawn at, so it is TEXT_MIN_PX on screen. */
+const NAME_Z_MIN = TEXT_MIN_PX / (SPHERE_FONT * LABEL_SCALE);
 
 /**
  * US-0427 (the person: "aidlc-developer-agent ... reads badly"): the name shown on a sphere: a leading `aidlc-` and a
@@ -1147,6 +1216,7 @@ export const sphereName = (name) =>
 /** US-0427 FR1.1: the name on the sphere's surface is drawn only when this is on; off, straight centred lines. */
 export const NAME_3D = true;
 const NAME_SPAN = 1.1; // rad: a line spans at most this far either side of the front, so it stays on the visible face
+const NAME_FRONT = 0.8; // rad, US-9903 AC4: a name at its least readable size stays within this, where no letter is squeezed against the rim
 
 /**
  * US-0427 FR1.1–FR1.4 (the person: "why can't we attach the text to the sphere's surface?"): a sphere's name lies on
@@ -1256,7 +1326,7 @@ const netOf = (name, live, t, tilt) => {
  * 3 fading steps, the edge in EDGE_BANDS noise bands of two strokes each.
  * ponytail: cache a sprite per colour if very many agents run.
  */
-function drawSphere(ctx, s, themes, now, motion, P, zoom = 1, tilt = {}, sprites = false) {
+function drawSphere(ctx, s, themes, now, motion, P, zoom = 1, tilt = {}) {
   const rgb = sphereColour(s, themes);
   const [x, y, k] = P(s.x, s.y); // US-0424 FR2.2: a near sphere is larger
   const r = s.r * k;
@@ -1288,13 +1358,13 @@ function drawSphere(ctx, s, themes, now, motion, P, zoom = 1, tilt = {}, sprites
       [1, rgba(towardWhite(rgb, 0.3), 0.5 * aq)]
     ])
   );
-  if (a > 0) {
+  if (a > 0 && r >= NET_MIN_R) {
     // The rays: a faint starburst out past the rim, each fading in three steps, twinkling slowly while active.
     // US-0427 FR3.3: one path per fading step, all rays in it. US-0430 FR1.2: their directions once per name (raysOf).
     // ponytail: the rays twinkle together now, not each on its own phase; per-ray paths cost RAYS x 3 strokes.
     const rays = raysOf(s.name);
     const tw = live ? 0.6 + 0.4 * Math.sin((now / 1000) * TAU * SPHERE_PULSE_HZ + (strHash(s.name) % 7)) : 0.8;
-    ctx.lineWidth = Math.max(0.5, 0.7 * k);
+    ctx.lineWidth = Math.max(1, 0.7 * k); // US-9903 AC4: no line of a sphere is thinner than 1 px
     for (let j = 0; j < 3; j++) {
       ctx.strokeStyle = rgba(towardWhite(rgb, 0.4), 0.16 * (1 - j / 3) * tw * glow * a);
       ctx.beginPath();
@@ -1312,7 +1382,7 @@ function drawSphere(ctx, s, themes, now, motion, P, zoom = 1, tilt = {}, sprites
     const net = netOf(s.name, live, live ? now / 1000 : 0, tilt);
     const at = (p) => [x + p[0] * r * 0.97, y + p[1] * r * 0.97];
     // US-0427 FR3.3: the edges in NET_BANDS depth bands, one path each, shaded by the band's middle depth
-    ctx.lineWidth = Math.max(0.4, 0.5 * k);
+    ctx.lineWidth = Math.max(1, 0.5 * k); // US-9903 AC4
     const bands = Array.from({ length: NET_BANDS }, () => []);
     for (const [i, j] of net.edges) {
       const front = (net.nodes[i][2] + net.nodes[j][2] + 2) / 4;
@@ -1337,7 +1407,7 @@ function drawSphere(ctx, s, themes, now, motion, P, zoom = 1, tilt = {}, sprites
       const [nx, ny] = at(p);
       const nr = Math.max(0.5, 0.9 * k);
       ctx.moveTo(nx + nr, ny);
-      ctx.arc(nx, ny, rad(nr), 0, TAU);
+      ctx.arc(nx, ny, nr, 0, TAU); // US-9903 AC4: not through rad(), whose 2 px made every node a white blob
     }
     ctx.fill();
     // the free dots: smaller and dimmer, front half only, in one path
@@ -1348,7 +1418,7 @@ function drawSphere(ctx, s, themes, now, motion, P, zoom = 1, tilt = {}, sprites
       const [dx, dy] = at(p);
       const dr = Math.max(0.4, 0.6 * k);
       ctx.moveTo(dx + dr, dy);
-      ctx.arc(dx, dy, rad(dr), 0, TAU);
+      ctx.arc(dx, dy, dr, 0, TAU);
     }
     ctx.fill();
   }
@@ -1357,7 +1427,7 @@ function drawSphere(ctx, s, themes, now, motion, P, zoom = 1, tilt = {}, sprites
   // little flicker. The person: "the edge glow is too regular". Under reduced motion it holds still.
   const rim = k * Math.min(1, zoom) * grow(zoom); // glow pass: the border thins below 100% zoom and thickens above 125%
   ctx.fillStyle = rgba(rgb, (0.3 + 0.15 * pulse) * a);
-  annulus(ctx, x, y, r - 0.8 * rim, r);
+  annulus(ctx, x, y, r - Math.max(1, rim), r); // US-9903 AC4: never under 1 px, nor the edge below
   const t = motion ? now / 1000 : 0;
   const seed = strHash(s.name);
   ctx.lineCap = 'round';
@@ -1373,7 +1443,7 @@ function drawSphere(ctx, s, themes, now, motion, P, zoom = 1, tilt = {}, sprites
     if (!idx.length) return;
     const n = (b + 0.5) / EDGE_BANDS;
     const flick = 0.85 + 0.15 * Math.sin(TAU * EDGE_FLICKER_HZ * t + b * 1.7);
-    const w = rim * (0.4 + 3.2 * n * n);
+    const w = Math.max(1, rim * (0.4 + 3.2 * n * n));
     const arcs = (rr) => {
       ctx.beginPath();
       for (const i of idx) {
@@ -1407,8 +1477,25 @@ function drawSphere(ctx, s, themes, now, motion, P, zoom = 1, tilt = {}, sprites
     ])
   );
   ctx.globalCompositeOperation = 'source-over';
+}
+
+/**
+ * US-9903 AC4: the spheres' names, over all the spheres, so an overlapping one does not hide them. A name with no room
+ * inside its sphere stands just under it, or just over it when another sphere or name is under it.
+ * ponytail: two places to choose from; with both taken in a tight crowd it stands under its sphere all the same.
+ */
+export function drawSphereNames(ctx, placed, themes, now, P, tilt = {}, sprites = false) {
+  const beside = []; // the boxes of the names drawn beside their spheres
+  for (const main of [false, true]) for (const s of placed) if (Boolean(s.main) === main) drawSphereName(ctx, s, placed, themes, now, P, tilt, sprites, beside);
+}
+
+function drawSphereName(ctx, s, placed, themes, now, P, tilt, sprites, beside) {
+  if (!s.lines.length) return;
+  const rgb = sphereColour(s, themes);
+  const [x, y, k] = P(s.x, s.y);
+  const [r, a] = [s.r * k, s.alpha];
   // The name, crisp and lit by its sphere. US-0427 FR1: a card in 3D at the sphere's centre, in perspective.
-  const z = k * (s.u ?? 1) * (s.fs ?? 1); // glow pass: the name follows the sphere's zoom, in its fitted size
+  const z = Math.max(NAME_Z_MIN, k * (s.u ?? 1) * (s.fs ?? 1)); // glow pass: the name follows the sphere's zoom, in its fitted size
   if (sprites && s.inside && NAME_3D && nameSprite(ctx, s, x, y, r, z, tilt, rgb, a, now)) return; // US-0428 FR3
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -1417,7 +1504,15 @@ function drawSphere(ctx, s, themes, now, motion, P, zoom = 1, tilt = {}, sprites
   ctx.fillStyle = rgba(towardWhite(rgb, 0.8), 0.6 * a);
   if (!s.inside) {
     ctx.font = `bold ${SPHERE_FONT * z}px ${FONT}`;
-    ctx.fillText(s.lines[0], x, y + r + LABEL_GAP * z);
+    const line = 1.25 * SPHERE_FONT * z;
+    const w = ctx.measureText(s.lines[0]).width;
+    const free = (at) =>
+      !placed.some((o) => o !== s && Math.hypot(o.x * k - x, o.y * k - at) < o.r * k) &&
+      !beside.some((b) => Math.abs(b.y - at) < line && Math.abs(b.x - x) < (b.w + w) / 2);
+    const under = y + r + 0.6 * line;
+    const at = [under, y - r - 0.6 * line].find(free) ?? under;
+    beside.push({ x, y: at, w });
+    ctx.fillText(s.lines[0], x, at);
   } else {
     const size = Math.max(SPHERE_LABEL_MIN, SPHERE_FONT * LABEL_SCALE * z);
     if (!NAME_3D) {
@@ -1560,7 +1655,7 @@ function drawPulse(ctx, geo, themes, t, load, P) {
   const z = geo.zoom;
   const p = Math.exp(-(((t % 1) + 1) % 1) * 14) * (0.35 + 0.65 * load);
   ctx.fillStyle = rgba(themes.base.ink, 0.15 + 0.6 * p);
-  band(ctx, P, geo.ri - 2 * z, (1 + 2 * p) * z);
+  band(ctx, P, geo.ri - 2 * z, Math.max(1, (1 + 2 * p) * z)); // US-9903 AC4
 }
 
 /**
@@ -1667,8 +1762,11 @@ const WEDGES = 48;
 /**
  * US-0428 FR3 (the 2026-12-08 trace: the flat ring's shadow was blurred every frame): the ring, its shadow included, is
  * painted once per ring, view, size, scale and colour into a canvas and stamped each frame, flat or tilted.
- * ponytail: at most RING_CAP (2: the ring and the one fading out) canvases of about 2 x 1.3 ring radii at device scale;
- * the oldest is freed past that, and all of them by releaseSprites on a resize or when the view closes.
+ * US-9903 AC4 (the person: poor quality "when zoomed in hard"): above 100% the canvas is the stage, and only the wedges
+ * in view are painted, as lines and text at the screen's own pixels, so nothing is stretched. Painting them takes longer
+ * than a frame, so while a gesture moves the view (`geo.soft`) the 100% texture is stamped straight on the view.
+ * ponytail: at most RING_CAP (2: the ring and the one fading out) canvases, of about 2 x 1.3 ring radii up to 100%, else
+ * the stage, at device scale; the oldest is freed past that, and all by releaseSprites on a resize or when the view closes.
  */
 const RING_CACHE = new Map();
 const RING_CAP = 2;
@@ -1676,35 +1774,48 @@ const RING_CAP = 2;
 function drawRing(ctx, ring, geo, themes, P, flat, tiltKey = '') {
   // US-0427: built at the canvas's device pixels (the view's devicePixelRatio transform), so it is sharp on retina
   const s = deviceScale(ctx);
-  const key = `${flat ? 'flat' : tiltKey}|${geo.ri}|${geo.ro}|${geo.zoom}|${s}|${themes.base.ring}|${themes.base.ink}`;
+  const zoomed = geo.zoom > 1 && Boolean(ring.paint); // the tests' stub rings have neither paint nor prepare
+  // the perspective brings the near side up to ~1.2x closer; the margin holds the shadow's blur and offset
+  const half = Math.ceil((geo.ro + 40 * geo.zoom) * 1.3 + 60);
+  const [x, y, w, h] = zoomed ? [-geo.ox, -geo.oy, geo.w, geo.h] : [-half, -half, 2 * half, 2 * half];
+  const key = `${flat ? 'flat' : tiltKey}|${geo.ri}|${geo.ro}|${geo.zoom}|${x}|${y}|${s}|${themes.base.ring}|${themes.base.ink}`;
   let hit = RING_CACHE.get(ring);
+  const part = zoomed ? { x0: x, y0: y, x1: x + w, y1: y + h, soft: Boolean(geo.soft) } : null;
+  if (hit?.key !== key && part?.soft) {
+    ring.prepare?.(s, 1);
+    return paintRing(ctx, ring, geo, themes, P, flat, part);
+  }
   if (hit?.key !== key) {
-    free(hit);
     RING_CACHE.delete(ring);
-    // the perspective brings the near side up to ~1.2x closer; the margin holds the shadow's blur and offset
-    const half = Math.ceil((geo.ro + 40 * geo.zoom) * 1.3 + 60);
-    const canvas = offscreen(Math.ceil(2 * half * s), Math.ceil(2 * half * s));
+    const canvas = hit?.canvas ?? offscreen(1, 1); // a gesture paints into the same one
+    const [pw, ph] = [Math.ceil(w * s), Math.ceil(h * s)];
     const off = canvas.getContext('2d');
+    if (canvas.width !== pw || canvas.height !== ph) [canvas.width, canvas.height] = [pw, ph];
+    else off.clearRect(0, 0, pw, ph);
+    off.save();
     off.scale(s, s);
-    off.translate(half, half);
-    paintRing(off, ring, geo, themes, P, flat);
+    off.translate(-x, -y);
+    if (!zoomed) ring.prepare?.(s, geo.zoom); // US-9903 AC4: the texture at the size it is shown
+    paintRing(off, ring, geo, themes, P, flat, part);
+    off.restore();
     if (RING_CACHE.size >= RING_CAP) {
       const [oldRing, old] = RING_CACHE.entries().next().value;
       free(old);
       RING_CACHE.delete(oldRing);
     }
-    RING_CACHE.set(ring, (hit = { key, canvas, half }));
+    RING_CACHE.set(ring, (hit = { key, canvas }));
   }
-  ctx.drawImage(hit.canvas, -hit.half, -hit.half, 2 * hit.half, 2 * hit.half);
+  ctx.drawImage(hit.canvas, x, y, w, h);
 }
 
-function paintRing(ctx, ring, geo, themes, P, flat) {
+/** `part`: the stage's rectangle around the ring's centre when only what is in view is painted, as lines (`soft`: stamped from the texture); else null. */
+function paintRing(ctx, ring, geo, themes, P, flat, part = null) {
   const z = geo.zoom;
   ctx.save();
   ctx.shadowColor = rgba(themes.base.ink, 0.45);
-  ctx.shadowBlur = 18;
+  ctx.shadowBlur = flat && part?.soft ? 0 : 18; // blurring the whole stretched texture each frame of a pan is the slow part
   ctx.shadowOffsetY = 12;
-  if (flat) {
+  if (flat && (!part || part.soft)) {
     ctx.scale(z, z);
     ring.draw(ctx, 0);
     ctx.restore();
@@ -1713,20 +1824,35 @@ function paintRing(ctx, ring, geo, themes, P, flat) {
   ctx.fillStyle = themes.base.ring;
   band(ctx, P, (geo.ri + geo.ro) / 2, geo.ro - geo.ri);
   ctx.restore();
+  if (flat) {
+    ctx.save();
+    ctx.scale(z, z);
+    ring.paint(ctx, z);
+    ctx.restore();
+    return;
+  }
   const radii = [geo.ri - 2 * z, geo.ro, geo.ro + 40 * z];
   const pt = (r, a) => [Math.cos(a) * r, Math.sin(a) * r];
+  const outside = (tri) => {
+    const [xs, ys] = [0, 1].map((i) => tri.map((p) => xy(P, p)[i]));
+    return Math.max(...xs) < part.x0 - 2 || Math.min(...xs) > part.x1 + 2 || Math.max(...ys) < part.y0 - 2 || Math.min(...ys) > part.y1 + 2;
+  };
   for (let k = 0; k < WEDGES; k++) {
     const [a0, a1] = [(k * TAU) / WEDGES, ((k + 1) * TAU) / WEDGES];
+    const stamp = (tri) => {
+      if (part && outside(tri)) return;
+      stampTriangle(ctx, z, tri, P, () => (part && !part.soft ? ring.paint(ctx, z, a0, a1) : ring.draw(ctx, 0)));
+    };
     for (let j = 0; j < 2; j++) {
       const [r0, r1] = [radii[j], radii[j + 1]];
-      stampTriangle(ctx, ring, z, [pt(r0, a0), pt(r1, a0), pt(r1, a1)], P);
-      stampTriangle(ctx, ring, z, [pt(r0, a0), pt(r1, a1), pt(r0, a1)], P);
+      stamp([pt(r0, a0), pt(r1, a0), pt(r1, a1)]);
+      stamp([pt(r0, a0), pt(r1, a1), pt(r0, a1)]);
     }
   }
 }
 
-/** One triangle of the ring texture, clipped 1 px wide of its edges so neighbours meet without a seam. */
-function stampTriangle(ctx, ring, z, tri, P) {
+/** One triangle of the ring, drawn by `draw`, clipped 1 px wide of its edges so neighbours meet without a seam. */
+function stampTriangle(ctx, z, tri, P, draw) {
   const [cx, cy] = [0, 1].map((i) => (tri[0][i] + tri[1][i] + tri[2][i]) / 3);
   const grown = tri.map(([x, y]) => {
     const d = Math.hypot(x - cx, y - cy) || 1;
@@ -1746,7 +1872,7 @@ function stampTriangle(ctx, ring, z, tri, P) {
   ctx.closePath();
   ctx.clip();
   ctx.scale(z, z);
-  ring.draw(ctx, 0);
+  draw();
   ctx.restore();
 }
 
@@ -2671,7 +2797,7 @@ export function drawFrame(
   geo,
   themes,
   now,
-  { motion, hover, tilt = {}, view = NO_VIEW, display = null, fade = null, prev = [], sprites = false, lowFx = false } = {}
+  { motion, hover, tilt = {}, view = NO_VIEW, display = null, fade = null, prev = [], sprites = false, lowFx = false, soft = false } = {}
 ) {
   const t = now / 1000;
   const given = scene; // isSettled is handed the scene the view knows, not the eased copy
@@ -2683,15 +2809,16 @@ export function drawFrame(
   const links = liveLinks(scene, now, start);
   const isBusy = busy(scene, now, links);
   const brackets = geo;
+  geo = { ...geo, cy: geo.cy + ringLift(geo, tilt) };
   // US-0421 FR2: zoom moves and spreads the geometry only; text, marks and the callout keep their size on screen.
-  geo = { ...geo, ri: geo.ri * view.zoom, ro: geo.ro * view.zoom, zoom: view.zoom };
+  geo = { ...geo, ri: geo.ri * view.zoom, ro: geo.ro * view.zoom, zoom: view.zoom, ox: geo.cx + view.pan.x, oy: geo.cy + view.pan.y, soft };
   const measure = (s, size) => {
     ctx.font = `bold ${size}px ${FONT}`;
     return ctx.measureText(s).width;
   };
   // US-0425 FR6: the visible stage around the ring centre, less a margin, so no word is cut off by the edge.
   // ponytail: flat bounds; under tilt a word near the edge may still poke out a little.
-  const [ox, oy] = [geo.cx + view.pan.x, geo.cy + view.pan.y];
+  const { ox, oy } = geo;
   const stage = { x0: MARGIN - ox, y0: MARGIN - oy, x1: geo.w - MARGIN - ox, y1: geo.h - MARGIN - oy };
   // US-0426 FR1.5, FR2: the agents as spheres, carried on from the last frame's `prev` for their fade and their place.
   const sphereFont = sphereMeasure(ctx);
@@ -2708,7 +2835,7 @@ export function drawFrame(
     placed = prev;
     for (const p of placed) p.at = now; // a later fade or growth eases from this frame, as if it had been worked out
   } else {
-    const spheres = cloudSpheres(scene, now, prev, motion).map((s) => fitSphere(s, sphereFont));
+    const spheres = cloudSpheres(scene, now, prev, motion).map((s) => fitSphere(s, sphereFont, NAME_Z_MIN / u));
     // the last frame's resting places (`rx`, `ry`), not where they had floated to, so the float never creeps into the cluster
     const base = prev.map((p) => ({ ...p, x: (p.rx ?? p.x) / (p.u ?? 1), y: (p.ry ?? p.y) / (p.u ?? 1) }));
     const stageBase = { x0: stage.x0 / u, y0: stage.y0 / u, x1: stage.x1 / u, y1: stage.y1 / u };
@@ -2760,7 +2887,8 @@ export function drawFrame(
   const buildUps = drawLinks(fx ?? ctx, links, placed, geo, themes, now, motion, P, start, sprites); // US-0424 FR7.1: still bolts under reduced motion
   if (fx) stampEffects(ctx, fx, geo, ox, oy);
   // US-0426 glow pass: the main agent is drawn last, on top of the cluster. US-0430 FR1.2: two passes, no sorted copy.
-  for (const main of [false, true]) for (const s of placed) if (Boolean(s.main) === main) drawSphere(ctx, s, themes, now, motion, P, geo.zoom, tilt, sprites);
+  for (const main of [false, true]) for (const s of placed) if (Boolean(s.main) === main) drawSphere(ctx, s, themes, now, motion, P, geo.zoom, tilt);
+  drawSphereNames(ctx, placed, themes, now, P, tilt, sprites);
   // glow pass: the build-ups and launch flashes go over the spheres (under them, the edge washed them out: "I do not see
   // any build up effect")
   for (const draw of buildUps) draw();
@@ -2773,7 +2901,13 @@ export function drawFrame(
     const anchor = xy(P, anchorAt);
     const out = anchor[0] >= 0;
     const box = [anchor[0] + (out ? 1 : -1) * (geo.ro - geo.ri + 40), anchor[1] - 20];
-    const callout = { t0: t - 1, t1: t + 1, alert: hover.alert, title: wrapPath(cleanWord(hover.title), TIP_WRAP, (l) => measure(l, 7.5)), lines: hover.lines };
+    const callout = {
+      t0: t - 1,
+      t1: t + 1,
+      alert: hover.alert,
+      title: wrapPath(cleanWord(hover.title), TIP_WRAP, (l) => measure(l, TEXT_MIN_PX)),
+      lines: hover.lines
+    };
     drawCallouts(ctx, [callout], t, () => ({ anchor, box, right: !out }), themes.base);
   }
   ctx.restore();

@@ -9,15 +9,15 @@
 // drag tilts the ring from flat (pitch 0) to ±25°, and a double-click returns it to the default tilt.
 // US-0426 FR1, FR5: the view keeps the eased layout and the fading ring picture, and its loop stops once the picture has
 // settled; a new snapshot, a hover or a drag starts it again.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DiagonalFrame, Pill, useEntrance } from './Lcars.jsx';
 import Tooltip from './Tooltip.jsx';
 import { useEditor } from './editor/EditorContext.jsx';
 import {
   DEFAULT_TILT,
+  ringLift,
   MAX_ZOOM,
-  MIN_ZOOM,
   NO_VIEW,
   buildScene,
   clampPan,
@@ -26,11 +26,13 @@ import {
   drawFrame,
   easeLayout,
   fitRing,
+  floorHeight,
   hitTest,
   IDLE_MS,
   isOnRing,
   isSettled,
   lcarsTheme,
+  minZoom,
   readouts,
   releaseSprites,
   ringKey,
@@ -50,6 +52,8 @@ const ARM_MIN_SCALE = 0.6; // US-9902, the person's choice (2026-12-19): the arm
 const HUD_COMPACT = 640; // US-0423 FR7: below this stage width the HUD shows tags only and a short key
 const BAR_H = 40;
 const DRAG_THRESHOLD = 4;
+const NO_FOLDERS = [];
+const SETTLE_MS = 120; // US-9903 AC4: the view has held still this long when the zoomed ring is painted sharp
 const DEGREES_PER_DRAG_PIXEL = 0.25;
 const ZOOM_STEP = 1.25; // US-0421 FR1.2: the pills and keys
 const WHEEL_STEP = 1.1; // US-0421 FR1.1: one wheel notch
@@ -93,11 +97,13 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
   const { t } = useTranslation();
   const editor = useEditor();
   const [snap, setSnap] = useState(null);
+  const [folders, setFolders] = useState(NO_FOLDERS); // US-9903 AC6: from the first answer; the later pushes carry none
   const [error, setError] = useState(null);
   const [hover, setHover] = useState(null);
   const [tilt, setTilt] = useState(DEFAULT_TILT); // US-0422 FR8
   const [focusKey, setFocusKey] = useState('');
   const dragRef = useRef(null);
+  const movingRef = useRef(false); // US-9903: the view moved less than SETTLE_MS ago
   const suppressClickRef = useRef(false);
   const canvasRef = useRef(null);
   const ringRef = useRef(null);
@@ -108,7 +114,8 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
   const pointerRef = useRef(null); // US-0427 FR3.4: hover, tilt and view, read by the running loop
   const wakeRef = useRef(null); // US-0427 FR3.4: wakes a settled loop on a pointer change
   const [size, setSize] = useState(START);
-  const geo = useMemo(() => fitRing(size.w, size.h), [size]); // US-0424 FR1.2: the HUD lives in the elbow, so the ring fills the stage
+  const geo = useMemo(() => fitRing(size.w, size.h), [size.w, size.h]); // US-0424 FR1.2: the HUD lives in the elbow, so the ring fills the stage
+  const lowest = minZoom(geo, size.full ?? size.h); // US-9903 AC3: `full` is the stage's height with the terminal closed
   const [view, setView] = useState(NO_VIEW); // US-0421 FR1: { zoom, pan } relative to the stage centre
   /** US-0421 FR1.1, FR1.4: zoom by a factor around p (relative to the centre), clamped, pan kept inside the stage.
    *  US-0073: factor 0 (the 1:1 pill, the 0 key) puts the ring back at 100 % in the middle. */
@@ -116,13 +123,13 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     (factor, p = { x: 0, y: 0 }) =>
       setView((v) => {
         if (!factor) return NO_VIEW;
-        const zoom = clampZoom(v.zoom * factor);
+        const zoom = clampZoom(v.zoom * factor, lowest);
         return { zoom, pan: clampPan(zoomAt(p, v.pan, v.zoom, zoom), geo) };
       }),
-    [geo]
+    [geo, lowest]
   );
-  // US-0421 FR1.4: a resize keeps the pan inside the new stage.
-  useEffect(() => setView((v) => ({ ...v, pan: clampPan(v.pan, geo) })), [geo]);
+  // US-0421 FR1.4: a resize keeps the pan inside the new stage. US-9903 AC3: and the zoom at its new lowest or over it.
+  useEffect(() => zoomBy(1), [zoomBy]);
   const entering = useEntrance(`pulse:${projectId}`);
   // US-0418 step 15: the main session has no agent type; name it, so "other" stays for changes no one can be tied to.
   const harnessName = useCallback((id) => HARNESSES.find((h) => h.id === id)?.label ?? t('pulse.unknownHarness'), [t]);
@@ -135,7 +142,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     let live = true;
     window.bridge.pulse
       .list(projectId)
-      .then((s) => live && (setSnap(s), setError(null)))
+      .then((s) => live && (setSnap(s), setFolders(s?.folders ?? NO_FOLDERS), setError(null)))
       .catch((err) => live && setError(t('pulse.loadFailed', { error: errorText(err) })));
     const off = window.bridge.pulse.onChanged((c) => c.projectId === projectId && setSnap(c.snapshot));
     return () => {
@@ -169,7 +176,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     const files = snap.files.filter((file) => file.agents.some((agentId) => ids.has(agentId)));
     return { ...snap, agents, files, touches };
   }, [snap, focusKey]);
-  const scene = useMemo(() => focusedSnap && buildScene(focusedSnap, { name }), [focusedSnap, name]);
+  const scene = useMemo(() => focusedSnap && buildScene(focusedSnap, { name, folders }), [focusedSnap, name, folders]);
   const themes = useMemo(() => {
     const style = getComputedStyle(document.documentElement);
     return lcarsTheme((v) => style.getPropertyValue(v));
@@ -212,8 +219,9 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     let view = box.parentElement;
     while (view && !view.classList.contains('project-mode') && !/(auto|scroll)/.test(getComputedStyle(view).overflowY)) view = view.parentElement;
     view = view ?? document.documentElement;
-    // Step 16, US-9902: the stage runs down to the terminal's foot bar, or to the open terminal's top, so the ring, the
-    // lower elbow and the bottom bar are never under the terminal. Step 18: Pulse has no latest-message row.
+    // Step 16, US-9902: the stage runs down to the terminal's foot bar, or to the open terminal's top. US-9903 AC1, AC2: but
+    // never shorter than its ring at RING_FLOOR of its size with the terminal closed; past that the stage, with the lower
+    // elbow and the bottom bar, goes on in under the terminal. Step 18: Pulse has no latest-message row.
     const frame = box.closest('.pulse-view') ?? box;
     // US-9902: every open project stays mounted in its own hidden pane (App.jsx), so the terminal is looked up in this
     // view's pane; a global query found the first project's hidden foot bar (0 px) and shrank the stage to STAGE_MIN
@@ -221,13 +229,20 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
     const fit = () => {
       const foot = pane.querySelector('.terminal-footbar');
       const term = pane.querySelector('.terminal-panel:not(.is-collapsed)')?.getBoundingClientRect();
-      const bottom = foot
-        ? Math.min(foot.getBoundingClientRect().top, term?.height > 0 ? term.top : Infinity) - 14
+      const closed = foot
+        ? foot.getBoundingClientRect().top - 14
         : view.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(view).paddingBottom) || 0);
+      const bottom = foot && term?.height > 0 ? Math.min(closed, term.top - 14) : closed;
       // US-0063 FR3: the frame's bottom padding (it holds the LCARS bottom bar) comes off too, so the frame ends above the foot bar.
       const inner = frame.querySelector('.lcars-df-in');
       const pad = inner ? parseFloat(getComputedStyle(inner).paddingBottom) || 0 : 0;
-      box.style.height = `${Math.max(STAGE_MIN, Math.floor(bottom - box.getBoundingClientRect().top - pad))}px`;
+      const roomTo = (y) => Math.max(STAGE_MIN, Math.floor(y - box.getBoundingClientRect().top - pad));
+      const full = roomTo(closed);
+      const w = box.clientWidth;
+      const h = Math.max(roomTo(bottom), floorHeight(w, full));
+      box.style.height = `${h}px`;
+      // the size and its closed height change as one: a new closed height beside the old size would lift the zoom
+      if (w > 0) setSize((s) => (s.w === w && s.h === h && s.full === full ? s : { w, h, full }));
       // US-9902 (the person: one layout always, the tiles in the left arm): the arm lies over the frame from the upper
       // elbow to the lower one (theme.css), so it never sets the frame's height. In a short room (a notice row, a low
       // window, the terminal open) Tools goes to two columns and the arm scales down as a whole, never under
@@ -237,6 +252,9 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
       if (!arm) return;
       Object.assign(arm.style, { transform: '', width: '', bottom: '', height: '' });
       arm.classList.remove('pulse-arm--tight');
+      // US-9903 AC2: under a tall terminal the frame goes on in under it, but the arm keeps to the room above it
+      const above = term?.height > 0 ? Math.floor(bottom - arm.getBoundingClientRect().top) : Infinity;
+      if (above > 0 && above < arm.clientHeight) Object.assign(arm.style, { bottom: 'auto', height: `${above}px` });
       const room = arm.clientHeight;
       if (arm.scrollHeight > room) arm.classList.add('pulse-arm--tight');
       const tall = arm.scrollHeight;
@@ -254,7 +272,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
       if (!entry) return; // the view, the footer or the terminal moved: only the fit changes
       const w = Math.round(entry.contentRect.width);
       const h = Math.round(entry.contentRect.height) || Math.round((w * 2) / 3);
-      if (w > 0) setSize((s) => (s.w === w && s.h === h ? s : { w, h }));
+      if (w > 0) setSize((s) => (s.w === w && s.h === h ? s : { ...s, w, h }));
     });
     fit();
     // The footer's height is only known once it is laid out; one frame later and on every resize of it, fit again.
@@ -309,7 +327,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
       const old = ringRef.current;
       if (old && old.size !== size) releaseSprites(); // US-0428: no sprite outlives the size it was drawn for
       fadeRef.current = motion && old?.size === size ? { ring: old.ring, t0: now } : null;
-      ringRef.current = { key, size, ring: createRing(geo, scene.layout, themes.base, createRandom(7)) };
+      ringRef.current = { key, size, ring: createRing(geo, scene.layout, themes.base, createRandom(7), dpr) };
     }
     const { ring } = ringRef.current;
     displayRef.current = easeLayout(displayRef.current, sceneAngles(scene), now, motion); // US-0426 FR1.1, FR1.3
@@ -321,7 +339,18 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
       // US-0428 FR3: names and resting marks from cached sprites. Option 3 (`lowFx`, the effects at device scale 1) is
       // off: in the hidden-window run each stamp of the layer waited on a GPU flush (p95 17.6 -> 85 ms); try it on with a
       // visible-window trace before turning it on.
-      const opts = { motion, hover: tip, tilt, view, display: displayRef.current, fade: fadeRef.current, prev: cloudRef.current, sprites: true, lowFx: false };
+      const opts = {
+        motion,
+        hover: tip,
+        tilt,
+        view,
+        display: displayRef.current,
+        fade: fadeRef.current,
+        prev: cloudRef.current,
+        sprites: true,
+        lowFx: false,
+        soft: movingRef.current
+      };
       cloudRef.current = drawFrame(ctx, scene, ring, geo, themes, t, opts);
       return isSettled(scene, displayRef.current, t, { spheres: cloudRef.current, fade: fadeRef.current, motion });
     };
@@ -373,6 +402,23 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
   useEffect(() => releaseSprites, []); // US-0428: Astrometrics closed, its sprites go with it
   // US-0100: `void`, since under reduced motion the wake is the frame itself, whose boolean React took for a cleanup
   useEffect(() => void wakeRef.current?.(), [tip, tilt, view]);
+  // US-9903 AC4: a zoomed ring is softer while the view moves; SETTLE_MS after its last change it is painted sharp. A
+  // layout effect, so the flag is up before the frame the change draws.
+  useLayoutEffect(() => {
+    movingRef.current = view.zoom > 1;
+    if (!movingRef.current) return undefined; // up to 100% the ring is always sharp
+    // then two frames more: pointer moves wait for a frame, so after a slow one the next move is still on its way
+    let raf = null;
+    const settle = () => {
+      movingRef.current = false;
+      wakeRef.current?.();
+    };
+    const timer = setTimeout(() => (raf = requestAnimationFrame(() => (raf = requestAnimationFrame(settle)))), SETTLE_MS);
+    return () => {
+      clearTimeout(timer);
+      if (raf !== null) cancelAnimationFrame(raf);
+    };
+  }, [tilt, view]);
 
   // US-0421 FR1.1: React's wheel listener is passive, so preventDefault needs a native one.
   useEffect(() => {
@@ -382,7 +428,10 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
       e.preventDefault();
       const rect = canvas.getBoundingClientRect();
       const s = geo.w / (rect.width || geo.w);
-      zoomBy(e.deltaY < 0 ? WHEEL_STEP : 1 / WHEEL_STEP, { x: (e.clientX - rect.left) * s - geo.cx, y: (e.clientY - rect.top) * s - geo.cy });
+      zoomBy(e.deltaY < 0 ? WHEEL_STEP : 1 / WHEEL_STEP, {
+        x: (e.clientX - rect.left) * s - geo.cx,
+        y: (e.clientY - rect.top) * s - geo.cy - ringLift(geo, pointerRef.current.tilt)
+      });
     };
     canvas.addEventListener('wheel', onWheel, { passive: false });
     return () => canvas.removeEventListener('wheel', onWheel);
@@ -392,7 +441,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
   const canvasPoint = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const s = geo.w / (rect.width || geo.w);
-    return [(e.clientX - rect.left) * s - geo.cx, (e.clientY - rect.top) * s - geo.cy];
+    return [(e.clientX - rect.left) * s - geo.cx, (e.clientY - rect.top) * s - geo.cy - ringLift(geo, tilt)];
   };
   /** The pointer in canvas coordinates; hitTest inverts the current view and ellipse projections. */
   const at = (e) => {
@@ -592,7 +641,7 @@ export default function PulseView({ projectId, onBack, intents = [] }) {
                     <Pill
                       className="pulse-zoom-btn"
                       onClick={() => zoomBy(1 / ZOOM_STEP)}
-                      disabled={view.zoom <= MIN_ZOOM}
+                      disabled={view.zoom <= lowest}
                       aria-label={t('pulse.zoom.out')}
                       data-testid="pulse-zoom-out"
                     >

@@ -15,7 +15,7 @@ vi.mock('../../src/renderer/pulse/scene.js', async (orig) => {
 });
 const { createRing } = await import('../../src/renderer/pulse/vendor/components/ring.js');
 const { default: PulseView } = await import('../../src/renderer/PulseView.jsx');
-const { buildScene, DEFAULT_TILT, fitRing, IDLE_MS, projectTilt, releaseSprites } = await import('../../src/renderer/pulse/scene.js');
+const { buildScene, DEFAULT_TILT, fitRing, IDLE_MS, projectTilt, releaseSprites, ringLift } = await import('../../src/renderer/pulse/scene.js');
 
 const MIN = 60000;
 const NOW = Date.UTC(2026, 10, 27, 12);
@@ -83,11 +83,17 @@ function mount(snapshot = SNAP, open = vi.fn(), intents = []) {
   return open;
 }
 
+/** The ring on the 1080 x 720 canvas, its centre where the tilted ring stands in the middle (US-9903). */
+function shownRing(tilt = DEFAULT_TILT) {
+  const g = fitRing(1080, 720);
+  return { ...g, cy: g.cy + ringLift(g, tilt) };
+}
+
 /** Points at a file's angle on the canvas (1080 x 720 logical, the stub rect is the same size). */
 function pointAt(snapshot, pick, tilt = DEFAULT_TILT) {
   const scene = buildScene(snapshot, { name: (a) => a.label ?? t('pulse.unattributed') });
   const f = scene.files.find(pick);
-  const { cx, cy, ri } = fitRing(1080, 720);
+  const { cx, cy, ri } = shownRing(tilt);
   const [x, y] = projectTilt(Math.cos(f.angle) * ri, Math.sin(f.angle) * ri, tilt, 3 * ri);
   return { clientX: cx + x, clientY: cy + y };
 }
@@ -96,7 +102,7 @@ function pointAt(snapshot, pick, tilt = DEFAULT_TILT) {
 const tiltOf = (canvas) => ({ yaw: Number(canvas.dataset.yaw), pitch: Number(canvas.dataset.pitch) });
 
 function pointOnRing(radius = 1) {
-  const { cx, cy, ri, ro } = fitRing(1080, 720);
+  const { cx, cy, ri, ro } = shownRing();
   const r = ((ri + ro) / 2) * radius;
   return { clientX: cx + r, clientY: cy };
 }
@@ -295,6 +301,123 @@ describe('PulseView', () => {
       shell.remove();
       vi.unstubAllGlobals();
     }
+  });
+
+  // US-9903 (the person: the ring "must not get too small", then goes in under the terminal; 75%, 2026-12-26): the stage follows the
+  // free space down to the height that draws the ring at 75% of its size with the terminal closed, and no further.
+  // The foot bar is at 900 and the stage's top at 100, so the closed room is 786 px and its ring 361 px.
+  const withTerminal = async (run) => {
+    let fire;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb) {
+          this.cb = cb;
+        }
+        observe(target) {
+          if (target.classList.contains('pulse-stage')) fire = (w, h) => this.cb([{ target, contentRect: { width: w, height: h } }]);
+        }
+        disconnect() {}
+      }
+    );
+    let foot = 900;
+    let tall = 0; // the open terminal's height above the foot bar; 0 is closed
+    const orig = HTMLElement.prototype.getBoundingClientRect;
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      if (this.classList.contains('terminal-panel')) return { top: foot - tall, bottom: foot + 28, height: 28 + tall };
+      if (this.classList.contains('terminal-footbar')) return { top: foot, bottom: foot + 28, height: 28 };
+      return { top: 100, bottom: 100, height: 0 };
+    };
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 1200 });
+    const shell = document.createElement('div');
+    shell.innerHTML = '<section class="terminal-panel is-collapsed"><div class="terminal-footbar"></div></section>';
+    document.body.append(shell);
+    /** Opens the terminal `h` px tall (0 closes it), as the browser would: refit, then the stage reports its new size. */
+    const terminal = async (h, footTop = 900) => {
+      tall = h;
+      foot = footTop;
+      shell.firstChild.classList.toggle('is-collapsed', h === 0);
+      await act(async () => window.dispatchEvent(new Event('resize')));
+      const height = parseFloat(screen.getByTestId('pulse-canvas').parentElement.style.height);
+      await act(async () => fire(1200, height));
+      return { height, ro: fitRing(1200, height).ro };
+    };
+    try {
+      mount();
+      await settle();
+      await run(terminal);
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = orig;
+      delete HTMLElement.prototype.clientWidth;
+      shell.remove();
+      vi.unstubAllGlobals();
+    }
+  };
+
+  it('keeps the ring at 75% of its full size or more, under a tall terminal too (US-9903 AC1, AC2)', async () => {
+    await withTerminal(async (terminal) => {
+      const full = await terminal(0);
+      expect(full).toEqual({ height: 786, ro: 361 });
+      expect((await terminal(120)).height).toBe(666); // over the floor: the stage still ends above the terminal
+      expect((await terminal(170)).height).toBe(616); // just above it
+      for (const h of [200, 400, 700]) {
+        const { height, ro } = await terminal(h);
+        expect(height).toBe(606); // the stage goes on in under the terminal
+        expect(ro).toBeGreaterThanOrEqual(0.75 * full.ro);
+        expect(ro).toBeLessThan(0.75 * full.ro + 1);
+      }
+      expect(await terminal(0)).toEqual(full); // closed again: full size again
+    });
+  });
+
+  it('fits the arm to the room above the open terminal when the frame goes on in under it (US-9903 AC2)', async () => {
+    await withTerminal(async (terminal) => {
+      const arm = document.querySelector('.pulse-view .lcars-df-arm');
+      const need = (el) => (el.classList.contains('pulse-arm--tight') ? 365 : 420);
+      const tall = () => parseFloat(arm.style.height) || 520; // the frame gives it 520 px
+      Object.defineProperty(arm, 'clientHeight', { configurable: true, get: tall });
+      Object.defineProperty(arm, 'scrollHeight', { configurable: true, get: () => Math.max(tall(), need(arm)) });
+      arm.getBoundingClientRect = () => ({ top: 100 });
+      await terminal(200);
+      expect(arm.style.transform).toBe('');
+      await terminal(330); // 456 px above it: the five tiles still fit whole
+      expect(arm.style.transform).toBe('');
+      await terminal(460); // its top at 440, so 326 px above it
+      expect(arm.style.transform.replace(/(\.\d{3})\d+/, '$1')).toBe('scale(0.893)');
+      await terminal(0);
+      expect(arm.style.transform).toBe('');
+    });
+  });
+
+  it('has one floor for space and zoom: 75% with the terminal closed, higher when open, 100% at the floor (US-9903 AC3)', async () => {
+    await withTerminal(async (terminal) => {
+      const pct = () => screen.getByTestId('pulse-zoom-level').textContent;
+      const out = screen.getByTestId('pulse-zoom-out');
+      const canvas = screen.getByTestId('pulse-canvas');
+      await terminal(0);
+      for (let i = 0; i < 6; i++) fireEvent.click(out);
+      expect(pct()).toBe('75 %');
+      expect(out.disabled).toBe(true);
+      await terminal(120); // the ring is 301 px of 361: a view already zoomed out is lifted, the ring keeps its 75%
+      expect(pct()).toBe('90 %');
+      expect(out.disabled).toBe(true);
+      for (let i = 0; i < 6; i++) fireEvent.keyDown(canvas, { key: '-' });
+      expect(pct()).toBe('90 %');
+      await terminal(400); // at the floor
+      expect(pct()).toBe('100 %');
+      expect(out.disabled).toBe(true);
+      act(() => canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, clientX: 600, clientY: 200, bubbles: true, cancelable: true })));
+      expect(pct()).toBe('100 %');
+      fireEvent.click(screen.getByTestId('pulse-zoom-in'));
+      expect(pct()).toBe('125 %');
+      expect(out.disabled).toBe(false);
+      await terminal(0); // room again: the view stays as it is, and may go out to 75% again
+      expect(pct()).toBe('125 %');
+      for (let i = 0; i < 6; i++) fireEvent.click(out);
+      expect(pct()).toBe('75 %');
+      await terminal(0, 1100); // a taller window: 75% of the larger ring is still the lowest, so the view stays there
+      expect(pct()).toBe('75 %');
+    });
   });
 
   // US-9902, the person's real input: two open projects (Fulcrum first, aidlc-dash second). Every open project stays
@@ -910,44 +1033,82 @@ describe('PulseView zoom (US-0421)', () => {
     expect(level()).toBe('100 %');
   });
 
-  // US-0425 FR9: the zoom goes below 100 %, down to 50 %, by pill, key and wheel; reset still gives 100 %.
-  it('zooms out to 50 % with the pill, disables it there, and resets to 100 %', async () => {
+  // US-0425 FR9, US-9903 AC3: the zoom goes below 100 %, down to 75 %, by pill, key and wheel; reset still gives 100 %.
+  it('zooms out to 75 % with the pill, disables it there, and resets to 100 %', async () => {
     mount();
     await settle();
     const out = screen.getByTestId('pulse-zoom-out');
     fireEvent.click(out);
     expect(level()).toBe('80 %');
     for (let i = 0; i < 5; i++) fireEvent.click(out);
-    expect(level()).toBe('50 %');
+    expect(level()).toBe('75 %');
     expect(out.disabled).toBe(true);
-    expect(lastTranslate()).toEqual([fitRing(1080, 720).cx, fitRing(1080, 720).cy]); // still centred
+    expect(lastTranslate()).toEqual([shownRing().cx, shownRing().cy]); // still centred
     fireEvent.click(screen.getByTestId('pulse-zoom-reset'));
     expect(level()).toBe('100 %');
     expect(out.disabled).toBe(false);
   });
 
-  it('reaches 50 % with the - key and with the wheel, and goes no lower', async () => {
+  it('reaches 75 % with the - key and with the wheel, and goes no lower', async () => {
     mount();
     await settle();
     const canvas = screen.getByTestId('pulse-canvas');
     for (let i = 0; i < 6; i++) fireEvent.keyDown(canvas, { key: '-' });
-    expect(level()).toBe('50 %');
+    expect(level()).toBe('75 %');
     fireEvent.keyDown(canvas, { key: '0' });
     for (let i = 0; i < 12; i++) {
       act(() => canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, clientX: 540, clientY: 360, bubbles: true, cancelable: true })));
     }
-    expect(level()).toBe('50 %');
+    expect(level()).toBe('75 %');
+  });
+
+  it('puts the project’s folders on the ring from the first answer, and keeps them through later pushes (US-9903 AC6)', async () => {
+    const none = { agents: [], files: [], touches: [] };
+    let changed;
+    mount();
+    cleanup();
+    window.bridge.pulse = { list: vi.fn(async () => ({ ...none, folders: ['src', 'src/main'] })), onChanged: vi.fn((cb) => ((changed = cb), () => {})) };
+    render(
+      <EditorCtx.Provider value={{ open: vi.fn() }}>
+        <PulseView projectId="p1" intents={[]} />
+      </EditorCtx.Provider>
+    );
+    await settle();
+    const cells = () => createRing.mock.calls.at(-1)[1].cells.flatMap((c) => c.folders);
+    expect(cells()).toEqual(['src', 'src/main']);
+    const rings = createRing.mock.calls.length;
+    await act(async () => changed({ projectId: 'p1', snapshot: none }));
+    expect(createRing.mock.calls.length).toBe(rings); // the same folders: the same ring
+  });
+
+  // US-9903 AC4: under reduced motion too, where a change draws one frame and no loop runs
+  it.each(['full', 'reduced'])('paints the zoomed ring sharp once a gesture has settled, not in each of its frames (motion %s)', async (motion) => {
+    document.documentElement.dataset.motion = motion;
+    mount();
+    await settle();
+    const paint = vi.spyOn(createRing.mock.results.at(-1).value, 'paint');
+    const canvas = screen.getByTestId('pulse-canvas');
+    const turn = () => act(() => canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, clientX: 540, clientY: 360, bubbles: true, cancelable: true })));
+    for (let i = 0; i < 5; i++) {
+      turn();
+      act(() => vi.advanceTimersByTime(50));
+    }
+    expect(paint).not.toHaveBeenCalled();
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 250)));
+    expect(paint).not.toHaveBeenCalled(); // no frame shown since: a move may still be waiting for one
+    act(() => vi.advanceTimersByTime(100));
+    expect(paint).toHaveBeenCalled();
   });
 
   it('zooms around the pointer on the wheel and keeps the page from scrolling', async () => {
     mount();
     await settle();
     const canvas = screen.getByTestId('pulse-canvas');
-    const wheel = new WheelEvent('wheel', { deltaY: -100, clientX: 640, clientY: 360, bubbles: true, cancelable: true });
+    const wheel = new WheelEvent('wheel', { deltaY: -100, clientX: 640, clientY: shownRing().cy, bubbles: true, cancelable: true });
     act(() => canvas.dispatchEvent(wheel));
     expect(wheel.defaultPrevented).toBe(true);
     expect(level()).toBe('110 %');
-    const { cx, cy } = fitRing(1080, 720);
+    const { cx, cy } = shownRing();
     // The point 100 px right of the centre stays put: pan = 100 - 100 * 1.1.
     expect(lastTranslate()[0]).toBeCloseTo(cx - 10);
     expect(lastTranslate()[1]).toBeCloseTo(cy);
@@ -965,7 +1126,7 @@ describe('PulseView zoom (US-0421)', () => {
     fireEvent.pointerMove(canvas, { clientX: 580, clientY: 390, pointerId: 21 });
     fireEvent.pointerUp(canvas, { clientX: 580, clientY: 390, pointerId: 21 });
     fireEvent.click(canvas, { clientX: 580, clientY: 390 });
-    const { cx, cy } = fitRing(1080, 720);
+    const { cx, cy } = shownRing();
     expect(lastTranslate()).toEqual([cx + 40, cy + 30]);
     expect(open).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('pulse-zoom-reset'));
@@ -982,7 +1143,7 @@ describe('PulseView zoom (US-0421)', () => {
     fireEvent.pointerDown(canvas, { clientX: 540, clientY: 360, pointerId: 22, button: 0, pointerType: 'mouse' });
     fireEvent.pointerMove(canvas, { clientX: 580, clientY: 390, pointerId: 22 });
     fireEvent.pointerUp(canvas, { clientX: 580, clientY: 390, pointerId: 22 });
-    const { cx, cy } = fitRing(1080, 720);
+    const { cx, cy } = shownRing();
     expect(level()).toBe('100 %');
     expect(lastTranslate()).toEqual([cx + 40, cy + 30]);
     fireEvent.click(screen.getByTestId('pulse-zoom-reset'));
@@ -1018,12 +1179,14 @@ describe('PulseView zoom (US-0421)', () => {
     fireEvent.pointerUp(canvas, { ...start, clientX: start.clientX + 40, clientY: start.clientY - 30, pointerId: 32 });
     expect(lastAxes()).not.toEqual(defaultAxes());
     fireEvent.click(screen.getByTestId('pulse-zoom-in'));
-    const view = lastTranslate();
+    // the pan: how far the ring is from where its tilt puts it (US-9903: the centre follows the tilt)
+    const panned = () => lastTranslate().map((v, i) => v - [shownRing().cx, shownRing(tiltOf(canvas)).cy][i]);
+    const view = panned();
     // The ring's middle at 125 %, zoomed around the centre.
     fireEvent.doubleClick(canvas, pointOnRing(1.25));
     lastAxes().forEach((v, i) => expect(v).toBeCloseTo(defaultAxes()[i]));
     expect(level()).toBe('125 %');
-    expect(lastTranslate()).toEqual(view);
+    panned().forEach((v, i) => expect(v).toBeCloseTo(view[i], 6));
   });
 
   it('drags the ring flat at pitch 0 and stops at 25 degrees either way (US-0424 FR3.1)', async () => {
