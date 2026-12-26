@@ -3,7 +3,9 @@
 // the first project's terminal sits in a hidden pane (in v0.4.9 that collapsed the stage to 160 px and, with agents at
 // work, threw "The view could not be loaded"). Live and idle with no files, in their window, with the terminal open, full
 // screen and a short window. Each checks:
-// - the view loads (no error card); the stage, the lower elbow and the bottom bar end above the foot bar or the open terminal;
+// - the view loads (no error card); the stage, the lower elbow and the bottom bar end above the foot bar;
+// - US-9903: the ring is never under 75 % of its size with the terminal closed. While it is larger than that the stage, the
+//   elbow and the bar end above the open terminal too; at 75 % they go on in under it, and the tiles and controls stay clear;
 // - one layout: the five tiles stacked in the left arm (never a row above the stage), scaled to fit but never under 60 %;
 //   the column reaches the lower elbow (no empty arm) and READ / WRITE / DELETE stay on one line;
 // - the frame's pieces meet (header row, the lower elbow's leg and the inner hairline: the shared frame, US-0100 change 3);
@@ -21,6 +23,7 @@ const PERSON = { width: 1766, height: 1015 }; // the person's window behind thei
 const FULL = { width: 1680, height: 1050 }; // their laptop's full screen (2026-12-20)
 const SHORT = { width: 1766, height: 700 }; // a short window: the arm scales, the layout stays
 const STAGE_MIN = 160; // PulseView's floor: a stage this small is the v0.4.9 collapse
+const RING_FLOOR = 0.75; // US-9903: the ring's least size, as a share of its size with the terminal closed
 const HOOK = path.resolve('.thadeus/hooks/dialog.sh');
 const gitEnv = { ...process.env, GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@example.com' };
 const git = (cwd, ...args) =>
@@ -147,6 +150,7 @@ const measure = (page) =>
       termTop: rect(doc.querySelector('.terminal-panel:not(.is-collapsed)'))?.top ?? Infinity,
       arm: arm.toJSON(),
       scale: Number(/scale\(([\d.]+)\)/.exec(armEl.style.transform)?.[1] ?? 1),
+      controls: rect(view.querySelector('[data-testid="pulse-zoom-out"]'))?.bottom ?? 0,
       strip: rect(armEl.querySelector('.lcars-df-arm-close')).toJSON(),
       gap: parseFloat(style(globalThis.document.documentElement).getPropertyValue('--gap')),
       keyLines: (() => {
@@ -166,18 +170,28 @@ const measure = (page) =>
     };
   });
 
-async function expectLayout(page, { idle = false } = {}) {
+/** The ring's radius at 100 % on a stage this size (scene.js fitRing). */
+const ringOf = (stage) => Math.min(stage.width, stage.height) / 2 - 32;
+
+/** `closed`: the stage with the terminal closed, given when it is open. Returns the stage. */
+async function expectLayout(page, { idle = false, closed = null } = {}) {
   const check = expect.soft; // every finding is reported, and the screenshot still taken
   const m = await measure(page);
   check(m.error, 'the view loads').toBe(false);
   check(m.short, 'the tiles in the left arm, never a row above the stage').toBe(false);
   check(m.stage.height, 'the stage not collapsed').toBeGreaterThan(STAGE_MIN + 100);
   const floor = Math.min(m.foot, m.termTop); // the foot bar, or the open terminal's top
-  check(m.stage.bottom, 'the stage ends above the foot bar and the open terminal').toBeLessThanOrEqual(floor + 0.5);
+  // US-9903: at its floor the ring keeps its size and the frame goes on in under the terminal
+  const least = closed ? RING_FLOOR * ringOf(closed) : 0;
+  const atFloor = closed !== null && ringOf(m.stage) < least + 1;
+  check(ringOf(m.stage), 'the ring at 75 % of its full size or more').toBeGreaterThanOrEqual(least);
+  if (!atFloor) check(m.stage.bottom, 'the stage ends above the foot bar and the open terminal').toBeLessThanOrEqual(floor + 0.5);
+  check(m.controls, 'the zoom buttons above the open terminal').toBeLessThanOrEqual(floor);
+  if (m.scale > 0.6 + 0.001) check(m.tiles.at(-1).bottom, 'the tiles above the open terminal').toBeLessThanOrEqual(floor + 0.5);
   check(m.scale, 'the arm at 60 % or more').toBeGreaterThanOrEqual(0.6 - 0.001);
   check(m.keyLines, 'READ / WRITE / DELETE on one line').toBeLessThan(1.5);
   // the column meets the lower elbow as it meets the upper band: the last tile, its strip, one gap (unless at the 60 % floor)
-  if (m.scale > 0.6 + 0.001) check(m.low.top - m.strip.bottom, 'the strip one gap above the lower elbow').toBeCloseTo(m.gap, 0);
+  if (m.scale > 0.6 + 0.001 && m.low.top <= floor) check(m.low.top - m.strip.bottom, 'the strip one gap above the lower elbow').toBeCloseTo(m.gap, 0);
   check(m.strip.top - m.tiles.at(-1).bottom, 'no empty arm under the last tile').toBeLessThanOrEqual(m.gap * m.scale + 1);
   check(
     m.tiles.filter((t) => !t.inArm).map((t) => t.id),
@@ -193,7 +207,7 @@ async function expectLayout(page, { idle = false } = {}) {
   ).toEqual([]);
   check(m.arm.right, 'the arm left of the stage').toBeLessThanOrEqual(m.stage.left + 0.5);
   if (m.scale > 0.6 + 0.001) check(m.tiles.at(-1).bottom, 'the last tile above the lower elbow').toBeLessThanOrEqual(m.low.top + 0.5);
-  check(m.low.bottom, 'the frame (lower elbow, bottom bar) above the foot bar and the open terminal').toBeLessThanOrEqual(floor + 0.5);
+  if (!atFloor) check(m.low.bottom, 'the frame (lower elbow, bottom bar) above the foot bar and the open terminal').toBeLessThanOrEqual(floor + 0.5);
   // the shared frame (US-0100 change 3): the header pieces share the bar's top and height, the lower elbow's leg is as
   // tall as the bottom bar, and the inner hairline runs 12 px above the bottom bar to the frame's right end
   check(m.header, 'header pieces off the bar’s top or height').toEqual([]);
@@ -205,10 +219,11 @@ async function expectLayout(page, { idle = false } = {}) {
     check(m.quiet, 'the quiet note shown').not.toBeNull();
     if (m.quiet) check(m.quiet.left, 'the quiet note clear of the upper elbow').toBeGreaterThanOrEqual(m.corner.right);
     if (m.quiet) check(m.quiet.bottom, 'the quiet note inside the stage').toBeLessThanOrEqual(m.stage.bottom);
-    return;
+    return m.stage;
   }
   check(m.busiestLines, 'Busiest on one line').toBeLessThan(1.5);
   check(m.busiestOut, 'Busiest inside its tile').toBeLessThanOrEqual(0.5);
+  return m.stage;
 }
 
 /** Opens or closes the shown pane's terminal. */
@@ -218,14 +233,49 @@ async function terminal(page, pane, open) {
   await page.waitForTimeout(1500);
 }
 
+/** US-9903: the view at the lowest zoom, 100 % (`null`), about 200 % and 400 %, shot down to the open terminal, whose text varies. */
+async function zooms(page, pane, name, levels) {
+  const canvas = pane.getByTestId('pulse-canvas');
+  for (const level of levels) {
+    await canvas.press('0');
+    const presses = { low: 6, 200: 3, 400: 9 }[level] ?? 0;
+    for (let i = 0; i < presses; i++) await canvas.press(level === 'low' ? '-' : '+');
+    if (level === '400') {
+      // the ring's left band drawn into view: at 400 % it lies outside the stage
+      const box = await canvas.boundingBox();
+      const y = box.y + box.height / 2;
+      for (let i = 0; i < 2; i++) {
+        await page.mouse.move(box.x + 100, y);
+        await page.mouse.down();
+        await page.mouse.move(box.x + 500, y, { steps: 4 });
+        await page.mouse.up();
+      }
+      await page.mouse.move(0, 0);
+    }
+    await canvas.blur();
+    await page.waitForTimeout(1000); // the sharp ring once the view is still
+    const m = await measure(page);
+    const top = m.stage.top - 80; // the header with it
+    const clip = { x: m.arm.left, y: top, width: m.stage.right - m.arm.left, height: Math.min(m.foot, m.termTop) - top };
+    await expect(page).toHaveScreenshot(`astrometrics-arm-${name}-${level ?? '100'}.png`, { clip });
+  }
+  await canvas.press('0');
+  await canvas.blur();
+}
+
 /** Every state the person uses: their window, full screen, the window with the terminal open, a short window. */
 async function everyState(page, pane, idle, name) {
-  await expectLayout(page, { idle });
+  const closed = await expectLayout(page, { idle });
   await expect(pane.getByTestId('pulse-view')).toHaveScreenshot(`astrometrics-arm-${name}window.png`);
-  // the open terminal: the stage, the ring, the lower elbow and the bottom bar end above it (checked, not shot: its
-  // text varies)
+  if (!idle) await zooms(page, pane, 'closed', ['low', '200', '400']); // an empty ring has no zoom
   await terminal(page, pane, true);
-  await expectLayout(page, { idle });
+  await expectLayout(page, { idle, closed });
+  if (!idle) await zooms(page, pane, 'open', [null, '200']); // at the floor 100 % is the lowest
+  // US-9903: a taller terminal, 160 px more: the ring keeps its size and its lower part goes in under it
+  for (let i = 0; i < 4; i++) await pane.getByTestId('terminal-panel-resize').press('ArrowUp');
+  await page.waitForTimeout(1500);
+  await expectLayout(page, { idle, closed });
+  if (!idle) await zooms(page, pane, 'tall', [null]);
   await terminal(page, pane, false);
   await resize(page, FULL);
   await expectLayout(page, { idle });

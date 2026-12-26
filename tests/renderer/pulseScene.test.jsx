@@ -32,7 +32,6 @@ import {
   flashAlpha,
   FLASH_CAP,
   cleanWord,
-  MIN_ZOOM,
   strokeBolt,
   easeLayout,
   layoutAt,
@@ -66,7 +65,10 @@ import {
   releaseSprites,
   towardWhite,
   sceneCacheSizes,
-  quadsOverlap
+  quadsOverlap,
+  floorHeight,
+  minZoom,
+  RING_FLOOR
 } from '../../src/renderer/pulse/scene.js';
 import { createRing } from '../../src/renderer/pulse/vendor/components/ring.js';
 import { drawCallouts } from '../../src/renderer/pulse/vendor/components/callouts.js';
@@ -501,11 +503,14 @@ describe('drawing a frame with the vendored modules', () => {
     const flat = stubCtx();
     drawFrame(flat, scene, ring, geo, theme, NOW, { motion: false });
     const zoomed = stubCtx();
-    const [built] = ringBuilds(offscreens(() => drawFrame(zoomed, scene, ring, geo, theme, NOW, { motion: false, view: { zoom: 2, pan: { x: 30, y: -20 } } })));
+    const made = offscreens(() => drawFrame(zoomed, scene, ring, geo, theme, NOW, { motion: false, view: { zoom: 2, pan: { x: 30, y: -20 } } }));
+    const built = made.find((c) => count(c, 'quadraticCurveTo') > 0); // US-9903: the stage's part of the ring, its ticks as lines
     expect(zoomed.calls.find((c) => c[0] === 'translate').slice(1)).toEqual([geo.cx + 30, geo.cy - 20]);
     expect(built.calls.some((c) => c[0] === 'scale' && c[1] === 2 && c[2] === 2)).toBe(true); // US-0428: the ring picture is built zoomed
-    const fonts = (ctx) => ctx.calls.filter((c) => c[0] === 'fillText').length;
-    expect(fonts(zoomed)).toBe(fonts(flat));
+    // the file names; US-9903 AC4: a sphere's name (drawn glyph by glyph) may have room only once zoomed in
+    const names = (ctx) => ctx.calls.filter((c) => c[0] === 'fillText' && c[1].length > 1).map((c) => c[1]);
+    expect(names(flat).length).toBeGreaterThan(0);
+    expect(names(zoomed)).toEqual(names(flat));
   });
 
   it('draws only still bolts with reduced motion: no flashes, no asteroids, no pulse (NFR3, US-0424 FR7.1)', () => {
@@ -923,12 +928,40 @@ describe('zoom and pan view (US-0421)', () => {
     expect(after[1]).toBeCloseTo(before[1]);
   });
 
-  it('limits zoom to 0.5 to 4 (FR1.4, US-0425 FR9)', () => {
-    expect(clampZoom(0.4)).toBe(0.5);
-    expect(clampZoom(0.5)).toBe(0.5);
+  it('limits zoom to 0.75 to 4 at full space, and to the lowest zoom it is given (FR1.4, US-9903 AC3)', () => {
+    expect(clampZoom(0.4)).toBe(0.75);
+    expect(clampZoom(0.75)).toBe(0.75);
     expect(clampZoom(2.5)).toBe(2.5);
     expect(clampZoom(9)).toBe(4);
     expect(clampZoom(NaN)).toBe(1);
+    expect(clampZoom(0.8, 0.92)).toBe(0.92);
+    expect(clampZoom(2, 1)).toBe(2);
+    expect(clampZoom(NaN, 0.92)).toBe(1);
+  });
+
+  it('takes the lowest zoom from the ring’s size: 75% at full space, 100% at the floor and under it (US-9903 AC3)', () => {
+    const full = fitRing(1400, 700);
+    expect(minZoom(full, 700)).toBeCloseTo(0.75, 2);
+    expect(minZoom(fitRing(1400, floorHeight(1400, 700)), 700)).toBe(1);
+    expect(minZoom(fitRing(1400, 300), 700)).toBe(1); // never over 100%
+    const mid = fitRing(1400, 560); // between: the zoom that draws this ring at 75% of the full one
+    expect(minZoom(mid, 700)).toBeGreaterThan(0.76);
+    expect(mid.ro * minZoom(mid, 700)).toBeCloseTo(0.75 * full.ro, 0);
+    expect(minZoom(fitRing(NaN, NaN), NaN)).toBe(1);
+  });
+
+  it('gives the least stage height that draws the ring at 75% of its full size (US-9903 AC1)', () => {
+    for (const [w, h] of [
+      [1400, 700], // the height sets the ring
+      [1400, 463],
+      [500, 700] // the width does
+    ]) {
+      const full = fitRing(w, h).ro;
+      const floor = floorHeight(w, h);
+      expect(floor).toBeLessThan(h);
+      expect(fitRing(w, floor).ro).toBeGreaterThanOrEqual(0.75 * full);
+      expect(fitRing(w, floor - 1).ro).toBeLessThan(0.75 * full);
+    }
   });
 
   it('keeps the ring centre inside the stage, at zoom 1 too (FR1.4, US-0073)', () => {
@@ -1139,9 +1172,9 @@ describe('Astrometrics fourth pass (US-0425)', () => {
     for (const s of texts) expect(s).not.toMatch(FORBIDDEN);
   });
 
-  it('zooms out to 50%, falls back to 100% on a bad value, and keeps the ring centred (FR9)', () => {
-    expect(MIN_ZOOM).toBe(0.5);
-    expect(clampZoom(0.4)).toBe(0.5);
+  it('zooms out to 75%, falls back to 100% on a bad value, and keeps the ring centred (FR9, US-9903)', () => {
+    expect(RING_FLOOR).toBe(0.75);
+    expect(clampZoom(0.4)).toBe(0.75);
     expect(clampZoom(NaN)).toBe(1);
     expect(clampZoom(Infinity)).toBe(1);
     const scene = buildScene(SNAP, { name });
@@ -1151,7 +1184,7 @@ describe('Astrometrics fourth pass (US-0425)', () => {
       offscreens(() => drawFrame(ctx, scene, ring, geo, theme, NOW, { motion: false, view: { zoom: clampZoom(0.2), pan: { x: 0, y: 0 } } }))
     );
     expect(ctx.calls.find((c) => c[0] === 'translate').slice(1)).toEqual([geo.cx, geo.cy]);
-    expect(built.calls.some((c) => c[0] === 'scale' && c[1] === 0.5 && c[2] === 0.5)).toBe(true); // US-0428: in the cached ring picture
+    expect(built.calls.some((c) => c[0] === 'scale' && c[1] === 0.75 && c[2] === 0.75)).toBe(true); // US-0428: in the cached ring picture
     expect(ringStamps(ctx)).toHaveLength(1);
   });
 
@@ -1684,7 +1717,9 @@ describe('Astrometrics fifth pass (US-0426)', () => {
       .join('')
       .replace(/\s/g, '');
     for (const s of placed) for (const line of s.lines) expect(texts).toContain(line.replace(/\s/g, ''));
-    expect(placed.every((s) => s.inside)).toBe(true); // every name inside its sphere
+    // US-9903: a name with no room inside at 10 px stands beside its sphere, whole, once; none is left out
+    expect(placed.every((s) => s.lines.length > 0)).toBe(true);
+    for (const s of placed.filter((x) => !x.inside)) expect(ctx.calls.filter((c) => c[0] === 'fillText' && c[1] === s.lines[0])).toHaveLength(1);
   });
 
   it('finds an agent by its sphere at any tilt, zoom and pan, and not by the empty corners of its box (FR2.6)', () => {
@@ -1740,7 +1775,8 @@ describe('Astrometrics fifth pass (US-0426)', () => {
   // US-0426 FR2 glow pass (step 27c): a tendril leaves from the rim of its own agent's sphere, which sits in the centre cluster.
   // The person: "it should glow extra after being hit by lightning".
   // The person: "the file name font should also follow the zoom when we go below 100%, so should the sphere border".
-  it('shrinks the file names and the sphere rims with the zoom below 100%, and keeps them as they are above it (FR2.2, glow pass)', () => {
+  // US-9903 AC4: ... but never under 10 px, and the border never under 1 px.
+  it('shrinks the file names with the zoom below 100% down to 10 px, holds the sphere rims at 1 px, and keeps both as they are above it (FR2.2, US-9903)', () => {
     const scene = buildScene(SNAP, { name });
     const at = (zoom) => {
       const ctx = stubCtx();
@@ -1755,11 +1791,12 @@ describe('Astrometrics fifth pass (US-0426)', () => {
       });
       return { label: Math.max(...fonts), rim };
     };
-    const [half, one, big] = [at(0.5), at(1), at(1.5)];
-    expect(half.label).toBeCloseTo(one.label / 2, 5);
+    const [lowest, near, one, big] = [at(0.75), at(0.9), at(1), at(1.5)];
+    expect(near.label).toBeCloseTo(one.label * 0.9, 5);
+    expect(lowest.label).toBe(10);
     expect(big.label).toBe(one.label);
-    expect(one.rim).toBeGreaterThan(0);
-    expect(half.rim).toBeCloseTo(one.rim / 2, 5);
+    expect(one.rim).toBeCloseTo(1, 5);
+    expect(lowest.rim).toBeCloseTo(1, 5);
     expect(at(1.2).rim).toBeCloseTo(one.rim, 5); // above 125% the rim thickens again (see the next test)
   });
 

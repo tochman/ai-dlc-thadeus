@@ -1190,5 +1190,13 @@
     "scope": "quick-fix",
     "status": "complete",
     "request": "1347193c"
+  },
+  {
+    "uuid": "01a2b2a3-33c1-73f0-9406-03e272936d0e",
+    "slug": "astrometrics-ring-size",
+    "dirName": "261226-astrometrics-ring-size",
+    "scope": "quick-fix",
+    "status": "complete",
+    "request": "bd883fae"
   }
 ]
